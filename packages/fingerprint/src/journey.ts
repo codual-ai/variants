@@ -9,8 +9,8 @@ export function journeyReasons(base: JourneyFacts, variant: JourneyFacts): strin
   const screens = setDifference(base.screens, variant.screens);
   const targets = setDifference(base.actions.map(targetOf), variant.actions.map(targetOf));
   return [
-    ...swapReasons("journey", screens.removed, screens.added, (screen) => `screen ${screen}`),
-    ...swapReasons("journey", targets.removed, targets.added, (target) => `an action to ${target}`),
+    ...swapReasons("journey:", screens.removed, screens.added, (screen) => `screen ${screen}`),
+    ...swapReasons("journey:", targets.removed, targets.added, (target) => `an action to ${target}`),
   ];
 }
 

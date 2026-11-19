@@ -194,6 +194,17 @@ describe.each(PLATFORM_NAMES)("outside a selected part on %s", (platform) => {
     });
   });
 
+  it("reports spacing changed outside the part as layout", () => {
+    const screen = editPart(paywall(), [REGION.actions], (actions) => ({
+      ...actions,
+      uses: [{ group: "spacing", raw: 4 }],
+    }));
+    expect(outsideOf(screen)).toEqual({
+      changed: true,
+      reasons: ["layout: spacing changed outside the selection"],
+    });
+  });
+
   it("reports a theme edit that reaches outside the part", () => {
     const variant = factsFor(platform, paywall(), { ...THEME, brand: "#ff3b30" });
     expect(outsideSelectionChanged(base, variant, plans.span)).toEqual({

@@ -11,7 +11,7 @@ For iOS (SwiftUI), Android (Jetpack Compose) and React Native, with your coding 
 - [`@variance/core`](packages/core): the variants tree, the Keep check and the guard that keeps every write
   inside the project.
 - [`@variance/fingerprint`](packages/fingerprint): compares a screen's facts before and after a change, to tell
-  which aspects (layout, colors and type, text, user journey) a variant changed.
+  which aspects (layout and spacing, colors and type, text, user journey) a variant changed.
 
 ## Planned packages
 

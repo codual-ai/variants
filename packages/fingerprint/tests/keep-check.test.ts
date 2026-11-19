@@ -31,6 +31,32 @@ describe.each(PLATFORM_NAMES)("checkKeep on %s", (platform) => {
     ]);
   });
 
+  it("counts spacing as layout, so keeping layout keeps the spacing", () => {
+    const screen = editPart(paywall(), [REGION.plans], (plans) => ({
+      ...plans,
+      uses: [{ group: "spacing", raw: 20 }],
+    }));
+    const variant = factsFor(platform, screen);
+    const keepLayout: Keep = { layout: true, look: false, text: false, journey: false };
+    const keepLook: Keep = { layout: false, look: true, text: true, journey: true };
+    expect(checkKeep(keepLayout, base, variant)).toEqual([
+      {
+        aspect: "layout",
+        reasons: ["layout: spacing added 20 (written in place)"],
+      },
+    ]);
+    expect(checkKeep(keepLook, base, variant)).toEqual([]);
+  });
+
+  it("keeps corner radii with the look", () => {
+    const variant = factsFor(platform, paywall(), { ...THEME, corner: 20 });
+    const keepLayout: Keep = { layout: true, look: false, text: true, journey: true };
+    expect(checkKeep(keepLayout, base, variant)).toEqual([]);
+    expect(checkKeep({ ...keepLayout, look: true }, base, variant).map(({ aspect }) => aspect)).toEqual([
+      "look",
+    ]);
+  });
+
   it("names the token behind a look violation", () => {
     const variant = factsFor(platform, paywall(), { ...THEME, brand: "#ff3b30" });
     const keepLook: Keep = { ...KEEP_ALL_BUT_LOOK, look: true };

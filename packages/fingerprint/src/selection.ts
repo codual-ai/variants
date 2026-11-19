@@ -1,10 +1,10 @@
 import { type Comparison, comparisonOf, sameList, setDifference } from "./changes.js";
+import { comparedUsesOf } from "./compared-uses.js";
 import { type CodeSpan, type ScreenFacts, TOKEN_GROUPS } from "./facts.js";
-import { GROUP_NAMES, lookKey } from "./look.js";
-import { lookUsesOf } from "./look-values.js";
 import { outsideLayoutReasons, variantSelection } from "./selection-layout.js";
 import { checkDepth } from "./shapes.js";
 import { inSourceOrder, type Place, placeOf } from "./spans.js";
+import { ASPECT_OF, GROUP_NAMES, useKey } from "./token-reasons.js";
 
 /**
  * Whether anything outside the selected part changed, in any aspect: for keeping the rest of the screen.
@@ -29,10 +29,10 @@ export function outsideSelectionChanged(
     const after = keysByPlace(variantItems, rewritten, keyOf);
     return OUTSIDE.every((place) => sameList(before[place], after[place]));
   };
-  const [baseTokens, variantTokens] = [lookUsesOf(base.tokens), lookUsesOf(variant.tokens)];
+  const [baseTokens, variantTokens] = [comparedUsesOf(base.tokens), comparedUsesOf(variant.tokens)];
   for (const group of TOKEN_GROUPS) {
-    if (!sameOutside(baseTokens[group], variantTokens[group], lookKey)) {
-      reasons.push(`look: ${GROUP_NAMES[group]} changed outside the selection`);
+    if (!sameOutside(baseTokens[group], variantTokens[group], useKey)) {
+      reasons.push(`${ASPECT_OF[group]}: ${GROUP_NAMES[group]} changed outside the selection`);
     }
   }
   if (!sameOutside(base.strings, variant.strings, (use) => use.text)) {

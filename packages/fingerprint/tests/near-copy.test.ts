@@ -30,6 +30,12 @@ describe.each(PLATFORM_NAMES)("near copies on %s", (platform) => {
     expect(differingChoices(withAccent("light"), withAccent("dark"), NEW_LOOKS)).toEqual(["look: colors"]);
   });
 
+  it("counts new spacing as a layout choice, not a look one", () => {
+    const variant = facts(paywall(), { ...THEME, gap: 8 });
+    expect(differingChoices(base, variant, NEW_LAYOUTS)).toEqual(["layout: spacing"]);
+    expect(differingChoices(base, variant, NEW_LOOKS)).toEqual([]);
+  });
+
   it("accepts a new palette with new corner radii", () => {
     const variant = facts(paywall(), { ...THEME, brand: "#ff3b30", corner: 24 });
     expect(isNearCopy(base, variant, NEW_LOOKS)).toBe(false);

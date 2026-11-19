@@ -71,7 +71,7 @@ describe.each(PLATFORM_NAMES)("look on %s", (platform) => {
     });
   });
 
-  it("covers spacing, corner radii, fonts and type styles", () => {
+  it("covers corner radii, fonts and type styles, leaving spacing to layout", () => {
     const theme = {
       ...THEME,
       corner: 20,
@@ -83,7 +83,6 @@ describe.each(PLATFORM_NAMES)("look on %s", (platform) => {
     expect(look.changed && look.reasons.map((reason) => reason.split(":")[0])).toEqual([
       "type styles",
       "fonts",
-      "spacing",
       "corner radii",
     ]);
   });
@@ -106,18 +105,20 @@ describe("look of typed values", () => {
   const base = factsFor("swiftui", paywall());
   const keys = PLATFORMS.swiftui.keys;
 
-  it("reads a type style and a spacing changed", () => {
+  it("reads a type style changed as look and a spacing changed as layout", () => {
     const variant = factsFor("swiftui", paywall(), {
       ...THEME,
       title: { ...THEME.title, size: 40 },
       gap: 12,
     });
-    expect(compare(base, variant).look).toEqual({
-      changed: true,
-      reasons: [
-        `type styles: ${keys.title} Inter, 34 pt, weight 700 → Inter, 40 pt, weight 700 (theme edited)`,
-        `spacing: ${keys.gap} 16 → 12 (theme edited)`,
-      ],
+    expect(compare(base, variant)).toMatchObject({
+      look: {
+        changed: true,
+        reasons: [
+          `type styles: ${keys.title} Inter, 34 pt, weight 700 → Inter, 40 pt, weight 700 (theme edited)`,
+        ],
+      },
+      layout: { changed: true, reasons: [`layout: spacing ${keys.gap} 16 → 12 (theme edited)`] },
     });
   });
 
@@ -199,6 +200,18 @@ describe("look between raw values", () => {
     expect(compare(base, variant).look).toEqual({
       changed: true,
       reasons: ["corner radii: used in new places"],
+    });
+  });
+
+  it("reads spacing moved between elements as layout, not look", () => {
+    const base = factsFor("swiftui", paywall());
+    const [startTrial, restore] = base.layout.children[REGION.actions]!.children;
+    const variant = structuredClone(base);
+    base.tokens.spacing.push({ value: 6, span: { ...startTrial!.span, end: startTrial!.span.start + 1 } });
+    variant.tokens.spacing.push({ value: 6, span: { ...restore!.span, end: restore!.span.start + 1 } });
+    expect(compare(base, variant)).toMatchObject({
+      layout: { changed: true, reasons: ["layout: spacing used in new places"] },
+      look: { changed: false },
     });
   });
 

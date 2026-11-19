@@ -12,4 +12,5 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - `@variance/fingerprint`: compares facts about a screen (token uses, layout tree, strings, journey) to say which
   aspects a variant changed and why (`compare`, `changedAspects`, `checkKeep`), whether anything outside a
   selected part changed (`outsideSelectionChanged`), and whether two variants are near copies (`isNearCopy`,
-  with an optional render hash, `differenceHash`).
+  with an optional render hash, `differenceHash`). Spacing counts as part of layout; corner radii as part of colors
+  and type.

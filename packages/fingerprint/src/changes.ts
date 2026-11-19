@@ -60,9 +60,9 @@ export function swapReasons<T>(
   for (const [index, to] of added.entries()) {
     const from = index < swaps ? removed[index] : undefined;
     const change = from === undefined ? `added ${describe(to)}` : `${describe(from)} → ${describe(to)}`;
-    reasons.push(`${subject}: ${change}${note(to, from)}`);
+    reasons.push(`${subject} ${change}${note(to, from)}`);
   }
-  for (const from of removed.slice(swaps)) reasons.push(`${subject}: removed ${describe(from)}`);
+  for (const from of removed.slice(swaps)) reasons.push(`${subject} removed ${describe(from)}`);
   return reasons;
 }
 
