@@ -2,8 +2,9 @@ import { lstatSync, realpathSync, statSync } from "node:fs";
 import path from "node:path";
 
 const PATH_SEPARATOR = /[\\/]/;
-// Windows ignores trailing dots and spaces, and macOS ignores case, so `.GIT.` is still `.git`.
-const GIT_FOLDER = /^\.git[. ]*$/i;
+// Windows ignores trailing dots and spaces, and macOS ignores case, so `.GIT.` is still `.git`. Windows also
+// reaches .git through its short name (GIT~1) and through stream suffixes (.git::$INDEX_ALLOCATION).
+const GIT_FOLDER = /^(\.git[. ]*|git~\d+)(:.*)?$/i;
 
 /**
  * Resolves a path an agent supplied to its real location inside `root`, or throws. Symlinks are
@@ -11,8 +12,6 @@ const GIT_FOLDER = /^\.git[. ]*$/i;
  */
 export function resolveInside(root: string, rel: string): string {
   if (rel.includes("\0")) throw refusal(rel, "it contains a null byte");
-  if (rel.split(PATH_SEPARATOR).some((part) => GIT_FOLDER.test(part)))
-    throw refusal(rel, "it is inside .git");
   const realRoot = realpathSync(root);
   const target = realLocation(path.resolve(realRoot, rel));
   if (target === "unsafe") throw refusal(rel, "it can't be checked safely");

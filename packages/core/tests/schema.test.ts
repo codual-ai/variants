@@ -47,7 +47,7 @@ describe("variantSchema", () => {
     expect(variantSchema.safeParse({ ...app, platforms: ["ios", "ios"] }).success).toBe(false);
   });
 
-  it("refuses an variant with no platform", () => {
+  it("refuses a variant with no platform", () => {
     expect(variantSchema.safeParse({ ...app, platforms: [] }).success).toBe(false);
   });
 });
@@ -61,5 +61,12 @@ describe("selectionSchema", () => {
   it("reads a part of a screen", () => {
     const part = { kind: "part", screen: "Paywall", part: "PlanPicker" };
     expect(selectionSchema.parse(part)).toEqual(part);
+  });
+
+  describe("saved trees with unknown fields", () => {
+    it("are refused rather than silently trimmed", () => {
+      const tree = { ...twoLevelTree(), extra: true };
+      expect(treeSchema.safeParse(tree).success).toBe(false);
+    });
   });
 });

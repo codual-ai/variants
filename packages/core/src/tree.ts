@@ -31,7 +31,10 @@ export function ancestors(tree: Tree, id: string): readonly Variant[] {
   const start = byId.get(id);
   if (start === undefined) throw new Error(`There is no variant ${id}.`);
   const path: Variant[] = [];
+  const seen = new Set([id]);
   for (let parentId = start.parent; parentId !== null; ) {
+    if (seen.has(parentId)) throw new Error(`Variant ${id} has a cycle through ${parentId}.`);
+    seen.add(parentId);
     const parent = byId.get(parentId);
     if (parent === undefined) throw new Error(`Variant ${id} has a missing ancestor ${parentId}.`);
     path.push(parent);

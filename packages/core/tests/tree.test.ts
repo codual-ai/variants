@@ -31,12 +31,12 @@ describe("pick", () => {
     { state: "drafting" },
     { state: "rejected", reason: "it moved the layout" },
     { state: "failed", reason: "it doesn't build" },
-  ] as const)("refuses an variant that is $state", (status) => {
+  ] as const)("refuses a variant that is $state", (status) => {
     const tree = addChild(createTree(variant("app")), "app", variant("a", status));
     expect(() => pick(tree, "a")).toThrow(new RegExp(`it is ${status.state}`));
   });
 
-  it("refuses an variant that isn't in the tree", () => {
+  it("refuses a variant that isn't in the tree", () => {
     expect(() => pick(twoLevelTree(), "nope")).toThrow(/no such variant/);
   });
 });
@@ -55,7 +55,18 @@ describe("ancestors", () => {
     expect(ancestors(addChild(tree, "b", variant("b1")), "b1").map(({ id }) => id)).toEqual(["app", "b"]);
   });
 
-  it("refuses an variant that isn't in the tree", () => {
+  it("refuses a variant that isn't in the tree", () => {
     expect(() => ancestors(twoLevelTree(), "nope")).toThrow(/no variant nope/);
+  });
+
+  describe("ancestors on a tree that skipped the schema", () => {
+    it("refuses a cycle instead of looping forever", () => {
+      const tree = twoLevelTree();
+      const looped = {
+        ...tree,
+        variants: tree.variants.map((v) => (v.id === "app" ? { ...v, parent: "a1" } : v)),
+      };
+      expect(() => ancestors(looped, "a1")).toThrow(/cycle/);
+    });
   });
 });

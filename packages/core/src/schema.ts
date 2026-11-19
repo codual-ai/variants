@@ -6,13 +6,13 @@ const MAX_FLOW_SCREENS = 6;
 export const platformSchema = z.enum(["ios", "android", "react-native"]);
 
 export const variantStatusSchema = z.discriminatedUnion("state", [
-  z.object({ state: z.literal("drafting") }),
-  z.object({ state: z.literal("built") }),
-  z.object({ state: z.literal("rejected"), reason: z.string().min(1) }),
-  z.object({ state: z.literal("failed"), reason: z.string().min(1) }),
+  z.strictObject({ state: z.literal("drafting") }),
+  z.strictObject({ state: z.literal("built") }),
+  z.strictObject({ state: z.literal("rejected"), reason: z.string().min(1) }),
+  z.strictObject({ state: z.literal("failed"), reason: z.string().min(1) }),
 ]);
 
-export const variantSchema = z.object({
+export const variantSchema = z.strictObject({
   id: z.string().min(1),
   parent: z.string().min(1).nullable(),
   branch: z.string().min(1),
@@ -28,7 +28,7 @@ export const variantSchema = z.object({
  * the root (the app as it was) and the tree can't contain a cycle.
  */
 export const treeSchema = z
-  .object({
+  .strictObject({
     current: z.string().min(1),
     variants: z.array(variantSchema).min(1),
   })
@@ -60,7 +60,7 @@ export const treeSchema = z
     }
   });
 
-export const keepSchema = z.object({
+export const keepSchema = z.strictObject({
   layout: z.boolean(),
   look: z.boolean(),
   text: z.boolean(),
@@ -68,9 +68,9 @@ export const keepSchema = z.object({
 });
 
 export const selectionSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("screen"), screen: z.string().min(1) }),
-  z.object({ kind: z.literal("part"), screen: z.string().min(1), part: z.string().min(1) }),
-  z.object({
+  z.strictObject({ kind: z.literal("screen"), screen: z.string().min(1) }),
+  z.strictObject({ kind: z.literal("part"), screen: z.string().min(1), part: z.string().min(1) }),
+  z.strictObject({
     kind: z.literal("flow"),
     screens: z.array(z.string().min(1)).min(MIN_FLOW_SCREENS).max(MAX_FLOW_SCREENS),
   }),

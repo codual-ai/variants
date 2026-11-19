@@ -68,7 +68,7 @@ describe("resolveInside", () => {
     const root = await tempDir();
     symlinkSync(path.join(root, "b"), path.join(root, "a"), "junction");
     symlinkSync(path.join(root, "a"), path.join(root, "b"), "junction");
-    expect(() => resolveInside(root, "a/App.swift")).toThrow();
+    expect(() => resolveInside(root, "a/App.swift")).toThrow(/can't be checked/);
   });
 
   it("works when the project folder itself is reached through a symlink", async () => {
@@ -107,4 +107,12 @@ describe("resolveInside", () => {
     symlinkSync(path.join(root, "Shared"), path.join(root, "Sources"), "junction");
     expect(resolveInside(root, "Sources/App.swift")).toBe(path.join(realpathSync(root), "Shared/App.swift"));
   });
+
+  it.each(["GIT~1/config", "git~2/HEAD", ".git::$INDEX_ALLOCATION/config", ".git:stream"])(
+    "refuses %s, which Windows treats as .git",
+    async (rel) => {
+      const root = await tempDir();
+      expect(() => resolveInside(root, rel)).toThrow(/inside \.git/);
+    },
+  );
 });
