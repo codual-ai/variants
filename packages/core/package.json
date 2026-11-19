@@ -1,0 +1,36 @@
+{
+  "name": "@variance/core",
+  "version": "0.0.0",
+  "description": "The variants tree, the Keep check and the safe-write guard that every Variance package shares.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/codual-ai/variance.git",
+    "directory": "packages/core"
+  },
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "build": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "prepack": "pnpm build && node -e \"for (const f of ['LICENSE','NOTICE']) fs.copyFileSync('../../' + f, f)\""
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  }
+}
