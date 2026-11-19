@@ -1,5 +1,34 @@
 # Variance
 
-Explore real-code alternates of your mobile app's screens and flows on iOS, Android and React Native, with your coding agent.
+**The design IDE for mobile apps.** Explore real-code variants of any screen or flow in your app.
 
-Work in progress.
+For iOS (SwiftUI), Android (Jetpack Compose) and React Native, with your coding agent.
+
+**Work in progress.** Nothing is ready to use yet.
+
+## Packages
+
+- [`@variance/core`](packages/core): the variants tree, the Keep check and the guard that keeps every write
+  inside the project.
+
+## Planned packages
+
+- `@variance/mcp`: the tools your coding agent calls to read the app and save variants.
+- `@variance/render`: renders each variant's screens from its real code.
+- `@variance/runner`: starts your coding agent in the background to answer an ask.
+- `@variance/react`: the tree, preview and selection pieces of the interface.
+- `apps/local`: the localhost app your coding agent opens.
+- `apps/vscode`: an editor extension that opens the same app in a panel.
+
+## Development
+
+You need Node 22.12 or later and pnpm.
+
+```sh
+pnpm install
+pnpm check   # lint, typecheck, test and build
+```
+
+## License
+
+[Apache 2.0](LICENSE).
