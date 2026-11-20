@@ -1,0 +1,103 @@
+import { readFile, stat, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { cleanReactNative } from "../src/rn/clean.js";
+import { deleteSimulator, ownSimulator, runSimctl, shutdown, simctlTimeout } from "../src/rn/simulator.js";
+import { type FakeDevice, fakeXcrun } from "./helpers/fake-xcrun.js";
+import { tempDir } from "./helpers/temp.js";
+
+const SOMEONE_ELSES: FakeDevice = { udid: "OTHER-1", name: "iPhone 16 Pro", state: "Booted" };
+const touches = (calls: string[][], udid: string) => calls.some((call) => call.includes(udid));
+
+describe("Variance's own simulator", () => {
+  it("creates a dedicated device on the newest available runtime and never touches another one", async () => {
+    const xcrun = await fakeXcrun([SOMEONE_ELSES]);
+    const cacheDir = await tempDir();
+    const udid = await ownSimulator(cacheDir, "iPhone 16");
+    expect(await xcrun.calls()).toContainEqual([
+      "simctl",
+      "create",
+      "Variance iPhone 16",
+      "type.iPhone-16",
+      "com.apple.CoreSimulator.SimRuntime.iOS-26-0",
+    ]);
+    expect(JSON.parse(await readFile(path.join(cacheDir, "devices.json"), "utf8"))).toEqual({
+      "iPhone 16": udid,
+    });
+    expect(touches(await xcrun.calls(), SOMEONE_ELSES.udid)).toBe(false);
+  });
+
+  it("reuses the device it created before", async () => {
+    const xcrun = await fakeXcrun([{ udid: "MINE-1", name: "Variance iPhone 16", state: "Shutdown" }]);
+    const cacheDir = await tempDir({ "devices.json": JSON.stringify({ "iPhone 16": "MINE-1" }) });
+    expect(await ownSimulator(cacheDir, "iPhone 16")).toBe("MINE-1");
+    expect((await xcrun.calls()).some((call) => call[1] === "create")).toBe(false);
+  });
+
+  it("doesn't trust a remembered UDID whose device now has another name", async () => {
+    await fakeXcrun([{ ...SOMEONE_ELSES, udid: "MINE-1" }]);
+    const cacheDir = await tempDir({ "devices.json": JSON.stringify({ "iPhone 16": "MINE-1" }) });
+    expect(await ownSimulator(cacheDir, "iPhone 16")).not.toBe("MINE-1");
+  });
+
+  it("explains when no runtime supports the device type", async () => {
+    await fakeXcrun([]);
+    await expect(ownSimulator(await tempDir(), "iPhone 99")).rejects.toThrow(
+      /No installed iOS simulator runtime/,
+    );
+  });
+
+  it("only shuts down or deletes simulators with Variance's name", async () => {
+    const xcrun = await fakeXcrun([SOMEONE_ELSES]);
+    await shutdown(SOMEONE_ELSES.udid);
+    await deleteSimulator(SOMEONE_ELSES.udid);
+    await shutdown("NOT-THERE");
+    expect(await xcrun.devices()).toEqual([SOMEONE_ELSES]);
+    expect((await xcrun.calls()).some((call) => call[1] === "shutdown" || call[1] === "delete")).toBe(false);
+  });
+});
+
+describe("cleanReactNative", () => {
+  it("deletes Variance's simulators and its harness, host app and device list, and nothing else", async () => {
+    const mine: FakeDevice = { udid: "MINE-1", name: "Variance iPhone 16", state: "Booted" };
+    const renamed: FakeDevice = { udid: "MINE-2", name: "Demo phone", state: "Booted" };
+    const xcrun = await fakeXcrun([mine, SOMEONE_ELSES, renamed]);
+    const cacheDir = await tempDir({
+      "devices.json": JSON.stringify({ "iPhone 16": "MINE-1", "iPhone 16 Pro": "MINE-2" }),
+      "harness/rn/package.json": "{}",
+      "expo-go/58.0.7/Expo Go.app/Info.plist": "",
+      "other-tool/keep.txt": "keep",
+    });
+    expect(await cleanReactNative(cacheDir)).toEqual({ simulators: 2 });
+    expect(await xcrun.devices()).toEqual([SOMEONE_ELSES, renamed]);
+    expect(touches(await xcrun.calls(), SOMEONE_ELSES.udid)).toBe(false);
+    for (const gone of ["devices.json", "harness/rn", "expo-go"]) {
+      await expect(stat(path.join(cacheDir, gone))).rejects.toThrow(/ENOENT/);
+    }
+    expect(await readFile(path.join(cacheDir, "other-tool/keep.txt"), "utf8")).toBe("keep");
+  });
+
+  it("refuses while a render host holds the harness", async () => {
+    await fakeXcrun([]);
+    const cacheDir = await tempDir({ "harness/rn/host.lock": String(process.pid) });
+    await expect(cleanReactNative(cacheDir)).rejects.toThrow(/Another Variance render host/);
+    await writeFile(path.join(cacheDir, "harness/rn/host.lock"), "999999999");
+    await expect(cleanReactNative(cacheDir)).resolves.toEqual({ simulators: 0 });
+  });
+});
+
+describe("simctl calls", () => {
+  it("stop a command that hangs and say which one", async () => {
+    await fakeXcrun([]);
+    const started = performance.now();
+    await expect(runSimctl(["hang"], 300)).rejects.toThrow("simctl hang didn't finish within 0.3 s.");
+    expect(performance.now() - started).toBeLessThan(5_000);
+  });
+
+  it("give every command a deadline, with more time for booting and installing", () => {
+    expect(simctlTimeout("io")).toBe(30_000);
+    expect(simctlTimeout("terminate")).toBe(30_000);
+    expect(simctlTimeout("bootstatus")).toBeGreaterThan(simctlTimeout("io"));
+    expect(simctlTimeout("install")).toBeGreaterThan(simctlTimeout("io"));
+  });
+});

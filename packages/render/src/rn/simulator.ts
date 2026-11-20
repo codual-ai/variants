@@ -1,0 +1,209 @@
+import { execFile } from "node:child_process";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { promisify } from "node:util";
+import { z } from "zod";
+import type { Appearance } from "../job.js";
+import { isMissingFile } from "../missing-file.js";
+
+const run = promisify(execFile);
+const DEVICE_PREFIX = "Variance ";
+export const REGISTRY_FILE = "devices.json";
+
+const devicesSchema = z.object({
+  devices: z.record(z.string(), z.array(z.object({ udid: z.string(), name: z.string(), state: z.string() }))),
+});
+const runtimesSchema = z.object({
+  runtimes: z.array(
+    z.object({
+      identifier: z.string(),
+      version: z.string(),
+      isAvailable: z.boolean(),
+      platform: z.string().optional(),
+      supportedDeviceTypes: z.array(z.object({ name: z.string(), identifier: z.string() })),
+    }),
+  ),
+});
+// Which simulators Variance created, by device type. Only these are ever booted, changed or deleted.
+const registrySchema = z.record(z.string(), z.string());
+
+const DEFAULT_TIMEOUT_MS = 30_000;
+// A hung simulator command fails the step instead of holding the render forever. Booting a fresh device and
+// installing the host app are the slow ones.
+const TIMEOUTS_MS: Readonly<Record<string, number>> = {
+  bootstatus: 300_000,
+  create: 60_000,
+  install: 180_000,
+  // The first launch after installing the host app on a fresh simulator takes well over 30 s.
+  launch: 120_000,
+  io: 30_000,
+};
+
+/** How long `simctl <command>` may run before it is stopped. */
+export const simctlTimeout = (command: string) => TIMEOUTS_MS[command] ?? DEFAULT_TIMEOUT_MS;
+
+/** Runs `xcrun simctl`, stopping it after `timeoutMs` with an error that names the command. */
+export async function runSimctl(args: readonly string[], timeoutMs: number): Promise<string> {
+  try {
+    const { stdout } = await run("xcrun", ["simctl", ...args], {
+      maxBuffer: 32 * 1024 * 1024,
+      timeout: timeoutMs,
+      killSignal: "SIGKILL",
+    });
+    return stdout;
+  } catch (error) {
+    if (error instanceof Error && "killed" in error && error.killed === true) {
+      throw new Error(`simctl ${args[0]} didn't finish within ${timeoutMs / 1000} s.`);
+    }
+    throw error;
+  }
+}
+
+const simctl = (...args: string[]) => runSimctl(args, simctlTimeout(args[0] ?? ""));
+
+/** Variance's own simulator for a device type: the one it created before, or a new one. */
+export async function ownSimulator(cacheDir: string, deviceType: string): Promise<string> {
+  const registry = await readRegistry(cacheDir);
+  const known = registry[deviceType];
+  if (known !== undefined && (await findSimulator(known))?.name === DEVICE_PREFIX + deviceType) return known;
+  const udid = await createSimulator(deviceType);
+  await writeRegistry(cacheDir, { ...registry, [deviceType]: udid });
+  return udid;
+}
+
+/** Every simulator Variance created with this cache, by UDID. */
+export async function ownedSimulators(cacheDir: string): Promise<string[]> {
+  return Object.values(await readRegistry(cacheDir));
+}
+
+async function readRegistry(cacheDir: string): Promise<Record<string, string>> {
+  try {
+    return registrySchema.parse(JSON.parse(await readFile(path.join(cacheDir, REGISTRY_FILE), "utf8")));
+  } catch (error) {
+    if (isMissingFile(error)) return {};
+    throw error;
+  }
+}
+
+async function writeRegistry(cacheDir: string, registry: Record<string, string>) {
+  await mkdir(cacheDir, { recursive: true });
+  await writeFile(path.join(cacheDir, REGISTRY_FILE), `${JSON.stringify(registry, null, 2)}\n`);
+}
+
+/** The simulator with this UDID, or undefined if it no longer exists. */
+async function findSimulator(udid: string) {
+  const { devices } = devicesSchema.parse(JSON.parse(await simctl("list", "devices", "-j")));
+  return Object.values(devices)
+    .flat()
+    .find((device) => device.udid === udid);
+}
+
+/** Creates the simulator on the newest iOS runtime that supports the device type. */
+async function createSimulator(deviceType: string): Promise<string> {
+  const { runtimes } = runtimesSchema.parse(JSON.parse(await simctl("list", "runtimes", "-j")));
+  const candidates = runtimes
+    .filter((runtime) => runtime.isAvailable && runtime.identifier.includes("SimRuntime.iOS"))
+    .flatMap((runtime) => {
+      const type = runtime.supportedDeviceTypes.find((supported) => supported.name === deviceType);
+      return type === undefined ? [] : [{ runtime, type }];
+    })
+    .sort((a, b) => compareVersions(b.runtime.version, a.runtime.version));
+  const newest = candidates[0];
+  if (newest === undefined) {
+    throw new Error(
+      `No installed iOS simulator runtime supports "${deviceType}". Install one in Xcode's settings.`,
+    );
+  }
+  const udid = await simctl(
+    "create",
+    DEVICE_PREFIX + deviceType,
+    newest.type.identifier,
+    newest.runtime.identifier,
+  );
+  return udid.trim();
+}
+
+const compareVersions = (a: string, b: string) => {
+  const left = a.split(".").map(Number);
+  const right = b.split(".").map(Number);
+  for (let index = 0; index < Math.max(left.length, right.length); index += 1) {
+    const difference = (left[index] ?? 0) - (right[index] ?? 0);
+    if (difference !== 0) return difference;
+  }
+  return 0;
+};
+
+/** Boots the simulator if needed and waits until it has finished booting. */
+export async function boot(udid: string): Promise<void> {
+  await simctl("bootstatus", udid, "-b");
+}
+
+export async function setAppearance(udid: string, appearance: Appearance): Promise<void> {
+  await simctl("ui", udid, "appearance", appearance);
+}
+
+/** A fixed status bar, so screenshots differ only where the screen does. */
+export async function fixStatusBar(udid: string): Promise<void> {
+  await simctl(
+    "status_bar",
+    udid,
+    "override",
+    "--time",
+    "9:41",
+    "--batteryState",
+    "charged",
+    "--batteryLevel",
+    "100",
+    "--cellularBars",
+    "4",
+    "--wifiBars",
+    "3",
+  );
+}
+
+export async function isInstalled(udid: string, bundleId: string): Promise<boolean> {
+  try {
+    await simctl("get_app_container", udid, bundleId);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function install(udid: string, appPath: string): Promise<void> {
+  await simctl("install", udid, appPath);
+}
+
+export async function writeDefaults(udid: string, bundleId: string, defaults: Record<string, boolean>) {
+  for (const [key, value] of Object.entries(defaults)) {
+    await simctl("spawn", udid, "defaults", "write", bundleId, key, "-bool", value ? "YES" : "NO");
+  }
+}
+
+export async function launch(udid: string, bundleId: string, args: readonly string[]): Promise<void> {
+  await simctl("launch", "--terminate-running-process", udid, bundleId, ...args);
+}
+
+export async function terminate(udid: string, bundleId: string): Promise<void> {
+  try {
+    await simctl("terminate", udid, bundleId);
+  } catch {
+    // Not running, which is the state we want.
+  }
+}
+
+export async function screenshot(udid: string, file: string): Promise<void> {
+  await simctl("io", udid, "screenshot", "--type=png", file);
+}
+
+// Shutting down and deleting check the name too: a simulator renamed since Variance made it is left alone.
+export async function shutdown(udid: string): Promise<void> {
+  const simulator = await findSimulator(udid);
+  if (simulator?.name.startsWith(DEVICE_PREFIX) && simulator.state === "Booted")
+    await simctl("shutdown", udid);
+}
+
+export async function deleteSimulator(udid: string): Promise<void> {
+  const simulator = await findSimulator(udid);
+  if (simulator?.name.startsWith(DEVICE_PREFIX)) await simctl("delete", udid);
+}
