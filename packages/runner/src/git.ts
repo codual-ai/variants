@@ -51,6 +51,10 @@ export function git(cwd: string, args: readonly string[], input = ""): Promise<s
         else reject(new Error(`git ${commandName(args)} failed: ${stderr.trim() || error.message}`));
       },
     );
+    // Git may exit before reading its input; its exit status, not the closed pipe, decides the result.
+    child.stdin?.on("error", (error: NodeJS.ErrnoException) => {
+      if (error.code !== "EPIPE") reject(error);
+    });
     child.stdin?.end(input);
   });
 }
