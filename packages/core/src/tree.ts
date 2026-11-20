@@ -1,4 +1,4 @@
-import type { Tree, Variant } from "./schema.js";
+import type { Tree, Variant, VariantStatus } from "./schema.js";
 
 export type NewVariant = Omit<Variant, "parent">;
 
@@ -15,12 +15,14 @@ export function addChild(tree: Tree, parentId: string, child: NewVariant): Tree 
   return { ...tree, variants: [...tree.variants, { ...child, parent: parentId }] };
 }
 
-/** Returns a new tree with `id` as the current variant. Only a built variant can be picked. */
+const PICKABLE: ReadonlySet<VariantStatus["state"]> = new Set(["accepted", "built"]);
+
+/** Returns a new tree with `id` as the current variant. Only an accepted or built variant can be picked. */
 export function pick(tree: Tree, id: string): Tree {
   const variant = indexById(tree).get(id);
   if (variant === undefined) throw new Error(`Can't pick ${id}: there is no such variant.`);
-  if (variant.status.state !== "built") {
-    throw new Error(`Can't pick ${id}: it is ${variant.status.state}, not built.`);
+  if (!PICKABLE.has(variant.status.state)) {
+    throw new Error(`Can't pick ${id}: it is ${variant.status.state}, not accepted or built.`);
   }
   return { ...tree, current: id };
 }

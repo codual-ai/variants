@@ -1,0 +1,34 @@
+# @variance/runner
+
+Answers one ask with 3 variants. A run gives each variant its own branch and git worktree from the base commit,
+starts your coding agent (Claude Code, Codex or Cursor) in the background, and checks every variant the agent
+submits: only the selection's screen files may change (plus new ones beside them), Keep must hold, a part selection must leave the rest of the screen
+as it is, and no variant may be a near copy of the app or of another. A rejected variant can be fixed twice; then
+it is marked rejected in the variants tree, with the reason. The tree updates live, with an event for each step.
+
+The facts it compares come from a `FactsProvider`, shaped like Designlane's read API.
+
+## Safety
+
+- Each variant's worktree starts at the base commit, so your uncommitted changes never reach a variant.
+- Agents start without a shell string, with a timeout, a log and only the environment they need (the basics
+  plus their own login variables). The ask reaches them only through the tools, as data.
+- Claude Code runs with `--permission-mode dontAsk` and a settings file allowing `Read`, `Edit` and `Write` only
+  under each worktree (`Edit(//<worktree>/**)`) plus Variance's tools, and denying `Bash` and web access.
+- Variance runs git on a worktree through the git folder it recorded (`--git-dir`, `--work-tree`), with
+  fsmonitor, hooks, external diffs and pagers off and no inherited `GIT_*` variables, and rejects a variant
+  whose `.git` file or folder was changed.
+- The check on submit is the guard: only the selection's screen files (plus new ones beside them) may change, never
+  dotfiles, build scripts, config, dependencies or symlinks, and Variance commits exactly what it checked. Codex
+  keeps a shell inside its sandbox, and that is accepted for this reason.
+- **The Cursor adapter is experimental and unsandboxed.** With `--force` it can run any command anywhere as you,
+  so it starts only when you pass `allowUnsandboxedAgent: true`, and it isn't in `DEFAULT_AGENTS`. Its flags are
+  unverified.
+
+## Runs on disk
+
+Runs live in your cache folder (`~/Library/Caches/variance/runs` on macOS, `$XDG_CACHE_HOME/variance/runs` or
+`~/.cache/variance/runs` elsewhere), one folder per repository, named by a hash of its path. `close()` removes a
+run's worktrees and config files and keeps its log; accepted variants keep their branches. `pruneRuns()` removes
+run folders older than 14 days, prunes git's worktree records and deletes the branches of variants never
+accepted.

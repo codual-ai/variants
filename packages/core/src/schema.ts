@@ -7,6 +7,8 @@ export const platformSchema = z.enum(["ios", "android", "react-native"]);
 
 export const variantStatusSchema = z.discriminatedUnion("state", [
   z.strictObject({ state: z.literal("drafting") }),
+  /** Passed Variance's checks, not yet built. */
+  z.strictObject({ state: z.literal("accepted") }),
   z.strictObject({ state: z.literal("built") }),
   z.strictObject({ state: z.literal("rejected"), reason: z.string().min(1) }),
   z.strictObject({ state: z.literal("failed"), reason: z.string().min(1) }),
@@ -16,6 +18,8 @@ export const variantSchema = z.strictObject({
   id: z.string().min(1),
   parent: z.string().min(1).nullable(),
   branch: z.string().min(1),
+  /** The direction's name, as the agent planned it; the root has none. */
+  label: z.string().min(1).optional(),
   platforms: z
     .array(platformSchema)
     .min(1)

@@ -10,6 +10,16 @@ describe("treeSchema", () => {
     expect(treeSchema.parse(JSON.parse(JSON.stringify(tree)))).toEqual(tree);
   });
 
+  it("reads back an accepted variant with its label", () => {
+    const labeled = { ...variant("a", { state: "accepted" }), parent: "app", label: "Cards" };
+    const tree = { current: "app", variants: [app, labeled] };
+    expect(treeSchema.parse(JSON.parse(JSON.stringify(tree)))).toEqual(tree);
+  });
+
+  it("refuses an empty label", () => {
+    expect(variantSchema.safeParse({ ...app, label: "" }).success).toBe(false);
+  });
+
   it("refuses a first variant that has a parent", () => {
     const result = treeSchema.safeParse({ current: "a", variants: [{ ...app, id: "a", parent: "x" }] });
     expect(result.error?.issues[0]?.message).toMatch(/must be the root/);

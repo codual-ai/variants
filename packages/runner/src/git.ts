@@ -1,0 +1,60 @@
+import { execFile } from "node:child_process";
+
+const GIT_TIMEOUT_MS = 60_000;
+const MAX_GIT_OUTPUT_BYTES = 16 * 1024 * 1024;
+
+// No config can make git run a program: no fsmonitor, hooks, external diff or pager, and commits never wait on a
+// signing key. These override any config file, including one an agent planted.
+const SAFE_CONFIG = [
+  "-c",
+  "core.fsmonitor=false",
+  "-c",
+  "core.hooksPath=/dev/null",
+  "-c",
+  "diff.external=",
+  "-c",
+  "core.pager=cat",
+  "-c",
+  "commit.gpgSign=false",
+];
+
+// Only these reach git; every inherited GIT_* variable (GIT_DIR, GIT_CONFIG_*, GIT_EXEC_PATH...) is dropped.
+const PASSED_ENV = ["PATH", "HOME", "USER", "LANG", "LC_ALL", "TMPDIR", "SYSTEMROOT"];
+
+/** The environment variables in `names` that are set, and nothing else. */
+export function pickEnv(names: readonly string[]): Record<string, string> {
+  const picked: Record<string, string> = {};
+  for (const name of names) {
+    const value = process.env[name];
+    if (value !== undefined) picked[name] = value;
+  }
+  return picked;
+}
+
+/**
+ * Runs git with an argument array (never a shell), feeding it `input`, and returns its standard output. `cwd` must be
+ * a folder Variance trusts; for a variant's worktree, use `worktreeGit`.
+ */
+export function git(cwd: string, args: readonly string[], input = ""): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const child = execFile(
+      "git",
+      [...SAFE_CONFIG, ...args],
+      {
+        cwd,
+        timeout: GIT_TIMEOUT_MS,
+        maxBuffer: MAX_GIT_OUTPUT_BYTES,
+        env: { ...pickEnv(PASSED_ENV), GIT_TERMINAL_PROMPT: "0" },
+      },
+      (error, stdout, stderr) => {
+        if (error === null) resolve(stdout);
+        else reject(new Error(`git ${commandName(args)} failed: ${stderr.trim() || error.message}`));
+      },
+    );
+    child.stdin?.end(input);
+  });
+}
+
+// The first argument that isn't an option or a `-c` setting names the git command.
+const commandName = (args: readonly string[]) =>
+  args.find((arg) => !arg.startsWith("-") && !arg.includes("="));

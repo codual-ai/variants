@@ -27,6 +27,11 @@ describe("pick", () => {
     expect(pick(twoLevelTree(), "a1").current).toBe("a1");
   });
 
+  it("makes an accepted variant the current one", () => {
+    const tree = addChild(createTree(variant("app")), "app", variant("a", { state: "accepted" }));
+    expect(pick(tree, "a").current).toBe("a");
+  });
+
   it.each([
     { state: "drafting" },
     { state: "rejected", reason: "it moved the layout" },
