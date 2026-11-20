@@ -1,0 +1,24 @@
+/*
+ * Import this from a Tailwind CSS v4 stylesheet. The components use the standard shadcn/ui theme colors
+ * (background, foreground, muted, muted-foreground, accent, border, input, ring, primary,
+ * primary-foreground, popover, popover-foreground) from the host's theme, plus the Variance colors below.
+ * Each has a default that follows the page's `color-scheme`; a host overrides it with the `--variance-*` variable.
+ */
+@source ".";
+
+@theme inline {
+  --color-variance-canvas: var(--variance-canvas, light-dark(#fafafa, #050505));
+  --color-variance-dot: var(--variance-dot, light-dark(#e5e5e5, #1c1c1c));
+  --color-variance-line: var(--variance-line, light-dark(#d9d9d9, #333333));
+  --color-variance-subtle: var(--variance-subtle, light-dark(#737373, #8a8a8a));
+  --color-variance-success: var(--variance-success, light-dark(#15803d, #4ade80));
+  --color-variance-selection: var(--variance-selection, light-dark(#2563eb, #60a5fa));
+  --color-variance-selection-foreground: var(--variance-selection-foreground, light-dark(#ffffff, #0a0a0a));
+  --color-variance-device: var(--variance-device, #0c0c0d);
+  --color-variance-device-edge: var(--variance-device-edge, #3a3a3c);
+}
+
+@utility variance-dots {
+  background-image: radial-gradient(--theme(--color-variance-dot) 1px, transparent 1px);
+  background-size: 18px 18px;
+}

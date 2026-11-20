@@ -1,0 +1,113 @@
+import type { Tree, Variant, VariantStatus } from "@variance/core/browser";
+import { vi } from "vitest";
+import type {
+  Ask,
+  PreviewScreen,
+  VarianceSnapshot,
+  VarianceSource,
+  VariantDetails,
+} from "../../src/types.js";
+
+const PLATFORMS = ["ios", "android", "react-native"] as const;
+
+export function variant(
+  id: string,
+  parent: string | null,
+  status: VariantStatus = { state: "built" },
+): Variant {
+  return { id, parent, branch: `variance/${id}`, platforms: [...PLATFORMS], status };
+}
+
+function screen(name: string, kind: "sketch" | "real"): PreviewScreen {
+  return {
+    id: "paywall",
+    image: kind === "real" ? { kind, src: `/${name}.jpg`, seconds: 3.6 } : { kind, src: `/${name}.jpg` },
+    regions: [{ id: "plans", label: "Plans", rect: { x: 0, y: 0.6, width: 1, height: 0.2 } }],
+  };
+}
+
+function details(name: string, summary: string, androidKind: "sketch" | "real" = "real"): VariantDetails {
+  return {
+    name,
+    summary,
+    screens: {
+      ios: [screen(name, "real")],
+      android: [screen(name, androidKind)],
+      "react-native": [screen(name, "real")],
+    },
+    seconds: androidKind === "real" ? 12 : null,
+  };
+}
+
+const KEEP_LOOKS = { layout: true, look: false, text: true, journey: true };
+
+/** The paywall one round in: two new looks, one still rendering on Android, and one the agent skipped. */
+export function acmeSnapshot(): VarianceSnapshot {
+  const tree: Tree = {
+    current: "original",
+    variants: [
+      variant("original", null),
+      variant("dark", "original"),
+      variant("minimal", "original"),
+      variant("sage", "original", {
+        state: "failed",
+        reason: "The agent couldn’t get this one working after 2 tries.",
+      }),
+    ],
+  };
+  const ask: Ask = {
+    id: "r1",
+    text: "Keep layout, new looks",
+    mode: "explore",
+    refinement: "new-looks",
+    from: "original",
+    keep: KEEP_LOOKS,
+    variants: ["dark", "minimal", "sage"],
+    seconds: 41,
+    selection: { kind: "screen", screen: "paywall" },
+  };
+  return {
+    project: {
+      name: "Acme Habits",
+      branch: "main",
+      agent: "Coding agent",
+      screens: [
+        { kind: "screen", id: "home", name: "Home", variants: 0 },
+        { kind: "screen", id: "paywall", name: "Paywall", variants: 3 },
+        { kind: "flow", id: "onboarding", name: "Onboarding", screens: 3 },
+      ],
+    },
+    screen: "paywall",
+    tree,
+    details: {
+      original: details("Current", "main"),
+      dark: details("Dark premium", "near-black with gold accents"),
+      minimal: details("Warm minimal", "soft cream, muted brown type", "sketch"),
+      sage: details("Fresh sage", "pale green, calm and light", "sketch"),
+    },
+    asks: [ask],
+    used: null,
+  };
+}
+
+/** A source over a fixed snapshot whose actions are spies; `publish` swaps in a new snapshot. */
+export function fakeSource(first: VarianceSnapshot = acmeSnapshot()) {
+  let current = first;
+  const listeners = new Set<() => void>();
+  const source = {
+    subscribe: (onChange: () => void) => {
+      listeners.add(onChange);
+      return () => listeners.delete(onChange);
+    },
+    snapshot: () => current,
+    open: vi.fn<VarianceSource["open"]>(),
+    ask: vi.fn<VarianceSource["ask"]>(),
+    pick: vi.fn<VarianceSource["pick"]>(),
+    use: vi.fn<VarianceSource["use"]>(),
+  } satisfies VarianceSource;
+  const publish = (next: VarianceSnapshot) => {
+    current = next;
+    for (const listener of listeners) listener();
+  };
+  return { source, publish };
+}

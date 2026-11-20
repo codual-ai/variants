@@ -1,0 +1,74 @@
+import type { Platform, Selection, Variant } from "@variance/core/browser";
+import { LoaderCircle } from "lucide-react";
+import type { PreviewScreen, VariantDetails } from "../types.js";
+import { PLATFORM_LABELS, RENDERERS } from "../variant-state.js";
+import { Phone } from "./phone.js";
+import { PlatformMenu } from "./platform-menu.js";
+import { Regions } from "./regions.js";
+
+export interface StageProps {
+  readonly variant: Variant;
+  readonly details: VariantDetails | undefined;
+  readonly platform: Platform;
+  readonly onPlatformChange: (platform: Platform) => void;
+  readonly isSelecting: boolean;
+  readonly selection: Selection | null;
+  readonly onSelect: (selection: Selection | null) => void;
+}
+
+/** The previewed variant on a big phone, the platform it shows, and whether the picture is real yet. */
+export function Stage({ variant, details, platform, onPlatformChange, ...selector }: StageProps) {
+  const screen = details?.screens[platform]?.[0];
+  return (
+    <main className="variance-dots relative flex min-h-0 min-w-0 flex-col items-center justify-center bg-variance-canvas px-6 py-3.5 [container-type:size]">
+      <div className="absolute top-3 right-3.5 z-20">
+        <PlatformMenu
+          variant={variant}
+          details={details}
+          platform={platform}
+          onPlatformChange={onPlatformChange}
+        />
+      </div>
+      <div className="flex flex-col items-center gap-3">
+        <Phone
+          platform={platform}
+          image={screen?.image ?? null}
+          height="min(760px, calc(100cqh - 66px))"
+          alt={`${details?.name ?? variant.id} on ${PLATFORM_LABELS[platform]}`}
+          className="shadow-[0_40px_80px_-30px_rgb(0_0_0/.35),0_12px_24px_-12px_rgb(0_0_0/.18)]"
+        >
+          {screen !== undefined && <Regions screen={screen} {...selector} />}
+        </Phone>
+        <RenderPill screen={screen} platform={platform} />
+      </div>
+    </main>
+  );
+}
+
+interface RenderPillProps {
+  readonly screen: PreviewScreen | undefined;
+  readonly platform: Platform;
+}
+
+function RenderPill({ screen, platform }: RenderPillProps) {
+  const image = screen?.image ?? null;
+  return (
+    <span className="inline-flex h-[26px] items-center gap-[7px] rounded-full border border-border bg-background px-2.5 text-xs font-medium whitespace-nowrap shadow-xs">
+      {image?.kind === "real" ? (
+        <>
+          <span aria-hidden className="size-1.5 rounded-full bg-variance-success" />
+          Real render
+          <span className="font-normal text-muted-foreground">
+            · {RENDERERS[platform]} · {image.seconds}s
+          </span>
+        </>
+      ) : (
+        <>
+          <LoaderCircle aria-hidden className="size-3 animate-spin" />
+          {image === null ? "Drafting" : "Sketch"}
+          <span className="font-normal text-muted-foreground">· real render on the way</span>
+        </>
+      )}
+    </span>
+  );
+}
