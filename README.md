@@ -16,10 +16,13 @@ For iOS (SwiftUI), Android (Jetpack Compose) and React Native, with your coding 
   own harness on its own simulator. React Native on iOS first.
 - [`@variance/runner`](packages/runner): starts your coding agent in the background to answer an ask, with one
   git worktree per variant, and checks each variant it submits.
+- [`@variance/mcp`](packages/mcp): the tools your coding agent calls to read the ask, plan variants and submit
+  them.
+
+The [Variance skill](skills/variance/SKILL.md) teaches agents the workflow.
 
 ## Planned packages
 
-- `@variance/mcp`: the tools your coding agent calls to read the ask, plan variants and submit them.
 - `@variance/react`: the tree, preview and selection pieces of the interface.
 - `apps/local`: the localhost app your coding agent opens.
 - `apps/vscode`: an editor extension that opens the same app in a panel.

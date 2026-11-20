@@ -25,3 +25,6 @@ and versions follow [Semantic Versioning](https://semver.org/).
   background with argument arrays, a timeout and a log; checks on every submitted variant (allowed screen files,
   Keep, the selection, near copies) with up to 2 retries; a live event stream (`Run.subscribe`); and run folders
   in the user's cache, with `pruneRuns`.
+- `@variance/mcp`: `serveRun`, a local MCP server with `get_context`, `plan_variants`, `submit_variant` and
+  `list_tree`, behind a per-run bearer token.
+- The Variance skill (`skills/variance/SKILL.md`), which teaches agents the workflow.

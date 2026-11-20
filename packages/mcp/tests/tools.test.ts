@@ -1,0 +1,142 @@
+import { readFile } from "node:fs/promises";
+import { request } from "node:http";
+import path from "node:path";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { TOOL_NAMES } from "@variance/runner";
+import { afterEach, describe, expect, it } from "vitest";
+import { LAYOUT_PLAN, LAYOUTS, startRun, statusOf } from "../../runner/tests/helpers/runs.js";
+import { SCREEN_FILE, screenSource } from "../../runner/tests/helpers/screen.js";
+import { type ServedRun, serveRun } from "../src/index.js";
+import { fakeAgent } from "./helpers/agent.js";
+
+const served: ServedRun[] = [];
+afterEach(async () => {
+  await Promise.all(served.splice(0).map((server) => server.close()));
+});
+
+async function servedRun() {
+  const started = await startRun();
+  const tools = await serveRun(started.run);
+  served.push(tools);
+  return { ...started, tools };
+}
+
+async function connect({ url, token }: { url: string; token: string }) {
+  const client = new Client({ name: "test", version: "0.0.0" });
+  await client.connect(
+    new StreamableHTTPClientTransport(new URL(url), {
+      requestInit: { headers: { Authorization: `Bearer ${token}` } },
+    }),
+  );
+  return client;
+}
+
+const textOf = (result: Awaited<ReturnType<Client["callTool"]>>) =>
+  (result.content as { type: string; text: string }[])[0]?.text ?? "";
+
+describe("Variance's MCP tools", () => {
+  it("offers exactly the four tools, each with a strict input schema", async () => {
+    const { tools } = await servedRun();
+    const client = await connect(tools.server);
+    const { tools: listed } = await client.listTools();
+    expect(listed.map((tool) => tool.name)).toEqual([...TOOL_NAMES]);
+    for (const tool of listed) expect(tool.inputSchema).toMatchObject({ additionalProperties: false });
+    await client.close();
+  });
+
+  it("refuses requests without the token, from a browser, or for another host", async () => {
+    const { tools } = await servedRun();
+    const post = (headers: Record<string, string>) =>
+      new Promise<{ status: number | undefined }>((resolve, reject) => {
+        const headed = {
+          "Content-Type": "application/json",
+          Accept: "application/json, text/event-stream",
+          ...headers,
+        };
+        request(tools.server.url, { method: "POST", headers: headed }, (response) => {
+          response.resume();
+          resolve({ status: response.statusCode });
+        })
+          .on("error", reject)
+          .end("{}");
+      });
+    const bearer = { Authorization: `Bearer ${tools.server.token}` };
+    expect((await post({})).status).toBe(401);
+    expect((await post({ Authorization: "Bearer wrong" })).status).toBe(401);
+    expect((await post({ ...bearer, Origin: "https://example.com" })).status).toBe(403);
+    expect((await post({ ...bearer, Host: "evil.example" })).status).toBe(403);
+    expect((await post(bearer)).status).not.toBe(401);
+    expect((await fetch(tools.server.url, { headers: bearer })).status).toBe(405);
+  });
+
+  it("refuses paths and unknown fields, so an agent can only name its variant by number", async () => {
+    const { tools } = await servedRun();
+    const client = await connect(tools.server);
+    for (const args of [{ variant: 1, path: "../../elsewhere" }, { variant: 4 }, { variant: "1" }]) {
+      const result = await client.callTool({ name: "submit_variant", arguments: args });
+      expect(result.isError).toBe(true);
+      expect(textOf(result)).toMatch(/validation/i);
+    }
+    await client.close();
+  });
+
+  it("hands over the ask as user data, apart from Variance's rules", async () => {
+    const { tools } = await servedRun();
+    const client = await connect(tools.server);
+    const context = JSON.parse(textOf(await client.callTool({ name: "get_context", arguments: {} })));
+    expect(context).toMatchObject({
+      note: expect.stringContaining("userData"),
+      userData: { ask: "Make the plans easier to compare.", files: [SCREEN_FILE] },
+      variants: [{ number: 1, folder: "variant-1", label: null, state: "drafting" }, {}, {}],
+    });
+    await client.close();
+  });
+});
+
+describe("a fake agent answering an ask end to end", () => {
+  it("drafts, gets rejections it can fix, and ends with checked variants in the tree", async () => {
+    const { run, tools, events } = await servedRun();
+    const screen = (variant: 1 | 2 | 3, layout = LAYOUTS[variant]) => ({
+      write: { variant, files: { [SCREEN_FILE]: screenSource(layout) } },
+    });
+    const agent = fakeAgent([
+      { tool: "get_context" },
+      { tool: "plan_variants", arguments: LAYOUT_PLAN },
+      screen(1),
+      { tool: "submit_variant", arguments: { variant: 1 } },
+      screen(2, LAYOUTS[1]),
+      { tool: "submit_variant", arguments: { variant: 2 } },
+      screen(2),
+      { tool: "submit_variant", arguments: { variant: 2 } },
+      { write: { variant: 3, files: { ".github/workflows/ci.yml": "on: push" } } },
+      { tool: "submit_variant", arguments: { variant: 3 } },
+      { tool: "list_tree" },
+    ]);
+    expect(await run.startAgent(agent, tools.server).done).toEqual({ outcome: "exited", code: 0 });
+    const results = (await readFile(path.join(run.dir, "agent.log"), "utf8"))
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line));
+    expect(results.map((result) => [result.tool, result.isError])).toEqual([
+      ["get_context", false],
+      ["plan_variants", false],
+      ["submit_variant", false],
+      ["submit_variant", false],
+      ["submit_variant", false],
+      ["submit_variant", false],
+      ["list_tree", false],
+    ]);
+    expect(JSON.parse(results[3].text)).toMatchObject({
+      accepted: false,
+      reasons: [expect.stringContaining('"Cards"')],
+    });
+    expect(JSON.parse(results[5].text)).toMatchObject({ accepted: false, retriesLeft: 2 });
+    expect([1, 2, 3].map((number) => statusOf(run, number as 1 | 2 | 3)?.state)).toEqual([
+      "accepted",
+      "accepted",
+      "failed",
+    ]);
+    expect(events.filter((event) => event.type === "accepted")).toHaveLength(2);
+  });
+});
