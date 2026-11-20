@@ -1,0 +1,39 @@
+{
+  "name": "@variance/runner",
+  "version": "0.0.0",
+  "description": "Starts your coding agent in the background on an ask, gives each variant its own git worktree, and checks every variant it submits.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/codual-ai/variance.git",
+    "directory": "packages/runner"
+  },
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "@variance/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "build": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "prepack": "pnpm build && node -e \"for (const f of ['LICENSE','NOTICE']) fs.copyFileSync('../../' + f, f)\""
+  },
+  "dependencies": {
+    "@variance/core": "workspace:*",
+    "@variance/fingerprint": "workspace:*",
+    "zod": "4.6.7"
+  }
+}

@@ -14,11 +14,12 @@ For iOS (SwiftUI), Android (Jetpack Compose) and React Native, with your coding 
   which aspects (layout and spacing, colors and type, text, user journey) a variant changed.
 - [`@variance/render`](packages/render): renders each variant of a screen from its real code, in Variance's
   own harness on its own simulator. React Native on iOS first.
+- [`@variance/runner`](packages/runner): starts your coding agent in the background to answer an ask, with one
+  git worktree per variant, and checks each variant it submits.
 
 ## Planned packages
 
-- `@variance/mcp`: the tools your coding agent calls to read the app and save variants.
-- `@variance/runner`: starts your coding agent in the background to answer an ask.
+- `@variance/mcp`: the tools your coding agent calls to read the ask, plan variants and submit them.
 - `@variance/react`: the tree, preview and selection pieces of the interface.
 - `apps/local`: the localhost app your coding agent opens.
 - `apps/vscode`: an editor extension that opens the same app in a panel.
