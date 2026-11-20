@@ -58,6 +58,21 @@ describe("importedNames", () => {
     expect(read(source)).toEqual({});
   });
 
+  it("reads a specifier with a comment or a line break between it and `from`", () => {
+    const source = [
+      `import { useCart } from /* the store */ "./store";`,
+      `import { theme } from`,
+      `  // shared tokens`,
+      `  "./theme";`,
+      `const icons = require( "./icons" );`,
+    ].join("\n");
+    expect(read(source)).toEqual({
+      "./store": { useCart: "useCart" },
+      "./theme": { theme: "theme" },
+      "./icons": { default: "default" },
+    });
+  });
+
   it("marks a star re-export, whose names only the barrel's importers know", () => {
     expect(read(`export * from "./store";\nexport * as icons from "./icons";`)).toEqual({
       "./store": { "*": "*" },

@@ -88,14 +88,22 @@ function readBraces(clause: string, names: Map<string, string>) {
 
 const escapeIdentifier = (text: string) => text.replace(/[$]/g, "\\$");
 
-const SPECIFIER_LOOKBEHIND = 20;
-const SPECIFIER_BEFORE = /(?:\bfrom|\bimport|\brequire\s*\(|\bimport\s*\()\s*$/;
+// Code just before a string, without comments and with whitespace collapsed; enough to hold `require (`.
+const RECENT_CODE_CHARS = 16;
+const SPECIFIER_BEFORE = /(?:\bfrom|\bimport|\brequire ?\(|\bimport ?\() ?$/;
+const WHITESPACE = /\s/;
 const blank = (literal: string) =>
   literal.length < 2 ? literal : `${literal[0]}${" ".repeat(literal.length - 2)}${literal.at(-1)}`;
 
 /** Blanks out comments and every string that isn't a module specifier, so neither is read as an import. */
 function withoutComments(source: string): string {
   let out = "";
+  // Significant code before the current position, so a comment between `from` and its string doesn't hide it.
+  let recent = "";
+  const remember = (text: string) => {
+    if (text === " " && recent.endsWith(" ")) return;
+    recent = (recent + text).slice(-RECENT_CODE_CHARS);
+  };
   let index = 0;
   while (index < source.length) {
     const char = source[index];
@@ -107,15 +115,19 @@ function withoutComments(source: string): string {
       const end = source.indexOf("*/", index + 2);
       const stop = end === -1 ? source.length : end + 2;
       out += source.slice(index, stop).replace(/[^\n]/g, " ");
+      remember(" ");
       index = stop;
     } else if (char === "'" || char === '"' || char === "`") {
       const stop = stringEnd(source, index);
       const literal = source.slice(index, stop);
       // Only a module specifier is kept, so text such as "import x from './y'" in a label isn't read.
-      out += SPECIFIER_BEFORE.test(out.slice(-SPECIFIER_LOOKBEHIND)) ? literal : blank(literal);
+      out += SPECIFIER_BEFORE.test(recent) ? literal : blank(literal);
+      // Stands in for the string, so the next string isn't taken for a specifier too.
+      remember('""');
       index = stop;
     } else {
       out += char;
+      remember(WHITESPACE.test(char ?? "") ? " " : (char ?? ""));
       index += 1;
     }
   }

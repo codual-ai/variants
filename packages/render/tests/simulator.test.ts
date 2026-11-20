@@ -2,7 +2,15 @@ import { readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { cleanReactNative } from "../src/rn/clean.js";
-import { deleteSimulator, ownSimulator, runSimctl, shutdown, simctlTimeout } from "../src/rn/simulator.js";
+import {
+  deleteSimulator,
+  isInstalled,
+  ownSimulator,
+  runSimctl,
+  shutdown,
+  simctlTimeout,
+  terminate,
+} from "../src/rn/simulator.js";
 import { type FakeDevice, fakeXcrun } from "./helpers/fake-xcrun.js";
 import { tempDir } from "./helpers/temp.js";
 
@@ -99,5 +107,30 @@ describe("simctl calls", () => {
     expect(simctlTimeout("terminate")).toBe(30_000);
     expect(simctlTimeout("bootstatus")).toBeGreaterThan(simctlTimeout("io"));
     expect(simctlTimeout("install")).toBeGreaterThan(simctlTimeout("io"));
+  });
+});
+
+describe("absence versus failure", () => {
+  const MISSING = { code: 2, stderr: "The operation couldn't be completed. No such file or directory\n" };
+  const NOT_RUNNING = {
+    code: 3,
+    stderr: "Simulator device failed to terminate app.\nfound nothing to terminate\n",
+  };
+  const BROKEN = { code: 1, stderr: "CoreSimulatorService connection became invalid.\n" };
+
+  it("reads simctl's 'not installed' answer as absent, and rethrows any other failure", async () => {
+    await fakeXcrun([], { get_app_container: MISSING });
+    expect(await isInstalled("MINE-1", "host.app")).toBe(false);
+    await fakeXcrun([], { get_app_container: BROKEN });
+    await expect(isInstalled("MINE-1", "host.app")).rejects.toThrow(/connection became invalid/);
+    await fakeXcrun([]);
+    expect(await isInstalled("MINE-1", "host.app")).toBe(true);
+  });
+
+  it("treats 'nothing to terminate' as done, and rethrows any other failure", async () => {
+    await fakeXcrun([], { terminate: NOT_RUNNING });
+    await expect(terminate("MINE-1", "host.app")).resolves.toBeUndefined();
+    await fakeXcrun([], { terminate: BROKEN });
+    await expect(terminate("MINE-1", "host.app")).rejects.toThrow(/connection became invalid/);
   });
 });

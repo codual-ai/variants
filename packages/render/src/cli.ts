@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { z } from "zod";
@@ -8,6 +8,7 @@ import { appearanceSchema, parseJob, type RenderResult } from "./job.js";
 import { readFolder, readVariants } from "./read-folder.js";
 import { cleanReactNative } from "./rn/clean.js";
 import { createReactNativeRenderer, DEFAULT_DEVICE } from "./rn/renderer.js";
+import { saveResult } from "./save-result.js";
 
 const HELP = `Renders variants of a React Native screen on Variance's own iOS simulator.
 
@@ -119,8 +120,7 @@ async function renderCommand(args: string[]): Promise<number> {
     await renderer.start();
     const results: RenderResult[] = [];
     for await (const result of renderer.render(job)) {
-      const file = path.join(flags.out, `${result.variantId}.png`);
-      if ("png" in result) await writeFile(file, result.png);
+      const file = await saveResult(result, flags.out);
       results.push(result);
       if (!flags.json) console.log(line(result, file));
     }

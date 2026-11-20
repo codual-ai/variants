@@ -161,12 +161,21 @@ export async function fixStatusBar(udid: string): Promise<void> {
   );
 }
 
+// What simctl says when the app isn't there or isn't running; any other failure is a real error.
+const NOT_INSTALLED = /No such file or directory/;
+const NOT_RUNNING = /found nothing to terminate|current state: Shut/;
+
+/** simctl's own message for a failed call, or "" for a failure that isn't simctl's answer (a timeout). */
+const simctlMessage = (error: unknown) =>
+  error instanceof Error && "stderr" in error && typeof error.stderr === "string" ? error.stderr : "";
+
 export async function isInstalled(udid: string, bundleId: string): Promise<boolean> {
   try {
     await simctl("get_app_container", udid, bundleId);
     return true;
-  } catch {
-    return false;
+  } catch (error) {
+    if (NOT_INSTALLED.test(simctlMessage(error))) return false;
+    throw error;
   }
 }
 
@@ -187,8 +196,9 @@ export async function launch(udid: string, bundleId: string, args: readonly stri
 export async function terminate(udid: string, bundleId: string): Promise<void> {
   try {
     await simctl("terminate", udid, bundleId);
-  } catch {
-    // Not running, which is the state we want.
+  } catch (error) {
+    // Not running is the state we want.
+    if (!NOT_RUNNING.test(simctlMessage(error))) throw error;
   }
 }
 

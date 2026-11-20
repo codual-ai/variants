@@ -41,6 +41,12 @@ if (command === "list" && rest[0] === "devices") {
 } else if (command === "delete") {
   state.devices = all().filter((device) => device.udid !== rest[0]);
   save();
+} else if (command === "get_app_container" || command === "terminate") {
+  const outcome = (state.answers || {})[command];
+  if (outcome) {
+    process.stderr.write(outcome.stderr);
+    process.exit(outcome.code);
+  }
 } else if (command === "shutdown") {
   for (const device of all()) if (device.udid === rest[0]) device.state = "Shutdown";
   save();
@@ -69,9 +75,14 @@ const RUNTIMES = [
 ];
 
 /** Puts a fake `xcrun` first on the PATH, with these devices already present. */
-export async function fakeXcrun(devices: FakeDevice[]) {
+/** How the fake answers a command: simctl's exit code and message. */
+export type FakeAnswers = Partial<
+  Record<"get_app_container" | "terminate", { code: number; stderr: string }>
+>;
+
+export async function fakeXcrun(devices: FakeDevice[], answers: FakeAnswers = {}) {
   const bin = await tempDir();
-  await writeFile(path.join(bin, "state.json"), JSON.stringify({ devices, runtimes: RUNTIMES }));
+  await writeFile(path.join(bin, "state.json"), JSON.stringify({ devices, runtimes: RUNTIMES, answers }));
   await writeFile(path.join(bin, "xcrun"), SCRIPT);
   await chmod(path.join(bin, "xcrun"), 0o755);
   process.env.PATH = `${bin}${path.delimiter}${ORIGINAL_PATH}`;
