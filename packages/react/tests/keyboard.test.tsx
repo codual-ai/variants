@@ -63,6 +63,15 @@ describe("VarianceWorkspace keyboard", () => {
     expect(screen.getByRole("button", { name: "Variants" })).toHaveFocus();
   });
 
+  it("closes the variants drawer with its close button", async () => {
+    const { user } = renderWorkspace();
+    await user.click(screen.getByRole("button", { name: "Variants" }));
+    const drawer = screen.getByRole("dialog", { name: "Variants" });
+    await user.click(within(drawer).getByRole("button", { name: "Close variants" }));
+    expect(screen.queryByRole("dialog", { name: "Variants" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Variants" })).toHaveFocus();
+  });
+
   it("keeps a folded ask folded when a newer ask arrives", async () => {
     const { publish, user } = renderWorkspace();
     const header = () =>

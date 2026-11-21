@@ -1,4 +1,4 @@
-import { GitBranch } from "lucide-react";
+import { GitBranch, X } from "lucide-react";
 import { Dialog } from "radix-ui";
 import type { ReactNode } from "react";
 import { Button } from "../ui/button.js";
@@ -12,7 +12,7 @@ interface TreeDrawerProps {
 
 /**
  * Below 1280px the tree no longer fits beside the phone: a top-bar toggle opens it as a drawer over the canvas,
- * which Escape or a click outside closes. Wider, the toggle hides and the tree sits in its own column.
+ * which its close button, Escape or a click outside closes. Wider, the toggle hides and the tree sits in its own column.
  */
 export function TreeDrawer({ isOpen, onOpenChange, children }: TreeDrawerProps) {
   return (
@@ -30,6 +30,16 @@ export function TreeDrawer({ isOpen, onOpenChange, children }: TreeDrawerProps) 
         >
           <Dialog.Title className="sr-only">Variants</Dialog.Title>
           {children}
+          <Dialog.Close asChild>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Close variants"
+              className="absolute top-2 right-2"
+            >
+              <X aria-hidden />
+            </Button>
+          </Dialog.Close>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
