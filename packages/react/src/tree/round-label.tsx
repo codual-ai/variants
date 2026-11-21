@@ -16,7 +16,7 @@ interface RoundLabelProps {
   readonly isFirst: boolean;
 }
 
-/** "R2 Keep layout, new looks" on the line a round grows from; a typed ask is shown in quotes. */
+/** "R2 Same layout, new looks" on the line a round grows from; a typed ask is shown in quotes. */
 export function RoundLabel({ ask, label, layout, isFirst }: RoundLabelProps) {
   const parent = layout.parents.get(ask.id);
   if (parent === undefined) return null;

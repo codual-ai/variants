@@ -38,19 +38,19 @@ describe("VarianceWorkspace", () => {
 
   it("keeps the last round's aspects, and Keep's switches change what an ask may change", async () => {
     const { user } = renderWorkspace();
-    expect(keepLine()).toHaveAccessibleName("Changing: Colors & type. Set Keep");
+    expect(keepLine()).toHaveAccessibleName("Changing: Colors & type. Set Fixed");
 
-    await user.click(screen.getByRole("button", { name: /^Keep:/ }));
+    await user.click(screen.getByRole("button", { name: /^Fixed:/ }));
     const text = screen.getByRole("switch", { name: /^Text/ });
     expect(text).toBeChecked();
     await user.click(text);
-    expect(keepLine()).toHaveAccessibleName("Changing: Colors & type, Text. Set Keep");
+    expect(keepLine()).toHaveAccessibleName("Changing: Colors & type, Text. Set Fixed");
 
     await user.keyboard("{Escape}");
-    expect(screen.queryByRole("dialog", { name: "Keep" })).not.toBeInTheDocument();
-    const trigger = screen.getByRole("button", { name: "Keep: Layout, User journey" });
+    expect(screen.queryByRole("dialog", { name: "Fixed" })).not.toBeInTheDocument();
+    const trigger = screen.getByRole("button", { name: "Fixed: Layout, User journey" });
     expect(trigger).toHaveFocus();
-    expect(trigger).toHaveTextContent("Keep· 2");
+    expect(trigger).toHaveTextContent("Fixed· 2");
   });
 
   it("asks about the whole screen with what was typed", async () => {
@@ -71,7 +71,7 @@ describe("VarianceWorkspace", () => {
     const { source, user } = renderWorkspace();
     await user.click(screen.getByRole("button", { name: "Select a part" }));
     await user.click(screen.getByRole("button", { name: "Select Plans" }));
-    expect(keepLine()).toHaveAccessibleName("Changing: Plans. Set Keep");
+    expect(keepLine()).toHaveAccessibleName("Changing: Plans. Set Fixed");
     await user.click(screen.getByRole("button", { name: "Ask" }));
     expect(source.ask).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -83,7 +83,7 @@ describe("VarianceWorkspace", () => {
 
   it("deselects a part from its label on the phone, by clicking it again, or with the scope chip's ×", async () => {
     const { user } = renderWorkspace();
-    const whole = "Changing: Colors & type. Set Keep";
+    const whole = "Changing: Colors & type. Set Fixed";
     await user.click(screen.getByRole("button", { name: "Select a part" }));
     await user.click(screen.getByRole("button", { name: "Select Plans" }));
     await user.click(screen.getByRole("button", { name: "Select a part" }));
@@ -128,7 +128,7 @@ describe("VarianceWorkspace", () => {
 
   it("lists each finished variant as a line that previews it, with what Keep held", async () => {
     const { user } = renderWorkspace();
-    const entry = screen.getByRole("region", { name: "Keep layout, new looks" });
+    const entry = screen.getByRole("region", { name: "Same layout, new looks" });
     const line = within(entry).getByRole("button", { name: /^Dark premium: near-black with gold accents/ });
     await user.click(line);
     expect(line).toHaveAttribute("aria-pressed", "true");
@@ -138,7 +138,7 @@ describe("VarianceWorkspace", () => {
 
   it("counts a skipped variant quietly and shows no failure anywhere", async () => {
     const { user } = renderWorkspace();
-    const entry = screen.getByRole("region", { name: "Keep layout, new looks" });
+    const entry = screen.getByRole("region", { name: "Same layout, new looks" });
     expect(entry).toHaveTextContent("1 skipped");
     await user.hover(within(entry).getByRole("button", { name: "Why skipped" }));
     expect(await screen.findByRole("tooltip")).toHaveTextContent(
@@ -174,7 +174,7 @@ describe("VarianceWorkspace", () => {
     expect(source.pick).toHaveBeenCalledWith("dark");
     expect(source.ask).toHaveBeenCalledWith(
       expect.objectContaining({
-        text: "Keep look, new layouts",
+        text: "Same look, new layouts",
         refinement: "new-layouts",
         from: "dark",
         keep: { layout: false, look: true, text: true, journey: true },

@@ -1,5 +1,5 @@
 import type { Keep } from "@variance/core/browser";
-import { ArrowUp, ChevronDown, Lock, MousePointer2, X } from "lucide-react";
+import { ArrowUp, ChevronDown, MousePointer2, Pin, X } from "lucide-react";
 import { ToggleGroup } from "radix-ui";
 import { type FormEvent, type KeyboardEvent, type ReactNode, useState } from "react";
 import { type AskSubject, scopeLabel, suggestedAsk, summarizeAsk } from "../ask-summary.js";
@@ -153,17 +153,17 @@ export function Composer(props: ComposerProps) {
         onClick={onOpenKeep}
         aria-label={
           summary.kind === "blocked"
-            ? "Everything is kept. Set Keep"
-            : `Changing: ${summary.changing}. Set Keep`
+            ? "Everything is fixed. Set Fixed"
+            : `Changing: ${summary.changing}. Set Fixed`
         }
         className={cn(
           "flex w-full cursor-pointer items-center gap-1.5 border-t border-border px-3 py-2 text-left text-[11px] leading-[1.45] text-muted-foreground hover:bg-accent",
           FOCUS_RING,
         )}
       >
-        <Lock aria-hidden className="size-3 shrink-0" />
+        <Pin aria-hidden className="size-3 shrink-0" />
         {summary.kind === "blocked" ? (
-          <span>Everything is kept. Free something in Keep to get variants.</span>
+          <span>Everything is fixed. Free something in Fixed to get variants.</span>
         ) : (
           <span>
             <b className="font-medium text-foreground">Changing:</b> {summary.changing}

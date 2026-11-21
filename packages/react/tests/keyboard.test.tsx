@@ -33,7 +33,7 @@ describe("VarianceWorkspace keyboard", () => {
     await user.keyboard("s");
     expect(selector()).toHaveAttribute("aria-pressed", "false");
 
-    await user.click(screen.getByRole("button", { name: /^Keep:/ }));
+    await user.click(screen.getByRole("button", { name: /^Fixed:/ }));
     await user.keyboard("{Escape}");
     await user.keyboard("s");
     expect(selector()).toHaveAttribute("aria-pressed", "true");
@@ -43,12 +43,12 @@ describe("VarianceWorkspace keyboard", () => {
 
   it("keeps focus on an ask's header as it folds and unfolds", async () => {
     const { user } = renderWorkspace();
-    const entry = screen.getByRole("region", { name: "Keep layout, new looks" });
-    const header = within(entry).getByRole("button", { name: /^Keep layout, new looks/ });
+    const entry = screen.getByRole("region", { name: "Same layout, new looks" });
+    const header = within(entry).getByRole("button", { name: /^Same layout, new looks/ });
     await user.click(header);
     expect(header).toHaveAttribute("aria-expanded", "false");
     expect(header).toHaveFocus();
-    expect(header).toHaveTextContent("Keep layout, new looks· 2 variants · 41s");
+    expect(header).toHaveTextContent("Same layout, new looks· 2 variants · 41s");
     await user.keyboard("{Enter}");
     expect(header).toHaveAttribute("aria-expanded", "true");
   });
@@ -56,8 +56,8 @@ describe("VarianceWorkspace keyboard", () => {
   it("keeps a folded ask folded when a newer ask arrives", async () => {
     const { publish, user } = renderWorkspace();
     const header = () =>
-      within(screen.getByRole("region", { name: "Keep layout, new looks" })).getByRole("button", {
-        name: /^Keep layout, new looks/,
+      within(screen.getByRole("region", { name: "Same layout, new looks" })).getByRole("button", {
+        name: /^Same layout, new looks/,
       });
     await user.click(header());
     const before = acmeSnapshot();

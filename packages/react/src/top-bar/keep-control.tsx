@@ -2,9 +2,9 @@ import type { Aspect, Keep } from "@variance/core/browser";
 import {
   ChevronDown,
   LayoutTemplate,
-  Lock,
   type LucideIcon,
   Palette,
+  Pin,
   Route,
   Sparkles,
   Type,
@@ -37,24 +37,24 @@ export function KeepControl({ keep, onKeepChange, isOpen, onOpenChange }: KeepCo
   return (
     <Popover open={isOpen} onOpenChange={onOpenChange}>
       <PopoverTrigger
-        aria-label={`Keep: ${keptText}`}
-        title={`Keep: ${keptText}`}
+        aria-label={`Fixed: ${keptText}`}
+        title={`Fixed: ${keptText}`}
         className={cn(
           "inline-flex h-8 cursor-pointer items-center gap-[7px] rounded-md border border-border bg-background px-2.5 text-[12.5px] whitespace-nowrap shadow-xs hover:border-input hover:bg-accent",
           FOCUS_RING,
         )}
       >
-        <Lock aria-hidden className="size-3.5 text-muted-foreground" />
-        <span className="font-medium text-muted-foreground">Keep</span>
+        <Pin aria-hidden className="size-3.5 text-muted-foreground" />
+        <span className="font-medium text-muted-foreground">Fixed</span>
         <b aria-hidden className="font-medium tabular-nums">
           · {kept.length}
         </b>
         <ChevronDown aria-hidden className="size-3.5 text-muted-foreground" />
       </PopoverTrigger>
-      <PopoverContent aria-label="Keep" className="w-80 p-1.5">
-        <h3 className="px-2.5 pt-2 pb-1.5 text-[13px] font-semibold">Keep on every ask</h3>
+      <PopoverContent aria-label="Fixed" className="w-80 p-1.5">
+        <h3 className="px-2.5 pt-2 pb-1.5 text-[13px] font-semibold">Fixed on every ask</h3>
         <p className="px-2.5 pb-2 text-xs text-muted-foreground">
-          Variants can’t change what’s kept. Variance checks the code and sets aside any that do.
+          Variants can’t change what’s fixed. Variance checks the code and skips any that do.
         </p>
         {ASPECTS.map((aspect) => {
           const Icon = ICONS[aspect];
@@ -84,7 +84,7 @@ export function KeepControl({ keep, onKeepChange, isOpen, onOpenChange }: KeepCo
         })}
         <p className="mx-1 mt-1.5 mb-0.5 flex gap-1.5 border-t border-border px-2 pt-2 pb-1 text-[11.5px] text-muted-foreground">
           <Sparkles aria-hidden className="mt-0.5 size-[13px] shrink-0" />
-          Default keeps your brand: {labelsOf(DEFAULT_KEEP).join(", ")}.
+          Fixed by default, to stay on brand: {labelsOf(DEFAULT_KEEP).join(", ")}.
         </p>
       </PopoverContent>
     </Popover>

@@ -29,9 +29,9 @@ export const REFINEMENT_KEEP: Readonly<Record<Refinement, Keep>> = {
 };
 
 export const REFINEMENT_ASKS: Readonly<Record<Refinement, string>> = {
-  "new-looks": "Keep layout, new looks",
-  "new-layouts": "Keep look, new layouts",
-  "new-journeys": "Keep look, new journeys",
+  "new-looks": "Same layout, new looks",
+  "new-layouts": "Same look, new layouts",
+  "new-journeys": "Same look, new journeys",
 };
 
 export function keptAspects(keep: Keep): readonly Aspect[] {

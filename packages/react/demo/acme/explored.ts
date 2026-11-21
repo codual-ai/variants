@@ -63,7 +63,7 @@ export function explored(): {
     },
     {
       id: "r2",
-      text: "Keep layout, new looks",
+      text: "Same layout, new looks",
       mode: "explore",
       refinement: "new-looks",
       from: picked,
