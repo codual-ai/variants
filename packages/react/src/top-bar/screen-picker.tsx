@@ -1,9 +1,11 @@
 import { Check, ChevronDown, Route, Search, Smartphone } from "lucide-react";
-import { type KeyboardEvent, useEffect, useId, useState } from "react";
+import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import type { AppScreen } from "../types.js";
+import { Badge } from "../ui/badge.js";
 import { FOCUS_RING, Kbd } from "../ui/button.js";
 import { cn } from "../ui/cn.js";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover.js";
+import { revealIn } from "../ui/reveal.js";
 
 interface ScreenPickerProps {
   readonly screens: readonly AppScreen[];
@@ -20,21 +22,18 @@ export function ScreenPicker({ screens, current, onOpen, isOpen, onOpenChange }:
   return (
     <Popover open={isOpen} onOpenChange={onOpenChange}>
       <PopoverTrigger
+        title={open?.name ?? current}
         className={cn(
-          "inline-flex h-[30px] cursor-pointer items-center gap-2 rounded-md px-2 font-medium hover:bg-accent",
+          "inline-flex h-8 min-w-0 cursor-pointer items-center gap-2 rounded-md px-2 font-medium hover:bg-accent",
           FOCUS_RING,
         )}
       >
-        <Icon aria-hidden className="size-3.5 text-muted-foreground" />
-        {open?.name ?? current}
-        <ChevronDown aria-hidden className="size-3.5 text-muted-foreground" />
-        <Kbd className="ml-0.5">⌘K</Kbd>
+        <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+        <span className="max-w-48 truncate @max-[1279px]/workspace:max-w-24">{open?.name ?? current}</span>
+        <ChevronDown aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+        <Kbd className="ml-0.5 @max-[1279px]/workspace:hidden">⌘K</Kbd>
       </PopoverTrigger>
-      <PopoverContent
-        sideOffset={12}
-        aria-label="Screens and flows"
-        className="w-[340px] overflow-hidden rounded-xl"
-      >
+      <PopoverContent sideOffset={12} aria-label="Screens and flows" className="w-80 overflow-hidden">
         <ScreenList
           screens={screens}
           current={current}
@@ -68,8 +67,10 @@ function ScreenList({ screens, current, onOpen }: ScreenListProps) {
   const optionId = (screen: AppScreen) => `${listId}-${screen.id}`;
   const activeId = activeScreen === undefined ? undefined : optionId(activeScreen);
   // Keeps the highlighted option in view, from opening onward.
+  const list = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (activeId !== undefined) document.getElementById(activeId)?.scrollIntoView({ block: "nearest" });
+    const option = activeId === undefined ? null : document.getElementById(activeId);
+    if (list.current !== null && option !== null) revealIn(list.current, option);
   }, [activeId]);
   const move = (event: KeyboardEvent) => {
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
@@ -83,8 +84,8 @@ function ScreenList({ screens, current, onOpen }: ScreenListProps) {
   };
   return (
     <>
-      <div className="flex h-[42px] items-center gap-2 border-b border-border px-3 text-muted-foreground">
-        <Search aria-hidden className="size-[15px]" />
+      <div className="flex h-11 items-center gap-2 border-b border-border px-3 text-muted-foreground">
+        <Search aria-hidden className="size-4" />
         <input
           role="combobox"
           aria-expanded
@@ -98,21 +99,25 @@ function ScreenList({ screens, current, onOpen }: ScreenListProps) {
             setActive(0);
           }}
           onKeyDown={move}
-          className="flex-1 bg-transparent text-[13.5px] text-foreground outline-none placeholder:text-variance-subtle"
+          className="flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-variance-subtle"
         />
         <Kbd>esc</Kbd>
       </div>
       <div
+        ref={list}
         id={listId}
         role="listbox"
         aria-label="Screens and flows"
-        className="max-h-[420px] overflow-auto p-1.5"
+        className="max-h-104 overflow-auto p-1"
       >
+        {ordered.length === 0 && (
+          <p className="px-2 py-6 text-center text-sm text-muted-foreground">No screens match</p>
+        )}
         {groups.map((group) =>
           group.items.length === 0 ? null : (
             // biome-ignore lint/a11y/useSemanticElements: a listbox groups its options with role="group"
             <div key={group.label} role="group" aria-label={group.label}>
-              <div className="flex px-2 pt-2 pb-1 text-[11px] font-medium text-muted-foreground">
+              <div className="flex px-2 pt-2 pb-1 text-xs font-medium text-muted-foreground">
                 {group.label}
                 <span className="ml-auto">{group.items.length}</span>
               </div>
@@ -130,13 +135,13 @@ function ScreenList({ screens, current, onOpen }: ScreenListProps) {
           ),
         )}
       </div>
-      <div className="flex gap-3 border-t border-border bg-muted px-3 py-2 text-[11.5px] text-muted-foreground">
-        <span className="inline-flex items-center gap-[5px]">
+      <div className="flex gap-3 border-t border-border bg-muted px-3 py-2 text-xs text-muted-foreground">
+        <span className="inline-flex items-center gap-1">
           <Kbd>↑</Kbd>
           <Kbd>↓</Kbd>
           move
         </span>
-        <span className="inline-flex items-center gap-[5px]">
+        <span className="inline-flex items-center gap-1">
           <Kbd>↵</Kbd>
           open
         </span>
@@ -175,20 +180,16 @@ function ScreenOption({ id, screen, isCurrent, isActive, onOpen }: ScreenOptionP
       aria-selected={isActive}
       onClick={onOpen}
       className={cn(
-        "flex h-7 cursor-pointer items-center gap-[9px] rounded-md px-2 text-[13px] font-medium text-muted-foreground hover:bg-accent hover:text-foreground",
+        "flex h-8 cursor-pointer items-center gap-2 rounded-md px-2 text-sm text-muted-foreground hover:bg-accent hover:text-foreground",
         isActive && "bg-accent text-foreground",
-        isCurrent && "bg-muted text-foreground ring-1 ring-border ring-inset",
+        isCurrent && "font-medium text-foreground",
       )}
     >
-      <Icon aria-hidden className="size-[15px]" />
-      {screen.name}
+      <Icon aria-hidden className="size-4 shrink-0" />
+      <span className="truncate">{screen.name}</span>
       {isCurrent ? (
         <>
-          {count > 0 && (
-            <span className="ml-auto grid h-[18px] min-w-[18px] place-items-center rounded-full bg-primary px-[5px] text-[10.5px] font-semibold text-primary-foreground">
-              {count}
-            </span>
-          )}
+          {count > 0 && <Badge className="ml-auto">{count}</Badge>}
           <Check
             aria-hidden
             className={cn("size-3.5 text-foreground", count === 0 && "ml-auto")}
@@ -198,7 +199,7 @@ function ScreenOption({ id, screen, isCurrent, isActive, onOpen }: ScreenOptionP
         </>
       ) : (
         count > 0 && (
-          <span className="ml-auto font-mono text-[11px] text-muted-foreground">
+          <span className="ml-auto text-xs text-muted-foreground">
             {count} {screen.kind === "flow" ? "screens" : "variants"}
           </span>
         )

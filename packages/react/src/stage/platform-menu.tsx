@@ -34,16 +34,16 @@ export function PlatformMenu({ variant, details, platform, onPlatformChange }: P
       <DropdownMenuTrigger
         aria-label={`Platform: ${PLATFORM_LABELS[platform]}, ${STATE_LABELS[current]}`}
         className={cn(
-          "inline-flex h-8 cursor-pointer items-center gap-[7px] rounded-[7px] border border-border bg-background pr-[9px] pl-2.5 text-[12.5px] font-medium shadow-xs hover:border-input hover:bg-accent",
+          "inline-flex h-8 cursor-pointer items-center gap-2 rounded-md border border-border bg-background px-3 text-sm font-medium shadow-variance-sm hover:bg-accent",
           FOCUS_RING,
         )}
       >
-        <Smartphone aria-hidden className="size-3.5 text-muted-foreground" />
+        <Smartphone aria-hidden className="size-4 text-muted-foreground" />
         {PLATFORM_LABELS[platform]}
         <StateDot state={current} />
-        <ChevronDown aria-hidden className="size-3.5 text-muted-foreground" />
+        <ChevronDown aria-hidden className="size-4 text-muted-foreground" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent className="w-[280px]">
+      <DropdownMenuContent className="w-72">
         <DropdownMenuLabel>Preview on</DropdownMenuLabel>
         <DropdownMenuRadioGroup
           value={platform}
@@ -54,15 +54,15 @@ export function PlatformMenu({ variant, details, platform, onPlatformChange }: P
         >
           {variant.platforms.map((option) => (
             <DropdownMenuRadioItem key={option} value={option}>
-              <Smartphone aria-hidden className="size-3.5 text-muted-foreground" />
-              <span className="flex flex-col leading-tight font-medium">
+              <Smartphone aria-hidden className="size-4 text-muted-foreground" />
+              <span className="flex flex-col">
                 {PLATFORM_LABELS[option]}
-                <small className="text-[11px] font-normal text-muted-foreground">{RENDERERS[option]}</small>
+                <small className="text-xs font-normal text-muted-foreground">{RENDERERS[option]}</small>
               </span>
               <StateLabel state={platformState(details, option)} />
-              <span className="flex w-3.5">
+              <span className="flex w-4">
                 <MenuPrimitive.ItemIndicator>
-                  <Check aria-hidden className="size-3.5" strokeWidth={2.4} />
+                  <Check aria-hidden className="size-4" />
                 </MenuPrimitive.ItemIndicator>
               </span>
             </DropdownMenuRadioItem>
@@ -78,9 +78,9 @@ function StateDot({ state }: { readonly state: PlatformState }) {
     <span
       aria-hidden
       className={cn(
-        "inline-block size-[7px] shrink-0 rounded-full",
+        "inline-block size-2 shrink-0 rounded-full",
         state === "ready" && "bg-variance-success",
-        state === "rendering" && "border-[1.5px] border-variance-subtle",
+        state === "rendering" && "border-2 border-variance-subtle",
       )}
     />
   );
@@ -90,11 +90,11 @@ function StateLabel({ state }: { readonly state: PlatformState }) {
   return (
     <span
       className={cn(
-        "ml-auto inline-flex items-center gap-[5px] text-[11.5px] text-muted-foreground",
+        "ml-auto inline-flex items-center gap-1 text-xs text-muted-foreground",
         state === "ready" && "text-variance-success",
       )}
     >
-      {state === "rendering" && <LoaderCircle aria-hidden className="size-[11px] animate-spin" />}
+      {state === "rendering" && <LoaderCircle aria-hidden className="size-3.5 animate-spin" />}
       {state === "ready" && <StateDot state="ready" />}
       {STATE_LABELS[state]}
     </span>

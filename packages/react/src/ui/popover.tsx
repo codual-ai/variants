@@ -6,7 +6,7 @@ export const Popover = PopoverPrimitive.Root;
 export const PopoverTrigger = PopoverPrimitive.Trigger;
 
 export const MENU_SURFACE =
-  "z-50 rounded-[10px] border border-border bg-popover text-popover-foreground shadow-[0_2px_4px_rgb(0_0_0/.04),0_12px_32px_rgb(0_0_0/.08)] outline-none";
+  "z-50 rounded-lg border border-border bg-popover text-popover-foreground shadow-variance-lg outline-none";
 
 export function PopoverContent({
   className,

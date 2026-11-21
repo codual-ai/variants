@@ -30,28 +30,28 @@ const SUGGESTIONS: readonly Suggestion[] = [
   { text: "New onboarding journeys", icon: Route, keep: REFINEMENT_KEEP["new-journeys"], mode: "flow" },
 ];
 
-/** Before the first ask: what Variance does, and a few asks to start from. */
 interface FirstRunProps {
   /** How many variants an Explore ask makes. */
   readonly count: number;
   readonly onSuggest: (suggestion: Suggestion) => void;
 }
 
+/** Before the first ask: what Variance does, and a few asks to start from. */
 export function FirstRun({ count, onSuggest }: FirstRunProps) {
   return (
     <div className="mt-auto flex flex-col gap-3">
-      <span className="grid size-[34px] place-items-center rounded-[9px] border border-border shadow-xs">
+      <span className="grid size-9 place-items-center rounded-lg border border-border bg-background">
         <Mark size={18} />
       </span>
-      <p className="text-[13px] leading-normal text-muted-foreground">
+      <p className="text-sm leading-normal text-muted-foreground">
         Ask for variants of any screen, part or flow. Your agent makes {count}, each on its own branch.
       </p>
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex flex-wrap gap-2">
         {SUGGESTIONS.map((suggestion) => {
           const Icon = suggestion.icon;
           return (
-            <Button key={suggestion.text} variant="chip" size="sm" onClick={() => onSuggest(suggestion)}>
-              <Icon aria-hidden className="size-[13px] text-muted-foreground" />
+            <Button key={suggestion.text} variant="outline" size="sm" onClick={() => onSuggest(suggestion)}>
+              <Icon aria-hidden className="text-muted-foreground" />
               {suggestion.text}
             </Button>
           );

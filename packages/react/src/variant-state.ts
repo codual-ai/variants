@@ -19,7 +19,7 @@ export const PLATFORM_LABELS: Readonly<Record<Platform, string>> = {
 export const RENDERERS: Readonly<Record<Platform, string>> = {
   ios: "iOS simulator",
   android: "JVM render",
-  "react-native": "Expo",
+  "react-native": "React Native",
 };
 
 export function variantState(variant: Variant, details: VariantDetails | undefined): VariantState {

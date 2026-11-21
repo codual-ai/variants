@@ -3,7 +3,9 @@ import { GitBranch } from "lucide-react";
 import { type KeyboardEvent, useEffect, useRef } from "react";
 import { roundLabel } from "../ask-rounds.js";
 import type { Ask, VariantDetails } from "../types.js";
+import { Badge } from "../ui/badge.js";
 import { Kbd } from "../ui/button.js";
+import { revealIn } from "../ui/reveal.js";
 import { canPreview, isSkipped } from "../variant-state.js";
 import { EmptyTree } from "./empty-tree.js";
 import { RoundLabel } from "./round-label.js";
@@ -33,12 +35,18 @@ export function VariantsPanel({
   count,
 }: VariantsPanelProps) {
   const scroller = useRef<HTMLDivElement>(null);
-  // Brings the previewed card into view, wherever the preview was chosen from.
+  const shownOnce = useRef(false);
+  // Brings the previewed card into view when the preview changes, but not on the first render.
   useEffect(() => {
-    const card = [...(scroller.current?.querySelectorAll<HTMLElement>("[data-variant]") ?? [])].find(
-      (element) => element.dataset.variant === previewing,
+    const element = scroller.current;
+    if (!shownOnce.current || element === null) {
+      shownOnce.current = true;
+      return;
+    }
+    const card = [...element.querySelectorAll<HTMLElement>("[data-variant]")].find(
+      (each) => each.dataset.variant === previewing,
     );
-    card?.scrollIntoView({ block: "nearest" });
+    if (card !== undefined) revealIn(element, card);
   }, [previewing]);
   const [root] = tree.variants;
   if (root === undefined) return null;
@@ -51,7 +59,7 @@ export function VariantsPanel({
       return variant !== undefined && !isSkipped(variant);
     }),
   }));
-  const layout = layoutRounds(root.id, asks);
+  const layout = layoutRounds(root.id, asks, asks.length === 0 ? count : undefined);
   const path = new Set(
     byId.has(previewing) ? [...ancestors(tree, previewing).map((variant) => variant.id), previewing] : [],
   );
@@ -76,21 +84,21 @@ export function VariantsPanel({
   return (
     <aside
       aria-label="Variants"
-      className="flex min-h-0 min-w-0 flex-col border-l border-border bg-background"
+      className="flex min-h-0 min-w-0 flex-1 flex-col border-l border-border bg-background"
     >
-      <h2 className="flex h-12 shrink-0 items-center gap-2 border-b border-border pr-3 pl-4 text-[12.5px] font-semibold">
-        <GitBranch aria-hidden className="size-3.5" />
+      <h2 className="flex h-12 shrink-0 items-center gap-2 px-4 text-sm font-semibold">
+        <GitBranch aria-hidden className="size-4 text-muted-foreground" />
         Variants
-        <span className="text-xs font-medium text-muted-foreground">
+        <Badge>
           {made}
           {asks.length > 0 && ` · ${asks.length} ${asks.length === 1 ? "round" : "rounds"}`}
-        </span>
+        </Badge>
       </h2>
       {/* biome-ignore lint/a11y/noStaticElementInteractions: arrow keys browse the cards that have focus inside */}
       <div ref={scroller} className="min-h-0 flex-1 overflow-auto px-3 pt-4 pb-3" onKeyDown={browse}>
         <div className="relative mx-auto" style={{ width: layout.width, height: layout.height + 6 }}>
           {asks.length === 0 ? (
-            <EmptyTree width={layout.width} />
+            <EmptyTree width={layout.width} count={count} />
           ) : (
             <TreeLines asks={asks} layout={layout} path={path} />
           )}
@@ -136,7 +144,7 @@ export function VariantsPanel({
         </div>
         {asks.length === 0 && (
           <div className="px-5 pt-1 text-center">
-            <div className="text-[13px] font-medium">No variants yet</div>
+            <div className="text-sm font-medium">No variants yet</div>
             <div className="mt-1 text-xs text-muted-foreground">
               Ask on the left and {count} variants grow here, each real code on its own branch. Click one to
               preview it.
@@ -144,13 +152,13 @@ export function VariantsPanel({
           </div>
         )}
       </div>
-      <footer className="flex items-center gap-3.5 border-t border-border px-3.5 py-2.5 text-[11.5px] text-muted-foreground">
+      <footer className="flex items-center gap-4 border-t border-border px-4 py-3 text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-1.5">
-          <i aria-hidden className="w-3.5 border-t-[1.5px] border-foreground" />
+          <i aria-hidden className="w-3.5 border-t-2 border-foreground" />
           Your path
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <i aria-hidden className="w-3.5 border-t-[1.5px] border-variance-line" />
+          <i aria-hidden className="w-3.5 border-t-2 border-variance-line" />
           Other variants
         </span>
         <span className="ml-auto inline-flex items-center gap-1">

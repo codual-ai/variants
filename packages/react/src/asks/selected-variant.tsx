@@ -50,49 +50,56 @@ export function SelectedVariant(props: SelectedVariantProps) {
   return (
     <section
       aria-label="Selected variant"
-      className="grid grid-cols-[22px_minmax(0,1fr)] gap-x-[9px] gap-y-1.5 border-b border-border bg-muted px-[9px] py-2.5"
+      className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-3 border-b border-border bg-muted/50 p-3"
     >
-      <span className="row-span-2 pt-px">
-        <Phone
-          platform={platform}
-          image={details?.screens[platform]?.[0]?.image ?? null}
-          height="44px"
-          alt=""
-        />
-      </span>
-      <div className="flex h-5 min-w-0 items-center gap-[7px]">
-        <b className="text-[13px] font-semibold whitespace-nowrap">{name}</b>
-        <span className="truncate text-[11.5px] text-muted-foreground">
-          {number} · from {parentName}
-        </span>
-        <BranchMenu branch={variant.branch} />
+      <Phone
+        platform={platform}
+        image={details?.screens[platform]?.[0]?.image ?? null}
+        height="44px"
+        alt=""
+      />
+      <div className="min-w-0">
+        <div className="flex min-w-0 items-center gap-2">
+          <span title={name} className="truncate text-sm font-medium">
+            {name}
+          </span>
+          <span
+            title={`${number} · from ${parentName}`}
+            className="min-w-0 truncate text-xs text-muted-foreground"
+          >
+            {number} · from {parentName}
+          </span>
+          <BranchMenu branch={variant.branch} />
+        </div>
+        <p className="mt-1 flex items-center gap-1.5 truncate text-xs text-muted-foreground">
+          {receipt !== null && (
+            <>
+              <Check aria-hidden className="size-3.5 shrink-0 text-variance-success" />
+              {receipt}
+            </>
+          )}
+          {state.state === "rendering" && ` · ${PLATFORM_LABELS[state.platform]} preview on the way`}
+        </p>
       </div>
-      <p className="flex items-center gap-1 truncate text-[11px] text-muted-foreground">
-        {receipt !== null && (
-          <>
-            <Check aria-hidden className="size-3 shrink-0 text-variance-success" strokeWidth={2.6} />
-            {receipt}
-          </>
-        )}
-        {state.state === "rendering" && ` · ${PLATFORM_LABELS[state.platform]} preview on the way`}
-      </p>
-      <div className="col-span-2 mt-0.5 flex items-center gap-[3px]">
-        <Button variant="primary" className="h-7 px-1.5 text-[11.5px]" onClick={onUse}>
+      <div className="col-span-2 flex items-center gap-1">
+        <Button size="sm" className="px-2 text-xs" onClick={onUse}>
           Use this one
         </Button>
-        <Button className="h-7 px-1.5 text-[11.5px] shadow-none" disabled={isCurrent} onClick={onPick}>
+        <Button variant="outline" size="sm" className="px-2 text-xs" disabled={isCurrent} onClick={onPick}>
           Pick this one
         </Button>
         <Button
-          variant="chip"
-          className="ml-auto h-6 px-[5px] text-[10.5px]"
+          variant="secondary"
+          size="sm"
+          className="ml-auto px-2 text-xs"
           onClick={() => onRefine("new-looks")}
         >
           New looks
         </Button>
         <Button
-          variant="chip"
-          className="h-6 px-[5px] text-[10.5px]"
+          variant="secondary"
+          size="sm"
+          className="px-2 text-xs"
           onClick={() => onRefine(mode === "flow" ? "new-journeys" : "new-layouts")}
         >
           {mode === "flow" ? "New journeys" : "New layouts"}
@@ -116,8 +123,8 @@ function BranchMenu({ branch }: { readonly branch: string }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label="Branch and more" className="ml-auto size-[22px]">
-          <Ellipsis aria-hidden className="size-3.5" />
+        <Button variant="ghost" size="icon-sm" aria-label="Branch and more" className="ml-auto">
+          <Ellipsis aria-hidden />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent className="w-64">
@@ -136,7 +143,7 @@ function BranchMenu({ branch }: { readonly branch: string }) {
           }}
         >
           <span className="truncate font-mono text-xs">{branch}</span>
-          <span aria-live="polite" className="ml-auto text-[11px] text-muted-foreground">
+          <span aria-live="polite" className="ml-auto text-xs text-muted-foreground">
             {COPY_LABELS[copy]}
           </span>
         </DropdownMenuItem>
@@ -148,15 +155,12 @@ function BranchMenu({ branch }: { readonly branch: string }) {
 /** Takes the selected row's place once the agent has applied the variant to the project. */
 export function UsedVariant({ name, diffUrl }: { readonly name: string; readonly diffUrl: string }) {
   return (
-    <div
-      role="status"
-      className="flex items-center gap-[9px] border-b border-border bg-variance-success/8 p-3"
-    >
+    <div role="status" className="flex items-center gap-2 border-b border-border bg-muted/50 p-3">
       <CircleCheck aria-hidden className="size-4 text-variance-success" />
-      <b className="text-[13px] font-medium">{name} is now in your code</b>
+      <span className="min-w-0 truncate text-sm font-medium">{name} is now in your code</span>
       <a
         href={diffUrl}
-        className="ml-auto text-[12.5px] font-medium whitespace-nowrap underline decoration-input underline-offset-[3px]"
+        className="ml-auto text-sm font-medium whitespace-nowrap underline decoration-input underline-offset-4"
       >
         View diff
       </a>

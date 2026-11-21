@@ -12,6 +12,8 @@ interface TopBarProps {
   readonly picker: ReactNode;
   /** How you ask: mode, Selector and Keep. */
   readonly children: ReactNode;
+  /** Opens the variants tree where the window is too narrow to show it beside the phone. */
+  readonly treeToggle: ReactNode;
   readonly theme: Theme;
   readonly onThemeChange: (theme: Theme) => void;
 }
@@ -23,44 +25,51 @@ const Slash = () => (
 );
 
 /** One row: where you are (project and screen), how you ask (mode, Selector, Keep), and who is working. */
-export function TopBar({ project, picker, children, theme, onThemeChange }: TopBarProps) {
+export function TopBar({ project, picker, children, treeToggle, theme, onThemeChange }: TopBarProps) {
   return (
-    <header className="flex h-[52px] min-w-0 items-center gap-2 border-b border-border bg-background pr-3 pl-4 text-[13px]">
-      <span className="flex items-center gap-2 text-sm font-semibold tracking-tight">
-        <span className="grid size-[22px] place-items-center rounded-md bg-primary text-primary-foreground">
+    <header className="flex h-13 min-w-0 items-center gap-2 border-b border-border bg-background pr-3 pl-4 text-sm">
+      <span className="flex shrink-0 items-center gap-2 text-sm font-semibold tracking-tight">
+        <span className="grid size-6 place-items-center rounded-md bg-primary text-primary-foreground">
           <Mark size={14} />
         </span>
-        Variance
+        <span className="@max-[1279px]/workspace:sr-only">Variance</span>
       </span>
       <Slash />
-      <span className="inline-flex h-[30px] items-center gap-2 px-2 font-medium">
+      <span title={project.name} className="inline-flex h-8 min-w-0 items-center gap-2 px-2 font-medium">
         <span
           aria-hidden
-          className="grid size-5 place-items-center rounded-[5px] bg-muted text-[11px] font-semibold ring-1 ring-border"
+          className="grid size-5 shrink-0 place-items-center rounded-sm border border-border bg-muted text-xs font-medium"
         >
           {project.name.slice(0, 1)}
         </span>
-        {project.name}
+        <span className="max-w-48 truncate @max-[1279px]/workspace:max-w-24">{project.name}</span>
       </span>
       <Slash />
       {picker}
       <span aria-hidden className="mx-1.5 h-5 w-px bg-border" />
       {children}
       <span className="flex-1" />
-      <span className="inline-flex h-7 items-center gap-1.5 rounded-md border border-border px-[9px] font-mono text-xs">
-        <GitBranch aria-hidden className="size-3.5 text-muted-foreground" />
+      <span
+        title={project.branch}
+        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-border px-2.5 font-mono text-xs"
+      >
+        <GitBranch aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
         <span className="sr-only">Branch:</span>
-        {project.branch}
+        <span className="max-w-32 truncate">{project.branch}</span>
       </span>
-      <span className="inline-flex h-7 items-center gap-2 rounded-md border border-border pr-2.5 pl-[9px] text-[12.5px] font-medium">
-        <Terminal aria-hidden className="size-3.5" />
-        {project.agent}
+      <span
+        title={`${project.agent}, connected`}
+        className="inline-flex h-8 shrink-0 items-center gap-2 rounded-md border border-border px-2.5 text-sm"
+      >
+        <Terminal aria-hidden className="size-4 text-muted-foreground" />
+        <span className="@max-[1279px]/workspace:sr-only">{project.agent}</span>
         <span aria-hidden className="size-1.5 rounded-full bg-variance-success" />
         <span className="sr-only">connected</span>
       </span>
+      {treeToggle}
       <Button
         variant="ghost"
-        size="icon"
+        size="icon-sm"
         aria-label={theme === "dark" ? "Use the light theme" : "Use the dark theme"}
         onClick={() => onThemeChange(theme === "dark" ? "light" : "dark")}
       >

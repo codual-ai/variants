@@ -1,5 +1,5 @@
 import type { Keep, Platform, Selection } from "@variance/core/browser";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { type AskSubject, scopeLabel } from "../ask-summary.js";
 import { AsksPanel } from "../asks/asks-panel.js";
 import { Composer } from "../asks/composer.js";
@@ -10,17 +10,21 @@ import { ModeToggle, SelectorButton } from "../top-bar/ask-tools.js";
 import { KeepControl } from "../top-bar/keep-control.js";
 import { ScreenPicker } from "../top-bar/screen-picker.js";
 import { type Theme, TopBar } from "../top-bar/top-bar.js";
+import { TreeDrawer } from "../tree/tree-drawer.js";
 import { VariantsPanel } from "../tree/variants-panel.js";
 import type { AppScreen, AskMode, Mode, VarianceSource } from "../types.js";
 import { cn } from "../ui/cn.js";
 import { useVarianceSnapshot } from "../use-variance.js";
 import { isSkipped } from "../variant-state.js";
+import { NarrowNotice } from "./narrow-notice.js";
 import { SelectedRow } from "./selected-row.js";
 import { shortcutsHandler } from "./shortcuts.js";
 
 // The core selection schema takes a flow of 2 to 6 screens.
 const MIN_FLOW_SCREENS = 2;
 const DEFAULT_COUNT = 3;
+/** From this width the tree has its own column (the `@min-[1280px]/workspace` classes). */
+const WIDE_WORKSPACE = 1280;
 
 interface AskOptions {
   readonly text: string;
@@ -52,6 +56,21 @@ export function VarianceWorkspace({ source, theme, onThemeChange, className }: V
   const [part, setPart] = useState<Selection | null>(null);
   const [isKeepOpen, setKeepOpen] = useState(false);
   const [isPickerOpen, setPickerOpen] = useState(false);
+  const [isTreeOpen, setTreeOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const composerInput = useRef<HTMLTextAreaElement>(null);
+  // After an action that removes or disables the control it came from, focus goes to the ask box.
+  const focusComposer = () => composerInput.current?.focus();
+  // The drawer is only for narrow widths; once the tree has its own column again, close it.
+  useEffect(() => {
+    const element = root.current;
+    if (!isTreeOpen || element === null) return;
+    const observer = new ResizeObserver(([entry]) => {
+      if ((entry?.contentRect.width ?? 0) >= WIDE_WORKSPACE) setTreeOpen(false);
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [isTreeOpen]);
   const [askMode, setAskMode] = useState<AskMode>("explore");
   const [count, setCount] = useState(DEFAULT_COUNT);
   const onKeyDown = shortcutsHandler({
@@ -82,6 +101,9 @@ export function VarianceWorkspace({ source, theme, onThemeChange, className }: V
     subjectMode === "flow" && screens.length >= MIN_FLOW_SCREENS
       ? { kind: "flow", screens: screens.map((screen) => screen.id) }
       : { kind: "screen", screen: screens[0]?.id ?? snapshot.screen };
+  // A flow's id is not a screen, so with nothing drawn for a flow there is nothing to ask about yet.
+  const isOpenFlow = project.screens.find((each) => each.id === snapshot.screen)?.kind === "flow";
+  const unavailable = isOpenFlow && screens.length === 0 ? "This flow has no screens to preview yet." : null;
   const from = shown.id;
   const isOriginal = shown.parent === null;
 
@@ -103,6 +125,7 @@ export function VarianceWorkspace({ source, theme, onThemeChange, className }: V
     setKeep(suggestion.keep);
     setMode(suggestion.mode);
     ask({ text: suggestion.text, keep: suggestion.keep, on: { kind: suggestion.mode } });
+    focusComposer();
   };
   const openScreen = (screen: AppScreen) => {
     source.open(screen.id);
@@ -111,93 +134,112 @@ export function VarianceWorkspace({ source, theme, onThemeChange, className }: V
     setPart(null);
   };
   const shownName = shownDetails?.name ?? shown.id;
+  const variantsPanel = (
+    <VariantsPanel
+      tree={tree}
+      details={details}
+      asks={asks}
+      platform={platform}
+      previewing={shown.id}
+      onPreview={setPreviewing}
+      count={count}
+    />
+  );
   const screenName = project.screens.find((each) => each.id === snapshot.screen)?.name ?? snapshot.screen;
 
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: the workspace's shortcuts act only while focus is inside it
     <div
-      onKeyDown={onKeyDown}
-      className={cn(
-        "grid h-full min-h-0 grid-rows-[52px_minmax(0,1fr)] bg-background text-foreground",
-        className,
-      )}
+      ref={root}
+      className={cn("@container/workspace h-full min-w-0 bg-background text-foreground", className)}
     >
-      <TopBar
-        project={project}
-        theme={theme}
-        onThemeChange={onThemeChange}
-        picker={
-          <ScreenPicker
-            screens={project.screens}
-            current={snapshot.screen}
-            onOpen={openScreen}
-            isOpen={isPickerOpen}
-            onOpenChange={setPickerOpen}
-          />
-        }
+      <NarrowNotice />
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: the workspace's shortcuts act only while focus is inside it */}
+      <div
+        onKeyDown={onKeyDown}
+        className="grid h-full min-h-0 grid-rows-[52px_minmax(0,1fr)] @max-[1023px]/workspace:hidden"
       >
-        <ModeToggle mode={mode} onModeChange={setMode} />
-        <SelectorButton isSelecting={isSelecting} onSelectingChange={setSelecting} />
-        <KeepControl keep={keep} onKeepChange={setKeep} isOpen={isKeepOpen} onOpenChange={setKeepOpen} />
-      </TopBar>
-      <div className="grid min-h-0 grid-cols-[360px_minmax(0,1fr)_360px]">
-        <AsksPanel
-          tree={tree}
-          details={details}
-          asks={asks}
-          previewing={shown.id}
-          onPreview={setPreviewing}
-          firstRun={<FirstRun count={count} onSuggest={suggest} />}
+        <TopBar
+          project={project}
+          theme={theme}
+          onThemeChange={onThemeChange}
+          treeToggle={
+            <TreeDrawer isOpen={isTreeOpen} onOpenChange={setTreeOpen}>
+              {variantsPanel}
+            </TreeDrawer>
+          }
+          picker={
+            <ScreenPicker
+              screens={project.screens}
+              current={snapshot.screen}
+              onOpen={openScreen}
+              isOpen={isPickerOpen}
+              onOpenChange={setPickerOpen}
+            />
+          }
         >
-          <Composer
-            subject={subject}
-            keep={keep}
-            placeholder={placeholderFor(askMode, isOriginal ? screenName : `“${shownName}”`, isOriginal)}
-            askMode={askMode}
-            onAskModeChange={setAskMode}
-            count={count}
-            onCountChange={setCount}
-            isSelecting={isSelecting}
-            onSelectingChange={setSelecting}
-            onClearPart={() => setPart(null)}
-            wholeScope={scopeLabel({ kind: mode })}
-            onAsk={(text) => ask({ text, keep, on: subject, how: askMode })}
-            onOpenKeep={() => setKeepOpen(true)}
+          <ModeToggle mode={mode} onModeChange={setMode} />
+          <SelectorButton isSelecting={isSelecting} onSelectingChange={setSelecting} />
+          <KeepControl keep={keep} onKeepChange={setKeep} isOpen={isKeepOpen} onOpenChange={setKeepOpen} />
+        </TopBar>
+        <div className="grid min-h-0 grid-cols-[392px_minmax(0,1fr)] @min-[1280px]/workspace:grid-cols-[392px_minmax(0,1fr)_360px]">
+          <AsksPanel
+            tree={tree}
+            details={details}
+            asks={asks}
+            previewing={shown.id}
+            onPreview={setPreviewing}
+            firstRun={<FirstRun count={count} onSuggest={suggest} />}
           >
-            {!isOriginal && (
-              <SelectedRow
-                variant={shown}
-                snapshot={snapshot}
-                platform={platform}
-                mode={mode}
-                onUse={() => source.use(shown.id)}
-                onPick={() => source.pick(shown.id)}
-                onRefine={refine}
-              />
-            )}
-          </Composer>
-        </AsksPanel>
-        <Stage
-          variant={shown}
-          details={shownDetails}
-          platform={platform}
-          onPlatformChange={setPlatform}
-          isSelecting={isSelecting}
-          selection={part}
-          onSelect={(selection) => {
-            setPart(selection);
-            setSelecting(false);
-          }}
-        />
-        <VariantsPanel
-          tree={tree}
-          details={details}
-          asks={asks}
-          platform={platform}
-          previewing={shown.id}
-          onPreview={setPreviewing}
-          count={count}
-        />
+            <Composer
+              inputRef={composerInput}
+              unavailable={unavailable}
+              subject={subject}
+              keep={keep}
+              placeholder={placeholderFor(askMode, isOriginal ? screenName : `“${shownName}”`, isOriginal)}
+              askMode={askMode}
+              onAskModeChange={setAskMode}
+              count={count}
+              onCountChange={setCount}
+              isSelecting={isSelecting}
+              onClearPart={() => setPart(null)}
+              wholeScope={scopeLabel({ kind: mode })}
+              onAsk={(text) => ask({ text, keep, on: subject, how: askMode })}
+              onOpenKeep={() => setKeepOpen(true)}
+            >
+              {!isOriginal && (
+                <SelectedRow
+                  variant={shown}
+                  snapshot={snapshot}
+                  platform={platform}
+                  mode={mode}
+                  onUse={() => {
+                    source.use(shown.id);
+                    focusComposer();
+                  }}
+                  onPick={() => {
+                    source.pick(shown.id);
+                    focusComposer();
+                  }}
+                  onRefine={refine}
+                />
+              )}
+            </Composer>
+          </AsksPanel>
+          <Stage
+            variant={shown}
+            details={shownDetails}
+            platform={platform}
+            onPlatformChange={setPlatform}
+            isSelecting={isSelecting}
+            selection={part}
+            onSelect={(selection) => {
+              setPart(selection);
+              setSelecting(false);
+              focusComposer();
+            }}
+          />
+          <div className="hidden min-h-0 min-w-0 @min-[1280px]/workspace:flex">{variantsPanel}</div>
+        </div>
       </div>
     </div>
   );

@@ -11,7 +11,7 @@ describe("VarianceWorkspace", () => {
     await user.click(card("Dark premium"));
     const box = screen.getByRole("textbox", { name: "Your ask" });
     expect(box).toHaveAttribute("placeholder", "Ask for variants from “Dark premium”…");
-    expect(screen.getByRole("button", { name: "Variants per ask: 3" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Variants per ask: 3" })).toHaveTextContent("Variants:3");
 
     await user.click(screen.getByRole("radio", { name: "Refine" }));
     expect(box).toHaveAttribute("placeholder", "Describe a change to “Dark premium”…");
@@ -69,7 +69,7 @@ describe("VarianceWorkspace", () => {
 
   it("asks about a part picked with the Selector, keeping the rest of the screen", async () => {
     const { source, user } = renderWorkspace();
-    await user.click(screen.getByRole("button", { name: "Select a part" }));
+    await user.click(screen.getByRole("button", { name: /^Selector/ }));
     await user.click(screen.getByRole("button", { name: "Select Plans" }));
     expect(keepLine()).toHaveAccessibleName("Changing: Plans. Set Fixed");
     await user.click(screen.getByRole("button", { name: "Ask" }));
@@ -81,21 +81,30 @@ describe("VarianceWorkspace", () => {
     );
   });
 
+  it("shows one hint to select a part while the Selector is on, instead of the whole screen", async () => {
+    const { user } = renderWorkspace();
+    await user.click(screen.getByRole("button", { name: /^Selector/ }));
+    const composer = screen.getByRole("form", { name: /ask/i });
+    expect(composer).toHaveTextContent("Select a section");
+    expect(within(composer).queryByRole("button", { name: /select/i })).not.toBeInTheDocument();
+    expect(composer).not.toHaveTextContent("Whole screen");
+  });
+
   it("deselects a part from its label on the phone, by clicking it again, or with the scope chip's ×", async () => {
     const { user } = renderWorkspace();
     const whole = "Changing: Colors & type. Set Fixed";
-    await user.click(screen.getByRole("button", { name: "Select a part" }));
+    await user.click(screen.getByRole("button", { name: /^Selector/ }));
     await user.click(screen.getByRole("button", { name: "Select Plans" }));
-    await user.click(screen.getByRole("button", { name: "Select a part" }));
+    await user.click(screen.getByRole("button", { name: /^Selector/ }));
     await user.click(screen.getByRole("button", { name: "Select Plans" }));
     expect(keepLine()).toHaveAccessibleName(whole);
 
-    await user.click(screen.getByRole("button", { name: "Select a part" }));
+    await user.click(screen.getByRole("button", { name: /^Selector/ }));
     await user.click(screen.getByRole("button", { name: "Select Plans" }));
     await user.click(screen.getByRole("button", { name: "Back to the whole screen" }));
     expect(keepLine()).toHaveAccessibleName(whole);
 
-    await user.click(screen.getByRole("button", { name: "Select a part" }));
+    await user.click(screen.getByRole("button", { name: /^Selector/ }));
     await user.click(screen.getByRole("button", { name: "Select Plans" }));
     await user.click(screen.getByRole("button", { name: "Deselect Plans" }));
     expect(keepLine()).toHaveAccessibleName(whole);

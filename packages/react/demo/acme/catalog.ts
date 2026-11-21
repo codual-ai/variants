@@ -1,6 +1,6 @@
 import type { Platform } from "@variance/core/browser";
 import type { AppScreen, PreviewScreen, VariantDetails } from "../../src/index.js";
-import { REGIONS } from "./regions.js";
+import { mockScreen } from "./mock-paywall.js";
 
 /** A finished design of the paywall that the demo can show, with the agent's words for it. */
 export interface Design {
@@ -80,7 +80,7 @@ export type Picture = "none" | "sketch" | "real";
 export function describe(design: Design, picture: Picture, slowIsDone: boolean): VariantDetails {
   const screens = Object.fromEntries(
     PLATFORMS.map((platform) => {
-      const file = `${design.id}-${platform === "android" ? "android" : "ios"}`;
+      const { src, regions } = pictureOf(design.id, platform === "android" ? "android" : "ios");
       const isLagging = design.slowPlatform === platform && !slowIsDone;
       const kind = picture === "real" && isLagging ? "sketch" : picture;
       const screen: PreviewScreen = {
@@ -89,15 +89,27 @@ export function describe(design: Design, picture: Picture, slowIsDone: boolean):
           kind === "none"
             ? null
             : kind === "real"
-              ? { kind, src: `/screens/${file}.jpg`, seconds: RENDER_SECONDS[platform] }
-              : { kind, src: `/screens/${file}.jpg` },
-        regions: REGIONS[file] ?? [],
+              ? { kind, src, seconds: RENDER_SECONDS[platform] }
+              : { kind, src },
+        regions,
       };
       return [platform, [screen]];
     }),
   );
   const isReady = picture === "real" && (design.slowPlatform === undefined || slowIsDone);
   return { name: design.name, summary: design.summary, screens, seconds: isReady ? design.seconds : null };
+}
+
+const pictures = new Map<string, ReturnType<typeof mockScreen>>();
+
+/** Each design's drawn paywall, made once per platform. */
+function pictureOf(designId: string, platform: "ios" | "android") {
+  const key = `${designId}-${platform}`;
+  const cached = pictures.get(key);
+  if (cached !== undefined) return cached;
+  const picture = mockScreen(designId, platform);
+  pictures.set(key, picture);
+  return picture;
 }
 
 const RENDER_SECONDS: Readonly<Record<Platform, number>> = { ios: 3.6, android: 8.6, "react-native": 1.2 };

@@ -14,7 +14,7 @@ export interface PhoneProps {
 }
 
 /**
- * A screen in a phone: a Pixel for Android, an iPhone otherwise. A sketch gets a dashed outline and muted
+ * A screen in a phone: an Android frame for Android, an iOS frame otherwise. A sketch gets a dashed outline and muted
  * colors, and a screen with nothing rendered yet shows a placeholder.
  */
 export function Phone({ platform, image, height, alt, className, children }: PhoneProps) {
@@ -24,7 +24,7 @@ export function Phone({ platform, image, height, alt, className, children }: Pho
     <div
       style={{ "--phone-h": height } as CSSProperties}
       className={cn(
-        "relative box-border aspect-[390/844] h-(--phone-h) shrink-0 bg-variance-device inset-ring-[1.5px] inset-ring-variance-device-edge",
+        "relative box-border aspect-[390/844] h-(--phone-h) shrink-0 bg-variance-device inset-ring inset-ring-variance-device-edge",
         isAndroid
           ? "rounded-[calc(var(--phone-h)*42/844)] p-[calc(var(--phone-h)*10/844)]"
           : "rounded-[calc(var(--phone-h)*60/844)] p-[calc(var(--phone-h)*11/844)]",

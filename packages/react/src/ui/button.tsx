@@ -10,19 +10,19 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        outline:
-          "rounded-md border border-border bg-background text-foreground shadow-xs hover:border-input hover:bg-accent",
-        primary: "rounded-md border border-primary bg-primary text-primary-foreground hover:bg-primary/85",
+        default: "rounded-md bg-primary text-primary-foreground shadow-variance-sm hover:bg-primary/90",
+        outline: "rounded-md border border-border bg-background shadow-variance-sm hover:bg-accent",
+        secondary: "rounded-md bg-muted text-foreground hover:bg-accent",
         ghost: "rounded-md text-muted-foreground hover:bg-accent hover:text-foreground",
-        chip: "rounded-full border border-border bg-background text-foreground hover:border-input hover:bg-accent",
       },
       size: {
-        default: "h-8 px-3 text-[13px]",
-        sm: "h-7 px-2.5 text-[12.5px]",
-        icon: "size-[30px]",
+        default: "h-9 px-4 text-sm [&_svg]:size-4",
+        sm: "h-8 px-3 text-sm [&_svg]:size-4",
+        icon: "size-9 [&_svg]:size-4",
+        "icon-sm": "size-8 [&_svg]:size-4",
       },
     },
-    defaultVariants: { variant: "outline", size: "default" },
+    defaultVariants: { variant: "default", size: "default" },
   },
 );
 
@@ -40,7 +40,7 @@ export function Kbd({ className, ...props }: ComponentProps<"kbd">) {
   return (
     <kbd
       className={cn(
-        "inline-flex h-[18px] items-center rounded border border-border bg-background px-[5px] font-mono text-[10.5px] font-normal text-muted-foreground",
+        "inline-flex h-5 items-center rounded border border-border bg-background px-1 font-mono text-xs font-normal text-muted-foreground",
         className,
       )}
       {...props}

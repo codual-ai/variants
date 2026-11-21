@@ -2,6 +2,7 @@ import type { Tree } from "@variance/core/browser";
 import { Sparkles } from "lucide-react";
 import { Fragment, type ReactNode, useState } from "react";
 import type { Ask, VariantDetails } from "../types.js";
+import { Badge } from "../ui/badge.js";
 import { AskEntry } from "./ask-entry.js";
 
 interface AsksPanelProps {
@@ -26,13 +27,13 @@ export function AsksPanel(props: AsksPanelProps) {
   const isOpen = (id: string) => chosen.get(id) ?? id === latest;
   const toggle = (id: string) => setChosen((current) => new Map(current).set(id, !isOpen(id)));
   return (
-    <aside aria-label="Asks" className="flex min-h-0 min-w-0 flex-col border-r border-border bg-background">
-      <h2 className="flex h-12 shrink-0 items-center gap-2 border-b border-border pr-3 pl-4 text-[12.5px] font-semibold">
-        <Sparkles aria-hidden className="size-3.5" />
+    <aside aria-label="Asks" className="flex min-h-0 min-w-0 flex-col border-r border-border bg-muted/40">
+      <h2 className="flex h-12 shrink-0 items-center gap-2 px-4 text-sm font-semibold">
+        <Sparkles aria-hidden className="size-4 text-muted-foreground" />
         Asks
-        {asks.length > 0 && <span className="text-xs font-medium text-muted-foreground">{asks.length}</span>}
+        {asks.length > 0 && <Badge>{asks.length}</Badge>}
       </h2>
-      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto px-4 py-3.5">
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto px-3 pb-3">
         {asks.length === 0
           ? firstRun
           : asks.map((ask, index) => {
@@ -41,9 +42,11 @@ export function AsksPanel(props: AsksPanelProps) {
               return (
                 <Fragment key={ask.id}>
                   {isPick && (
-                    <p className="flex items-center gap-2 text-[11.5px] text-muted-foreground before:flex-1 before:border-t before:border-border after:flex-1 after:border-t after:border-border">
+                    <p className="flex items-center gap-2 text-xs text-muted-foreground before:flex-1 before:border-t before:border-border after:flex-1 after:border-t after:border-border">
                       Picked{" "}
-                      <b className="font-medium text-foreground">{details[ask.from]?.name ?? ask.from}</b>
+                      <span className="font-medium text-foreground">
+                        {details[ask.from]?.name ?? ask.from}
+                      </span>
                     </p>
                   )}
                   <AskEntry

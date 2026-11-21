@@ -20,8 +20,8 @@ export interface StageProps {
 export function Stage({ variant, details, platform, onPlatformChange, ...selector }: StageProps) {
   const screen = details?.screens[platform]?.[0];
   return (
-    <main className="variance-dots relative flex min-h-0 min-w-0 flex-col items-center justify-center bg-variance-canvas px-6 py-3.5 [container-type:size]">
-      <div className="absolute top-3 right-3.5 z-20">
+    <main className="variance-dots relative flex min-h-0 min-w-0 flex-col items-center justify-center bg-variance-canvas px-6 py-4 [container-type:size]">
+      <div className="absolute top-3 right-3 z-20">
         <PlatformMenu
           variant={variant}
           details={details}
@@ -33,9 +33,9 @@ export function Stage({ variant, details, platform, onPlatformChange, ...selecto
         <Phone
           platform={platform}
           image={screen?.image ?? null}
-          height="min(760px, calc(100cqh - 66px))"
+          height="min(760px, calc(100cqh - 66px), calc((100cqw - 48px) * 844 / 390))"
           alt={`${details?.name ?? variant.id} on ${PLATFORM_LABELS[platform]}`}
-          className="shadow-[0_40px_80px_-30px_rgb(0_0_0/.35),0_12px_24px_-12px_rgb(0_0_0/.18)]"
+          className="shadow-variance-phone"
         >
           {screen !== undefined && <Regions screen={screen} {...selector} />}
         </Phone>
@@ -53,10 +53,10 @@ interface RenderPillProps {
 function RenderPill({ screen, platform }: RenderPillProps) {
   const image = screen?.image ?? null;
   return (
-    <span className="inline-flex h-[26px] items-center gap-[7px] rounded-full border border-border bg-background px-2.5 text-xs font-medium whitespace-nowrap shadow-xs">
+    <span className="inline-flex h-7 items-center gap-2 rounded-md border border-border bg-background px-2.5 text-xs font-medium whitespace-nowrap">
       {image?.kind === "real" ? (
         <>
-          <span aria-hidden className="size-1.5 rounded-full bg-variance-success" />
+          <span aria-hidden className="size-2 rounded-full bg-variance-success" />
           Real render
           <span className="font-normal text-muted-foreground">
             · {RENDERERS[platform]} · {image.seconds}s
@@ -64,7 +64,7 @@ function RenderPill({ screen, platform }: RenderPillProps) {
         </>
       ) : (
         <>
-          <LoaderCircle aria-hidden className="size-3 animate-spin" />
+          <LoaderCircle aria-hidden className="size-3.5 animate-spin" />
           {image === null ? "Drafting" : "Sketch"}
           <span className="font-normal text-muted-foreground">· real render on the way</span>
         </>

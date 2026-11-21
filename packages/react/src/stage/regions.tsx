@@ -36,12 +36,12 @@ export function Regions({ screen, isSelecting, selection, onSelect }: RegionsPro
             aria-label={`Deselect ${region.label}`}
             onClick={() => onSelect(null)}
             className={cn(
-              "absolute -top-3 left-2 inline-flex h-6 cursor-pointer items-center gap-1 rounded-full bg-variance-selection px-2.5 text-[11.5px] font-medium text-variance-selection-foreground shadow-sm",
+              "absolute -top-3 left-2 inline-flex h-6 cursor-pointer items-center gap-1 rounded-md bg-variance-selection px-2 text-xs font-medium text-variance-selection-foreground shadow-variance-sm",
               FOCUS_RING,
             )}
           >
             {region.label}
-            <X aria-hidden className="size-3" />
+            <X aria-hidden className="size-3.5" />
           </button>
         </span>
       );
@@ -55,7 +55,7 @@ export function Regions({ screen, isSelecting, selection, onSelect }: RegionsPro
         onClick={() => onSelect(isSelected ? null : { kind: "part", screen: screen.id, part: region.id })}
         className={cn(
           outline,
-          "cursor-pointer outline-none ring-variance-selection hover:ring-[1.5px] focus-visible:ring-2",
+          "cursor-pointer outline-none ring-variance-selection hover:ring-2 focus-visible:ring-2",
         )}
         style={style}
       />

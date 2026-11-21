@@ -18,7 +18,11 @@ export function DemoApp() {
     document.documentElement.dataset.theme = theme;
   }, [theme]);
   return (
-    <div className="h-dvh min-w-[1280px] font-sans antialiased">
+    <div className="h-dvh font-sans antialiased">
+      {/* The page's one heading; the workspace's own landmarks hold everything else. */}
+      <aside aria-label="About this demo" className="sr-only">
+        <h1>Variance demo: Acme Habits</h1>
+      </aside>
       <VarianceWorkspace source={SOURCE} theme={theme} onThemeChange={setTheme} />
     </div>
   );
