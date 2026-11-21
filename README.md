@@ -18,12 +18,13 @@ For iOS (SwiftUI), Android (Jetpack Compose) and React Native, with your coding 
   git worktree per variant, and checks each variant it submits.
 - [`@variance/mcp`](packages/mcp): the tools your coding agent calls to read the ask, plan variants and submit
   them.
+- [`@variance/react`](packages/react): the Variance workspace (asks, the phone preview and the variants tree)
+  as a React component.
 
 The [Variance skill](skills/variance/SKILL.md) teaches agents the workflow.
 
 ## Planned packages
 
-- `@variance/react`: the tree, preview and selection pieces of the interface.
 - `apps/local`: the localhost app your coding agent opens.
 - `apps/vscode`: an editor extension that opens the same app in a panel.
 

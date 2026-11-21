@@ -28,3 +28,7 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - `@variance/mcp`: `serveRun`, a local MCP server with `get_context`, `plan_variants`, `submit_variant` and
   `list_tree`, behind a per-run bearer token.
 - The Variance skill (`skills/variance/SKILL.md`), which teaches agents the workflow.
+- `@variance/core/browser`: everything in `@variance/core` except `resolveInside`, for code that runs in a browser.
+- `@variance/react`: the Variance workspace (`VarianceWorkspace`): asks with their progress and a composer, the
+  variant on a phone with its platform and render state, and the variants tree, themed by the host app's CSS
+  variables, fed by `VarianceSource`.

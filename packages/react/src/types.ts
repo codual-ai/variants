@@ -1,0 +1,115 @@
+import type { Keep, Platform, Selection, Tree } from "@variance/core/browser";
+import type { QuickAsk } from "./fixed.js";
+
+/** Whether asks change one screen or a whole flow. */
+export type Mode = "screen" | "flow";
+
+/** A screen's picture: a quick sketch first, then the real render from the variant's code. */
+export type ScreenImage =
+  | { readonly kind: "sketch"; readonly src: string }
+  | { readonly kind: "real"; readonly src: string; readonly seconds: number };
+
+/** A box on a screen, as fractions (0 to 1) of the screen's width and height. */
+export interface Rect {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** A part of a screen, read from its code, that the Selector can pick. */
+export interface Region {
+  readonly id: string;
+  readonly label: string;
+  readonly rect: Rect;
+}
+
+export interface PreviewScreen {
+  /** The screen's name, as used in a `Selection`. */
+  readonly id: string;
+  /** `null` until a sketch or real render exists. */
+  readonly image: ScreenImage | null;
+  readonly regions: readonly Region[];
+}
+
+/** One platform's screens for a variant: one in Screen mode, the flow's screens in order in Flow mode. */
+export type PlatformScreens = Readonly<Partial<Record<Platform, readonly PreviewScreen[]>>>;
+
+export interface VariantDetails {
+  readonly name: string;
+  /** The agent's few design words for it, such as "big photo header, benefits in one row". */
+  readonly summary: string;
+  readonly screens: PlatformScreens;
+  /** Seconds from the ask until the variant was ready; `null` before that. */
+  readonly seconds: number | null;
+}
+
+/** Explore asks for several different variants; Refine makes one change to the variant being viewed. */
+export type AskMode = "explore" | "refine";
+
+/** One round of variants: what was asked, from which variant, with what kept, and what came back. */
+export interface Ask {
+  readonly id: string;
+  readonly text: string;
+  readonly mode: AskMode;
+  /** The quick ask it came from, or `null` when it was typed. */
+  readonly quickAsk: QuickAsk | null;
+  readonly from: string;
+  readonly selection: Selection;
+  readonly keep: Keep;
+  readonly variants: readonly string[];
+  /** Seconds until every variant settled; `null` while some are still going. */
+  readonly seconds: number | null;
+}
+
+/** A screen or flow of the app that can be opened. */
+export type AppScreen =
+  | { readonly kind: "screen"; readonly id: string; readonly name: string; readonly variants: number }
+  | { readonly kind: "flow"; readonly id: string; readonly name: string; readonly screens: number };
+
+export interface Project {
+  readonly name: string;
+  readonly branch: string;
+  /** The coding agent that makes the variants, such as "Coding agent". */
+  readonly agent: string;
+  readonly screens: readonly AppScreen[];
+}
+
+interface AskRequestBase {
+  readonly text: string;
+  readonly quickAsk: QuickAsk | null;
+  /** The variant the new variants grow from. */
+  readonly from: string;
+  readonly selection: Selection;
+  readonly keep: Keep;
+}
+
+/** An Explore ask says how many variants to make; a Refine ask always makes one. */
+export type AskRequest =
+  | (AskRequestBase & { readonly mode: "explore"; readonly count: number })
+  | (AskRequestBase & { readonly mode: "refine" });
+
+export interface VarianceSnapshot {
+  readonly project: Project;
+  /** The id of the open screen or flow. */
+  readonly screen: string;
+  readonly tree: Tree;
+  readonly details: Readonly<Record<string, VariantDetails>>;
+  readonly asks: readonly Ask[];
+  /** The variant the agent last applied to the project, once it confirms; `null` before that. */
+  readonly used: { readonly variant: string; readonly diffUrl: string } | null;
+}
+
+/**
+ * Where the workspace gets its data and sends its actions: the local app wires it to the runner and the
+ * renderer. `snapshot()` returns the same object until something changes, then `subscribe` listeners run.
+ * Actions report their progress and failures through later snapshots.
+ */
+export interface VarianceSource {
+  subscribe(onChange: () => void): () => void;
+  snapshot(): VarianceSnapshot;
+  open(screenId: string): void;
+  ask(request: AskRequest): void;
+  pick(variantId: string): void;
+  use(variantId: string): void;
+}

@@ -1,0 +1,23 @@
+import { Tooltip as TooltipPrimitive } from "radix-ui";
+import type { ReactNode } from "react";
+import { cn } from "./cn.js";
+import { MENU_SURFACE } from "./popover.js";
+
+/** A short note shown when its trigger is hovered or focused. */
+export function Tooltip({ content, children }: { readonly content: string; readonly children: ReactNode }) {
+  return (
+    <TooltipPrimitive.Provider delayDuration={200}>
+      <TooltipPrimitive.Root>
+        <TooltipPrimitive.Trigger asChild>{children}</TooltipPrimitive.Trigger>
+        <TooltipPrimitive.Portal>
+          <TooltipPrimitive.Content
+            sideOffset={6}
+            className={cn(MENU_SURFACE, "max-w-60 px-2.5 py-1.5 text-xs text-popover-foreground")}
+          >
+            {content}
+          </TooltipPrimitive.Content>
+        </TooltipPrimitive.Portal>
+      </TooltipPrimitive.Root>
+    </TooltipPrimitive.Provider>
+  );
+}

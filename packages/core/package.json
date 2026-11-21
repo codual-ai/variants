@@ -16,6 +16,11 @@
       "@variance/source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./browser": {
+      "@variance/source": "./src/browser.ts",
+      "types": "./dist/browser.d.ts",
+      "default": "./dist/browser.js"
     }
   },
   "files": [
@@ -33,5 +38,6 @@
   },
   "dependencies": {
     "zod": "4.6.7"
-  }
+  },
+  "sideEffects": false
 }

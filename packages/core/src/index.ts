@@ -1,9 +1,14 @@
-export { type Aspect, keepViolations } from "./keep.js";
-export { resolveInside } from "./resolve-inside.js";
 export {
+  type Aspect,
+  addChild,
+  ancestors,
+  createTree,
   type Keep,
   keepSchema,
+  keepViolations,
+  type NewVariant,
   type Platform,
+  pick,
   platformSchema,
   type Selection,
   selectionSchema,
@@ -13,5 +18,5 @@ export {
   type VariantStatus,
   variantSchema,
   variantStatusSchema,
-} from "./schema.js";
-export { addChild, ancestors, createTree, type NewVariant, pick } from "./tree.js";
+} from "./browser.js";
+export { resolveInside } from "./resolve-inside.js";
