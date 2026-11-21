@@ -11,14 +11,14 @@ interface TreeDrawerProps {
 }
 
 /**
- * Below 1280px the tree no longer fits beside the phone: a top-bar toggle opens it as a drawer over the canvas,
- * which its close button, Escape or a click outside closes. Wider, the toggle hides and the tree sits in its own column.
+ * Where the tree doesn't fit beside the phone, a top-bar toggle opens it as a drawer over the canvas, which its
+ * close button, Escape or a click outside closes.
  */
 export function TreeDrawer({ isOpen, onOpenChange, children }: TreeDrawerProps) {
   return (
     <Dialog.Root open={isOpen} onOpenChange={onOpenChange}>
       <Dialog.Trigger asChild>
-        <Button variant="outline" size="sm" className="@min-[1280px]/workspace:hidden">
+        <Button variant="outline" size="sm">
           <GitBranch aria-hidden />
           Variants
         </Button>

@@ -9,14 +9,14 @@ import {
   Sparkles,
   Type,
 } from "lucide-react";
-import { ASPECT_DESCRIPTIONS, ASPECT_LABELS, ASPECTS, DEFAULT_KEEP, keptAspects } from "../keep.js";
+import { ASPECT_ORDER, ASPECTS, DEFAULT_FIXED, fixedAspects } from "../fixed.js";
 import { FOCUS_RING } from "../ui/button.js";
 import { cn } from "../ui/cn.js";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover.js";
 
-interface KeepControlProps {
-  readonly keep: Keep;
-  readonly onKeepChange: (keep: Keep) => void;
+interface FixedControlProps {
+  readonly fixed: Keep;
+  readonly onFixedChange: (fixed: Keep) => void;
   readonly isOpen: boolean;
   readonly onOpenChange: (isOpen: boolean) => void;
 }
@@ -28,11 +28,11 @@ const ICONS: Readonly<Record<Aspect, LucideIcon>> = {
   journey: Route,
 };
 
-const labelsOf = (keep: Keep) => keptAspects(keep).map((aspect) => ASPECT_LABELS[aspect]);
+const labelsOf = (fixed: Keep) => fixedAspects(fixed).map((aspect) => ASPECTS[aspect].label);
 
 /** What every ask must leave alone, whatever is selected; Variance sets aside variants that change it. */
-export function KeepControl({ keep, onKeepChange, isOpen, onOpenChange }: KeepControlProps) {
-  const kept = labelsOf(keep);
+export function FixedControl({ fixed, onFixedChange, isOpen, onOpenChange }: FixedControlProps) {
+  const kept = labelsOf(fixed);
   const keptText = kept.length > 0 ? kept.join(", ") : "nothing";
   return (
     <Popover open={isOpen} onOpenChange={onOpenChange}>
@@ -56,15 +56,15 @@ export function KeepControl({ keep, onKeepChange, isOpen, onOpenChange }: KeepCo
         <p className="px-2 pb-2 text-xs text-muted-foreground">
           Variants can’t change what’s fixed. Variance checks the code and skips any that do.
         </p>
-        {ASPECTS.map((aspect) => {
+        {ASPECT_ORDER.map((aspect) => {
           const Icon = ICONS[aspect];
           return (
             <button
               key={aspect}
               type="button"
               role="switch"
-              aria-checked={keep[aspect]}
-              onClick={() => onKeepChange({ ...keep, [aspect]: !keep[aspect] })}
+              aria-checked={fixed[aspect]}
+              onClick={() => onFixedChange({ ...fixed, [aspect]: !fixed[aspect] })}
               className={cn(
                 "group flex w-full cursor-pointer items-center gap-3 rounded-md px-2 py-2 text-left hover:bg-accent",
                 FOCUS_RING,
@@ -72,8 +72,8 @@ export function KeepControl({ keep, onKeepChange, isOpen, onOpenChange }: KeepCo
             >
               <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
               <span>
-                <span className="block text-sm">{ASPECT_LABELS[aspect]}</span>
-                <span className="text-xs text-muted-foreground">{ASPECT_DESCRIPTIONS[aspect]}</span>
+                <span className="block text-sm">{ASPECTS[aspect].label}</span>
+                <span className="text-xs text-muted-foreground">{ASPECTS[aspect].description}</span>
               </span>
               <span
                 aria-hidden
@@ -84,7 +84,7 @@ export function KeepControl({ keep, onKeepChange, isOpen, onOpenChange }: KeepCo
         })}
         <p className="mt-1 flex gap-2 border-t border-border px-2 pt-2 pb-1 text-xs text-muted-foreground">
           <Sparkles aria-hidden className="mt-0.5 size-3.5 shrink-0" />
-          Fixed by default, to stay on brand: {labelsOf(DEFAULT_KEEP).join(", ")}.
+          Fixed by default, to stay on brand: {labelsOf(DEFAULT_FIXED).join(", ")}.
         </p>
       </PopoverContent>
     </Popover>

@@ -1,5 +1,5 @@
 import type { Keep, Platform, Selection, Tree } from "@variance/core/browser";
-import type { Refinement } from "./keep.js";
+import type { QuickAsk } from "./fixed.js";
 
 /** Whether asks change one screen or a whole flow. */
 export type Mode = "screen" | "flow";
@@ -53,7 +53,7 @@ export interface Ask {
   readonly text: string;
   readonly mode: AskMode;
   /** The quick ask it came from, or `null` when it was typed. */
-  readonly refinement: Refinement | null;
+  readonly quickAsk: QuickAsk | null;
   readonly from: string;
   readonly selection: Selection;
   readonly keep: Keep;
@@ -77,7 +77,7 @@ export interface Project {
 
 interface AskRequestBase {
   readonly text: string;
-  readonly refinement: Refinement | null;
+  readonly quickAsk: QuickAsk | null;
   /** The variant the new variants grow from. */
   readonly from: string;
   readonly selection: Selection;

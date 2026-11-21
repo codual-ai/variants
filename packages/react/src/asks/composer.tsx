@@ -1,8 +1,8 @@
-import type { Keep } from "@variance/core/browser";
+import type { Keep, Selection } from "@variance/core/browser";
 import { ArrowUp, ChevronDown, MousePointer2, Pin, X } from "lucide-react";
 import { ToggleGroup } from "radix-ui";
-import { type FormEvent, type KeyboardEvent, type ReactNode, type RefObject, useRef, useState } from "react";
-import { type AskSubject, scopeLabel, suggestedAsk, summarizeAsk } from "../ask-summary.js";
+import { type FormEvent, type KeyboardEvent, type ReactNode, type RefObject, useState } from "react";
+import { summarizeAsk } from "../ask-summary.js";
 import type { AskMode } from "../types.js";
 import { Button, FOCUS_RING } from "../ui/button.js";
 import { cn } from "../ui/cn.js";
@@ -15,7 +15,6 @@ import {
 } from "../ui/dropdown-menu.js";
 
 const COUNTS = [2, 3, 4, 5] as const;
-const REPEAT_MS = 800;
 const ASK_MODES: readonly { readonly value: AskMode; readonly label: string }[] = [
   { value: "explore", label: "Explore" },
   { value: "refine", label: "Refine" },
@@ -25,8 +24,11 @@ interface ComposerProps {
   /** Why asking isn't possible right now, shown in place of what an ask changes; `null` when it is. */
   readonly unavailable: string | null;
   readonly inputRef: RefObject<HTMLTextAreaElement | null>;
-  readonly subject: AskSubject;
-  readonly keep: Keep;
+  /** What the ask is about: the selected part, or the whole screen or flow. */
+  readonly selection: Selection;
+  /** The selection in words, such as "Whole screen" or "Plans". */
+  readonly scope: string;
+  readonly fixed: Keep;
   readonly placeholder: string;
   readonly askMode: AskMode;
   readonly onAskModeChange: (askMode: AskMode) => void;
@@ -38,31 +40,35 @@ interface ComposerProps {
   readonly onClearPart: () => void;
   /** What a whole ask covers here, such as "Whole screen", for going back from a part. */
   readonly wholeScope: string;
-  /** Asks with the typed text; an empty Explore ask uses a suggestion that fits Keep. */
+  /** Asks with the typed text. */
   readonly onAsk: (text: string) => void;
-  readonly onOpenKeep: () => void;
+  readonly onOpenFixed: () => void;
   /** The selected variant's row, shown above the box. */
   readonly children?: ReactNode;
 }
 
-/** The one place to ask: what to explore, what it changes, and what Keep holds steady. */
+/** The one place to ask: what to explore, what it changes, and what stays fixed. */
 export function Composer(props: ComposerProps) {
-  const { subject, keep, placeholder, askMode, count, isSelecting, onClearPart, onAsk, onOpenKeep } = props;
+  const {
+    selection,
+    scope,
+    fixed,
+    placeholder,
+    askMode,
+    count,
+    isSelecting,
+    onClearPart,
+    onAsk,
+    onOpenFixed,
+  } = props;
   const [text, setText] = useState("");
-  const summary = summarizeAsk(subject, keep);
+  const summary = summarizeAsk(selection, scope, fixed);
   const typed = text.trim();
-  const canSend =
-    props.unavailable === null && summary.kind === "ready" && (askMode === "explore" || typed !== "");
-  const lastSentAt = useRef(0);
+  const canSend = props.unavailable === null && summary.kind === "ready" && typed !== "";
   const send = (event?: FormEvent) => {
     event?.preventDefault();
     if (!canSend) return;
-    // A double click or a quick second Enter would send twice; the box is empty by then, so it would even
-    // send a suggestion. Ignore sends that come right after one.
-    const now = Date.now();
-    if (now - lastSentAt.current < REPEAT_MS) return;
-    lastSentAt.current = now;
-    onAsk(typed || suggestedAsk(subject, keep));
+    onAsk(typed);
     setText("");
   };
   const sendOnEnter = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -102,9 +108,9 @@ export function Composer(props: ComposerProps) {
               <span className="truncate">Select a section</span>
             </>
           ) : (
-            <span className="truncate">{scopeLabel(subject)}</span>
+            <span className="truncate">{scope}</span>
           )}
-          {subject.kind === "part" && !isSelecting && (
+          {selection.kind === "part" && !isSelecting && (
             <button
               type="button"
               aria-label={`Back to the ${props.wholeScope.toLowerCase()}`}
@@ -145,7 +151,7 @@ export function Composer(props: ComposerProps) {
       </div>
       <button
         type="button"
-        onClick={onOpenKeep}
+        onClick={onOpenFixed}
         aria-label={
           summary.kind === "blocked"
             ? "Everything is fixed. Set Fixed"

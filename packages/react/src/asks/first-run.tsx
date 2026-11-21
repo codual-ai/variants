@@ -1,15 +1,15 @@
 import type { Keep } from "@variance/core/browser";
 import { LayoutTemplate, type LucideIcon, Palette, Route, Type } from "lucide-react";
-import { REFINEMENT_KEEP } from "../keep.js";
+import { QUICK_ASKS } from "../fixed.js";
 import type { Mode } from "../types.js";
 import { Button } from "../ui/button.js";
 import { Mark } from "../ui/mark.js";
 
-/** A starting ask: its words, and the Keep and mode that fit them. */
+/** A starting ask: its words, and what stays fixed and the mode that fit them. */
 export interface Suggestion {
   readonly text: string;
   readonly icon: LucideIcon;
-  readonly keep: Keep;
+  readonly fixed: Keep;
   readonly mode: Mode;
 }
 
@@ -17,17 +17,17 @@ const SUGGESTIONS: readonly Suggestion[] = [
   {
     text: "Give me a range of layouts",
     icon: LayoutTemplate,
-    keep: REFINEMENT_KEEP["new-layouts"],
+    fixed: QUICK_ASKS["new-layouts"].fixed,
     mode: "screen",
   },
-  { text: "Try new looks", icon: Palette, keep: REFINEMENT_KEEP["new-looks"], mode: "screen" },
+  { text: "Try new looks", icon: Palette, fixed: QUICK_ASKS["new-looks"].fixed, mode: "screen" },
   {
     text: "Rewrite the headline",
     icon: Type,
-    keep: { layout: true, look: true, text: false, journey: true },
+    fixed: { layout: true, look: true, text: false, journey: true },
     mode: "screen",
   },
-  { text: "New onboarding journeys", icon: Route, keep: REFINEMENT_KEEP["new-journeys"], mode: "flow" },
+  { text: "New onboarding journeys", icon: Route, fixed: QUICK_ASKS["new-journeys"].fixed, mode: "flow" },
 ];
 
 interface FirstRunProps {

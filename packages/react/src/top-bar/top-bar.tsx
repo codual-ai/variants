@@ -10,7 +10,7 @@ interface TopBarProps {
   readonly project: Project;
   /** The screen picker, after the project's name. */
   readonly picker: ReactNode;
-  /** How you ask: mode, Selector and Keep. */
+  /** How you ask: mode, Selector and Fixed. */
   readonly children: ReactNode;
   /** Opens the variants tree where the window is too narrow to show it beside the phone. */
   readonly treeToggle: ReactNode;
@@ -24,7 +24,7 @@ const Slash = () => (
   </span>
 );
 
-/** One row: where you are (project and screen), how you ask (mode, Selector, Keep), and who is working. */
+/** One row: where you are (project and screen), how you ask (mode, Selector, Fixed), and who is working. */
 export function TopBar({ project, picker, children, treeToggle, theme, onThemeChange }: TopBarProps) {
   return (
     <header className="flex h-13 min-w-0 items-center gap-2 border-b border-border bg-background pr-3 pl-4 text-sm">

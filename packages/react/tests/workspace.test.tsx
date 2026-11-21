@@ -36,7 +36,7 @@ describe("VarianceWorkspace", () => {
     );
   });
 
-  it("keeps the last round's aspects, and Keep's switches change what an ask may change", async () => {
+  it("keeps the last round's aspects, and Fixed's switches change what an ask may change", async () => {
     const { user } = renderWorkspace();
     expect(keepLine()).toHaveAccessibleName("Changing: Colors & type. Set Fixed");
 
@@ -60,7 +60,7 @@ describe("VarianceWorkspace", () => {
       text: "Warmer colors",
       mode: "explore",
       count: 3,
-      refinement: null,
+      quickAsk: null,
       from: "original",
       selection: { kind: "screen", screen: "paywall" },
       keep: { layout: true, look: false, text: true, journey: true },
@@ -72,10 +72,13 @@ describe("VarianceWorkspace", () => {
     await user.click(screen.getByRole("button", { name: /^Selector/ }));
     await user.click(screen.getByRole("button", { name: "Select Plans" }));
     expect(keepLine()).toHaveAccessibleName("Changing: Plans. Set Fixed");
-    await user.click(screen.getByRole("button", { name: "Ask" }));
+    expect(screen.getByRole("button", { name: "Ask" })).toBeDisabled();
+    await user.type(screen.getByRole("textbox", { name: "Your ask" }), "Make the plans simpler");
+    await user.dblClick(screen.getByRole("button", { name: "Ask" }));
+    expect(source.ask).toHaveBeenCalledOnce();
     expect(source.ask).toHaveBeenCalledWith(
       expect.objectContaining({
-        text: "Give me a range of plans",
+        text: "Make the plans simpler",
         selection: { kind: "part", screen: "paywall", part: "plans" },
       }),
     );
@@ -135,14 +138,14 @@ describe("VarianceWorkspace", () => {
     expect(screen.getByRole("link", { name: "View diff" })).toHaveAttribute("href", "#diff");
   });
 
-  it("lists each finished variant as a line that previews it, with what Keep held", async () => {
+  it("lists each finished variant as a line that previews it, with what stayed fixed", async () => {
     const { user } = renderWorkspace();
     const entry = screen.getByRole("region", { name: "Same layout, new looks" });
     const line = within(entry).getByRole("button", { name: /^Dark premium: near-black with gold accents/ });
     await user.click(line);
     expect(line).toHaveAttribute("aria-pressed", "true");
     expect(card("Dark premium")).toHaveAttribute("aria-pressed", "true");
-    expect(entry).toHaveTextContent("Your text, layout and journey are unchanged");
+    expect(entry).toHaveTextContent("Your layout, text and journey are unchanged");
   });
 
   it("counts a skipped variant quietly and shows no failure anywhere", async () => {
@@ -176,7 +179,7 @@ describe("VarianceWorkspace", () => {
     expect(screen.queryByRole("button", { name: /^Dark premium/ })).not.toBeInTheDocument();
   });
 
-  it("sends a quick ask's Keep preset, picking the variant it grows from", async () => {
+  it("sends a quick ask's Fixed preset, picking the variant it grows from", async () => {
     const { source, user } = renderWorkspace();
     await user.click(card("Dark premium"));
     await user.click(screen.getByRole("button", { name: "New layouts" }));
@@ -184,14 +187,14 @@ describe("VarianceWorkspace", () => {
     expect(source.ask).toHaveBeenCalledWith(
       expect.objectContaining({
         text: "Same look, new layouts",
-        refinement: "new-layouts",
+        quickAsk: "new-layouts",
         from: "dark",
         keep: { layout: false, look: true, text: true, journey: true },
       }),
     );
   });
 
-  it("starts from a suggestion chip, with the Keep that fits it", async () => {
+  it("starts from a suggestion chip, with what stays fixed for it", async () => {
     const empty = acmeSnapshot();
     const { source, user } = renderWorkspace(
       fakeSource({ ...empty, tree: { ...empty.tree, variants: empty.tree.variants.slice(0, 1) }, asks: [] }),

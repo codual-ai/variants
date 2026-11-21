@@ -1,14 +1,15 @@
 import type { Tree } from "@variance/core/browser";
 import { Sparkles } from "lucide-react";
 import { Fragment, type ReactNode, useState } from "react";
-import type { Ask, VariantDetails } from "../types.js";
+import type { ShownAsk } from "../shown-asks.js";
+import type { VariantDetails } from "../types.js";
 import { Badge } from "../ui/badge.js";
 import { AskEntry } from "./ask-entry.js";
 
 interface AsksPanelProps {
   readonly tree: Tree;
   readonly details: Readonly<Record<string, VariantDetails>>;
-  readonly asks: readonly Ask[];
+  readonly asks: readonly ShownAsk[];
   readonly previewing: string;
   readonly onPreview: (variantId: string) => void;
   /** Shown instead of the list before the first ask. */

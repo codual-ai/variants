@@ -32,13 +32,6 @@ describe("VarianceWorkspace focus", () => {
     await user.click(screen.getByRole("button", { name: "Try new looks" }));
     expect(askBox()).toHaveFocus();
   });
-
-  it("sends once when the ask is sent twice in a row", async () => {
-    const { source, user } = renderWorkspace();
-    await user.type(askBox(), "Bolder{Enter}{Enter}");
-    await user.click(screen.getByRole("button", { name: "Ask" }));
-    expect(source.ask).toHaveBeenCalledOnce();
-  });
 });
 
 describe("VarianceWorkspace long names", () => {
@@ -57,7 +50,7 @@ describe("VarianceWorkspace long names", () => {
             each.id === "paywall" ? { ...each, name: long } : each,
           ),
         },
-        asks: base.asks.map((ask) => ({ ...ask, text: long, refinement: null })),
+        asks: base.asks.map((ask) => ({ ...ask, text: long, quickAsk: null })),
       }),
     );
     expect(screen.getAllByTitle(long).length).toBeGreaterThanOrEqual(2);

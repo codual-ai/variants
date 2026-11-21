@@ -1,17 +1,17 @@
 import type { Variant } from "@variance/core/browser";
 import { Check, ChevronRight, Info, LoaderCircle } from "lucide-react";
 import { useId } from "react";
-import { scopeOf } from "../ask-rounds.js";
-import { keepReceipt } from "../ask-summary.js";
-import type { Ask, VariantDetails } from "../types.js";
+import { fixedReceipt, scopeLabel } from "../ask-summary.js";
+import type { ShownAsk } from "../shown-asks.js";
+import type { VariantDetails } from "../types.js";
 import { Badge } from "../ui/badge.js";
 import { FOCUS_RING } from "../ui/button.js";
 import { cn } from "../ui/cn.js";
 import { Tooltip } from "../ui/tooltip.js";
-import { isSkipped } from "../variant-state.js";
+import { canPreview } from "../variant-state.js";
 
 interface AskEntryProps {
-  readonly ask: Ask;
+  readonly ask: ShownAsk;
   readonly variants: ReadonlyMap<string, Variant>;
   readonly details: Readonly<Record<string, VariantDetails>>;
   readonly previewing: string;
@@ -22,20 +22,16 @@ interface AskEntryProps {
 
 const plural = (count: number) => `${count} ${count === 1 ? "variant" : "variants"}`;
 
-/** One ask: folded to a line, or open with a line per variant to preview and what Keep held. */
+/** One ask: folded to a line, or open with a line per variant to preview and what stayed fixed. */
 export function AskEntry({ ask, variants, details, previewing, onPreview, isOpen, onToggle }: AskEntryProps) {
   const bodyId = useId();
-  const made = ask.variants.flatMap((id) => {
+  const shown = ask.variants.flatMap((id) => {
     const variant = variants.get(id);
     return variant === undefined ? [] : [variant];
   });
-  const shown = made.filter((variant) => !isSkipped(variant));
-  const reasons = made.flatMap((variant) =>
-    variant.status.state === "failed" || variant.status.state === "rejected" ? [variant.status.reason] : [],
-  );
   const isWorking = ask.seconds === null;
   const time = isWorking ? "" : `${ask.seconds}s`;
-  const receipt = isWorking ? null : keepReceipt(ask.selection, ask.keep);
+  const receipt = isWorking ? null : fixedReceipt(ask.selection, ask.keep);
   const selected = ask.selection.kind === "part" ? ask.selection.screen : undefined;
   const regions =
     Object.values(details[ask.from]?.screens ?? {})
@@ -76,7 +72,7 @@ export function AskEntry({ ask, variants, details, previewing, onPreview, isOpen
       {isOpen && (
         <div id={bodyId} className="px-4 pb-3">
           <p className="pt-0.5 text-xs text-muted-foreground">
-            {scopeOf(ask.selection, regions)} · from {details[ask.from]?.name ?? ask.from}
+            {scopeLabel(ask.selection, regions)} · from {details[ask.from]?.name ?? ask.from}
           </p>
           <ul className="-mx-2 mt-2 flex flex-col gap-0.5">
             {shown.map((variant, index) => (
@@ -90,7 +86,7 @@ export function AskEntry({ ask, variants, details, previewing, onPreview, isOpen
               />
             ))}
           </ul>
-          {reasons.length > 0 && <SkippedNote reasons={reasons} />}
+          {ask.skipped.length > 0 && <SkippedNote reasons={ask.skipped} />}
           {receipt !== null && (
             <p className="mt-3 flex items-center gap-2 border-t border-border pt-3 text-xs text-muted-foreground">
               <Check aria-hidden className="size-3.5 shrink-0 text-variance-success" />
@@ -113,8 +109,7 @@ interface VariantLineProps {
 
 /** "• Name: design words", which previews the variant; a muted placeholder until it has a picture. */
 function VariantLine({ variant, place, details, isPreviewing, onPreview }: VariantLineProps) {
-  const { state } = variant.status;
-  if (state === "drafting" || state === "accepted") {
+  if (!canPreview(variant)) {
     return (
       <li className="flex items-center gap-2 px-2 py-1 text-sm text-muted-foreground">
         <LoaderCircle aria-hidden className="size-3.5 shrink-0 animate-spin" />

@@ -59,7 +59,7 @@ export function acmeSnapshot(): VarianceSnapshot {
     id: "r1",
     text: "Same layout, new looks",
     mode: "explore",
-    refinement: "new-looks",
+    quickAsk: "new-looks",
     from: "original",
     keep: KEEP_LOOKS,
     variants: ["dark", "minimal", "sage"],

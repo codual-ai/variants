@@ -23,7 +23,7 @@ interface RoundLabelProps {
 export function RoundLabel({ ask, label, layout, isFirst }: RoundLabelProps) {
   const parent = layout.parents.get(ask.id);
   if (parent === undefined) return null;
-  const text = ask.refinement === null ? `“${ask.text}”` : ask.text;
+  const text = ask.quickAsk === null ? `“${ask.text}”` : ask.text;
   const pill = (
     <Badge title={`${label} ${text}`} className={PILL}>
       <span className="text-foreground">{label}</span>

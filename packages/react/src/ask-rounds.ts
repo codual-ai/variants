@@ -1,5 +1,4 @@
-import type { Selection } from "@variance/core/browser";
-import type { Ask, Region } from "./types.js";
+import type { Ask } from "./types.js";
 
 /** Which Explore round an ask is (1 for the first), or `null` for a Refine ask, which has no round. */
 export function roundNumber(asks: readonly Ask[], index: number): number | null {
@@ -12,11 +11,4 @@ export function roundNumber(asks: readonly Ask[], index: number): number | null 
 export function roundLabel(asks: readonly Ask[], index: number): string {
   const round = roundNumber(asks, index);
   return round === null ? "Refine" : `R${round}`;
-}
-
-/** What an ask changed, in words: "Whole screen", "Whole flow", or the part's name from the screen's regions. */
-export function scopeOf(selection: Selection, regions: readonly Region[]): string {
-  if (selection.kind === "screen") return "Whole screen";
-  if (selection.kind === "flow") return "Whole flow";
-  return regions.find((region) => region.id === selection.part)?.label ?? selection.part;
 }

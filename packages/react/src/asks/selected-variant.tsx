@@ -1,7 +1,7 @@
 import type { Platform, Variant } from "@variance/core/browser";
 import { Check, CircleCheck, Ellipsis } from "lucide-react";
 import { useEffect, useState } from "react";
-import type { Refinement } from "../keep.js";
+import type { QuickAsk } from "../fixed.js";
 import { Phone } from "../stage/phone.js";
 import type { Mode, VariantDetails } from "../types.js";
 import { Button } from "../ui/button.js";
@@ -19,15 +19,15 @@ export interface SelectedVariantProps {
   readonly details: VariantDetails | undefined;
   readonly platform: Platform;
   readonly mode: Mode;
-  /** Its round and place, such as "2.1", or "Refine". */
-  readonly number: string;
+  /** Its round and place, such as "2.1", or "Refine"; `null` when it came from no ask. */
+  readonly number: string | null;
   readonly parentName: string;
   /** What its ask promised to leave alone, such as "Your text, colors and journey are unchanged". */
   readonly receipt: string | null;
   readonly isCurrent: boolean;
   readonly onUse: () => void;
   readonly onPick: () => void;
-  readonly onRefine: (refinement: Refinement) => void;
+  readonly onQuickAsk: (quickAsk: QuickAsk) => void;
 }
 
 /** The previewed variant above the ask box, with what to do next: use it, pick it, or ask for more like it. */
@@ -43,10 +43,11 @@ export function SelectedVariant(props: SelectedVariantProps) {
     isCurrent,
     onUse,
     onPick,
-    onRefine,
+    onQuickAsk,
   } = props;
   const state = variantState(variant, details);
   const name = details?.name ?? variant.id;
+  const origin = number === null ? `from ${parentName}` : `${number} · from ${parentName}`;
   return (
     <section
       aria-label="Selected variant"
@@ -63,11 +64,8 @@ export function SelectedVariant(props: SelectedVariantProps) {
           <span title={name} className="truncate text-sm font-medium">
             {name}
           </span>
-          <span
-            title={`${number} · from ${parentName}`}
-            className="min-w-0 truncate text-xs text-muted-foreground"
-          >
-            {number} · from {parentName}
+          <span title={origin} className="min-w-0 truncate text-xs text-muted-foreground">
+            {origin}
           </span>
           <BranchMenu branch={variant.branch} />
         </div>
@@ -92,7 +90,7 @@ export function SelectedVariant(props: SelectedVariantProps) {
           variant="secondary"
           size="sm"
           className="ml-auto px-2 text-xs"
-          onClick={() => onRefine("new-looks")}
+          onClick={() => onQuickAsk("new-looks")}
         >
           New looks
         </Button>
@@ -100,7 +98,7 @@ export function SelectedVariant(props: SelectedVariantProps) {
           variant="secondary"
           size="sm"
           className="px-2 text-xs"
-          onClick={() => onRefine(mode === "flow" ? "new-journeys" : "new-layouts")}
+          onClick={() => onQuickAsk(mode === "flow" ? "new-journeys" : "new-layouts")}
         >
           {mode === "flow" ? "New journeys" : "New layouts"}
         </Button>
@@ -120,6 +118,14 @@ function BranchMenu({ branch }: { readonly branch: string }) {
     const timer = setTimeout(() => setCopy("idle"), COPIED_MS);
     return () => clearTimeout(timer);
   }, [copy]);
+  const copyBranch = async () => {
+    try {
+      await navigator.clipboard.writeText(branch);
+      setCopy("copied");
+    } catch {
+      setCopy("failed");
+    }
+  };
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -133,13 +139,7 @@ function BranchMenu({ branch }: { readonly branch: string }) {
           onSelect={(event) => {
             // Stay open so the result shows.
             event.preventDefault();
-            // Promise.resolve keeps a missing clipboard (an insecure page) on the failure path.
-            Promise.resolve()
-              .then(() => navigator.clipboard.writeText(branch))
-              .then(
-                () => setCopy("copied"),
-                () => setCopy("failed"),
-              );
+            void copyBranch();
           }}
         >
           <span className="truncate font-mono text-xs">{branch}</span>

@@ -6,7 +6,7 @@ import type { Ask, VariantDetails } from "../types.js";
 import { Badge } from "../ui/badge.js";
 import { Kbd } from "../ui/button.js";
 import { revealIn } from "../ui/reveal.js";
-import { canPreview, isSkipped } from "../variant-state.js";
+import { canPreview } from "../variant-state.js";
 import { EmptyTree } from "./empty-tree.js";
 import { RoundLabel } from "./round-label.js";
 import { layoutRounds, ROOT_WIDTH } from "./round-layout.js";
@@ -16,6 +16,7 @@ import { RootCard, VariantCard } from "./variant-card.js";
 interface VariantsPanelProps {
   readonly tree: Tree;
   readonly details: Readonly<Record<string, VariantDetails>>;
+  /** The asks with skipped variants already left out. */
   readonly asks: readonly Ask[];
   readonly platform: Platform;
   readonly previewing: string;
@@ -28,21 +29,17 @@ interface VariantsPanelProps {
 export function VariantsPanel({
   tree,
   details,
-  asks: allAsks,
+  asks,
   platform,
   previewing,
   onPreview,
   count,
 }: VariantsPanelProps) {
   const scroller = useRef<HTMLDivElement>(null);
-  const shownOnce = useRef(false);
-  // Brings the previewed card into view when the preview changes, but not on the first render.
+  // Brings the previewed card into view, scrolling only the tree, whenever the preview changes or the tree shows.
   useEffect(() => {
     const element = scroller.current;
-    if (!shownOnce.current || element === null) {
-      shownOnce.current = true;
-      return;
-    }
+    if (element === null) return;
     const card = [...element.querySelectorAll<HTMLElement>("[data-variant]")].find(
       (each) => each.dataset.variant === previewing,
     );
@@ -51,14 +48,6 @@ export function VariantsPanel({
   const [root] = tree.variants;
   if (root === undefined) return null;
   const byId = new Map(tree.variants.map((variant) => [variant.id, variant]));
-  // Variants the agent couldn't get working are left out of the tree.
-  const asks = allAsks.map((ask) => ({
-    ...ask,
-    variants: ask.variants.filter((id) => {
-      const variant = byId.get(id);
-      return variant !== undefined && !isSkipped(variant);
-    }),
-  }));
   const layout = layoutRounds(root.id, asks, asks.length === 0 ? count : undefined);
   const path = new Set(
     byId.has(previewing) ? [...ancestors(tree, previewing).map((variant) => variant.id), previewing] : [],

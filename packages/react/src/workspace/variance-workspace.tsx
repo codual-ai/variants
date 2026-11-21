@@ -1,13 +1,14 @@
 import type { Keep, Platform, Selection } from "@variance/core/browser";
-import { useEffect, useRef, useState } from "react";
-import { type AskSubject, scopeLabel } from "../ask-summary.js";
+import { useRef, useState } from "react";
+import { scopeLabel } from "../ask-summary.js";
 import { AsksPanel } from "../asks/asks-panel.js";
 import { Composer } from "../asks/composer.js";
 import { FirstRun, type Suggestion } from "../asks/first-run.js";
-import { DEFAULT_KEEP, REFINEMENT_ASKS, REFINEMENT_KEEP, type Refinement } from "../keep.js";
+import { DEFAULT_FIXED, QUICK_ASKS, type QuickAsk } from "../fixed.js";
+import { withoutSkipped } from "../shown-asks.js";
 import { Stage } from "../stage/stage.js";
 import { ModeToggle, SelectorButton } from "../top-bar/ask-tools.js";
-import { KeepControl } from "../top-bar/keep-control.js";
+import { FixedControl } from "../top-bar/fixed-control.js";
 import { ScreenPicker } from "../top-bar/screen-picker.js";
 import { type Theme, TopBar } from "../top-bar/top-bar.js";
 import { TreeDrawer } from "../tree/tree-drawer.js";
@@ -19,20 +20,20 @@ import { isSkipped } from "../variant-state.js";
 import { NarrowNotice } from "./narrow-notice.js";
 import { SelectedRow } from "./selected-row.js";
 import { shortcutsHandler } from "./shortcuts.js";
+import { useIsWide } from "./use-is-wide.js";
 
 // The core selection schema takes a flow of 2 to 6 screens.
 const MIN_FLOW_SCREENS = 2;
 const DEFAULT_COUNT = 3;
-/** From this width the tree has its own column (the `@min-[1280px]/workspace` classes). */
+/** From this width the tree has its own column; narrower, it opens as a drawer. */
 const WIDE_WORKSPACE = 1280;
 
 interface AskOptions {
   readonly text: string;
-  readonly keep: Keep;
-  /** The whole screen or flow, or the selected part. */
-  readonly on: AskSubject;
-  readonly how?: AskMode;
-  readonly refinement?: Refinement | null;
+  readonly fixed: Keep;
+  readonly selection: Selection;
+  readonly mode: AskMode;
+  readonly quickAsk: QuickAsk | null;
 }
 
 export interface VarianceWorkspaceProps {
@@ -45,40 +46,34 @@ export interface VarianceWorkspaceProps {
 /** The whole Variance window: asks on the left, the phone in the middle, the variants tree on the right. */
 export function VarianceWorkspace({ source, theme, onThemeChange, className }: VarianceWorkspaceProps) {
   const snapshot = useVarianceSnapshot(source);
-  const { tree, details, asks, project } = snapshot;
+  const { tree, details, project } = snapshot;
   const [mode, setMode] = useState<Mode>(() =>
     project.screens.find((each) => each.id === snapshot.screen)?.kind === "flow" ? "flow" : "screen",
   );
-  const [keep, setKeep] = useState<Keep>(() => asks.at(-1)?.keep ?? DEFAULT_KEEP);
+  const [fixed, setFixed] = useState<Keep>(() => snapshot.asks.at(-1)?.keep ?? DEFAULT_FIXED);
   const [chosenPlatform, setPlatform] = useState<Platform>("ios");
   const [previewing, setPreviewing] = useState<string | null>(null);
   const [isSelecting, setSelecting] = useState(false);
   const [part, setPart] = useState<Selection | null>(null);
-  const [isKeepOpen, setKeepOpen] = useState(false);
+  const [isFixedOpen, setFixedOpen] = useState(false);
   const [isPickerOpen, setPickerOpen] = useState(false);
   const [isTreeOpen, setTreeOpen] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
-  const composerInput = useRef<HTMLTextAreaElement>(null);
-  // After an action that removes or disables the control it came from, focus goes to the ask box.
-  const focusComposer = () => composerInput.current?.focus();
-  // The drawer is only for narrow widths; once the tree has its own column again, close it.
-  useEffect(() => {
-    const element = root.current;
-    if (!isTreeOpen || element === null) return;
-    const observer = new ResizeObserver(([entry]) => {
-      if ((entry?.contentRect.width ?? 0) >= WIDE_WORKSPACE) setTreeOpen(false);
-    });
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [isTreeOpen]);
   const [askMode, setAskMode] = useState<AskMode>("explore");
   const [count, setCount] = useState(DEFAULT_COUNT);
+  const root = useRef<HTMLDivElement>(null);
+  const composerInput = useRef<HTMLTextAreaElement>(null);
+  const isWide = useIsWide(root, WIDE_WORKSPACE);
+  // The drawer is for narrow widths only: once wide, it counts as closed, so narrowing again doesn't reopen it.
+  if (isWide && isTreeOpen) setTreeOpen(false);
+  // After an action that removes or disables the control it came from, focus goes to the ask box.
+  const focusComposer = () => composerInput.current?.focus();
   const onKeyDown = shortcutsHandler({
     onSelector: () => setSelecting((on) => !on),
     onLeaveSelector: () => setSelecting(false),
     onPicker: () => setPickerOpen((on) => !on),
   });
 
+  const asks = withoutSkipped(snapshot.asks, tree);
   // A previewed variant that is later skipped falls back to the current one, so its actions are never offered.
   const previewed = tree.variants.find((variant) => variant.id === previewing);
   const current = tree.variants.find((variant) => variant.id === tree.current);
@@ -91,40 +86,54 @@ export function VarianceWorkspace({ source, theme, onThemeChange, className }: V
     ? chosenPlatform
     : (shown.platforms[0] ?? chosenPlatform);
   const screens = shownDetails?.screens[platform] ?? [];
-  const region =
-    part?.kind === "part" && part.screen === screens[0]?.id
-      ? screens[0].regions.find((each) => each.id === part.part)
-      : undefined;
-  const subject: AskSubject = region === undefined ? { kind: mode } : { kind: "part", label: region.label };
+  const regions = screens[0]?.regions ?? [];
   // With fewer screens than a flow needs, a whole-flow ask is about the one screen shown.
-  const wholeOf = (subjectMode: Mode): Selection =>
-    subjectMode === "flow" && screens.length >= MIN_FLOW_SCREENS
+  const wholeOf = (subject: Mode): Selection =>
+    subject === "flow" && screens.length >= MIN_FLOW_SCREENS
       ? { kind: "flow", screens: screens.map((screen) => screen.id) }
       : { kind: "screen", screen: screens[0]?.id ?? snapshot.screen };
+  const isPartShown =
+    part?.kind === "part" &&
+    part.screen === screens[0]?.id &&
+    regions.some((region) => region.id === part.part);
+  const selection = isPartShown ? part : wholeOf(mode);
   // A flow's id is not a screen, so with nothing drawn for a flow there is nothing to ask about yet.
   const isOpenFlow = project.screens.find((each) => each.id === snapshot.screen)?.kind === "flow";
   const unavailable = isOpenFlow && screens.length === 0 ? "This flow has no screens to preview yet." : null;
-  const from = shown.id;
   const isOriginal = shown.parent === null;
 
-  const ask = ({ text, keep: withKeep, on, how = "explore", refinement = null }: AskOptions) => {
-    const selection =
-      on.kind === "part" && part !== null ? part : wholeOf(on.kind === "flow" ? "flow" : "screen");
-    const request = { text, refinement, from, selection, keep: withKeep };
-    source.ask(how === "refine" ? { ...request, mode: how } : { ...request, mode: how, count });
+  // Every ask grows from the variant on the phone, so that variant is picked first, whichever way the ask came.
+  const ask = (options: AskOptions) => {
+    if (shown.id !== tree.current) source.pick(shown.id);
+    const request = {
+      text: options.text,
+      quickAsk: options.quickAsk,
+      from: shown.id,
+      selection: options.selection,
+    };
+    source.ask(
+      options.mode === "refine"
+        ? { ...request, keep: options.fixed, mode: "refine" }
+        : { ...request, keep: options.fixed, mode: "explore", count },
+    );
     setSelecting(false);
     setPart(null);
   };
-  const refine = (refinement: Refinement) => {
-    const presetKeep = REFINEMENT_KEEP[refinement];
-    setKeep(presetKeep);
-    if (shown.id !== tree.current) source.pick(shown.id);
-    ask({ text: REFINEMENT_ASKS[refinement], keep: presetKeep, on: { kind: mode }, refinement });
+  const askQuick = (quickAsk: QuickAsk) => {
+    const preset = QUICK_ASKS[quickAsk];
+    setFixed(preset.fixed);
+    ask({ text: preset.text, fixed: preset.fixed, selection: wholeOf(mode), mode: "explore", quickAsk });
   };
   const suggest = (suggestion: Suggestion) => {
-    setKeep(suggestion.keep);
+    setFixed(suggestion.fixed);
     setMode(suggestion.mode);
-    ask({ text: suggestion.text, keep: suggestion.keep, on: { kind: suggestion.mode } });
+    ask({
+      text: suggestion.text,
+      fixed: suggestion.fixed,
+      selection: wholeOf(suggestion.mode),
+      mode: "explore",
+      quickAsk: null,
+    });
     focusComposer();
   };
   const openScreen = (screen: AppScreen) => {
@@ -134,6 +143,7 @@ export function VarianceWorkspace({ source, theme, onThemeChange, className }: V
     setPart(null);
   };
   const shownName = shownDetails?.name ?? shown.id;
+  const screenName = project.screens.find((each) => each.id === snapshot.screen)?.name ?? snapshot.screen;
   const variantsPanel = (
     <VariantsPanel
       tree={tree}
@@ -145,7 +155,6 @@ export function VarianceWorkspace({ source, theme, onThemeChange, className }: V
       count={count}
     />
   );
-  const screenName = project.screens.find((each) => each.id === snapshot.screen)?.name ?? snapshot.screen;
 
   return (
     <div
@@ -163,9 +172,11 @@ export function VarianceWorkspace({ source, theme, onThemeChange, className }: V
           theme={theme}
           onThemeChange={onThemeChange}
           treeToggle={
-            <TreeDrawer isOpen={isTreeOpen} onOpenChange={setTreeOpen}>
-              {variantsPanel}
-            </TreeDrawer>
+            isWide ? null : (
+              <TreeDrawer isOpen={isTreeOpen} onOpenChange={setTreeOpen}>
+                {variantsPanel}
+              </TreeDrawer>
+            )
           }
           picker={
             <ScreenPicker
@@ -179,9 +190,19 @@ export function VarianceWorkspace({ source, theme, onThemeChange, className }: V
         >
           <ModeToggle mode={mode} onModeChange={setMode} />
           <SelectorButton isSelecting={isSelecting} onSelectingChange={setSelecting} />
-          <KeepControl keep={keep} onKeepChange={setKeep} isOpen={isKeepOpen} onOpenChange={setKeepOpen} />
+          <FixedControl
+            fixed={fixed}
+            onFixedChange={setFixed}
+            isOpen={isFixedOpen}
+            onOpenChange={setFixedOpen}
+          />
         </TopBar>
-        <div className="grid min-h-0 grid-cols-[392px_minmax(0,1fr)] @min-[1280px]/workspace:grid-cols-[392px_minmax(0,1fr)_360px]">
+        <div
+          className={cn(
+            "grid min-h-0",
+            isWide ? "grid-cols-[392px_minmax(0,1fr)_360px]" : "grid-cols-[392px_minmax(0,1fr)]",
+          )}
+        >
           <AsksPanel
             tree={tree}
             details={details}
@@ -193,8 +214,9 @@ export function VarianceWorkspace({ source, theme, onThemeChange, className }: V
             <Composer
               inputRef={composerInput}
               unavailable={unavailable}
-              subject={subject}
-              keep={keep}
+              selection={selection}
+              scope={scopeLabel(selection, regions)}
+              fixed={fixed}
               placeholder={placeholderFor(askMode, isOriginal ? screenName : `“${shownName}”`, isOriginal)}
               askMode={askMode}
               onAskModeChange={setAskMode}
@@ -202,9 +224,9 @@ export function VarianceWorkspace({ source, theme, onThemeChange, className }: V
               onCountChange={setCount}
               isSelecting={isSelecting}
               onClearPart={() => setPart(null)}
-              wholeScope={scopeLabel({ kind: mode })}
-              onAsk={(text) => ask({ text, keep, on: subject, how: askMode })}
-              onOpenKeep={() => setKeepOpen(true)}
+              wholeScope={scopeLabel(wholeOf(mode), regions)}
+              onAsk={(text) => ask({ text, fixed, selection, mode: askMode, quickAsk: null })}
+              onOpenFixed={() => setFixedOpen(true)}
             >
               {!isOriginal && (
                 <SelectedRow
@@ -220,7 +242,7 @@ export function VarianceWorkspace({ source, theme, onThemeChange, className }: V
                     source.pick(shown.id);
                     focusComposer();
                   }}
-                  onRefine={refine}
+                  onQuickAsk={askQuick}
                 />
               )}
             </Composer>
@@ -232,13 +254,13 @@ export function VarianceWorkspace({ source, theme, onThemeChange, className }: V
             onPlatformChange={setPlatform}
             isSelecting={isSelecting}
             selection={part}
-            onSelect={(selection) => {
-              setPart(selection);
+            onSelect={(next) => {
+              setPart(next);
               setSelecting(false);
               focusComposer();
             }}
           />
-          <div className="hidden min-h-0 min-w-0 @min-[1280px]/workspace:flex">{variantsPanel}</div>
+          {isWide && <div className="flex min-h-0 min-w-0">{variantsPanel}</div>}
         </div>
       </div>
     </div>

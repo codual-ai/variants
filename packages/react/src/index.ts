@@ -1,6 +1,6 @@
 "use client";
 
-export type { Refinement } from "./keep.js";
+export type { QuickAsk } from "./fixed.js";
 export type { Theme } from "./top-bar/top-bar.js";
 export type {
   AppScreen,
