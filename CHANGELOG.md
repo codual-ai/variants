@@ -31,4 +31,4 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - `@variance/core/browser`: everything in `@variance/core` except `resolveInside`, for code that runs in a browser.
 - `@variance/react`: the Variance workspace (`VarianceWorkspace`): asks with their progress and a composer, the
   variant on a phone with its platform and render state, and the variants tree, themed by the host app's CSS
-  variables, fed by `VarianceSource`, with a demo (`pnpm --filter @variance/react demo`).
+  variables, fed by `VarianceSource`.

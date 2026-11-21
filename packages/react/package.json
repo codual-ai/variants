@@ -36,7 +36,6 @@
   "scripts": {
     "build": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json && node -e \"fs.copyFileSync('src/styles.css','dist/styles.css')\"",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "demo": "vite demo",
     "prepack": "pnpm build && node -e \"for (const f of ['LICENSE','NOTICE']) fs.copyFileSync('../../' + f, f)\""
   },
   "peerDependencies": {
@@ -53,8 +52,6 @@
     "tailwind-merge": "3.7.0"
   },
   "devDependencies": {
-    "@fontsource-variable/geist": "5.3.0",
-    "@fontsource-variable/geist-mono": "5.3.0",
     "@tailwindcss/vite": "4.3.4",
     "@testing-library/dom": "10.4.2",
     "@testing-library/jest-dom": "7.0.1",
@@ -62,7 +59,6 @@
     "@testing-library/user-event": "14.6.8",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
-    "@vitejs/plugin-react": "6.2.1",
     "jsdom": "28.1.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",

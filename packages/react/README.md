@@ -33,11 +33,6 @@ variables on `:root` or `body` rather than on a wrapper.
 the project and its screens, the open screen's variants tree, each variant's name and pictures per platform, and
 the asks so far, plus `open`, `ask`, `pick` and `use`.
 
-## Demo
-
-`pnpm --filter @variance/react demo` opens the workspace on a made-up habit app, Acme Habits. Add
-`?start=explored` to the address to start two rounds in.
-
 ## Known limits
 
 - In Flow mode the phone shows a flow's first screen; stepping through the rest comes with the Flow milestone.
