@@ -27,8 +27,7 @@ describe("VarianceWorkspace asks", () => {
   it("can't ask about the whole screen while every aspect is fixed", async () => {
     const { user } = renderWorkspace();
     await user.click(screen.getByRole("button", { name: /^Fixed:/ }));
-    for (const name of ["Colors & type"])
-      await user.click(screen.getByRole("switch", { name: new RegExp(`^${name}`) }));
+    await user.click(screen.getByRole("switch", { name: /^Colors & type/ }));
     await user.keyboard("{Escape}");
     await user.type(askBox(), "Anything");
     expect(screen.getByRole("button", { name: /Everything is fixed/ })).toHaveTextContent(

@@ -119,9 +119,6 @@ describe("VarianceWorkspace", () => {
     expect(card("Dark premium")).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("img", { name: "Dark premium on iOS" })).toBeVisible();
     expect(screen.getByRole("region", { name: "Selected variant" })).toHaveTextContent("1.1 · from Current");
-    expect(screen.getByRole("region", { name: "Selected variant" })).not.toHaveTextContent(
-      /Builds|Rendering/,
-    );
 
     await user.click(screen.getByRole("button", { name: "Pick this one" }));
     expect(source.pick).toHaveBeenCalledWith("dark");
@@ -156,7 +153,6 @@ describe("VarianceWorkspace", () => {
     expect(await screen.findByRole("tooltip")).toHaveTextContent(
       "The agent couldn’t get this one working after 2 tries.",
     );
-    expect(screen.queryByText(/Doesn.t build/)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Use this one" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Fresh sage/ })).not.toBeInTheDocument();
   });

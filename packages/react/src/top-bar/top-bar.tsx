@@ -27,7 +27,7 @@ const Slash = () => (
 /** One row: where you are (project and screen), how you ask (mode, Selector, Fixed), and who is working. */
 export function TopBar({ project, picker, children, treeToggle, theme, onThemeChange }: TopBarProps) {
   return (
-    <header className="flex h-13 min-w-0 items-center gap-2 border-b border-border bg-background pr-3 pl-4 text-sm">
+    <div className="flex h-13 min-w-0 items-center gap-2 border-b border-border bg-background pr-3 pl-4 text-sm">
       <span className="flex shrink-0 items-center gap-2 text-sm font-semibold tracking-tight">
         <span className="grid size-6 place-items-center rounded-md bg-primary text-primary-foreground">
           <Mark size={14} />
@@ -75,6 +75,6 @@ export function TopBar({ project, picker, children, treeToggle, theme, onThemeCh
       >
         {theme === "dark" ? <Sun aria-hidden className="size-4" /> : <Moon aria-hidden className="size-4" />}
       </Button>
-    </header>
+    </div>
   );
 }

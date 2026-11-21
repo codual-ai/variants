@@ -38,10 +38,7 @@ export function EmptyTree({ width, count }: EmptyTreeProps) {
               {slot}
             </span>
           </div>
-          <div className="px-1 pt-1.5 pb-2 text-xs font-medium text-muted-foreground">
-            Variant {slot}
-            <span className="block text-xs">&nbsp;</span>
-          </div>
+          <div className="h-12 px-1 pt-1.5 text-xs font-medium text-muted-foreground">Variant {slot}</div>
         </div>
       ))}
     </>

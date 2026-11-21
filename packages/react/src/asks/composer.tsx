@@ -152,11 +152,6 @@ export function Composer(props: ComposerProps) {
       <button
         type="button"
         onClick={onOpenFixed}
-        aria-label={
-          summary.kind === "blocked"
-            ? "Everything is fixed. Set Fixed"
-            : `Changing: ${summary.changing}. Set Fixed`
-        }
         className={cn(
           "flex w-full cursor-pointer items-center gap-1.5 border-t border-border px-3 py-2 text-left text-xs leading-normal text-muted-foreground hover:bg-accent",
           FOCUS_RING,
@@ -172,6 +167,7 @@ export function Composer(props: ComposerProps) {
             Changing: <span className="text-foreground">{summary.changing}</span>
           </span>
         )}
+        <span className="sr-only">{". Set Fixed"}</span>
       </button>
     </form>
   );

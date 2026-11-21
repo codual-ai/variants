@@ -27,8 +27,10 @@ export interface RoundsLayout {
   readonly parents: ReadonlyMap<string, Point>;
 }
 
-/** Each ask is one row, its variants side by side from the left, under the original at the top. */
-/** `columns` is how many cards a row must fit at least, such as the empty slots before the first ask. */
+/**
+ * Each ask is one row, its variants side by side from the left, under the original at the top. `columns` is how
+ * many cards a row must fit at least, such as the empty slots before the first ask.
+ */
 export function layoutRounds(root: string, asks: readonly Ask[], columns = MIN_COLUMNS): RoundsLayout {
   const widest = Math.max(0, ...asks.map((ask) => ask.variants.length));
   const width = Math.max(columns, MIN_COLUMNS, widest) * COLUMN_STEP - COLUMN_GAP;

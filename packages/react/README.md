@@ -22,7 +22,7 @@ Colors come from the host's CSS variables (`--background`, `--foreground`, `--ca
 `--popover`, `--popover-foreground`), so the workspace takes on your app's look. The Variance tokens (`--variance-canvas`,
 `--variance-dot`, `--variance-line`, `--variance-subtle`, `--variance-success`, `--variance-selection`,
 `--variance-selection-foreground`, `--variance-raised`, `--variance-device`, `--variance-device-edge`, and the
-shadows `--variance-shadow-sm`, `--variance-shadow-md`, `--variance-shadow-lg`, `--variance-shadow-phone`) have
+shadows `--variance-shadow-sm`, `--variance-shadow-lg`, `--variance-shadow-phone`) have
 light and dark values: dark applies under a `.dark` class or `data-theme="dark"`, or with the system setting
 unless the host opts out with `.light` or `data-theme="light"`; a host sets any of them to override it. Menus render at the end of `body`, so set theme
 variables on `:root` or `body` rather than on a wrapper.

@@ -39,6 +39,7 @@ export function Button({
 export function Kbd({ className, ...props }: ComponentProps<"kbd">) {
   return (
     <kbd
+      aria-hidden
       className={cn(
         "inline-flex h-5 items-center rounded border border-border bg-background px-1 font-mono text-xs font-normal text-muted-foreground",
         className,

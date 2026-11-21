@@ -46,7 +46,7 @@ export function AskEntry({ ask, variants, details, previewing, onPreview, isOpen
       <button
         type="button"
         aria-expanded={isOpen}
-        aria-controls={bodyId}
+        aria-controls={isOpen ? bodyId : undefined}
         onClick={onToggle}
         className={cn(
           "flex w-full cursor-pointer items-center gap-2 rounded-lg text-left",

@@ -20,7 +20,10 @@ export interface StageProps {
 export function Stage({ variant, details, platform, onPlatformChange, ...selector }: StageProps) {
   const screen = details?.screens[platform]?.[0];
   return (
-    <main className="variance-dots relative flex min-h-0 min-w-0 flex-col items-center justify-center bg-variance-canvas px-6 py-4 [container-type:size]">
+    <section
+      aria-label="Preview"
+      className="variance-dots relative flex min-h-0 min-w-0 flex-col items-center justify-center bg-variance-canvas px-6 py-4 [container-type:size]"
+    >
       <div className="absolute top-3 right-3 z-20">
         <PlatformMenu
           variant={variant}
@@ -41,7 +44,7 @@ export function Stage({ variant, details, platform, onPlatformChange, ...selecto
         </Phone>
         <RenderPill screen={screen} platform={platform} />
       </div>
-    </main>
+    </section>
   );
 }
 
