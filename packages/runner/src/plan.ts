@@ -8,6 +8,7 @@ export const VARIANT_NUMBERS = [1, 2, 3, 4, 5] as const;
 export const MAX_VARIANTS = VARIANT_NUMBERS.length;
 const MAX_LABEL_LENGTH = 60;
 const MAX_CHOICE_LENGTH = 200;
+const MAX_REASON_LENGTH = 200;
 const MAX_CHOICES = 12;
 
 const WHITESPACE = /\s+/g;
@@ -21,6 +22,8 @@ export const choiceSchema = z.strictObject({
 
 export const directionSchema = z.strictObject({
   label: z.string().trim().min(1).max(MAX_LABEL_LENGTH),
+  /** One sentence for the user: what this variant bets on. */
+  reason: z.string().trim().min(1).max(MAX_REASON_LENGTH),
   choices: z.array(choiceSchema).min(1).max(MAX_CHOICES),
 });
 

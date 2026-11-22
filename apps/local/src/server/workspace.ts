@@ -186,6 +186,7 @@ export class Workspace {
       screen,
       screenState,
       tree: this.#asking.treeOf(screen.id),
+      rejected: this.#asking.rejectedOn(screen.id),
       suggestions,
       error: this.#error,
     });

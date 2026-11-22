@@ -18,7 +18,7 @@ Options: `--agent claude-code|codex` (Cursor only with `--allow-unsandboxed-agen
 
 - **Reading.** Variance reads the app with Designlane: its screens, each screen's parts for the Selector, and
   what the screen shows, which picks the suggestions to start from.
-- **Asking.** Each ask starts a run from the commit you're on: one branch and worktree per variant (two to five to
+- **Asking.** Each ask starts a run from the commit you're on: one branch and worktree per variant (one to five to
   explore, one to refine), Variance's tools for your agent on a local port, and your agent in the background.
   Progress, rejections and their reasons appear as they happen.
 - **Previews.** React Native screens render on Variance's own iOS simulator. It starts with the first ask; until a
@@ -47,7 +47,11 @@ Options: `--agent claude-code|codex` (Cursor only with `--allow-unsandboxed-agen
 - The renderer doesn't place a screen's parts on its picture yet, so the Selector lists them instead.
 - After you commit a used variant, the next ask from Current, once no ask on that screen is still going, starts the
   screen's tree again from your branch; the earlier rounds aren't shown any more.
+- When another Variance preview host holds the simulators, previews wait up to 60 s for it; the wait is logged in the
+  terminal only, not shown on the page.
 - Flows aren't read yet: an ask covers one screen or one of its parts.
+- With Text fixed, a dropped space next to `{…}` in React Native (" / {period}" becoming "/ {period}") isn't
+  caught yet; fixed with designlane 0.4.1.
 - Variance reads the whole repository, from its top folder, and doesn't read import aliases such as `@/` for
   previews yet.
 - A variant may change only the screen's own file and the views it places; to change a shared theme or a file

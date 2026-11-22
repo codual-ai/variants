@@ -31,9 +31,10 @@ export function registerTools(server: McpServer, run: Run) {
     "plan_variants",
     {
       description:
-        "Propose one direction per variant (count from get_context) before writing any code, each a label and its " +
-        "choices by aspect (layout, look, text, journey). Returns ok, or the problems to fix: every two directions " +
-        "must differ in at least 2 choices, and none may change an aspect Keep holds.",
+        "Propose one direction per variant (count from get_context) before writing any code, each a label, a reason " +
+        "(one sentence: what this variant bets on, for the user) and its choices by aspect (layout, look, text, " +
+        "journey). Returns ok, or the problems to fix: every two directions must differ in at least 2 choices, and " +
+        "none may change an aspect Keep holds.",
       inputSchema: planSchema,
     },
     (plan) => answer(() => run.plan(plan)),

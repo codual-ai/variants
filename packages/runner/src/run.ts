@@ -77,13 +77,14 @@ export class Run {
 
   /** What the agent needs to draft: the ask, the selection and its files, Keep, and each variant's folder. */
   context() {
-    const { ask, selection, keep, platform, count } = this.request;
+    const { ask, selection, keep, platform, mode, count } = this.request;
     const files = screenCode(this.app, selection);
     return {
       ask,
       selection,
       keep,
       platform,
+      mode,
       count,
       files,
       related: this.app.filesFor(selection).filter((file) => !files.includes(file.file)),
@@ -110,7 +111,7 @@ export class Run {
       const direction = plan.directions[index];
       if (direction === undefined) return;
       draft.label = direction.label;
-      this.#update(draft, { label: direction.label });
+      this.#update(draft, { label: direction.label, summary: direction.reason });
     });
     return { ok: true };
   }
@@ -246,7 +247,7 @@ export class Run {
     this.#update(draft, { status });
   }
 
-  #update(draft: DraftState, change: Partial<Pick<Variant, "label" | "status">>) {
+  #update(draft: DraftState, change: Partial<Pick<Variant, "label" | "summary" | "status">>) {
     const variants = this.#tree.variants.map((variant) =>
       variant.id === draft.id ? { ...variant, ...change } : variant,
     );

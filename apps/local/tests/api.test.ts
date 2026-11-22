@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { gitIn, tempDir } from "../../../packages/runner/tests/helpers/repo.js";
 import { entryFor } from "../src/server/variant-view.js";
 import { fakeFacts, SCREEN_FILE, SCREEN_ID } from "./helpers/fakes.js";
-import { appRepo, openWorkspace, servedWorkspace } from "./helpers/served.js";
+import { appRepo, openWorkspace, servedWorkspace, snapshotWhere } from "./helpers/served.js";
 
 const KEEP_TEXT = { layout: false, look: false, text: true, journey: true };
 const explore = (count: number) => ({
@@ -61,13 +61,44 @@ describe("the local API", () => {
       state: "failed",
       reason: "The agent couldn't get this one working.",
     });
-    expect(shown.details["run1/1"]).toMatchObject({ name: "Direction 1" });
+    expect(shown.details["run1/1"]).toMatchObject({
+      name: "Direction 1",
+      summary: "Bets on direction 1.",
+      isFixing: false,
+    });
 
     runs[0]!.fail(3, "Stopped.");
     runs[0]!.finish();
     const finished = await stream.until((snapshot) => snapshot.asks[0]?.seconds !== null);
     expect(finished.asks[0]?.seconds).toBeGreaterThanOrEqual(0);
     await expect.poll(() => runs[0]?.closed).toBe(true);
+  });
+
+  it("shows a variant the agent is fixing as still going, then skipped with its reason", async () => {
+    const { post, snapshots, runs } = await servedWorkspace();
+    const stream = await snapshots();
+    await post("/api/ask", explore(2));
+    await stream.until((snapshot) => snapshot.asks.length === 1);
+    runs[0]!.reject(1, ["Too close to the current design."], 1);
+    const fixing = await stream.until((snapshot) => snapshot.details["run1/1"]?.isFixing === true);
+    expect(fixing.tree.variants.find((variant) => variant.id === "run1/1")?.status).toEqual({
+      state: "drafting",
+    });
+    runs[0]!.reject(1, ["Still too close.", "Change the order of sections."], 0);
+    const skipped = await stream.until((snapshot) => snapshot.details["run1/1"]?.isFixing === false);
+    expect(skipped.tree.variants.find((variant) => variant.id === "run1/1")?.status).toEqual({
+      state: "rejected",
+      reason: "Still too close. Change the order of sections.",
+    });
+  });
+
+  it("explores with one variant, unlike a refine", async () => {
+    const { post, snapshots, runs } = await servedWorkspace();
+    const stream = await snapshots();
+    expect((await post("/api/ask", explore(1))).status).toBe(202);
+    const asked = await stream.until((snapshot) => snapshot.asks.length === 1);
+    expect(runs[0]?.request).toMatchObject({ mode: "explore", count: 1 });
+    expect(asked.asks[0]).toMatchObject({ mode: "explore", variants: ["run1/1"] });
   });
 
   it("serves a rendered preview, and only previews it rendered", async () => {
@@ -217,6 +248,7 @@ describe("the local API", () => {
   it("refuses a request it can't read", async () => {
     const { post } = await servedWorkspace();
     expect((await post("/api/ask", { ...explore(9) })).status).toBe(400);
+    expect((await post("/api/ask", { ...explore(0) })).status).toBe(400);
     expect((await post("/api/open", { screen: "" })).status).toBe(400);
     expect((await post("/api/nothing", {})).status).toBe(404);
   });
@@ -227,12 +259,13 @@ describe("reopening Variance", () => {
     const app = await appRepo();
     const workDir = await tempDir();
     const first = await openWorkspace(app, workDir);
+    const asked = snapshotWhere(first.workspace, (snapshot) => snapshot.asks.length === 1);
     first.workspace.ask(explore(2) as Parameters<typeof first.workspace.ask>[0]);
-    await expect.poll(() => first.workspace.snapshot().asks.length).toBe(1);
+    await asked;
     await first.runs[0]!.accept(1, {
       [SCREEN_FILE]: "export default function PaywallScreen() { return 5; }\n",
     });
-    await expect.poll(() => first.workspace.snapshot().details["run1/1"]?.seconds ?? null).not.toBeNull();
+    expect(first.workspace.snapshot().details["run1/1"]?.seconds).not.toBeNull();
     await first.workspace.close();
 
     const reopened = (await openWorkspace(app, workDir)).workspace.snapshot();

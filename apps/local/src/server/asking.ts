@@ -34,6 +34,8 @@ interface LiveAsk {
   screen: ScreenSummary;
   run: AskRun;
   started: number;
+  /** Its variants Variance has turned a draft of down, by id; while still drafting, the agent is fixing them. */
+  rejected: Set<string>;
 }
 
 /**
@@ -46,6 +48,13 @@ export class Asking {
   readonly #showing = new Set<Promise<void>>();
 
   constructor(private readonly options: AskingOptions) {}
+
+  /** The variants of the screen's live asks that Variance has turned a draft of down. */
+  rejectedOn(screenId: string): ReadonlySet<string> {
+    return new Set(
+      this.#live.filter((ask) => ask.screen.id === screenId).flatMap((ask) => [...ask.rejected]),
+    );
+  }
 
   treeOf(screenId: string): Tree {
     const saved = this.#screenState(screenId).tree;
@@ -66,7 +75,7 @@ export class Asking {
     const { text, mode, quickAsk, selection, keep } = body;
     const count = mode === "explore" ? body.count : 1;
     const platform = platformOf(screen);
-    const request = { repo, baseCommit, workDir, platform, selection, ask: text, keep, count };
+    const request = { repo, baseCommit, workDir, platform, selection, ask: text, keep, mode, count };
     const run = await this.options.startRun(request, { tree, parent: from.id, facts: factsProvider });
     const variants = run.variants.map((variant) => variant.id);
     for (const id of variants) screenState.views[id] = emptyView();
@@ -81,7 +90,7 @@ export class Asking {
       variants,
       seconds: null,
     });
-    const live: LiveAsk = { screen, run, started: Date.now() };
+    const live: LiveAsk = { screen, run, started: Date.now(), rejected: new Set() };
     this.#live.push(live);
     run.subscribe((event) => this.#onEvent(live, event));
     void run.done.then(() => this.#finish(live));
@@ -112,9 +121,10 @@ export class Asking {
     return fresh;
   }
 
-  #onEvent({ screen, run, started }: LiveAsk, event: RunEvent) {
+  #onEvent({ screen, run, started, rejected }: LiveAsk, event: RunEvent) {
+    const id = `${run.id}/${event.variant}`;
+    if (event.type === "rejected") rejected.add(id);
     if (event.type === "accepted") {
-      const id = `${run.id}/${event.variant}`;
       const view = this.#screenState(screen.id).views[id];
       if (view !== undefined) view.seconds = secondsSince(started);
       this.#show(screen, id, () =>

@@ -95,6 +95,8 @@ export interface LayoutNode {
   span: CodeSpan;
   /** For a `view-ref`, the screen or view it shows, by Designlane id. */
   ref?: string | undefined;
+  /** For one of the screen's main parts, its name as the Selector shows it, such as "Plans section". */
+  label?: string | undefined;
   children: readonly LayoutNode[];
 }
 
@@ -103,6 +105,7 @@ export const layoutNodeSchema: z.ZodType<LayoutNode> = z.object({
   kind: z.enum(LAYOUT_KINDS),
   span: codeSpanSchema,
   ref: z.string().min(1).optional(),
+  label: z.string().min(1).optional(),
   get children() {
     return z.array(layoutNodeSchema).readonly();
   },

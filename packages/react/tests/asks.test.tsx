@@ -42,13 +42,46 @@ describe("VarianceWorkspace asks", () => {
       ...base,
       screen: "onboarding",
       tree: { current: "original", variants: [variant("original", null)] },
-      details: { original: { name: "Current", summary: "main", screens: {}, seconds: null } },
+      details: {
+        original: { name: "Current", summary: "main", isFixing: false, screens: {}, seconds: null },
+      },
       asks: [],
     };
     const { user } = renderWorkspace(fakeSource(flow));
     await user.type(askBox(), "Shorter");
     expect(screen.getByText("This flow has no screens to preview yet.")).toBeVisible();
     expect(screen.getByRole("button", { name: "Ask" })).toBeDisabled();
+  });
+
+  it("shows a variant being fixed after a rejection, and a line with no summary has no colon", () => {
+    const { publish } = renderWorkspace();
+    const base = acmeSnapshot();
+    const tree = {
+      ...base.tree,
+      variants: base.tree.variants.map((each) =>
+        each.id === "minimal" ? variant("minimal", "original", { state: "drafting" }) : each,
+      ),
+    };
+    const details = {
+      ...base.details,
+      dark: { ...base.details.dark!, summary: "" },
+      minimal: { ...base.details.minimal!, isFixing: true },
+    };
+    act(() => publish({ ...base, tree, details, asks: [{ ...base.asks[0]!, seconds: null }] }));
+    const entry = screen.getByRole("region", { name: "Same layout, new looks" });
+    expect(entry).toHaveTextContent("Making 2 variants…");
+    expect(entry).toHaveTextContent("Fixing variant 2…");
+    expect(within(entry).getByRole("button", { name: "Dark premium" })).toHaveTextContent(/^•Dark premium$/);
+  });
+
+  it("says Making 1 variant for an Explore of one", () => {
+    const { publish } = renderWorkspace();
+    const base = acmeSnapshot();
+    const ask = { ...base.asks[0]!, variants: ["dark"], seconds: null };
+    act(() => publish({ ...base, asks: [ask] }));
+    expect(screen.getByRole("region", { name: "Same layout, new looks" })).toHaveTextContent(
+      "Making 1 variant…",
+    );
   });
 
   it("lets an accepted variant be previewed from its line, before its build is done", async () => {

@@ -1,5 +1,5 @@
 import { access, mkdir, rm } from "node:fs/promises";
-import { lockHarness } from "../host-lock.js";
+import { lockHarness, NO_WAIT } from "../host-lock.js";
 import { createGradle, gradleExecutable } from "./gradle.js";
 import { harnessRoot } from "./harness-project.js";
 
@@ -10,7 +10,7 @@ import { harnessRoot } from "./harness-project.js";
 export async function cleanCompose(cacheDir: string): Promise<void> {
   const root = harnessRoot(cacheDir);
   await mkdir(root, { recursive: true });
-  const release = await lockHarness(root);
+  const release = await lockHarness(root, NO_WAIT);
   try {
     const executable = gradleExecutable(root);
     const downloaded = await access(executable).then(

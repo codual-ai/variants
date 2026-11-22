@@ -30,6 +30,6 @@ export {
 export { type DecodedImage, differenceHash, hashDistance } from "./image-hash.js";
 export { checkKeep, type KeepViolation, layoutUnavailable } from "./keep-check.js";
 export { differingChoices, isNearCopy, MIN_DIFFERING_CHOICES, SAME_RENDER_DISTANCE } from "./near-copy.js";
-export { MAX_MATCHED_SECTIONS } from "./sections.js";
+export { MAX_MATCHED_SECTIONS, sectionsOf } from "./sections.js";
 export { outsideSelectionChanged } from "./selection.js";
 export { MAX_LAYOUT_DEPTH } from "./shapes.js";

@@ -97,7 +97,7 @@ async function startHost(
   await mkdir(folder, { recursive: true });
   // Gradle reports files by their real path (temp folders on macOS sit behind /var).
   const root = await realpath(folder);
-  await teardown.add(await lockHarness(root));
+  await teardown.add(await lockHarness(root, { signal: teardown.signal }));
   await prepareHarness(root);
   const gradle = createGradle(gradlePath ?? (await ensureGradle(root)), root, sdk);
   await teardown.add(() => gradle.stop());

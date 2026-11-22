@@ -9,15 +9,16 @@ const isContainer = (node: LayoutNode) => !LEAF_KINDS.has(node.kind);
 
 const nameOf = (node: LayoutNode) => (node.ref === undefined ? node.kind : `${node.kind} ${node.ref}`);
 
+/** How a section is named in a reason: its part's label, or its place among the sections. */
+const sectionName = (node: LayoutNode | undefined, index: number) =>
+  node?.label === undefined ? `section ${index + 1}` : `"${node.label}"`;
+
 /**
- * The layout choices two screens make differently. The outer containers are the roots, and below them any
- * container that, on both screens, is the only container in its parent; they are one choice. The containers
- * inside them are the sections, each compared by its skeleton (its kind, the view it shows, and the containers
- * nested in it, in order; text, images and buttons left out). Sections are matched by their longest common
- * subsequence, so adding one section is one choice, not a change to every section after it.
+ * The outer containers and the sections inside them. The outer containers are the roots, and below them any
+ * container that, on both screens, is the only container in its parent. The containers inside them are the
+ * sections.
  */
-export function sectionChoices(first: LayoutNode, second: LayoutNode): string[] {
-  const skeletonOf = shapeTable(isContainer);
+function framesAndSections(first: LayoutNode, second: LayoutNode) {
   const frames: [string[], string[]] = [[nameOf(first)], [nameOf(second)]];
   let [firstSections, secondSections] = [
     first.children.filter(isContainer),
@@ -38,13 +39,37 @@ export function sectionChoices(first: LayoutNode, second: LayoutNode): string[] 
       secondOnly.children.filter(isContainer),
     ];
   }
-  const choices = sameList(...frames) ? [] : ["layout: the screen's outer containers"];
+  return { framesMatch: sameList(...frames), sections: [firstSections, secondSections] as const };
+}
+
+/** The screen's sections, as `sectionChoices` compares them. */
+export const sectionsOf = (layout: LayoutNode): readonly LayoutNode[] =>
+  framesAndSections(layout, layout).sections[0];
+
+/**
+ * The layout choices two screens make differently: the outer containers are one choice, and each section is
+ * compared by its skeleton (its kind, the view it shows, and the containers nested in it, in order; text, images
+ * and buttons left out). Sections are matched by their longest common subsequence, so adding one section is one
+ * choice, not a change to every section after it. Each choice names the section by its part's label when it has one.
+ */
+export function sectionChoices(first: LayoutNode, second: LayoutNode): string[] {
+  const skeletonOf = shapeTable(isContainer);
+  const { framesMatch, sections } = framesAndSections(first, second);
+  const [firstSections, secondSections] = sections;
+  const choices = framesMatch ? [] : ["the screen's outer layout"];
   const { removed, added } = unmatched(firstSections.map(skeletonOf), secondSections.map(skeletonOf));
   for (let index = 0; index < Math.max(removed.length, added.length); index++) {
     const [gone, now] = [removed[index], added[index]];
-    choices.push(
-      now === undefined ? `layout: section ${(gone ?? 0) + 1} removed` : `layout: section ${now + 1}`,
+    if (now === undefined) {
+      const at = gone ?? 0;
+      choices.push(`${sectionName(firstSections[at], at)} removed`);
+      continue;
+    }
+    // A changed section keeps its name from either side; a new one has only its own.
+    const named = [secondSections[now], gone === undefined ? undefined : firstSections[gone]].find(
+      (node) => node?.label !== undefined,
     );
+    choices.push(`the layout of ${sectionName(named, now)}`);
   }
   return choices;
 }

@@ -81,6 +81,18 @@ describe("Variance's MCP tools", () => {
     await client.close();
   });
 
+  it("asks for a one-sentence reason with each direction, for the user", async () => {
+    const { tools } = await servedRun();
+    const client = await connect(tools.server);
+    const { tools: listed } = await client.listTools();
+    const plan = listed.find((tool) => tool.name === "plan_variants");
+    expect(JSON.stringify(plan?.inputSchema)).toContain('"reason"');
+    const directions = LAYOUT_PLAN.directions.map(({ reason: _reason, ...rest }) => rest);
+    const result = await client.callTool({ name: "plan_variants", arguments: { directions } });
+    expect(result.isError).toBe(true);
+    await client.close();
+  });
+
   it("hands over the ask as user data, apart from Variance's rules", async () => {
     const { tools } = await servedRun();
     const client = await connect(tools.server);

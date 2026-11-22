@@ -72,13 +72,28 @@ function layoutOf(
   screenFiles: ReadonlySet<string>,
 ): LayoutNode | undefined {
   const screen = screenOf(selection);
-  const view = selection.kind === "part" ? (app.screenParts(screen)?.[0]?.view ?? screen) : screen;
-  const layout = app.layoutOf(view);
+  const parts = app.screenParts(screen) ?? [];
+  // A part's id is in the layout of its view, so each view's layout is labeled before it is placed in the screen's.
+  const labelsByView = new Map<string, Map<string, string>>();
+  for (const part of parts) {
+    const labels = labelsByView.get(part.view) ?? new Map<string, string>();
+    labels.set(part.id, part.label);
+    labelsByView.set(part.view, labels);
+  }
+  const labeledLayout = (view: string) => {
+    const layout = app.layoutOf(view);
+    return layout === undefined ? undefined : labelled(layout, labelsByView.get(view) ?? new Map());
+  };
+  const view = selection.kind === "part" ? (parts[0]?.view ?? screen) : screen;
+  const layout = labeledLayout(view);
   if (layout === undefined) return undefined;
-  return selection.kind === "part" ? layout : withPlacedViews(app, layout, screenFiles, new Set([screen]));
+  return selection.kind === "part"
+    ? layout
+    : withPlacedViews(labeledLayout, app, layout, screenFiles, new Set([screen]));
 }
 
 function withPlacedViews(
+  layoutOf: (view: string) => LayoutNode | undefined,
   app: AppView,
   node: LayoutNode,
   screenFiles: ReadonlySet<string>,
@@ -88,14 +103,14 @@ function withPlacedViews(
   const file = ref === undefined ? undefined : app.screen(ref)?.file;
   const placed =
     ref !== undefined && file !== undefined && screenFiles.has(file) && !drawn.has(ref)
-      ? app.layoutOf(ref)
+      ? layoutOf(ref)
       : undefined;
-  const given = node.children.map((child) => withPlacedViews(app, child, screenFiles, drawn));
+  const given = node.children.map((child) => withPlacedViews(layoutOf, app, child, screenFiles, drawn));
   if (ref === undefined || placed === undefined) return { ...node, children: given };
   // A placed view's own layout comes first, then what the screen hands it to show inside.
   const inside = new Set([...drawn, ref]);
   const own = placed.children.map((child) =>
-    withPlacedViews(app, under(node.id, child), screenFiles, inside),
+    withPlacedViews(layoutOf, app, under(node.id, child), screenFiles, inside),
   );
   return { ...node, children: [...own, ...given] };
 }
@@ -111,6 +126,13 @@ const under = (parent: string, node: LayoutNode): LayoutNode => ({
 function unreadLayout(files: readonly string[]): LayoutNode {
   return { id: "", kind: "other", span: { file: files[0] ?? "", line: 1, start: 0, end: 0 }, children: [] };
 }
+
+/** `node` and everything in it, each of the screen's main parts with its label, so reasons can name it. */
+const labelled = (node: LayoutNode, labels: ReadonlyMap<string, string>): LayoutNode => {
+  const label = labels.get(node.id);
+  const children = node.children.map((child) => labelled(child, labels));
+  return label === undefined ? { ...node, children } : { ...node, label, children };
+};
 
 // A translated string with no text in the app's strings files is told apart by its key.
 const stringOf = (use: DesignlaneString): StringUse => ({

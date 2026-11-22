@@ -38,8 +38,10 @@ export type PlatformScreens = Readonly<Partial<Record<Platform, readonly Preview
 
 export interface VariantDetails {
   readonly name: string;
-  /** The agent's few design words for it, such as "big photo header, benefits in one row". */
+  /** What the variant bets on, in the agent's one sentence; empty when it gave none. */
   readonly summary: string;
+  /** Whether the agent is fixing it after Variance's checks turned a draft down. */
+  readonly isFixing: boolean;
   readonly screens: PlatformScreens;
   /** Seconds from the ask until the variant was ready; `null` before that. */
   readonly seconds: number | null;

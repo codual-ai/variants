@@ -43,6 +43,9 @@ const CLAUDE_MCP_CONFIG = "variance-mcp.json";
 const CLAUDE_SETTINGS = "variance-claude-settings.json";
 const CURSOR_CONFIG = ".cursor/mcp.json";
 const CLAUDE_FILE_TOOLS = ["Read", "Edit", "Write"] as const;
+// ToolSearch only finds tools the session already has; without it, Claude Code may defer Variance's MCP tools.
+const CLAUDE_TOOLS = [...CLAUDE_FILE_TOOLS, "ToolSearch"] as const;
+// A second layer: denied in the settings too, should a Claude Code version not honor `--tools`.
 const CLAUDE_DENIED_TOOLS = ["Bash", "WebFetch", "WebSearch", "NotebookEdit"] as const;
 
 const mcpServers = (server: ToolServer, transport: Record<string, string>) =>
@@ -64,8 +67,9 @@ function claudeSettings(worktrees: readonly string[]): string {
 }
 
 /**
- * Claude Code in print mode. `dontAsk` denies every tool the settings don't allow: it reads and edits only inside
- * the worktrees, calls only Variance's tools, and has no shell or web access.
+ * Claude Code in print mode with only the file tools and Variance's tools in the session (`--tools` drops every
+ * other built-in, so scheduling, subagents and the web aren't even offered). `dontAsk` denies whatever the settings
+ * don't allow: it reads and edits only inside the worktrees, and has no shell.
  */
 export const claudeCode: AgentAdapter = {
   name: "claude-code",
@@ -79,6 +83,8 @@ export const claudeCode: AgentAdapter = {
       "--mcp-config",
       CLAUDE_MCP_CONFIG,
       "--strict-mcp-config",
+      "--tools",
+      CLAUDE_TOOLS.join(","),
       // Only these settings: the user's own allow rules would otherwise merge in and could permit edits elsewhere.
       "--setting-sources",
       "project",
