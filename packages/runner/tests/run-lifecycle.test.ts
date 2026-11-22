@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { nodeAgent, SERVER } from "./helpers/agent.js";
+import { nodeAgent, SERVER, SKILL } from "./helpers/agent.js";
 import { gitIn } from "./helpers/repo.js";
 import { appRepo, LAYOUT_PLAN, LAYOUTS, startRun, writeScreen } from "./helpers/runs.js";
 import { rootTree } from "./helpers/screen.js";
@@ -26,7 +26,7 @@ describe("closing a run", () => {
   it("removes the agent's config files and keeps its log", async () => {
     const { run } = await startRun();
     const agent = nodeAgent("console.log('done')");
-    await run.startAgent(agent, SERVER).done;
+    await run.startAgent(agent, SERVER, { skill: SKILL }).done;
     await run.close();
     expect(existsSync(path.join(run.dir, "config/fake.json"))).toBe(false);
     expect(existsSync(path.join(run.dir, "agent.log"))).toBe(true);

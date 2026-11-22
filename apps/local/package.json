@@ -21,7 +21,7 @@
     "node": ">=22.12"
   },
   "scripts": {
-    "build": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json && vite build && node -e \"fs.copyFileSync('../../skills/open/SKILL.md', 'dist/open-skill.md')\"",
+    "build": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json && vite build && node -e \"fs.copyFileSync('../../skills/open/SKILL.md', 'dist/open-skill.md'); fs.copyFileSync('../../skills/variance/SKILL.md', 'dist/variance-skill.md')\"",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.client.json",
     "prepack": "pnpm build && node -e \"for (const f of ['LICENSE','NOTICE']) fs.copyFileSync('../../' + f, f)\""
   },
