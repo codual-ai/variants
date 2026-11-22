@@ -1,33 +1,31 @@
-import { randomBytes } from "node:crypto";
-import { mkdir, realpath, rm, writeFile } from "node:fs/promises";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { addChild, resolveInside, type Tree, type Variant, type VariantStatus } from "@variance/core";
+import { resolveInside, type Tree, type Variant, type VariantStatus } from "@variance/core";
 import type { CodeSpan, ScreenFacts } from "@variance/fingerprint";
 import type { AgentAdapter, ToolServer } from "./adapters.js";
 import { type AgentExit, type AgentProcess, exitReason, startAgentProcess } from "./agent-process.js";
-import { branchOf, type DraftState, draftState, removeDrafts, worktreeFolder } from "./drafts.js";
-import { type AppFacts, partSpan } from "./facts.js";
-import { type Plan, planProblems, VARIANT_NUMBERS } from "./plan.js";
+import { type DraftState, removeDrafts } from "./drafts.js";
+import type { AppFacts } from "./facts.js";
+import { type Plan, planProblems } from "./plan.js";
 import { retriesLeft, reviewDraft } from "./review.js";
-import { runsFolderFor, writeRunRecord } from "./run-folders.js";
 import {
-  AGENT_INSTRUCTION,
+  agentInstruction,
   DEFAULT_AGENT_TIMEOUT_MS,
   MAX_RETRIES,
   type PlanResult,
   type RunEvent,
   type RunOptions,
   type RunRequest,
-  runRequestSchema,
   type StartOptions,
   type SubmitResult,
   type VariantNumber,
 } from "./run-schema.js";
-import { addWorktree, commitChanges, resolveCommit } from "./worktrees.js";
+import { type RunSetup, setUpRun } from "./run-setup.js";
+import { commitChanges } from "./worktrees.js";
 
 const LOG_FILE = "agent.log";
 
-/** One ask answered by the agent: three variants, each on its own branch and worktree, checked as submitted. */
+/** One ask answered by the agent: `count` variants, each on its own branch and worktree, checked as submitted. */
 export class Run {
   #tree: Tree;
   #planned = false;
@@ -37,73 +35,28 @@ export class Run {
   readonly #configFiles: string[] = [];
   readonly #listeners = new Set<(event: RunEvent) => void>();
 
-  private constructor(
-    readonly id: string,
-    readonly dir: string,
-    readonly request: RunRequest,
-    private readonly drafts: readonly DraftState[],
-    private readonly app: AppFacts,
-    private readonly base: ScreenFacts,
-    private readonly part: CodeSpan | undefined,
-    tree: Tree,
-  ) {
-    this.#tree = tree;
+  readonly id: string;
+  readonly dir: string;
+  readonly request: RunRequest;
+  private readonly drafts: readonly DraftState[];
+  private readonly app: AppFacts;
+  private readonly base: ScreenFacts;
+  private readonly part: CodeSpan | undefined;
+
+  private constructor(setup: RunSetup) {
+    this.id = setup.id;
+    this.dir = setup.dir;
+    this.request = setup.request;
+    this.drafts = setup.drafts;
+    this.app = setup.app;
+    this.base = setup.base;
+    this.part = setup.part;
+    this.#tree = setup.tree;
   }
 
   /** Creates the run's folder, one branch and worktree per variant from the base commit, and the base facts. */
   static async create(input: RunRequest, options: RunOptions): Promise<Run> {
-    const request = runRequestSchema.parse(input);
-    const repo = await realpath(request.repo);
-    const baseCommit = await resolveCommit(repo, request.baseCommit);
-    const workDir = request.workDir ?? runsFolderFor(repo);
-    await mkdir(workDir, { recursive: true });
-    const realWorkDir = await realpath(workDir);
-    if (!path.relative(repo, realWorkDir).startsWith("..")) {
-      throw new Error(
-        "Keep the work folder outside the repository, so variant worktrees don't show up in it.",
-      );
-    }
-    const id = randomBytes(4).toString("hex");
-    const dir = resolveInside(realWorkDir, id);
-    await mkdir(dir);
-    const drafts: DraftState[] = [];
-    try {
-      await writeRunRecord(realWorkDir, id, { repo, baseCommit });
-      for (const number of VARIANT_NUMBERS) {
-        const folder = resolveInside(dir, worktreeFolder(number));
-        drafts.push(
-          draftState(id, number, await addWorktree(repo, folder, branchOf(id, number), baseCommit)),
-        );
-      }
-      // Every worktree starts at the base commit, so any of them reads as the base before the agent writes.
-      const app = await options.facts.readApp(resolveInside(dir, worktreeFolder(1)));
-      const part = partSpan(app, request.selection);
-      const tree = drafts.reduce(
-        (grown, draft) =>
-          addChild(grown, options.parent, {
-            id: draft.id,
-            branch: draft.branch,
-            platforms: [request.platform],
-            status: { state: "drafting" },
-          }),
-        options.tree,
-      );
-      const base = app.screenFacts(request.selection);
-      return new Run(
-        id,
-        dir,
-        { ...request, repo, baseCommit, workDir: realWorkDir },
-        drafts,
-        app,
-        base,
-        part,
-        tree,
-      );
-    } catch (error) {
-      await removeDrafts(repo, drafts);
-      await rm(dir, { recursive: true, force: true });
-      throw error;
-    }
+    return new Run(await setUpRun(input, options));
   }
 
   get tree(): Tree {
@@ -118,12 +71,13 @@ export class Run {
 
   /** What the agent needs to draft: the ask, the selection and its files, Keep, and each variant's folder. */
   context() {
-    const { ask, selection, keep, platform } = this.request;
+    const { ask, selection, keep, platform, count } = this.request;
     return {
       ask,
       selection,
       keep,
       platform,
+      count,
       files: this.app.filesFor(selection),
       maxRetries: MAX_RETRIES,
       earlierLabels: this.#earlierLabels(),
@@ -136,12 +90,12 @@ export class Run {
     };
   }
 
-  /** Takes the agent's three directions if they differ enough and respect Keep; they can change until a submit. */
+  /** Takes the agent's `count` directions if they differ enough and respect Keep; they can change until a submit. */
   plan(plan: Plan): PlanResult {
     if (this.drafts.some((draft) => draft.attempts > 0)) {
       throw new Error("The variants are already being submitted, so the plan can't change.");
     }
-    const problems = planProblems(plan, this.request.keep, this.#earlierLabels());
+    const problems = planProblems(plan, { ...this.request, earlierLabels: this.#earlierLabels() });
     if (problems.length > 0) return { ok: false, problems };
     this.#planned = true;
     this.drafts.forEach((draft, index) => {
@@ -173,7 +127,8 @@ export class Run {
     }
     const { timeoutMs = DEFAULT_AGENT_TIMEOUT_MS } = options;
     const worktrees = this.drafts.map((draft) => draft.worktree.dir);
-    const command = adapter.command({ instruction: AGENT_INSTRUCTION, runDir: this.dir, worktrees, server });
+    const instruction = agentInstruction(this.request.count);
+    const command = adapter.command({ instruction, runDir: this.dir, worktrees, server });
     const configs = command.files.map(async (file) => {
       const location = resolveInside(this.dir, file.path);
       this.#configFiles.push(location);

@@ -1,10 +1,12 @@
 # @variance/runner
 
-Answers one ask with 3 variants. A run gives each variant its own branch and git worktree from the base commit,
-starts your coding agent (Claude Code, Codex or Cursor) in the background, and checks every variant the agent
-submits: only the selection's screen files may change (plus new ones beside them), Keep must hold, a part selection must leave the rest of the screen
-as it is, and no variant may be a near copy of the app or of another. A rejected variant can be fixed twice; then
-it is marked rejected in the variants tree, with the reason. The tree updates live, with an event for each step.
+Answers one ask with its variants: one to refine the variant being viewed, or two to five to explore. A run
+gives each variant its own branch and git worktree from the base commit, starts your coding agent (Claude
+Code, Codex or Cursor) in the background, and checks every variant the agent submits: only the selection's
+screen files may change (plus new ones beside them), Keep must hold, a part selection must leave the rest of
+the screen as it is, and no variant may be a near copy of the app or of another (a refine only has to change
+something). A rejected variant can be fixed twice; then it is marked rejected in the variants tree, with the
+reason. The tree updates live, with an event for each step.
 
 The facts it compares come from a `FactsProvider`, shaped like Designlane's read API.
 

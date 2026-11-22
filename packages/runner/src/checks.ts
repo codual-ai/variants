@@ -1,6 +1,7 @@
 import type { Keep } from "@variance/core";
 import {
   type CodeSpan,
+  changedAspects,
   checkKeep,
   differingChoices,
   isNearCopy,
@@ -18,7 +19,11 @@ export interface VariantCheck {
   earlier: readonly { label: string; facts: ScreenFacts }[];
   /** For a part selection, the part's span in the base: everything outside it must stay as it is. */
   part?: CodeSpan | undefined;
+  /** A refine makes one change the ask describes, so it only has to change something, not differ in 2 choices. */
+  isRefine: boolean;
 }
+
+const UNCHANGED = "It is the same as the variant it refines; make the change the ask describes.";
 
 /** Why the candidate can't be accepted, as reasons an agent can act on; empty when it passes every check. */
 export function variantProblems(check: VariantCheck): string[] {
@@ -31,6 +36,10 @@ export function variantProblems(check: VariantCheck): string[] {
     if (outside.changed) {
       problems.push(`Only the selected part may change, but ${outside.reasons.join("; ")}.`);
     }
+  }
+  if (check.isRefine) {
+    if (changedAspects(base, candidate).size === 0) problems.push(UNCHANGED);
+    return problems;
   }
   if (isNearCopy(base, candidate, keep)) problems.push(tooClose("the app as it is", base, candidate, keep));
   for (const { label, facts } of check.earlier) {

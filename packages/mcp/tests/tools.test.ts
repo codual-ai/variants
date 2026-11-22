@@ -73,7 +73,7 @@ describe("Variance's MCP tools", () => {
   it("refuses paths and unknown fields, so an agent can only name its variant by number", async () => {
     const { tools } = await servedRun();
     const client = await connect(tools.server);
-    for (const args of [{ variant: 1, path: "../../elsewhere" }, { variant: 4 }, { variant: "1" }]) {
+    for (const args of [{ variant: 1, path: "../../elsewhere" }, { variant: 6 }, { variant: "1" }]) {
       const result = await client.callTool({ name: "submit_variant", arguments: args });
       expect(result.isError).toBe(true);
       expect(textOf(result)).toMatch(/validation/i);

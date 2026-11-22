@@ -8,7 +8,7 @@ import { BASE, fakeFacts, rootTree, SCREEN_FILE, type Section, screenSource } fr
 export const NEW_LAYOUTS: Keep = { layout: false, look: true, text: true, journey: true };
 
 /** Three layouts that differ from the base and from each other in at least two sections. */
-export const LAYOUTS: Readonly<Record<VariantNumber, readonly Section[]>> = {
+export const LAYOUTS: Readonly<Record<1 | 2 | 3, readonly Section[]>> = {
   1: BASE.map((section, index) => ({ ...section, kind: (["grid", "scroll", "stack-h"] as const)[index]! })),
   2: BASE.map((section, index) => ({ ...section, kind: (["stack-h", "tabs", "form"] as const)[index]! })),
   3: BASE.map((section, index) => ({ ...section, kind: (["form", "grid", "tabs"] as const)[index]! })),
@@ -58,6 +58,7 @@ export async function startRun(request: Partial<RunRequest> = {}, app?: AppRepo,
       selection: { kind: "screen", screen: "home" },
       ask: "Make the plans easier to compare.",
       keep: NEW_LAYOUTS,
+      count: 3,
       ...request,
     },
     { tree, parent: "root", facts: fakeFacts },

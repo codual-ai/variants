@@ -18,7 +18,7 @@ export function registerTools(server: McpServer, run: Run) {
     {
       description:
         "Call this first. Returns the user's ask, the selected screen, part or flow with its source files, what Keep " +
-        "holds, and the folder each of the 3 variants must be written in.",
+        "holds, how many variants to write (count), and the folder each one must be written in.",
       inputSchema: NO_INPUT,
     },
     () =>
@@ -31,9 +31,9 @@ export function registerTools(server: McpServer, run: Run) {
     "plan_variants",
     {
       description:
-        "Propose the 3 directions before writing any code, each a label and its choices by aspect (layout, look, " +
-        "text, journey). Returns ok, or the problems to fix: every two directions must differ in at least 2 " +
-        "choices, and none may change an aspect Keep holds.",
+        "Propose one direction per variant (count from get_context) before writing any code, each a label and its " +
+        "choices by aspect (layout, look, text, journey). Returns ok, or the problems to fix: every two directions " +
+        "must differ in at least 2 choices, and none may change an aspect Keep holds.",
       inputSchema: planSchema,
     },
     (plan) => answer(() => run.plan(plan)),

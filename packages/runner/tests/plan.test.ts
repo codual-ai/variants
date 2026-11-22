@@ -3,13 +3,15 @@ import { type Plan, planSchema } from "../src/index.js";
 import { planProblems } from "../src/plan.js";
 import { LAYOUT_PLAN, NEW_LAYOUTS } from "./helpers/runs.js";
 
+const THREE = { keep: NEW_LAYOUTS, count: 3 };
+
 const withDirection = (index: number, direction: Plan["directions"][number]): Plan => ({
   directions: LAYOUT_PLAN.directions.map((original, at) => (at === index ? direction : original)),
 });
 
 describe("planning variants", () => {
   it("takes three directions that each differ in two choices", () => {
-    expect(planProblems(LAYOUT_PLAN, NEW_LAYOUTS)).toEqual([]);
+    expect(planProblems(LAYOUT_PLAN, THREE)).toEqual([]);
   });
 
   it("refuses two directions that differ in only one choice", () => {
@@ -18,7 +20,7 @@ describe("planning variants", () => {
       label: "Cards, wider",
       choices: [first!.choices[0]!, { aspect: "layout", name: "Header ", value: "Row" }],
     });
-    expect(planProblems(plan, NEW_LAYOUTS)).toEqual([
+    expect(planProblems(plan, THREE)).toEqual([
       '"Cards" and "Cards, wider" differ in 1 choice; make them differ in at least 2.',
     ]);
   });
@@ -28,7 +30,7 @@ describe("planning variants", () => {
       label: "Tabs",
       choices: [{ aspect: "layout", name: "plans", value: "tabs" }],
     });
-    expect(planProblems(plan, NEW_LAYOUTS)).toEqual([]);
+    expect(planProblems(plan, THREE)).toEqual([]);
   });
 
   it("refuses a choice that changes a kept aspect", () => {
@@ -39,7 +41,7 @@ describe("planning variants", () => {
         { aspect: "look", name: "palette", value: "dark" },
       ],
     });
-    expect(planProblems(plan, NEW_LAYOUTS)).toContain('"Form" changes Colors & type, which Keep holds.');
+    expect(planProblems(plan, THREE)).toContain('"Form" changes Colors & type, which Keep holds.');
   });
 
   it("refuses repeated labels and a choice named twice", () => {
@@ -50,7 +52,7 @@ describe("planning variants", () => {
         { aspect: "layout", name: "plans", value: "b" },
       ],
     });
-    expect(planProblems(plan, NEW_LAYOUTS)).toEqual(
+    expect(planProblems(plan, THREE)).toEqual(
       expect.arrayContaining([
         "Each direction needs its own label.",
         '"cards" names the choice "plans" twice.',
@@ -59,13 +61,21 @@ describe("planning variants", () => {
   });
 
   it("refuses a label an earlier variant already has", () => {
-    expect(planProblems(LAYOUT_PLAN, NEW_LAYOUTS, ["tabs"])).toEqual([
+    expect(planProblems(LAYOUT_PLAN, { ...THREE, earlierLabels: ["tabs"] })).toEqual([
       '"Tabs" is already an earlier variant\'s label; pick a new one.',
     ]);
   });
 
-  it("takes exactly three directions and no unknown fields", () => {
-    expect(planSchema.safeParse({ directions: LAYOUT_PLAN.directions.slice(0, 2) }).success).toBe(false);
+  it("takes as many directions as the run asked for, and no unknown fields", () => {
+    expect(planProblems({ directions: LAYOUT_PLAN.directions.slice(0, 2) }, THREE)).toEqual([
+      "Plan exactly 3 directions, one per variant.",
+    ]);
+    expect(planSchema.safeParse({ directions: [] }).success).toBe(false);
     expect(planSchema.safeParse({ ...LAYOUT_PLAN, files: ["../x"] }).success).toBe(false);
+  });
+
+  it("takes one direction for a refine, with no other direction to differ from", () => {
+    const refine = { directions: LAYOUT_PLAN.directions.slice(0, 1) };
+    expect(planProblems(refine, { keep: NEW_LAYOUTS, count: 1 })).toEqual([]);
   });
 });
