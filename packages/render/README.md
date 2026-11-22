@@ -4,7 +4,8 @@ Renders variants of a screen from their real code and returns a PNG of each. Var
 your app: it copies the screen and the design-system files it needs into its own small harness project, stubs
 what only the app has (navigation, state, native modules, network), and renders there.
 
-React Native is the first platform. It renders on iOS, on a simulator Variance creates for itself.
+React Native renders on iOS, on a simulator Variance creates for itself. Jetpack Compose renders on the JVM,
+with no emulator.
 
 ## How React Native rendering works
 
@@ -47,6 +48,39 @@ Or from the command line, with a folder of files and one subfolder per variant:
 variance-render rn --entry screens/Paywall.tsx --files ./screen --variants ./variants --out ./renders --alias @/=
 ```
 
+## How Jetpack Compose rendering works
+
+- **A warm Gradle daemon and a warm render JVM.** `start()` downloads a pinned Gradle into the harness
+  (checked against its SHA-256), starts its daemon with the harness's own Gradle home, and starts one render
+  JVM whose Android runtime (Robolectric's native graphics) is set up once, by rendering a blank screen.
+- **Compile, then render.** Each variant is its own Gradle module (one folder per position, so the next job
+  compiles incrementally); one build compiles them all. The render JVM then renders each variant with
+  Roborazzi, loading its classes in a fresh class loader, so no variant sees another's code. A variant
+  rendered only when the JVM has written the PNG and then this render's id. Compile errors come back as that
+  variant's error, named by the job's paths, and the other variants still render.
+- **What you send.** The job's `.kt` files. Without `component`, the entry's `@Preview` composable renders: its
+  only one, or the one named after the file (a private preview is fine). `device` is Robolectric qualifiers,
+  such as `w411dp-h891dp-420dpi`; `dark` adds the night qualifier.
+- **Stubs.** Each R class the screen reads gets placeholder resources: strings read as their name
+  (`restore_purchases` shows "Restore purchases"), colors are gray, and drawables and mipmaps are transparent.
+  The render JVM carries every resource the session has needed, and restarts when a job needs new ones. A
+  missing type the screen only names as a type becomes an empty interface. Kotlin can't fake anything else
+  safely, so any other missing import fails that variant with a message naming it; add it, or a stand-in, to
+  the job.
+- **If the render JVM dies,** it is started again once and the render retried; a second death fails that
+  variant with the end of the JVM's log.
+
+```sh
+variance-render compose --entry ui/PaywallScreen.kt --files ./screen --variants ./variants --out ./renders
+```
+
+## Known limits
+
+- Compose: after a render times out, its JVM is stopped, and the next render's start of a fresh JVM counts
+  against that render's time limit.
+- Compose: `clean` stops only daemons of the Gradle Variance downloads; a daemon started through a custom
+  `gradle` option is left to its idle timeout.
+
 ## What it needs and keeps
 
 - macOS with Xcode and an iOS simulator runtime, Node 22.12 or later, and npm.
@@ -55,3 +89,8 @@ variance-render rn --entry screens/Paywall.tsx --files ./screen --variants ./var
   along with the list of simulators Variance created.
 - `stop()` shuts the simulator down but keeps it, so the next start is quick.
   `variance-render clean` deletes Variance's simulators and everything it keeps in the cache.
+- Compose needs JDK 17 or later (`JAVA_HOME` or `java` on the path) and the Android SDK with the android-36
+  platform (`ANDROID_HOME`, or Android Studio's default place); Variance never changes the SDK. The first
+  `start()` downloads Gradle (about 130 MB) and the libraries and Robolectric jar (about 1.5 GB) into
+  `harness/compose` in the same cache. `stop()` stops the render JVM and the Gradle daemon. After a crash,
+  the render JVM exits when its input closes, and the daemon after 30 idle minutes.

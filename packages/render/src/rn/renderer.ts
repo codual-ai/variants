@@ -3,18 +3,12 @@ import { mkdir, readFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { defaultCacheDir } from "../cache.js";
 import { syncFolder, writeInside } from "../harness-folder.js";
-import {
-  type Appearance,
-  parseJob,
-  type RenderJob,
-  type RenderJobInput,
-  type RenderResult,
-  type VariantInput,
-} from "../job.js";
-import { createQueue } from "../queue.js";
+import { lockHarness } from "../host-lock.js";
+import type { Appearance, RenderJob, VariantInput } from "../job.js";
 import { renderEach } from "../render-loop.js";
 import type { Renderer } from "../renderer.js";
-import { createTeardown, type Teardown } from "../teardown.js";
+import type { Teardown } from "../teardown.js";
+import { warmRenderer } from "../warm-renderer.js";
 import { EXPO_GO, ensureExpoGo } from "./expo-go.js";
 import {
   EMPTY_ENTRY,
@@ -26,7 +20,6 @@ import {
   signalModule,
 } from "./generated.js";
 import { type HarnessProject, harnessRoot, prepareHarness } from "./harness-project.js";
-import { lockHarness } from "./host-lock.js";
 import { type Metro, startMetro } from "./metro.js";
 import { type SignalServer, startSignalServer } from "./signal-server.js";
 import * as simulator from "./simulator.js";
@@ -76,74 +69,39 @@ interface Host extends Services {
 export function createReactNativeRenderer(options: ReactNativeRendererOptions = {}): Renderer {
   const cacheDir = options.cacheDir ?? defaultCacheDir();
   const variantTimeoutMs = options.variantTimeoutMs ?? DEFAULT_VARIANT_TIMEOUT_MS;
-  const inTurn = createQueue();
-  let teardown: Teardown | undefined;
-  let host: Promise<Host> | undefined;
-
-  return {
+  return warmRenderer<Host>({
     platform: "react-native",
-    async start() {
-      if (host === undefined) {
-        teardown = createTeardown();
-        host = startHost(cacheDir, options.device ?? DEFAULT_DEVICE, teardown);
+    start: (teardown) => startHost(cacheDir, options.device ?? DEFAULT_DEVICE, teardown),
+    async *render(running, job) {
+      if (running.device.type !== job.device) await switchDevice(cacheDir, running, job.device);
+      if (running.device.appearance !== job.appearance) {
+        await simulator.setAppearance(running.device.udid, job.appearance);
+        running.device.appearance = job.appearance;
       }
-      const starting = host;
-      try {
-        await starting;
-      } catch (error) {
-        // A failed start has already stopped what it started, so the next start begins afresh.
-        if (host === starting) [host, teardown] = [undefined, undefined];
-        throw error;
-      }
-    },
-    render(input: RenderJobInput): AsyncGenerator<RenderResult> {
-      const job = parseJob(input);
-      const starting = host;
-      if (starting === undefined) throw new Error("Call start() before render().");
-      return inTurn(async function* () {
-        const running = await starting;
-        if (running.device.type !== job.device) await switchDevice(cacheDir, running, job.device);
-        if (running.device.appearance !== job.appearance) {
-          await simulator.setAppearance(running.device.udid, job.appearance);
-          running.device.appearance = job.appearance;
-        }
-        yield* renderEach(job.variants, {
-          show: (variant, renderId) => show(running, job, variant, renderId, variantTimeoutMs),
-          capture: () => capture(running),
-        });
+      yield* renderEach(job.variants, {
+        show: (variant, renderId) => show(running, job, variant, renderId, variantTimeoutMs),
+        capture: () => capture(running),
       });
     },
-    async stop() {
-      // Also stops a host that is still starting: whatever it has started so far, and the rest as it starts.
-      const stopping = teardown;
-      teardown = undefined;
-      host = undefined;
-      await stopping?.stopAll();
-    },
-  };
+  });
 }
 
 async function startHost(cacheDir: string, deviceType: string, teardown: Teardown): Promise<Host> {
   if (process.platform !== "darwin") {
     throw new Error("React Native rendering needs macOS with Xcode's simulators.");
   }
-  try {
-    const root = harnessRoot(cacheDir);
-    await mkdir(root, { recursive: true });
-    await teardown.add(await lockHarness(root));
-    const project = await prepareHarness(cacheDir);
-    const appPath = await ensureExpoGo(cacheDir);
-    const signals = await startSignalServer();
-    await teardown.add(() => signals.close());
-    await clearScreen(project.root);
-    const metro = await startMetro(project.root, teardown);
-    const services: Services = { project, appPath, signals, metro };
-    const udid = await openDevice(cacheDir, services, deviceType, teardown);
-    return { ...services, teardown, device: { type: deviceType, udid } };
-  } catch (error) {
-    await teardown.stopAll();
-    throw error;
-  }
+  const root = harnessRoot(cacheDir);
+  await mkdir(root, { recursive: true });
+  await teardown.add(await lockHarness(root));
+  const project = await prepareHarness(cacheDir);
+  const appPath = await ensureExpoGo(cacheDir);
+  const signals = await startSignalServer();
+  await teardown.add(() => signals.close());
+  await clearScreen(project.root);
+  const metro = await startMetro(project.root, teardown);
+  const services: Services = { project, appPath, signals, metro };
+  const udid = await openDevice(cacheDir, services, deviceType, teardown);
+  return { ...services, teardown, device: { type: deviceType, udid } };
 }
 
 /** Empties the screen from a previous run, so the first bundle is small and nothing stale is shown. */

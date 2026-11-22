@@ -1,8 +1,8 @@
 import { mkdir, rm } from "node:fs/promises";
 import path from "node:path";
+import { lockHarness } from "../host-lock.js";
 import { EXPO_GO_FOLDER } from "./expo-go.js";
 import { harnessRoot } from "./harness-project.js";
-import { lockHarness } from "./host-lock.js";
 import { deleteSimulator, ownedSimulators, REGISTRY_FILE, shutdown } from "./simulator.js";
 
 /**

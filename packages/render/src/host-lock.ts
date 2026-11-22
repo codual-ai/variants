@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { link, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { isMissingFile } from "../missing-file.js";
+import { isMissingFile } from "./missing-file.js";
 
 const LOCK_FILE = "host.lock";
 const PID = /^\d+$/;
