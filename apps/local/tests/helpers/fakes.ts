@@ -36,6 +36,8 @@ export function fakeFacts(): AppFacts {
       { id: "stack-v/text", label: "Build better habits", span },
       { id: "stack-v/lazy-list", label: "List", span },
     ],
+    unreadableLayout: () => undefined,
+    skipped: { truncated: false, unreadable: [] },
   };
   return facts;
 }
@@ -100,6 +102,7 @@ export function fakeRuns(repo: string) {
     const run: FakeRun = {
       id,
       request,
+      selection: request.selection,
       closed: false,
       get variants() {
         return variants;

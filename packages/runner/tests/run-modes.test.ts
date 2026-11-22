@@ -97,9 +97,11 @@ describe("the number of variants", () => {
 });
 
 describe("a screen whose layout couldn't be read", () => {
+  const STOPPED_AT = { file: SCREEN_FILE, line: 120, start: 0, end: 0 };
+
   it("accepts a new look with the layout held, and says the layout wasn't checked", async () => {
     const unread = (sections: readonly Section[]) =>
-      `export default ${JSON.stringify({ ...factsOf(sections), layoutUnavailable: true })};\n`;
+      `export default ${JSON.stringify({ ...factsOf(sections), layoutUnavailable: STOPPED_AT })};\n`;
     const app = await tempRepo({ [SCREEN_FILE]: unread(BASE), "package.json": "{}\n" });
     const keep = { layout: true, look: false, text: true, journey: true };
     const { run } = await startRun({ mode: "refine", count: 1, keep }, app);
@@ -117,7 +119,7 @@ describe("a screen whose layout couldn't be read", () => {
     });
     expect(await run.submit(1)).toEqual({
       accepted: true,
-      note: "Layout couldn't be checked on this screen.",
+      note: "Variance can't read this screen's layout yet (screen.tsx line 120), so its layout wasn't checked.",
     });
   });
 
@@ -130,7 +132,7 @@ describe("a screen whose layout couldn't be read", () => {
     run.plan(LAYOUT_PLAN);
     const unread = {
       ...factsOf(BASE.map((section) => ({ ...section, text: "Changed" }))),
-      layoutUnavailable: true,
+      layoutUnavailable: STOPPED_AT,
     };
     await writeVariant(run, 1, { [SCREEN_FILE]: `export default ${JSON.stringify(unread)};\n` });
     expect(await run.submit(1)).toMatchObject({

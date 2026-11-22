@@ -1,11 +1,11 @@
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { resolveInside, type Tree, type Variant, type VariantStatus } from "@variance/core";
-import { type CodeSpan, layoutUnavailable, type ScreenFacts } from "@variance/fingerprint";
+import type { CodeSpan, ScreenFacts } from "@variance/fingerprint";
 import type { AgentAdapter, ToolServer } from "./adapters.js";
 import { type AgentExit, type AgentProcess, exitReason, startAgentProcess } from "./agent-process.js";
 import { type DraftState, removeDrafts } from "./drafts.js";
-import { type AppFacts, screenCode } from "./facts.js";
+import { type AppFacts, screenCode, unreadableLayoutMessage } from "./facts.js";
 import { type Plan, planProblems } from "./plan.js";
 import { retriesLeft, reviewDraft } from "./review.js";
 import {
@@ -24,7 +24,6 @@ import { type RunSetup, setUpRun } from "./run-setup.js";
 import { commitChanges } from "./worktrees.js";
 
 const LOG_FILE = "agent.log";
-const LAYOUT_UNCHECKED = "Layout couldn't be checked on this screen.";
 
 /** One ask answered by the agent: `count` variants, each on its own branch and worktree, checked as submitted. */
 export class Run {
@@ -206,9 +205,10 @@ export class Run {
     draft.facts = review.facts;
     this.#setStatus(draft, { state: "accepted" });
     this.#emit({ type: "accepted", variant: draft.number });
-    return layoutUnavailable(base, review.facts)
-      ? { accepted: true, note: LAYOUT_UNCHECKED }
-      : { accepted: true };
+    const unread = base.layoutUnavailable ?? review.facts.layoutUnavailable;
+    return unread === undefined
+      ? { accepted: true }
+      : { accepted: true, note: `${unreadableLayoutMessage(unread)}, so its layout wasn't checked.` };
   }
 
   #reject(draft: DraftState, reasons: readonly string[]): SubmitResult {

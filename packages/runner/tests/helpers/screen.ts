@@ -72,6 +72,8 @@ function view(source: string): AppFacts {
     screenFacts: () => facts,
     filesFor: () => [{ file: SCREEN_FILE, why: "declaration" }],
     parts: () => facts.layout.children.map((node) => ({ id: node.id, label: node.id, span: node.span })),
+    unreadableLayout: () => facts.layoutUnavailable,
+    skipped: { truncated: false, unreadable: [] },
   };
 }
 

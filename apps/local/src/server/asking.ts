@@ -85,7 +85,7 @@ export class Asking {
       mode,
       quickAsk,
       from: from.id,
-      selection,
+      selection: run.selection,
       keep,
       variants,
       seconds: null,

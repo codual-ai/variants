@@ -2,7 +2,7 @@ import { readFile, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { MAX_RETRIES } from "../src/index.js";
-import { gitIn } from "./helpers/repo.js";
+import { gitIn, tempRepo } from "./helpers/repo.js";
 import {
   appRepo,
   LAYOUT_PLAN,
@@ -51,12 +51,15 @@ describe("creating a run", () => {
   });
 
   it("removes what it made when the facts can't be read", async () => {
-    const app = await appRepo();
-    await expect(
-      startRun({ selection: { kind: "part", screen: "home", part: "missing" } }, app),
-    ).rejects.toThrow('no part "missing"');
+    const app = await tempRepo({ [SCREEN_FILE]: "export default {};\n", "package.json": "{}\n" });
+    await expect(startRun({}, app)).rejects.toThrow();
     expect(gitIn(app.repo, "branch", "--list", "variance/*")).toBe("");
     expect(gitIn(app.repo, "worktree", "list").split("\n")).toHaveLength(1);
+  });
+
+  it("asks about the whole screen when the selected part is no longer in it", async () => {
+    const { run } = await startRun({ selection: { kind: "part", screen: "home", part: "renamed" } });
+    expect(run.context().selection).toEqual({ kind: "screen", screen: "home" });
   });
 });
 

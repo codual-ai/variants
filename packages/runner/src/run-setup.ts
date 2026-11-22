@@ -51,6 +51,9 @@ export async function setUpRun(input: RunRequest, options: RunOptions): Promise<
     // Every worktree starts at the base commit, so any of them reads as the base before the agent writes.
     const app = await options.facts.readApp(resolveInside(dir, worktreeFolder(1)));
     const part = partSpan(app, request.selection);
+    // A part saved before Designlane renamed it is no longer in the screen, so the ask covers the whole screen.
+    const { selection } = request;
+    const asked = selection.kind === "part" && part === undefined ? wholeScreen(selection.screen) : selection;
     const tree = drafts.reduce(
       (grown, draft) =>
         addChild(grown, options.parent, {
@@ -61,11 +64,11 @@ export async function setUpRun(input: RunRequest, options: RunOptions): Promise<
         }),
       options.tree,
     );
-    const base = app.screenFacts(request.selection);
+    const base = app.screenFacts(asked);
     return {
       id,
       dir,
-      request: { ...request, repo, baseCommit, workDir: realWorkDir },
+      request: { ...request, repo, baseCommit, workDir: realWorkDir, selection: asked },
       drafts,
       app,
       base,
@@ -78,3 +81,5 @@ export async function setUpRun(input: RunRequest, options: RunOptions): Promise<
     throw error;
   }
 }
+
+const wholeScreen = (screen: string) => ({ kind: "screen", screen }) as const;

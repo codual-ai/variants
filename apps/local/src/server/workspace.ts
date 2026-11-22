@@ -7,7 +7,7 @@ import { Asking } from "./asking.js";
 import type { Previews } from "./previews.js";
 import { branchCommit, currentBranch, headCommit, patch } from "./repo.js";
 import { openScreen, usable } from "./screen-state.js";
-import { snapshotOf } from "./snapshot.js";
+import { layoutNoteOf, snapshotOf, unscannedNote } from "./snapshot.js";
 import { isRendered, type ScreenState, type Store, type WorkspaceState } from "./store.js";
 import { screenSuggestions } from "./suggestions.js";
 
@@ -188,6 +188,8 @@ export class Workspace {
       tree: this.#asking.treeOf(screen.id),
       rejected: this.#asking.rejectedOn(screen.id),
       suggestions,
+      layoutNote: layoutNoteOf(this.options.facts, screen.id),
+      unscanned: unscannedNote(this.options.facts.skipped),
       error: this.#error,
     });
   }

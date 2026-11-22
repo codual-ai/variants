@@ -1,5 +1,10 @@
 import type { Platform, Tree } from "@variance/core";
-import type { ScreenPartFacts, ScreenSummary } from "@variance/runner";
+import {
+  type AppFacts,
+  type ScreenPartFacts,
+  type ScreenSummary,
+  unreadableLayoutMessage,
+} from "@variance/runner";
 import { API, type RegionRecord, type Snapshot, type SuggestionRecord } from "../api.js";
 import type { ScreenState, WorkspaceState } from "./store.js";
 
@@ -20,6 +25,22 @@ export function regionsOf(parts: readonly ScreenPartFacts[]): RegionRecord[] {
   return parts.map(({ id, label }) => ({ id, label, rect: null }));
 }
 
+/** Why the Selector has no parts for the screen, when Variance can't read its layout. */
+export function layoutNoteOf(facts: AppFacts, screen: string): string | undefined {
+  const unread = facts.unreadableLayout(screen);
+  return unread === undefined ? undefined : `${unreadableLayoutMessage(unread)}.`;
+}
+
+/** Says quietly that the screen list may be missing some, when the scan left part of the project out. */
+export function unscannedNote({ truncated, unreadable }: AppFacts["skipped"]): string | undefined {
+  const why = [
+    truncated && "this project is very large",
+    unreadable.length === 1 && `Variance couldn't open ${unreadable[0]}`,
+    unreadable.length > 1 && `Variance couldn't open ${unreadable.length} folders`,
+  ].filter((each) => each !== false);
+  return why.length === 0 ? undefined : `Some screens weren't scanned: ${why.join("; ")}`;
+}
+
 export interface SnapshotInput {
   project: { name: string; branch: string; agent: string };
   screens: readonly ScreenSummary[];
@@ -31,6 +52,10 @@ export interface SnapshotInput {
   /** Its variants Variance has turned a draft of down in an ask still being answered. */
   rejected: ReadonlySet<string>;
   suggestions: SuggestionRecord[];
+  /** Why the open screen's parts can't be picked, when its layout can't be read. */
+  layoutNote: string | undefined;
+  /** What the scan left out, when it left anything. */
+  unscanned: string | undefined;
   error: string | null;
 }
 
@@ -49,6 +74,7 @@ export function snapshotOf(input: SnapshotInput): Snapshot {
             ? null
             : { kind: "real" as const, src: `${API.previews}${image.file}`, seconds: image.seconds },
         regions: view?.regions ?? [],
+        ...(variant.parent === null && input.layoutNote !== undefined && { layoutNote: input.layoutNote }),
       };
       const name = variant.parent === null ? ROOT_NAME : (variant.label ?? variant.id);
       const isFixing = variant.status.state === "drafting" && input.rejected.has(variant.id);
@@ -67,6 +93,7 @@ export function snapshotOf(input: SnapshotInput): Snapshot {
   return {
     project: {
       ...input.project,
+      ...(input.unscanned !== undefined && { unscanned: input.unscanned }),
       screens: input.screens.map((each) => ({
         kind: "screen",
         id: each.id,

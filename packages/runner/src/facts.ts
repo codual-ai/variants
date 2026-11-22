@@ -1,3 +1,4 @@
+import path from "node:path";
 import type { Selection } from "@variance/core";
 import type { CodeSpan, ScreenFacts } from "@variance/fingerprint";
 import type { ScreenFile } from "designlane/read";
@@ -39,7 +40,15 @@ export interface AppFacts {
   filesFor(selection: Selection): readonly ScreenFile[];
   /** The screen's main parts; empty when it has none to pick. */
   parts(screen: string): readonly ScreenPartFacts[];
+  /** Where Designlane stopped reading the screen's layout, when it couldn't read it. */
+  unreadableLayout(screen: string): CodeSpan | undefined;
+  /** What the scan left out: whether it stopped at its limit of files, and the folders it couldn't open. */
+  readonly skipped: { readonly truncated: boolean; readonly unreadable: readonly string[] };
 }
+
+/** Says, without blaming the code, that Variance can't read the screen's layout at `span` yet. */
+export const unreadableLayoutMessage = (span: CodeSpan): string =>
+  `Variance can't read this screen's layout yet (${path.basename(span.file)} line ${span.line})`;
 
 // The screen's own code and the views it places; the files it imports, its state types and its theme serve other
 // screens too, so a variant can't change them.
@@ -53,10 +62,8 @@ export function screenCode(app: AppFacts, selection: Selection): string[] {
     .map((file) => file.file);
 }
 
-/** For a part selection, where the part is in the base; throws when the screen has no such part. */
+/** For a part selection, where the part is in the base; undefined for a whole screen, or a part it no longer has. */
 export function partSpan(app: AppFacts, selection: Selection): CodeSpan | undefined {
   if (selection.kind !== "part") return undefined;
-  const part = app.parts(selection.screen).find((each) => each.id === selection.part);
-  if (part === undefined) throw new Error(`The screen has no part ${JSON.stringify(selection.part)}.`);
-  return part.span;
+  return app.parts(selection.screen).find((each) => each.id === selection.part)?.span;
 }

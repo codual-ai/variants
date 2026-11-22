@@ -181,6 +181,7 @@ export function VarianceWorkspace({ source, theme, onThemeChange, className }: V
           picker={
             <ScreenPicker
               screens={project.screens}
+              unscanned={project.unscanned}
               current={snapshot.screen}
               onOpen={openScreen}
               isOpen={isPickerOpen}

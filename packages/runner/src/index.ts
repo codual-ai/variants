@@ -11,7 +11,13 @@ export {
 } from "./adapters.js";
 export type { AgentExit, AgentProcess } from "./agent-process.js";
 export { designlaneFacts } from "./designlane-facts.js";
-export type { AppFacts, FactsProvider, ScreenPartFacts, ScreenSummary } from "./facts.js";
+export {
+  type AppFacts,
+  type FactsProvider,
+  type ScreenPartFacts,
+  type ScreenSummary,
+  unreadableLayoutMessage,
+} from "./facts.js";
 export { git } from "./git.js";
 export { MAX_VARIANTS, type Plan, planSchema } from "./plan.js";
 export { Run } from "./run.js";

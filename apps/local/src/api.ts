@@ -36,6 +36,7 @@ const previewScreenSchema = z.strictObject({
   id: z.string().min(1),
   image: screenImageSchema.nullable(),
   regions: z.array(regionSchema),
+  layoutNote: z.string().min(1).exactOptional(),
 });
 
 const variantDetailsSchema = z.strictObject({
@@ -75,6 +76,7 @@ export const snapshotSchema = z.strictObject({
     branch: z.string(),
     agent: z.string(),
     screens: z.array(appScreenSchema),
+    unscanned: z.string().min(1).exactOptional(),
   }),
   screen: z.string().min(1),
   tree: treeSchema,
