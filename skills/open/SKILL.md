@@ -1,11 +1,11 @@
 ---
 name: open
-description: Open Variance on this project, starting its workspace or reusing the running one, and ask it for real-code design variants from the chat. Use when the user runs /variance:open, says "open Variance", or asks to try variants of a screen through Variance.
+description: Open Variance on this project, starting its workspace or reusing the running one, and ask it for real-code design variants from the chat. Use when the user says "open Variance" or asks to try variants of a screen through Variance.
 ---
 
 # Opening Variance
 
-When the user runs `/variance:open`, says "open Variance", or asks to try variants in Claude Code:
+When the user asks to open Variance or to try variants of a screen through it:
 
 1. Call `variance_status`. If it answers, the workspace is running: give the user its `page` link.
 2. If it says no workspace is running, start one in the background from the project's git root (it runs until the

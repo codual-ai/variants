@@ -11,7 +11,8 @@ npx @codual/variance --no-open  # print the link instead of opening a browser
 
 Installed (`npm install -g @codual/variance`), the command is `variance`.
 
-`variance mcp` serves the chat tools of Variance's Claude Code plugin over stdio: `variance_status` reads what the
+`variance mcp` serves the chat tools over stdio, for Variance's Claude Code plugin and for Codex and Cursor once
+`variance setup codex` or `variance setup cursor` has set them up in the project: `variance_status` reads what the
 running workspace shows, and `variance_ask` asks it for variants through the same local API as the page, from the
 variant the page shows and with the screen's Fixed, which the workspace keeps for the page and the chat alike.
 

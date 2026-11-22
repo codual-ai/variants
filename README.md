@@ -38,6 +38,22 @@ Run `/variance:open`, or say "open Variance", to start the workspace on your pro
 the chat tools (`variance_status`, `variance_ask`) ask the running workspace, from the variant open there and with
 its Fixed, and the variants appear in it. To try a local build, set `VARIANCE_CLI` to its `apps/local` folder.
 
+## In Codex and Cursor
+
+In your app's git repository, run one of:
+
+```sh
+npx @codual/variance setup codex    # .codex/config.toml and .agents/skills/variance-open
+npx @codual/variance setup cursor   # .cursor/mcp.json and .agents/skills/variance-open
+```
+
+It adds the chat tools' MCP server, at this version, beside your other servers, and installs the open skill. Running
+it again changes nothing, or upgrades what it wrote to this version; it never downgrades a newer one. It refuses a
+config it can't read, and a `variance` server or skill it didn't write (remove the skill's `Written by variance
+setup` line to keep your edits). `--dry-run` prints what it would write. Codex reads `.codex/config.toml` in
+trusted projects only; setup gives the server 60 s to start there, since its first start downloads the package.
+Then say "open Variance" (or use `$variance-open` in Codex, `/variance-open` in Cursor) and ask as in Claude Code.
+
 ## Planned packages
 
 - `apps/vscode`: an editor extension that opens the same app in a panel.
