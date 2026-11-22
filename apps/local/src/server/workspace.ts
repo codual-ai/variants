@@ -110,7 +110,7 @@ export class Workspace {
     // Map order is report order, so the last entry is the page that reported last.
     this.#pages.delete(pageId);
     this.#pages.set(pageId, page);
-    this.#changed();
+    this.#publish();
   }
 
   /** Counts one of a page's event streams until the returned function is called; its last one ends its view. */
@@ -122,7 +122,7 @@ export class Workspace {
       page.streams -= 1;
       if (page.streams > 0) return;
       this.#pages.delete(pageId);
-      this.#changed();
+      this.#publish();
     };
   }
 
@@ -213,10 +213,15 @@ export class Workspace {
   }
 
   #changed() {
-    this.#snapshot = this.#build();
     void this.options.store.save(this.#saved()).catch((error: unknown) => {
       console.error(`Variance couldn't save the variants tree: ${messageOf(error)}`);
     });
+    this.#publish();
+  }
+
+  // What pages show isn't saved, so a page reporting or leaving, even after close, writes nothing.
+  #publish() {
+    this.#snapshot = this.#build();
     for (const listener of this.#listeners) listener();
   }
 
