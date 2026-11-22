@@ -1,4 +1,4 @@
-import type { Aspect, Keep } from "@variance/core/browser";
+import { type Aspect, DEFAULT_FIXED, type Keep } from "@variance/core/browser";
 import {
   ChevronDown,
   LayoutTemplate,
@@ -9,14 +9,14 @@ import {
   Sparkles,
   Type,
 } from "lucide-react";
-import { ASPECT_ORDER, ASPECTS, DEFAULT_FIXED, fixedAspects } from "../fixed.js";
+import { ASPECT_ORDER, ASPECTS, fixedAspects } from "../fixed.js";
 import { FOCUS_RING } from "../ui/button.js";
 import { cn } from "../ui/cn.js";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover.js";
 
 interface FixedControlProps {
   readonly fixed: Keep;
-  readonly onFixedChange: (fixed: Keep) => void;
+  readonly onFixedChange: (aspect: Aspect, isFixed: boolean) => void;
   readonly isOpen: boolean;
   readonly onOpenChange: (isOpen: boolean) => void;
 }
@@ -64,7 +64,7 @@ export function FixedControl({ fixed, onFixedChange, isOpen, onOpenChange }: Fix
               type="button"
               role="switch"
               aria-checked={fixed[aspect]}
-              onClick={() => onFixedChange({ ...fixed, [aspect]: !fixed[aspect] })}
+              onClick={() => onFixedChange(aspect, !fixed[aspect])}
               className={cn(
                 "group flex w-full cursor-pointer items-center gap-3 rounded-md px-2 py-2 text-left hover:bg-accent",
                 FOCUS_RING,

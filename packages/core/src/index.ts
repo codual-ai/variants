@@ -3,6 +3,7 @@ export {
   addChild,
   ancestors,
   createTree,
+  DEFAULT_FIXED,
   type Keep,
   keepSchema,
   keepViolations,

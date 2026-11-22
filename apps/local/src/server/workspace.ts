@@ -1,12 +1,12 @@
-import { ancestors, pick } from "@variance/core";
+import { type Aspect, ancestors, pick } from "@variance/core";
 import type { AppFacts, FactsProvider, ScreenSummary } from "@variance/runner";
-import type { AskRequestBody, Snapshot, SuggestionRecord } from "../api.js";
+import type { AskRequestBody, Snapshot, StartedAsk, SuggestionRecord } from "../api.js";
 import { applyVariant } from "./apply-variant.js";
 import type { StartRun } from "./ask-run.js";
 import { Asking } from "./asking.js";
 import type { Previews } from "./previews.js";
 import { branchCommit, currentBranch, headCommit, patch } from "./repo.js";
-import { openScreen, usable } from "./screen-state.js";
+import { canGrowFrom, openScreen, usable } from "./screen-state.js";
 import { layoutNoteOf, snapshotOf, unscannedNote } from "./snapshot.js";
 import { isRendered, type ScreenState, type Store, type WorkspaceState } from "./store.js";
 import { screenSuggestions } from "./suggestions.js";
@@ -39,6 +39,8 @@ export class Workspace {
   #using: Promise<void> = Promise.resolve();
   #snapshot: Snapshot;
   #error: string | null = null;
+  /** The variant a page shows, by screen, while a page is open; kept for this session only. */
+  readonly #pages = new Map<string, PageView>();
 
   private constructor(
     private readonly options: WorkspaceOptions,
@@ -72,30 +74,71 @@ export class Workspace {
 
   hasPreview = (file: string): boolean => isRendered(this.state, file);
 
-  open(screenId: string) {
-    this.#act(async () => {
+  open(screenId: string): Promise<void> {
+    return this.#act(async () => {
       const screen = screenIn(this.options.facts, screenId);
       if (screen === undefined) throw new Error("That screen isn't in the project.");
       await openScreen({ ...this.options, state: this.state, screen, branch: this.branch });
     });
   }
 
-  ask(body: AskRequestBody) {
-    this.#act(() => this.#asking.ask(this.#open().screen, body));
+  ask(body: AskRequestBody): Promise<StartedAsk> {
+    return this.#act(() => this.#asking.ask(this.#open().screen, body));
   }
 
-  pick(variantId: string) {
-    this.#act(async () => {
+  pick(variantId: string): Promise<void> {
+    return this.#act(async () => {
       const { screen, state: screenState } = this.#open();
       screenState.tree.current = pick(this.#asking.treeOf(screen.id), variantId).current;
     });
   }
 
-  use(variantId: string) {
+  /**
+   * Records the variant a connected page shows on `screenId`, as its latest report. A report about a screen that
+   * isn't open any more is out of date, so it's ignored.
+   */
+  view(pageId: string, screenId: string, variantId: string) {
+    const page = this.#pages.get(pageId);
+    if (page === undefined) throw new Error("That page isn't connected.");
+    const { screen } = this.#open();
+    if (screenId !== screen.id) return;
+    if (!this.#asking.treeOf(screen.id).variants.some(({ id }) => id === variantId)) {
+      throw new Error("That variant isn't in the tree.");
+    }
+    page.viewed = variantId;
+    page.screen = screenId;
+    // Map order is report order, so the last entry is the page that reported last.
+    this.#pages.delete(pageId);
+    this.#pages.set(pageId, page);
+    this.#changed();
+  }
+
+  /** Counts one of a page's event streams until the returned function is called; its last one ends its view. */
+  pageOpened(pageId: string): () => void {
+    const page = this.#pages.get(pageId) ?? { streams: 0, screen: null, viewed: null };
+    page.streams += 1;
+    this.#pages.set(pageId, page);
+    return () => {
+      page.streams -= 1;
+      if (page.streams > 0) return;
+      this.#pages.delete(pageId);
+      this.#changed();
+    };
+  }
+
+  /** Fixes or frees one aspect on the open screen for the next ask. */
+  fix(aspect: Aspect, isFixed: boolean): Promise<void> {
+    return this.#act(async () => {
+      const { state } = this.#open();
+      state.fixed = { ...state.fixed, [aspect]: isFixed };
+    });
+  }
+
+  use(variantId: string): Promise<void> {
     // One at a time, so a second use sees the first one's files as changed.
     const using = this.#using.then(() => this.#use(variantId));
     this.#using = using.catch(() => undefined);
-    this.#act(() => using);
+    return this.#act(() => using);
   }
 
   /** The patch a variant of the open screen makes to the code its tree grew from. */
@@ -142,15 +185,26 @@ export class Workspace {
     return { screen, state: screenState };
   }
 
-  /** Runs an action, saying in the snapshot why it failed if it does. */
-  #act(action: () => Promise<void>) {
+  /** Runs an action, saying in the snapshot why it failed if it does, and settles as the action does. */
+  #act<T>(action: () => Promise<T>): Promise<T> {
     this.#error = null;
     const acting = action().then(
-      () => this.#changed(),
-      (error: unknown) => this.#fail(error),
+      (result) => {
+        this.#changed();
+        return result;
+      },
+      (error: unknown) => {
+        this.#fail(error);
+        throw error;
+      },
     );
-    this.#acting.add(acting);
-    void acting.finally(() => this.#acting.delete(acting));
+    const settled = acting.then(
+      () => undefined,
+      () => undefined,
+    );
+    this.#acting.add(settled);
+    void settled.finally(() => this.#acting.delete(settled));
+    return acting;
   }
 
   #fail(error: unknown) {
@@ -179,13 +233,17 @@ export class Workspace {
     const { screen, state: screenState } = this.#open();
     const suggestions = this.#suggestions.get(screen.id) ?? screenSuggestions(this.options.facts, screen);
     this.#suggestions.set(screen.id, suggestions);
+    const tree = this.#asking.treeOf(screen.id);
+    const reported = [...this.#pages.values()].findLast((page) => page.screen === screen.id)?.viewed;
+    const viewed = tree.variants.find((variant) => variant.id === reported);
     return snapshotOf({
       project: { ...this.options.project, branch: this.branch },
       screens: this.options.facts.screens(),
       state: this.state,
       screen,
       screenState,
-      tree: this.#asking.treeOf(screen.id),
+      tree,
+      viewing: viewed !== undefined && canGrowFrom(viewed) ? viewed.id : tree.current,
       rejected: this.#asking.rejectedOn(screen.id),
       suggestions,
       layoutNote: layoutNoteOf(this.options.facts, screen.id),
@@ -193,6 +251,13 @@ export class Workspace {
       error: this.#error,
     });
   }
+}
+
+/** One connected page: its open event streams, and the variant it last said it shows. */
+interface PageView {
+  streams: number;
+  screen: string | null;
+  viewed: string | null;
 }
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));

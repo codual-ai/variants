@@ -151,3 +151,17 @@ async function commitTo(repo: string, branch: string, files: Readonly<Record<str
   gitIn(worktree, "commit", "--quiet", "-m", "Variant");
   gitIn(repo, "worktree", "remove", worktree);
 }
+
+/** What an ask holds fixed in these tests: the text and the journey. */
+export const KEEP_TEXT = { layout: false, look: false, text: true, journey: true };
+
+/** An Explore ask about the whole screen, from the original, for `count` variants. */
+export const explore = (count: number) => ({
+  text: "Make the yearly plan stand out",
+  quickAsk: null,
+  from: "original",
+  selection: { kind: "screen", screen: SCREEN_ID },
+  keep: KEEP_TEXT,
+  mode: "explore",
+  count,
+});

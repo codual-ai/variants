@@ -1,4 +1,4 @@
-import type { Keep, Platform, Selection, Tree } from "@variance/core/browser";
+import type { Aspect, Keep, Platform, Selection, Tree } from "@variance/core/browser";
 import type { QuickAsk } from "./fixed.js";
 
 /** Whether asks change one screen or a whole flow. */
@@ -108,10 +108,14 @@ export interface VarianceSnapshot {
   /** The id of the open screen or flow. */
   readonly screen: string;
   readonly tree: Tree;
+  /** The variant asks from outside the page grow from: the one a page shows, or the picked one. */
+  readonly viewing: string;
   readonly details: Readonly<Record<string, VariantDetails>>;
   readonly asks: readonly Ask[];
   /** The variant the agent last applied to the project, once it confirms; `null` before that. */
   readonly used: { readonly variant: string; readonly diffUrl: string } | null;
+  /** What stays fixed on the open screen for the next ask, shared by everyone asking there. */
+  readonly fixed: Keep;
   /** Asks to start from on the open screen, read from its code. */
   readonly suggestions: readonly Suggestion[];
   /** Why the last action failed, in a sentence; `null` when it didn't. */
@@ -130,4 +134,8 @@ export interface VarianceSource {
   ask(request: AskRequest): void;
   pick(variantId: string): void;
   use(variantId: string): void;
+  /** Says which variant the page shows, so asks from outside the page grow from it too. */
+  view(screenId: string, variantId: string): void;
+  /** Fixes or frees one aspect on the open screen; an ask sets all of them to its own too. */
+  fix(aspect: Aspect, isFixed: boolean): void;
 }

@@ -1,6 +1,6 @@
 import type { Tree } from "@variance/core";
 import type { AppFacts, FactsProvider, RunEvent, ScreenSummary } from "@variance/runner";
-import type { AskRequestBody } from "../api.js";
+import type { AskRequestBody, StartedAsk } from "../api.js";
 import type { AskRun, StartRun } from "./ask-run.js";
 import type { Previews } from "./previews.js";
 import { branchCommit, changedFiles, headCommit } from "./repo.js";
@@ -62,7 +62,8 @@ export class Asking {
     return { ...saved, variants: [...saved.variants, ...live] };
   }
 
-  async ask(screen: ScreenSummary, body: AskRequestBody) {
+  /** Starts the ask's run and returns the ask's id and its variants' ids. */
+  async ask(screen: ScreenSummary, body: AskRequestBody): Promise<StartedAsk> {
     const screens = body.selection.kind === "flow" ? body.selection.screens : [body.selection.screen];
     if (screens.some((id) => id !== screen.id)) throw new Error("Ask about the screen that's open.");
     const screenState = await this.#current(screen, body.from);
@@ -77,6 +78,7 @@ export class Asking {
     const platform = platformOf(screen);
     const request = { repo, baseCommit, workDir, platform, selection, ask: text, keep, mode, count };
     const run = await this.options.startRun(request, { tree, parent: from.id, facts: factsProvider });
+    screenState.fixed = keep;
     const variants = run.variants.map((variant) => variant.id);
     for (const id of variants) screenState.views[id] = emptyView();
     screenState.asks.push({
@@ -97,6 +99,7 @@ export class Asking {
     if ((screenState.views[ROOT_ID]?.image ?? null) === null) {
       this.#show(screen, ROOT_ID, async () => screenState.rootCommit);
     }
+    return { id: run.id, variants };
   }
 
   /** Stops every agent still drafting and removes the runs' worktrees, then waits for the previews under way. */

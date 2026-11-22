@@ -6,6 +6,20 @@ import { card, renderWorkspace } from "./helpers/render.js";
 const keepLine = () => screen.getByRole("button", { name: /^Changing:/ });
 
 describe("VarianceWorkspace", () => {
+  it("tells the workspace which variant it shows, and what Fixed holds", async () => {
+    const { source, user, publish } = renderWorkspace();
+    expect(source.view).toHaveBeenLastCalledWith("paywall", "original");
+    act(() => publish({ ...acmeSnapshot(), screen: "home" }));
+    expect(source.view).toHaveBeenLastCalledWith("home", "original");
+    act(() => publish(acmeSnapshot()));
+    await user.click(card("Dark premium"));
+    expect(source.view).toHaveBeenLastCalledWith("paywall", "dark");
+
+    await user.click(screen.getByRole("button", { name: /^Fixed:/ }));
+    await user.click(screen.getByRole("switch", { name: /^Text/ }));
+    expect(source.fix).toHaveBeenLastCalledWith("text", false);
+  });
+
   it("explores by default, and Refine asks for one change to the variant shown, without a count", async () => {
     const { source, user } = renderWorkspace();
     await user.click(card("Dark premium"));

@@ -1,10 +1,10 @@
 import type { Keep, Platform, Selection } from "@variance/core/browser";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { scopeLabel } from "../ask-summary.js";
 import { AsksPanel } from "../asks/asks-panel.js";
 import { Composer } from "../asks/composer.js";
 import { FirstRun } from "../asks/first-run.js";
-import { DEFAULT_FIXED, QUICK_ASKS, type QuickAsk } from "../fixed.js";
+import { QUICK_ASKS, type QuickAsk } from "../fixed.js";
 import { withoutSkipped } from "../shown-asks.js";
 import { Stage } from "../stage/stage.js";
 import { ModeToggle, SelectorButton } from "../top-bar/ask-tools.js";
@@ -46,11 +46,10 @@ export interface VarianceWorkspaceProps {
 /** The whole Variance window: asks on the left, the phone in the middle, the variants tree on the right. */
 export function VarianceWorkspace({ source, theme, onThemeChange, className }: VarianceWorkspaceProps) {
   const snapshot = useVarianceSnapshot(source);
-  const { tree, details, project } = snapshot;
+  const { tree, details, project, fixed } = snapshot;
   const [mode, setMode] = useState<Mode>(() =>
     project.screens.find((each) => each.id === snapshot.screen)?.kind === "flow" ? "flow" : "screen",
   );
-  const [fixed, setFixed] = useState<Keep>(() => snapshot.asks.at(-1)?.keep ?? DEFAULT_FIXED);
   const [chosenPlatform, setPlatform] = useState<Platform>("ios");
   const [previewing, setPreviewing] = useState<string | null>(null);
   const [isSelecting, setSelecting] = useState(false);
@@ -80,6 +79,12 @@ export function VarianceWorkspace({ source, theme, onThemeChange, className }: V
   const shown = [previewed, current, tree.variants[0]].find(
     (variant) => variant !== undefined && (variant.parent === null || !isSkipped(variant)),
   );
+  const shownId = shown?.id;
+  const openScreenId = snapshot.screen;
+  // Asks from outside the page, such as the chat, grow from the variant the page shows.
+  useEffect(() => {
+    if (shownId !== undefined) source.view(openScreenId, shownId);
+  }, [source, openScreenId, shownId]);
   if (shown === undefined) return null;
   const shownDetails = details[shown.id];
   const platform = shown.platforms.includes(chosenPlatform)
@@ -121,11 +126,9 @@ export function VarianceWorkspace({ source, theme, onThemeChange, className }: V
   };
   const askQuick = (quickAsk: QuickAsk) => {
     const preset = QUICK_ASKS[quickAsk];
-    setFixed(preset.fixed);
     ask({ text: preset.text, fixed: preset.fixed, selection: wholeOf(mode), mode: "explore", quickAsk });
   };
   const suggest = (suggestion: Suggestion) => {
-    setFixed(suggestion.fixed);
     setMode(suggestion.mode);
     ask({
       text: suggestion.text,
@@ -193,7 +196,7 @@ export function VarianceWorkspace({ source, theme, onThemeChange, className }: V
           <SelectorButton isSelecting={isSelecting} onSelectingChange={setSelecting} />
           <FixedControl
             fixed={fixed}
-            onFixedChange={setFixed}
+            onFixedChange={source.fix}
             isOpen={isFixedOpen}
             onOpenChange={setFixedOpen}
           />

@@ -25,6 +25,19 @@ For iOS (SwiftUI), Android (Jetpack Compose) and React Native, with your coding 
 
 The [Variance skill](skills/variance/SKILL.md) teaches agents the workflow.
 
+## In Claude Code
+
+This repository is also a Claude Code plugin marketplace. In a Claude Code session:
+
+```
+/plugin marketplace add codual-ai/variance
+/plugin install variance@codual-variance
+```
+
+Run `/variance:open`, or say "open Variance", to start the workspace on your project and open it. Then ask Claude to "try 3 paywall layouts":
+the chat tools (`variance_status`, `variance_ask`) ask the running workspace, from the variant open there and with
+its Fixed, and the variants appear in it. To try a local build, set `VARIANCE_CLI` to its `apps/local` folder.
+
 ## Planned packages
 
 - `apps/vscode`: an editor extension that opens the same app in a panel.

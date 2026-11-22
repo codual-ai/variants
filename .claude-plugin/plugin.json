@@ -1,0 +1,30 @@
+{
+  "name": "variance",
+  "displayName": "Variance",
+  "version": "0.0.0",
+  "description": "Explore real-code variants of your app's screens: start the Variance workspace on your project, and ask for variants from the chat.",
+  "author": {
+    "name": "Hyperion Arc Inc."
+  },
+  "homepage": "https://github.com/codual-ai/variance",
+  "repository": "https://github.com/codual-ai/variance",
+  "license": "Apache-2.0",
+  "keywords": [
+    "design",
+    "variants",
+    "mobile",
+    "react-native",
+    "swiftui",
+    "compose"
+  ],
+  "mcpServers": {
+    "variance": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "${VARIANCE_CLI:-@codual/variance@0.0.0}",
+        "mcp"
+      ]
+    }
+  }
+}
