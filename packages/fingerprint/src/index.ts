@@ -28,7 +28,7 @@ export {
   typeValueSchema,
 } from "./facts.js";
 export { type DecodedImage, differenceHash, hashDistance } from "./image-hash.js";
-export { checkKeep, type KeepViolation } from "./keep-check.js";
+export { checkKeep, type KeepViolation, layoutUnavailable } from "./keep-check.js";
 export { differingChoices, isNearCopy, MIN_DIFFERING_CHOICES, SAME_RENDER_DISTANCE } from "./near-copy.js";
 export { MAX_MATCHED_SECTIONS } from "./sections.js";
 export { outsideSelectionChanged } from "./selection.js";

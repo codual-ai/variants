@@ -1,0 +1,52 @@
+import type { Variant } from "@variance/core";
+import { type ServedRun, serveRun } from "@variance/mcp";
+import { type AgentAdapter, Run, type RunEvent, type RunOptions, type RunRequest } from "@variance/runner";
+
+/** One ask being answered: its run's variants and events, until the agent is done. */
+export interface AskRun {
+  readonly id: string;
+  /** The run's own variants, as they now stand. */
+  readonly variants: readonly Variant[];
+  subscribe(listener: (event: RunEvent) => void): () => void;
+  /** Settles once the agent has exited and every variant it left unsubmitted has failed. */
+  readonly done: Promise<void>;
+  /** Stops the agent, then removes the run's worktrees and its tools server. */
+  close(): Promise<void>;
+}
+
+export type StartRun = (request: RunRequest, options: RunOptions) => Promise<AskRun>;
+
+export interface AgentChoice {
+  adapter: AgentAdapter;
+  /** Lets an agent without a sandbox (Cursor) start; the user opted in on the command line. */
+  allowUnsandboxedAgent: boolean;
+}
+
+/** Starts runs the real way: a runner `Run`, its MCP tools on a local port, and the chosen agent in the background. */
+export function agentRuns({ adapter, allowUnsandboxedAgent }: AgentChoice): StartRun {
+  return async (request, options) => {
+    const run = await Run.create(request, options);
+    let tools: ServedRun | undefined;
+    try {
+      tools = await serveRun(run);
+      const served = tools;
+      const agent = run.startAgent(adapter, served.server, { allowUnsandboxedAgent });
+      return {
+        id: run.id,
+        get variants() {
+          return run.variants;
+        },
+        subscribe: (listener) => run.subscribe(listener),
+        done: agent.done.then(() => undefined),
+        close: async () => {
+          await run.close();
+          await served.close();
+        },
+      };
+    } catch (error) {
+      await run.close();
+      await tools?.close();
+      throw error;
+    }
+  };
+}

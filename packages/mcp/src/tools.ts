@@ -43,8 +43,8 @@ export function registerTools(server: McpServer, run: Run) {
     {
       description:
         "Call after writing a variant's files in its folder. Variance checks only that folder: allowed screen files, " +
-        "Keep, the selection, and that it isn't a near copy. Returns accepted, or the reasons and how many retries " +
-        "are left.",
+        "Keep, the selection, and that it isn't a near copy. Returns accepted (with a note on anything it couldn't " +
+        "check), or the reasons and how many retries are left.",
       inputSchema: z.strictObject({ variant: variantNumberSchema }),
     },
     ({ variant }) => answer(() => run.submit(variant)),

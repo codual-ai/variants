@@ -21,6 +21,58 @@ importers:
         specifier: 5.0.5
         version: 5.0.5(@types/node@22.20.5)(jsdom@28.1.0)(vite@8.3.8(@types/node@22.20.5)(jiti@2.7.0))
 
+  apps/local:
+    dependencies:
+      '@variance/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@variance/mcp':
+        specifier: workspace:*
+        version: link:../../packages/mcp
+      '@variance/render':
+        specifier: workspace:*
+        version: link:../../packages/render
+      '@variance/runner':
+        specifier: workspace:*
+        version: link:../../packages/runner
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@fontsource-variable/geist':
+        specifier: 5.3.0
+        version: 5.3.0
+      '@fontsource-variable/geist-mono':
+        specifier: 5.3.0
+        version: 5.3.0
+      '@tailwindcss/vite':
+        specifier: 4.3.4
+        version: 4.3.4(vite@8.3.8(@types/node@22.20.5)(jiti@2.7.0))
+      '@types/react':
+        specifier: 19.3.0
+        version: 19.3.0
+      '@types/react-dom':
+        specifier: 19.3.0
+        version: 19.3.0(@types/react@19.3.0)
+      '@variance/fingerprint':
+        specifier: workspace:*
+        version: link:../../packages/fingerprint
+      '@variance/react':
+        specifier: workspace:*
+        version: link:../../packages/react
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: 19.3.1
+        version: 19.3.1(react@19.3.1)
+      tailwindcss:
+        specifier: 4.3.4
+        version: 4.3.4
+      vite:
+        specifier: 8.3.8
+        version: 8.3.8(@types/node@22.20.5)(jiti@2.7.0)
+
   packages/core:
     dependencies:
       zod:
@@ -126,6 +178,9 @@ importers:
       '@variance/fingerprint':
         specifier: workspace:*
         version: link:../fingerprint
+      designlane:
+        specifier: 0.4.0
+        version: 0.4.0
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -301,6 +356,12 @@ packages:
 
   '@floating-ui/utils@0.2.12':
     resolution: {integrity: sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==}
+
+  '@fontsource-variable/geist-mono@5.3.0':
+    resolution: {integrity: sha512-vBbuwDEo9AkrqADMXOrlAR3DFcJi4/JxeuU43FoiQERnNwsfXNnvxvReZG02cQKmyk4DZkZdBZX3oTDvy2zBAw==}
+
+  '@fontsource-variable/geist@5.3.0':
+    resolution: {integrity: sha512-j0m+vLQuG5XAYoHtGCVu0spvlGreR3EzpECUVzkFmI1mTVnAO38l/NEPDCFgZ177JxzYJCLSmTQibIiYPilGrA==}
 
   '@hono/node-server@2.1.9':
     resolution: {integrity: sha512-Sk4NQd3GFY0WZWCzndwFMPwJhtD0y9qjsQ+pjID0/03nK9pxyBCUoUHCho8QYBLBVhi0ssL8UkNPHqbgSOFPIQ==}
@@ -1434,6 +1495,11 @@ packages:
     resolution: {integrity: sha512-0je+qPKHEMohvfRTCEo3CrPG6cAzAYgmzKyxRiYSSDkS6eGJdyVJm7WaYA5ECaAD9wLB2T4EEeymA5aFVcYXCA==}
     engines: {node: '>=6'}
 
+  designlane@0.4.0:
+    resolution: {integrity: sha512-QxKe4QzBCifjE5z9/+dSqB7ir5Dz0QwqYtj8dORDtnOxURrBAT3dKy/9QQMhloUv6ZKmF5ZHIkR44/NMmdnPFQ==}
+    engines: {node: '>=22'}
+    hasBin: true
+
   detect-libc@2.1.2:
     resolution: {integrity: sha512-Btj2BOOO83o3WyH59e8MgXsxEQVcarkUOpEYrubB0urwnN10yQ364rsiByU11nZlqWYZm05i/of7io4mzihBtQ==}
     engines: {node: '>=8'}
@@ -2341,6 +2407,10 @@ snapshots:
       react-dom: 19.3.1(react@19.3.1)
 
   '@floating-ui/utils@0.2.12': {}
+
+  '@fontsource-variable/geist-mono@5.3.0': {}
+
+  '@fontsource-variable/geist@5.3.0': {}
 
   '@hono/node-server@2.1.9(hono@4.13.19)':
     dependencies:
@@ -3471,6 +3541,15 @@ snapshots:
   depd@2.0.0: {}
 
   dequal@2.0.3: {}
+
+  designlane@0.4.0:
+    dependencies:
+      '@modelcontextprotocol/sdk': 1.32.2(zod@4.6.7)
+      typescript: 5.9.3
+      zod: 4.6.7
+    transitivePeerDependencies:
+      - '@cfworker/json-schema'
+      - supports-color
 
   detect-libc@2.1.2: {}
 

@@ -14,6 +14,7 @@ export type {
   Rect,
   Region,
   ScreenImage,
+  Suggestion,
   VarianceSnapshot,
   VarianceSource,
   VariantDetails,

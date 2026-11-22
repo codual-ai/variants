@@ -13,7 +13,7 @@ export default defineConfig({
         extends: true,
         test: {
           name: "node",
-          include: ["packages/*/tests/**/*.test.ts"],
+          include: ["packages/*/tests/**/*.test.ts", "apps/*/tests/**/*.test.ts"],
           exclude: ["packages/react/**", "**/node_modules/**"],
         },
       },

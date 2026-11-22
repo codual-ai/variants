@@ -32,3 +32,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - `@variance/react`: the Variance workspace (`VarianceWorkspace`): asks with their progress and a composer, the
   variant on a phone with its platform and render state, and the variants tree, themed by the host app's CSS
   variables, fed by `VarianceSource`.
+- `@variance/runner`: `designlaneFacts`, which reads the app's screens, parts, token uses, layout, strings and links
+  with Designlane's `designlane/read`; a variant may change only the screen's own file and the views it places.
+- `@codual/variance`: the `variance` command, which reads your app, serves the workspace on 127.0.0.1 behind a
+  session link, starts your coding agent for each ask, renders previews, and writes a chosen variant into your
+  working tree.

@@ -1,0 +1,138 @@
+import path from "node:path";
+import type { Variant } from "@variance/core";
+import type { Renderer, RenderJobInput, RenderResult } from "@variance/render";
+import type { AppFacts, RunEvent, RunRequest, VariantNumber } from "@variance/runner";
+import { vi } from "vitest";
+import { gitIn, tempDir, writeFiles } from "../../../../packages/runner/tests/helpers/repo.js";
+import type { AskRun, StartRun } from "../../src/server/ask-run.js";
+
+export const SCREEN_ID = "react-native:src/PaywallScreen.tsx#PaywallScreen";
+export const SCREEN_FILE = "src/PaywallScreen.tsx";
+export const SCREEN_TEXT = "export default function PaywallScreen() { return null; }\n";
+
+const span = { file: SCREEN_FILE, line: 1, start: 0, end: 10 };
+
+/** A one-screen app: a paywall with a headline, a plan list and a price. */
+export function fakeFacts(): AppFacts {
+  const facts: AppFacts = {
+    screens: () => [{ id: SCREEN_ID, name: "PaywallScreen", file: SCREEN_FILE, framework: "react-native" }],
+    withChanges: async () => facts,
+    screenFacts: () => ({
+      tokens: { framework: "react-native", colors: [], typeStyles: [], fonts: [], spacing: [], radii: [] },
+      layout: {
+        id: "",
+        kind: "view-ref",
+        span,
+        children: [{ id: "lazy-list", kind: "lazy-list", span, children: [] }],
+      },
+      strings: [
+        { text: "Build better habits", span },
+        { text: "$39.99 a year", span },
+      ],
+      journey: { screens: [SCREEN_ID], actions: [] },
+    }),
+    filesFor: () => [{ file: SCREEN_FILE, why: "declaration" }],
+    parts: () => [
+      { id: "stack-v/text", label: "Build better habits", span },
+      { id: "stack-v/lazy-list", label: "List", span },
+    ],
+  };
+  return facts;
+}
+
+/** A renderer that draws every screen as the same few bytes, and records the jobs it gets. */
+export function fakeRenderer() {
+  const jobs: RenderJobInput[] = [];
+  const renderer: Renderer = {
+    platform: "react-native",
+    start: vi.fn(async () => undefined),
+    async *render(job: RenderJobInput): AsyncGenerator<RenderResult> {
+      jobs.push(job);
+      for (const variant of job.variants) {
+        yield { variantId: variant.id, png: new Uint8Array([137, 80, 78, 71]), durationMs: 1234 };
+      }
+    },
+    stop: vi.fn(async () => undefined),
+  };
+  return { renderer, jobs };
+}
+
+/** A run the test drives: it accepts or fails variants and finishes when told, as an agent would. */
+export interface FakeRun extends AskRun {
+  request: RunRequest;
+  accept(number: VariantNumber, files: Readonly<Record<string, string>>): Promise<void>;
+  fail(number: VariantNumber, reason: string): void;
+  finish(): void;
+  closed: boolean;
+}
+
+/** Starts fake runs in `repo`, each giving its variants real branches from the base commit. */
+export function fakeRuns(repo: string) {
+  const runs: FakeRun[] = [];
+  const startRun: StartRun = async (request, options) => {
+    const id = `run${runs.length + 1}`;
+    let variants: Variant[] = [];
+    for (let number = 1; number <= request.count; number++) {
+      const branch = `variance/${id}/${number}`;
+      gitIn(repo, "branch", branch, request.baseCommit);
+      const status = { state: "drafting" } as const;
+      variants.push({
+        id: `${id}/${number}`,
+        parent: options.parent,
+        branch,
+        platforms: [request.platform],
+        status,
+      });
+    }
+    const listeners = new Set<(event: RunEvent) => void>();
+    let finish = () => {};
+    const done = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const settle = (number: VariantNumber, change: Partial<Variant>, event: RunEvent) => {
+      variants = variants.map((variant) =>
+        variant.id === `${id}/${number}` ? { ...variant, ...change } : variant,
+      );
+      for (const listener of listeners) listener(event);
+    };
+    const run: FakeRun = {
+      id,
+      request,
+      closed: false,
+      get variants() {
+        return variants;
+      },
+      subscribe: (listener) => {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+      done,
+      close: async () => {
+        run.closed = true;
+      },
+      accept: async (number, files) => {
+        await commitTo(repo, `variance/${id}/${number}`, files);
+        settle(
+          number,
+          { label: `Direction ${number}`, status: { state: "accepted" } },
+          { type: "accepted", variant: number },
+        );
+      },
+      fail: (number, reason) =>
+        settle(number, { status: { state: "failed", reason } }, { type: "failed", variant: number, reason }),
+      finish: () => finish(),
+    };
+    runs.push(run);
+    return run;
+  };
+  return { runs, startRun };
+}
+
+async function commitTo(repo: string, branch: string, files: Readonly<Record<string, string>>) {
+  const worktree = path.join(await tempDir(), "variant");
+  gitIn(repo, "worktree", "add", "--quiet", worktree, branch);
+  await writeFiles(worktree, files);
+  gitIn(worktree, "add", "--all");
+  gitIn(worktree, "commit", "--quiet", "-m", "Variant");
+  gitIn(repo, "worktree", "remove", worktree);
+}

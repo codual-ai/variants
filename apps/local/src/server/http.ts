@@ -1,0 +1,197 @@
+import { randomBytes } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import type { AddressInfo } from "node:net";
+import path from "node:path";
+import { resolveInside } from "@variance/core";
+import { z } from "zod";
+import { API, askRequestSchema, openRequestSchema, variantRequestSchema } from "../api.js";
+import {
+  BAD_URL,
+  cookieName,
+  HOST,
+  isSessionLink,
+  refusalOf,
+  requestUrl,
+  SESSION_PATH,
+  type Session,
+} from "./security.js";
+import type { Workspace } from "./workspace.js";
+
+const TOKEN_BYTES = 32;
+const MAX_BODY_BYTES = 64 * 1024;
+const ASSETS = "/assets/";
+const ASSET_NAME = /^[\w.-]+$/;
+const CONTENT_TYPES: Readonly<Record<string, string>> = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".woff2": "font/woff2",
+  ".png": "image/png",
+  ".svg": "image/svg+xml",
+};
+// The page loads only its own scripts, styles, fonts and previews, and talks only to this server.
+const CONTENT_POLICY =
+  "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self'; " +
+  "frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+
+export interface LocalServer {
+  /** The link that signs a browser in to this session. */
+  url: string;
+  close(): Promise<void>;
+}
+
+export interface ServeOptions {
+  workspace: Workspace;
+  /** The built page: `index.html` and its `assets` folder. */
+  clientDir: string;
+  /** Where previews are kept. */
+  previewsDir: string;
+  /** 0 for any free port. */
+  port: number;
+}
+
+/** Serves the page and its API on 127.0.0.1, to a browser holding this session's token only. */
+export async function serveWorkspace(options: ServeOptions): Promise<LocalServer> {
+  const session: Session = { port: 0, token: randomBytes(TOKEN_BYTES).toString("base64url") };
+  const http = createServer((request, response) => {
+    const url = requestUrl(request);
+    const refusal = url === null ? BAD_URL : refusalOf(request, url, session);
+    if (url === null || refusal !== undefined) {
+      const { status, message } = refusal ?? BAD_URL;
+      response.writeHead(status, { "content-type": "text/plain" }).end(message);
+      return;
+    }
+    route(request, url, response, session, options).catch((error: unknown) => {
+      if (error instanceof BodyTooLarge) return send(response, 413, "text/plain", error.message);
+      if (error instanceof z.ZodError)
+        return send(response, 400, "text/plain", "Variance can't read that request.");
+      if (!response.headersSent) response.writeHead(500, { "content-type": "text/plain" });
+      response.end(error instanceof Error ? error.message : String(error));
+    });
+  });
+  session.port = await listen(http, options.port);
+  return {
+    url: `http://${HOST}:${session.port}${SESSION_PATH}${session.token}`,
+    close: () =>
+      new Promise((resolve) => {
+        http.close(() => resolve());
+        http.closeAllConnections();
+      }),
+  };
+}
+
+async function route(
+  request: IncomingMessage,
+  url: URL,
+  response: ServerResponse,
+  session: Session,
+  options: ServeOptions,
+) {
+  const { workspace } = options;
+  if (request.method === "GET") {
+    if (url.pathname.startsWith(SESSION_PATH)) return signIn(response, url.pathname, session);
+    if (url.pathname === "/") return sendFile(response, path.join(options.clientDir, "index.html"));
+    if (url.pathname.startsWith(ASSETS))
+      return sendNamed(response, options.clientDir, "assets", url.pathname);
+    if (url.pathname === API.events) return streamSnapshots(request, response, workspace);
+    if (url.pathname.startsWith(API.previews)) {
+      const file = url.pathname.slice(API.previews.length);
+      if (!workspace.hasPreview(file)) return notFound(response);
+      return sendFile(response, resolveInside(options.previewsDir, file));
+    }
+    if (url.pathname === API.diff) {
+      const variant = variantRequestSchema.parse({ variant: url.searchParams.get("variant") }).variant;
+      return send(response, 200, "text/plain; charset=utf-8", await workspace.diff(variant));
+    }
+  }
+  const act = request.method === "POST" ? ACTIONS.get(url.pathname) : undefined;
+  if (act === undefined) return notFound(response);
+  act(workspace, await jsonBody(request));
+  send(response, 202, "text/plain", "");
+}
+
+// Actions answer at once; their progress and failures reach the page in later snapshots.
+const ACTIONS = new Map<string, (workspace: Workspace, body: unknown) => void>([
+  [API.open, (workspace, body) => workspace.open(openRequestSchema.parse(body).screen)],
+  [API.ask, (workspace, body) => workspace.ask(askRequestSchema.parse(body))],
+  [API.pick, (workspace, body) => workspace.pick(variantRequestSchema.parse(body).variant)],
+  [API.use, (workspace, body) => workspace.use(variantRequestSchema.parse(body).variant)],
+]);
+
+function signIn(response: ServerResponse, pathname: string, session: Session) {
+  if (!isSessionLink(pathname, session)) return send(response, 401, "text/plain", "That link has expired.");
+  response
+    .writeHead(303, {
+      location: "/",
+      "set-cookie": `${cookieName(session.port)}=${session.token}; HttpOnly; SameSite=Strict; Path=/`,
+    })
+    .end();
+}
+
+function streamSnapshots(request: IncomingMessage, response: ServerResponse, workspace: Workspace) {
+  response.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store" });
+  const push = () => response.write(`data: ${JSON.stringify(workspace.snapshot())}\n\n`);
+  push();
+  const stop = workspace.subscribe(push);
+  request.on("close", stop);
+}
+
+class BodyTooLarge extends Error {
+  constructor() {
+    super("The request is too large.");
+  }
+}
+
+async function jsonBody(request: IncomingMessage): Promise<unknown> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of request) {
+    const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk));
+    size += buffer.length;
+    if (size > MAX_BODY_BYTES) throw new BodyTooLarge();
+    chunks.push(buffer);
+  }
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  } catch {
+    return undefined;
+  }
+}
+
+function sendNamed(response: ServerResponse, root: string, folder: string, pathname: string) {
+  const name = path.posix.basename(pathname);
+  if (!ASSET_NAME.test(name) || pathname !== `/${folder}/${name}`) return notFound(response);
+  return sendFile(response, resolveInside(root, `${folder}/${name}`));
+}
+
+async function sendFile(response: ServerResponse, file: string) {
+  const body = await readFile(file).catch(() => undefined);
+  if (body === undefined) return notFound(response);
+  send(response, 200, CONTENT_TYPES[path.extname(file)] ?? "application/octet-stream", body);
+}
+
+function send(response: ServerResponse, status: number, type: string, body: string | Buffer) {
+  response
+    .writeHead(status, {
+      "content-type": type,
+      "content-security-policy": CONTENT_POLICY,
+      "x-content-type-options": "nosniff",
+      "cache-control": "no-store",
+    })
+    .end(body);
+}
+
+const notFound = (response: ServerResponse) => send(response, 404, "text/plain", "Not found.");
+
+/** Listens on `port` (0 for any free one) and returns the port it got. */
+function listen(http: Server, port: number): Promise<number> {
+  return new Promise((resolve, reject) => {
+    http.once("error", reject);
+    http.listen(port, HOST, () => {
+      const address: AddressInfo | string | null = http.address();
+      if (typeof address === "object" && address !== null) resolve(address.port);
+      else reject(new Error("The server has no port."));
+    });
+  });
+}

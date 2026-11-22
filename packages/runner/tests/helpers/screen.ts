@@ -67,10 +67,11 @@ function view(source: string): AppFacts {
     JSON.parse(source.slice(SOURCE_PREFIX.length).trim().replace(/;$/, "")),
   );
   return {
-    withChanges: (changes: FileChanges) => view(changes.get(SCREEN_FILE) ?? source),
+    screens: () => [{ id: "home", name: "Home", file: SCREEN_FILE, framework: "react-native" }],
+    withChanges: async (changes: FileChanges) => view(changes.get(SCREEN_FILE) ?? source),
     screenFacts: () => facts,
-    filesFor: () => [SCREEN_FILE],
-    partSpan: (_screen, part) => facts.layout.children.find((node) => node.id === part)?.span,
+    filesFor: () => [{ file: SCREEN_FILE, why: "declaration" }],
+    parts: () => facts.layout.children.map((node) => ({ id: node.id, label: node.id, span: node.span })),
   };
 }
 

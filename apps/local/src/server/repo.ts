@@ -1,0 +1,40 @@
+import { git } from "@variance/runner";
+
+/** Pathspecs read as plain paths, never as patterns or magic, so a file name can't widen what git touches. */
+export const LITERAL = "--literal-pathspecs";
+
+export async function headCommit(repo: string): Promise<string> {
+  return (await git(repo, ["rev-parse", "--verify", "HEAD"])).trim();
+}
+
+/** The checked-out branch's name, or "HEAD" when none is checked out. */
+export async function currentBranch(repo: string): Promise<string> {
+  const name = await git(repo, ["symbolic-ref", "--quiet", "--short", "HEAD"]).catch(() => "");
+  return name.trim() || "HEAD";
+}
+
+export async function branchCommit(repo: string, branch: string): Promise<string> {
+  return (await git(repo, ["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`])).trim();
+}
+
+/** The files that differ between two commits, or, with `paths`, which of those do. */
+export async function changedFiles(
+  repo: string,
+  from: string,
+  to: string,
+  paths: readonly string[] = [],
+): Promise<string[]> {
+  const pathspec = paths.length === 0 ? [] : ["--", ...paths];
+  const out = await git(repo, [LITERAL, "diff", "--name-only", "-z", "--no-renames", from, to, ...pathspec]);
+  return out.split("\0").filter((rel) => rel !== "");
+}
+
+/** A file's text at a commit, or undefined when the commit doesn't have it. */
+export async function fileAt(repo: string, commit: string, rel: string): Promise<string | undefined> {
+  return git(repo, ["cat-file", "blob", `${commit}:${rel}`]).catch(() => undefined);
+}
+
+/** The patch between two commits, for reading. */
+export function patch(repo: string, from: string, to: string): Promise<string> {
+  return git(repo, ["diff", "--no-color", "--no-ext-diff", from, to]);
+}

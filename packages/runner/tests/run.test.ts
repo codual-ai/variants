@@ -4,7 +4,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { MAX_RETRIES, type Plan } from "../src/index.js";
 import { nodeAgent, SERVER } from "./helpers/agent.js";
-import { gitIn } from "./helpers/repo.js";
+import { gitIn, tempRepo } from "./helpers/repo.js";
 import {
   appRepo,
   LAYOUT_PLAN,
@@ -15,7 +15,7 @@ import {
   writeScreen,
   writeVariant,
 } from "./helpers/runs.js";
-import { BASE, factsOf, rootTree, SCREEN_FILE, screenSource } from "./helpers/screen.js";
+import { BASE, factsOf, rootTree, SCREEN_FILE, type Section, screenSource } from "./helpers/screen.js";
 
 describe("creating a run", () => {
   it("gives each variant its own branch and worktree at the base commit", async () => {
@@ -24,6 +24,9 @@ describe("creating a run", () => {
       expect(gitIn(worktreeOf(run, number), "rev-parse", "HEAD")).toBe(baseCommit);
       expect(gitIn(repo, "rev-parse", `variance/${run.id}/${number}`)).toBe(baseCommit);
     }
+    expect(run.variants.map((variant) => variant.id)).toEqual(
+      [1, 2, 3].map((number) => `${run.id}/${number}`),
+    );
     expect(run.tree.variants.map((variant) => [variant.parent, variant.status.state])).toEqual([
       [null, "built"],
       ["root", "drafting"],
@@ -285,6 +288,44 @@ describe("the number of variants", () => {
 
   it("refuses more variants than a run can make", async () => {
     await expect(startRun({ count: 6 })).rejects.toThrow();
+  });
+});
+
+describe("a screen whose layout couldn't be read", () => {
+  it("accepts a new look with the layout held, and says the layout wasn't checked", async () => {
+    const unread = (sections: readonly Section[]) =>
+      `export default ${JSON.stringify({ ...factsOf(sections), layoutUnavailable: true })};\n`;
+    const app = await tempRepo({ [SCREEN_FILE]: unread(BASE), "package.json": "{}\n" });
+    const keep = { layout: true, look: false, text: true, journey: true };
+    const { run } = await startRun({ count: 1, keep }, app);
+    run.plan({
+      directions: [{ label: "Red", choices: [{ aspect: "look", name: "palette", value: "red" }] }],
+    });
+    await writeVariant(run, 1, {
+      [SCREEN_FILE]: unread(BASE.map((section) => ({ ...section, color: "#ff0000" }))),
+    });
+    expect(await run.submit(1)).toEqual({
+      accepted: true,
+      note: "Layout couldn't be checked on this screen.",
+    });
+  });
+
+  it("rejects a part's variant whose layout can't be read, since the rest can't be checked", async () => {
+    const part = { kind: "part", screen: "home", part: "root/1" } as const;
+    const { run } = await startRun({
+      selection: part,
+      keep: { layout: false, look: false, text: false, journey: true },
+    });
+    run.plan(LAYOUT_PLAN);
+    const unread = {
+      ...factsOf(BASE.map((section) => ({ ...section, text: "Changed" }))),
+      layoutUnavailable: true,
+    };
+    await writeVariant(run, 1, { [SCREEN_FILE]: `export default ${JSON.stringify(unread)};\n` });
+    expect(await run.submit(1)).toMatchObject({
+      accepted: false,
+      reasons: [expect.stringContaining("couldn't read the variant's layout")],
+    });
   });
 });
 

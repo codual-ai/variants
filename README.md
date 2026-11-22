@@ -21,11 +21,12 @@ For iOS (SwiftUI), Android (Jetpack Compose) and React Native, with your coding 
 - [`@variance/react`](packages/react): the Variance workspace (asks, the phone preview and the variants tree)
   as a React component.
 
+- [`@codual/variance`](apps/local): the `variance` command, which runs the workspace on your machine.
+
 The [Variance skill](skills/variance/SKILL.md) teaches agents the workflow.
 
 ## Planned packages
 
-- `apps/local`: the localhost app your coding agent opens.
 - `apps/vscode`: an editor extension that opens the same app in a panel.
 
 ## Development

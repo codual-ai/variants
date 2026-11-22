@@ -207,6 +207,40 @@ describe("VarianceWorkspace", () => {
     );
   });
 
+  it("offers the open screen's own suggestions", () => {
+    const empty = acmeSnapshot();
+    renderWorkspace(
+      fakeSource({ ...empty, tree: { ...empty.tree, variants: empty.tree.variants.slice(0, 1) }, asks: [] }),
+    );
+    expect(screen.getAllByRole("button", { name: /stand out|range of layouts|new looks/ })).toHaveLength(3);
+  });
+
+  it("lists the parts only the code locates, and selects one", async () => {
+    const snapshot = acmeSnapshot();
+    const listed = { id: "header", label: "Header", rect: null };
+    const original = snapshot.details.original!;
+    const ios = { ...original.screens.ios![0]!, regions: [listed] };
+    const { source, user } = renderWorkspace(
+      fakeSource({
+        ...snapshot,
+        details: { ...snapshot.details, original: { ...original, screens: { ios: [ios] } } },
+      }),
+    );
+    await user.click(screen.getByRole("button", { name: "Selector" }));
+    const sections = screen.getByRole("list", { name: "Sections" });
+    await user.click(within(sections).getByRole("button", { name: "Select Header" }));
+    expect(screen.getByRole("button", { name: "Deselect Header" })).toBeVisible();
+    await user.type(screen.getByRole("textbox", { name: "Your ask" }), "Bolder{Enter}");
+    expect(source.ask).toHaveBeenCalledWith(
+      expect.objectContaining({ selection: { kind: "part", screen: "paywall", part: "header" } }),
+    );
+  });
+
+  it("says why the last action failed", () => {
+    renderWorkspace(fakeSource({ ...acmeSnapshot(), error: "Commit or stash your changes first." }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Commit or stash your changes first.");
+  });
+
   it("opens a screen or flow from ⌘K, searching by name", async () => {
     const { source, user } = renderWorkspace();
     await user.click(screen.getByRole("textbox", { name: "Your ask" }));

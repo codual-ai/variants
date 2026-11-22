@@ -62,7 +62,7 @@ export type RunEvent =
   | { type: "failed"; variant: VariantNumber; reason: string };
 
 export type SubmitResult =
-  | { accepted: true }
+  | { accepted: true /** What Variance couldn't check, said plainly. */; note?: string }
   | { accepted: false; reasons: readonly string[]; retriesLeft: number };
 
 export type PlanResult = { ok: true } | { ok: false; problems: readonly string[] };

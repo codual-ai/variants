@@ -1,0 +1,127 @@
+import type { Selection } from "@variance/core";
+import type { FileTokens, JourneyFacts, LayoutNode, ScreenFacts, StringUse } from "@variance/fingerprint";
+import { type AppView, type StringUse as DesignlaneString, readApp } from "designlane/read";
+import { fileTokensFromDesignlane } from "./designlane-tokens.js";
+import { type AppFacts, type FactsProvider, screenCode } from "./facts.js";
+
+/** Reads the app with Designlane's `designlane/read`. */
+export const designlaneFacts: FactsProvider = {
+  readApp: async (root) => factsOf(await readApp(root)),
+};
+
+function factsOf(app: AppView): AppFacts {
+  const facts: AppFacts = {
+    screens: () =>
+      app
+        .screens()
+        .filter((screen) => screen.kind === "screen")
+        .map(({ id, name, file, framework }) => ({ id, name, file, framework })),
+    withChanges: async (changes) => factsOf(await app.withChanges(Object.fromEntries(changes))),
+    screenFacts: (selection) => screenFactsOf(app, facts, selection),
+    filesFor: (selection) => app.filesFor(screenOf(selection)),
+    parts: (screen) => (app.screenParts(screen) ?? []).map(({ id, label, span }) => ({ id, label, span })),
+  };
+  return facts;
+}
+
+function screenOf(selection: Selection): string {
+  if (selection.kind === "flow")
+    throw new Error("Variance reads one screen at a time; flows aren't read yet.");
+  return selection.screen;
+}
+
+function screenFactsOf(app: AppView, facts: AppFacts, selection: Selection): ScreenFacts {
+  const screen = screenOf(selection);
+  const files = screenCode(facts, selection);
+  const layout = layoutOf(app, selection, new Set(files));
+  return {
+    tokens: tokensOf(app, files),
+    ...(layout === undefined
+      ? { layout: unreadLayout(files), layoutUnavailable: true as const }
+      : { layout }),
+    strings: files.flatMap((file) => (app.stringsIn(file) ?? []).map(stringOf)),
+    journey: journeyOf(app, screen),
+  };
+}
+
+function tokensOf(app: AppView, files: readonly string[]): FileTokens {
+  const each = files.flatMap((file) => {
+    const tokens = app.tokensIn(file);
+    return tokens === undefined ? [] : [fileTokensFromDesignlane(tokens)];
+  });
+  const [first] = each;
+  if (first === undefined) throw new Error("Designlane couldn't read the screen's code.");
+  return {
+    framework: first.framework,
+    colors: each.flatMap((tokens) => tokens.colors),
+    typeStyles: each.flatMap((tokens) => tokens.typeStyles),
+    fonts: each.flatMap((tokens) => tokens.fonts),
+    spacing: each.flatMap((tokens) => tokens.spacing),
+    radii: each.flatMap((tokens) => tokens.radii),
+  };
+}
+
+/**
+ * The layout a selection is checked against. A part's is the view its parts are ids in (the screen, or the one view
+ * it places), whose spans are all in one file. A whole screen's is its own, with the views it places from its own
+ * code drawn in where they're placed, so a change inside them, or around them, both count.
+ */
+function layoutOf(
+  app: AppView,
+  selection: Selection,
+  screenFiles: ReadonlySet<string>,
+): LayoutNode | undefined {
+  const screen = screenOf(selection);
+  const view = selection.kind === "part" ? (app.screenParts(screen)?.[0]?.view ?? screen) : screen;
+  const layout = app.layoutOf(view);
+  if (layout === undefined) return undefined;
+  return selection.kind === "part" ? layout : withPlacedViews(app, layout, screenFiles, new Set([screen]));
+}
+
+function withPlacedViews(
+  app: AppView,
+  node: LayoutNode,
+  screenFiles: ReadonlySet<string>,
+  drawn: ReadonlySet<string>,
+): LayoutNode {
+  const ref = node.kind === "view-ref" ? node.ref : undefined;
+  const file = ref === undefined ? undefined : app.screen(ref)?.file;
+  const placed =
+    ref !== undefined && file !== undefined && screenFiles.has(file) && !drawn.has(ref)
+      ? app.layoutOf(ref)
+      : undefined;
+  const given = node.children.map((child) => withPlacedViews(app, child, screenFiles, drawn));
+  if (ref === undefined || placed === undefined) return { ...node, children: given };
+  // A placed view's own layout comes first, then what the screen hands it to show inside.
+  const inside = new Set([...drawn, ref]);
+  const own = placed.children.map((child) =>
+    withPlacedViews(app, under(node.id, child), screenFiles, inside),
+  );
+  return { ...node, children: [...own, ...given] };
+}
+
+/** `node` and everything in it with ids under `parent`, so a placed view's nodes don't take the screen's ids. */
+const under = (parent: string, node: LayoutNode): LayoutNode => ({
+  ...node,
+  id: parent === "" ? node.id : `${parent}/${node.id}`,
+  children: node.children.map((child) => under(parent, child)),
+});
+
+/** The screen's root alone, for a screen whose layout Designlane couldn't read: Keep then can't hold the layout. */
+function unreadLayout(files: readonly string[]): LayoutNode {
+  return { id: "", kind: "other", span: { file: files[0] ?? "", line: 1, start: 0, end: 0 }, children: [] };
+}
+
+// A translated string with no text in the app's strings files is told apart by its key.
+const stringOf = (use: DesignlaneString): StringUse => ({
+  text: use.kind === "literal" ? use.text : (use.text ?? use.key),
+  span: use.span,
+});
+
+function journeyOf(app: AppView, screen: string): JourneyFacts {
+  const links = app.frameworks.flatMap((framework) => framework.links ?? []);
+  return {
+    screens: [screen],
+    actions: links.filter((link) => link.from === screen).map((link) => ({ target: link.to })),
+  };
+}

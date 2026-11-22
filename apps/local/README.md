@@ -1,0 +1,60 @@
+# @codual/variance
+
+The `variance` command: run it in your app's git repository and explore real-code variants of its screens in
+your browser. It reads the app, serves the Variance workspace on your machine and opens it.
+
+```sh
+npx @codual/variance            # Claude Code makes the variants
+npx @codual/variance --agent codex
+npx @codual/variance --no-open  # print the link instead of opening a browser
+```
+
+Installed (`npm install -g @codual/variance`), the command is `variance`.
+
+Options: `--agent claude-code|codex` (Cursor only with `--allow-unsandboxed-agent`, since it has no sandbox),
+`--port <number>` (any free port by default) and `--no-open`. `variance --help` lists them.
+
+## What happens
+
+- **Reading.** Variance reads the app with Designlane: its screens, each screen's parts for the Selector, and
+  what the screen shows, which picks the suggestions to start from.
+- **Asking.** Each ask starts a run from the commit you're on: one branch and worktree per variant (two to five to
+  explore, one to refine), Variance's tools for your agent on a local port, and your agent in the background.
+  Progress, rejections and their reasons appear as they happen.
+- **Previews.** React Native screens render on Variance's own iOS simulator. It starts with the first ask; until a
+  picture is ready the phone shows "On the way…".
+- **Using a variant.** "Use this one" writes the files the variant changed into your working tree, uncommitted,
+  for you to review and commit. Variance refuses when any of those files has uncommitted changes or changed in
+  your branch in a way the variants didn't, and during a merge, rebase or cherry-pick; it never touches any other
+  file. Committing a used variant and refining it again works. "View diff" shows the change.
+- **Saved.** The variants tree and asks are kept in one file beside the runs in your cache folder
+  (`~/Library/Caches/variance/runs` on macOS), never in your project, so reopening Variance shows earlier rounds.
+
+## Safety
+
+- The server listens on 127.0.0.1 only. The link it prints carries a random session token, which signs the
+  browser in with a session cookie; every other request needs it. Browsers send that cookie to every port of
+  127.0.0.1 (see Known limits).
+- Requests for any other host name are refused, so a web page can't reach the server through a rebound domain;
+  requests from another page's origin are refused, and changes must come from the Variance page.
+- The page loads nothing from the internet: its fonts are bundled, and its content policy allows only its own
+  scripts, styles, previews and connections.
+
+## Known limits
+
+- Previews render React Native screens on iOS only, and need macOS with Xcode. Elsewhere the variants still
+  appear, without pictures, and the workspace says why.
+- The renderer doesn't place a screen's parts on its picture yet, so the Selector lists them instead.
+- After you commit a used variant, the next ask from Current, once no ask on that screen is still going, starts the
+  screen's tree again from your branch; the earlier rounds aren't shown any more.
+- Flows aren't read yet: an ask covers one screen or one of its parts.
+- Variance reads the whole repository, from its top folder, and doesn't read import aliases such as `@/` for
+  previews yet.
+- A variant may change only the screen's own file and the views it places; to change a shared theme or a file
+  the screen imports, ask your agent directly.
+- Variants still drafting when Variance stops are marked failed when it starts again, and a preview still rendering
+  then isn't rendered again. Runs older than 14 days are cleaned up when Variance starts.
+- The Selector's parts are read from your files as they are when Variance starts; a part that only uncommitted
+  edits have can't be asked about.
+- Browsers send a cookie to every port of 127.0.0.1, so other servers running on your machine could see the session
+  token. Pages on other origins still can't use it.

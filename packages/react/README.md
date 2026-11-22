@@ -31,7 +31,8 @@ variables on `:root` or `body` rather than on a wrapper.
 
 `VarianceSource` is what an app implements to connect the workspace to the runner and the renderer: a snapshot of
 the project and its screens, the open screen's variants tree, each variant's name and pictures per platform, and
-the asks so far, plus `open`, `ask`, `pick` and `use`.
+the asks so far, the suggestions to start from and why the last action failed, plus `open`, `ask`, `pick` and
+`use`. A part the source can't place on the screen (`rect: null`) is listed in the Selector instead.
 
 ## Known limits
 

@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import { scopeLabel } from "../ask-summary.js";
 import { AsksPanel } from "../asks/asks-panel.js";
 import { Composer } from "../asks/composer.js";
-import { FirstRun, type Suggestion } from "../asks/first-run.js";
+import { FirstRun } from "../asks/first-run.js";
 import { DEFAULT_FIXED, QUICK_ASKS, type QuickAsk } from "../fixed.js";
 import { withoutSkipped } from "../shown-asks.js";
 import { Stage } from "../stage/stage.js";
@@ -13,7 +13,7 @@ import { ScreenPicker } from "../top-bar/screen-picker.js";
 import { type Theme, TopBar } from "../top-bar/top-bar.js";
 import { TreeDrawer } from "../tree/tree-drawer.js";
 import { VariantsPanel } from "../tree/variants-panel.js";
-import type { AppScreen, AskMode, Mode, VarianceSource } from "../types.js";
+import type { AppScreen, AskMode, Mode, Suggestion, VarianceSource } from "../types.js";
 import { cn } from "../ui/cn.js";
 import { useVarianceSnapshot } from "../use-variance.js";
 import { isSkipped } from "../variant-state.js";
@@ -209,7 +209,7 @@ export function VarianceWorkspace({ source, theme, onThemeChange, className }: V
             asks={asks}
             previewing={shown.id}
             onPreview={setPreviewing}
-            firstRun={<FirstRun count={count} onSuggest={suggest} />}
+            firstRun={<FirstRun count={count} suggestions={snapshot.suggestions} onSuggest={suggest} />}
           >
             <Composer
               inputRef={composerInput}
@@ -228,6 +228,14 @@ export function VarianceWorkspace({ source, theme, onThemeChange, className }: V
               onAsk={(text) => ask({ text, fixed, selection, mode: askMode, quickAsk: null })}
               onOpenFixed={() => setFixedOpen(true)}
             >
+              {snapshot.error !== null && (
+                <p
+                  role="alert"
+                  className="border-b border-border bg-muted/50 px-3 py-2 text-xs leading-normal"
+                >
+                  {snapshot.error}
+                </p>
+              )}
               {!isOriginal && (
                 <SelectedRow
                   variant={shown}
