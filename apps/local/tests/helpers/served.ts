@@ -12,8 +12,7 @@ import { Workspace } from "../../src/server/workspace.js";
 import { fakeFacts, fakeRenderer, fakeRuns, SCREEN_FILE, SCREEN_ID, SCREEN_TEXT } from "./fakes.js";
 
 const closing: (() => Promise<unknown>)[] = [];
-// Closes the newest first: a page's stream closing changes the workspace, which then saves into its folder, so the
-// workspace closes, and finishes saving, only after the streams and the server.
+// Closes the newest first: the streams and the server, then the workspace, which finishes saving into its folder.
 afterEach(async () => {
   for (const close of closing.splice(0).reverse()) await close();
 });

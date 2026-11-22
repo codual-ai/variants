@@ -1,9 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { tempDir } from "../../../packages/runner/tests/helpers/repo.js";
+import { Store } from "../src/server/store.js";
 import { explore, fakeFacts, KEEP_TEXT, SCREEN_FILE, SCREEN_ID } from "./helpers/fakes.js";
 import { appRepo, openWorkspace, servedWorkspace, snapshotWhere } from "./helpers/served.js";
 
 describe("what stays fixed and what the page shows", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it("keeps Fixed and the variant the page shows for each screen apart", async () => {
     const facts = fakeFacts();
     const [paywall] = facts.screens();
@@ -92,6 +97,15 @@ describe("what stays fixed and what the page shows", () => {
     await stream.until((snapshot) => snapshot.viewing === "run1/1");
     await first.close();
     expect((await stream.until((snapshot) => snapshot.viewing === "original")).tree.current).toBe("original");
+  });
+
+  it("saves nothing when a page leaves, even once the workspace has closed", async () => {
+    const { workspace } = await openWorkspace(await appRepo(), await tempDir());
+    const leave = workspace.pageOpened("tab");
+    await workspace.close();
+    const save = vi.spyOn(Store.prototype, "save");
+    leave();
+    expect(save).not.toHaveBeenCalled();
   });
 });
 
