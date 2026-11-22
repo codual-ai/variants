@@ -20,8 +20,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
   each screenshot. The `variance-render` command renders a folder of variants, and `variance-render clean` removes what the renderer keeps.
 - `@variance/core`: an `accepted` variant status (checked, not yet built), which can be picked, and an optional
   `label` on each variant.
-- `@variance/runner`: runs that answer an ask with 3 variants, each on its own branch and worktree from the base
-  commit (`Run`); agent adapters for Claude Code, Codex and Cursor (`claudeCode`, `codex`, `cursor`) started in the
+- `@variance/runner`: runs that answer an ask with its variants (1 to refine, 2 to 5 to explore), each on its own
+  branch and worktree from the base commit (`Run`); agent adapters for Claude Code, Codex and Cursor (`claudeCode`, `codex`, `cursor`) started in the
   background with argument arrays, a timeout and a log; checks on every submitted variant (allowed screen files,
   Keep, the selection, near copies) with up to 2 retries; a live event stream (`Run.subscribe`); and run folders
   in the user's cache, with `pruneRuns`.

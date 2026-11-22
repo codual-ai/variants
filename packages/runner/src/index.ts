@@ -12,11 +12,11 @@ export {
 export type { AgentExit, AgentProcess } from "./agent-process.js";
 export { fileTokensFromDesignlane } from "./designlane-tokens.js";
 export { type AppFacts, designlaneFacts, type FactsProvider } from "./facts.js";
-export { type Plan, planSchema } from "./plan.js";
+export { MAX_VARIANTS, type Plan, planSchema } from "./plan.js";
 export { Run } from "./run.js";
 export { pruneRuns } from "./run-folders.js";
 export {
-  AGENT_INSTRUCTION,
+  agentInstruction,
   DEFAULT_AGENT_TIMEOUT_MS,
   MAX_RETRIES,
   type PlanResult,

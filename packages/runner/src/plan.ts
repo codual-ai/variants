@@ -3,9 +3,9 @@ import { MIN_DIFFERING_CHOICES } from "@variance/fingerprint";
 import { z } from "zod";
 import { ASPECT_NAMES } from "./aspect-names.js";
 
-/** Every ask gets exactly this many variants, numbered from 1. */
-export const VARIANT_NUMBERS = [1, 2, 3] as const;
-const VARIANTS_PER_RUN = VARIANT_NUMBERS.length;
+/** A run makes up to this many variants, numbered from 1: one to refine a variant, several to explore. */
+export const VARIANT_NUMBERS = [1, 2, 3, 4, 5] as const;
+export const MAX_VARIANTS = VARIANT_NUMBERS.length;
 const MAX_LABEL_LENGTH = 60;
 const MAX_CHOICE_LENGTH = 200;
 const MAX_CHOICES = 12;
@@ -25,21 +25,31 @@ export const directionSchema = z.strictObject({
 });
 
 export const planSchema = z.strictObject({
-  directions: z.array(directionSchema).length(VARIANTS_PER_RUN),
+  directions: z.array(directionSchema).min(1).max(MAX_VARIANTS),
 });
 
 export type Choice = z.infer<typeof choiceSchema>;
 export type Direction = z.infer<typeof directionSchema>;
 export type Plan = z.infer<typeof planSchema>;
 
+export interface PlanRules {
+  keep: Keep;
+  /** How many directions the run asked for. */
+  count: number;
+  earlierLabels?: readonly string[];
+}
+
 /**
- * Why a plan can't be drafted, or empty when it can: labels must differ from each other and from `earlierLabels`,
- * no choice may touch a kept aspect, and
- * every two directions must differ in at least `MIN_DIFFERING_CHOICES` choices. A choice one direction names and
- * another leaves out counts as differing, since leaving it out keeps the app's.
+ * Why a plan can't be drafted, or empty when it can: it has `count` directions, labels differ from each other and
+ * from `earlierLabels`, no choice touches a kept aspect, and every two directions differ in at least
+ * `MIN_DIFFERING_CHOICES` choices. A choice one direction names and another leaves out counts as differing, since
+ * leaving it out keeps the app's.
  */
-export function planProblems(plan: Plan, keep: Keep, earlierLabels: readonly string[] = []): string[] {
+export function planProblems(plan: Plan, { keep, count, earlierLabels = [] }: PlanRules): string[] {
   const problems: string[] = [];
+  if (plan.directions.length !== count) {
+    problems.push(`Plan exactly ${count} direction${count === 1 ? "" : "s"}, one per variant.`);
+  }
   const labels = plan.directions.map((direction) => normalized(direction.label));
   if (new Set(labels).size < labels.length) problems.push("Each direction needs its own label.");
   const taken = new Set(earlierLabels.map(normalized));

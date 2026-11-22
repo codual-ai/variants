@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { readFile, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { MAX_RETRIES } from "../src/index.js";
+import { MAX_RETRIES, type Plan } from "../src/index.js";
 import { nodeAgent, SERVER } from "./helpers/agent.js";
 import { gitIn } from "./helpers/repo.js";
 import {
@@ -15,7 +15,7 @@ import {
   writeScreen,
   writeVariant,
 } from "./helpers/runs.js";
-import { BASE, rootTree, SCREEN_FILE, screenSource } from "./helpers/screen.js";
+import { BASE, factsOf, rootTree, SCREEN_FILE, screenSource } from "./helpers/screen.js";
 
 describe("creating a run", () => {
   it("gives each variant its own branch and worktree at the base commit", async () => {
@@ -225,6 +225,66 @@ describe("submitting variants", () => {
     await writeScreen(run, 2, LAYOUTS[1]);
     const results = await Promise.all([run.submit(1), run.submit(2)]);
     expect(results.map((result) => result.accepted)).toEqual([true, false]);
+  });
+});
+
+describe("the number of variants", () => {
+  it("makes as many variants as the run asks for, and no more", async () => {
+    const { run } = await startRun({ count: 2 });
+    expect(run.tree.variants.filter((variant) => variant.parent === "root")).toHaveLength(2);
+    expect(run.context().count).toBe(2);
+    expect(run.plan(LAYOUT_PLAN)).toEqual({
+      ok: false,
+      problems: ["Plan exactly 2 directions, one per variant."],
+    });
+    await expect(run.submit(3)).rejects.toThrow("There is no variant 3.");
+  });
+
+  it("refines with one variant that changes a single word, when Text isn't fixed", async () => {
+    const { run } = await startRun({
+      count: 1,
+      keep: { layout: true, look: true, text: false, journey: true },
+    });
+    const refine: Plan["directions"][number] = {
+      label: "Warmer",
+      choices: [{ aspect: "text", name: "headline", value: "Hello" }],
+    };
+    expect(run.plan({ directions: [refine] })).toEqual({ ok: true });
+    await writeScreen(
+      run,
+      1,
+      BASE.map((section, index) => (index === 0 ? { ...section, text: "Hello" } : section)),
+    );
+    expect(await run.submit(1)).toEqual({ accepted: true });
+  });
+
+  it("rejects a refine that changes nothing, and still holds Keep", async () => {
+    const { run } = await startRun({
+      count: 1,
+      keep: { layout: true, look: true, text: false, journey: true },
+    });
+    run.plan({
+      directions: [{ label: "Warmer", choices: [{ aspect: "text", name: "headline", value: "Hi" }] }],
+    });
+    const sameFacts = `export default ${JSON.stringify(factsOf(BASE), null, 2)};\n`;
+    await writeVariant(run, 1, { [SCREEN_FILE]: sameFacts });
+    expect(await run.submit(1)).toMatchObject({
+      accepted: false,
+      reasons: [expect.stringContaining("the same as the variant it refines")],
+    });
+    await writeScreen(
+      run,
+      1,
+      BASE.map((section) => ({ ...section, color: "#ff0000" })),
+    );
+    expect(await run.submit(1)).toMatchObject({
+      accepted: false,
+      reasons: [expect.stringMatching(/^Keep holds Colors & type/)],
+    });
+  });
+
+  it("refuses more variants than a run can make", async () => {
+    await expect(startRun({ count: 6 })).rejects.toThrow();
   });
 });
 
