@@ -108,7 +108,8 @@ async function route(
     if (url.pathname.startsWith(ASSETS))
       return sendNamed(response, options.clientDir, "assets", url.pathname);
     if (url.pathname === API.events) {
-      if (url.searchParams.has(PAGE_STREAM)) request.on("close", workspace.pageOpened());
+      const page = url.searchParams.get(PAGE_STREAM);
+      if (page !== null && page !== "") request.on("close", workspace.pageOpened(page));
       return streamSnapshots(request, response, workspace);
     }
     if (url.pathname.startsWith(API.previews)) {
@@ -143,7 +144,13 @@ const ACTIONS = new Map<string, (workspace: Workspace, body: unknown) => Promise
       return workspace.fix(aspect, fixed);
     },
   ],
-  [API.view, async (workspace, body) => workspace.view(viewRequestSchema.parse(body).variant)],
+  [
+    API.view,
+    async (workspace, body) => {
+      const { page, screen, variant } = viewRequestSchema.parse(body);
+      workspace.view(page, screen, variant);
+    },
+  ],
 ]);
 
 function signIn(response: ServerResponse, pathname: string, session: Session) {

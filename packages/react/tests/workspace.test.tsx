@@ -7,10 +7,13 @@ const keepLine = () => screen.getByRole("button", { name: /^Changing:/ });
 
 describe("VarianceWorkspace", () => {
   it("tells the workspace which variant it shows, and what Fixed holds", async () => {
-    const { source, user } = renderWorkspace();
-    expect(source.view).toHaveBeenLastCalledWith("original");
+    const { source, user, publish } = renderWorkspace();
+    expect(source.view).toHaveBeenLastCalledWith("paywall", "original");
+    act(() => publish({ ...acmeSnapshot(), screen: "home" }));
+    expect(source.view).toHaveBeenLastCalledWith("home", "original");
+    act(() => publish(acmeSnapshot()));
     await user.click(card("Dark premium"));
-    expect(source.view).toHaveBeenLastCalledWith("dark");
+    expect(source.view).toHaveBeenLastCalledWith("paywall", "dark");
 
     await user.click(screen.getByRole("button", { name: /^Fixed:/ }));
     await user.click(screen.getByRole("switch", { name: /^Text/ }));

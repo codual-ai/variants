@@ -40,9 +40,7 @@ export class Workspace {
   #snapshot: Snapshot;
   #error: string | null = null;
   /** The variant a page shows, by screen, while a page is open; kept for this session only. */
-  #viewed: { screen: string; variant: string } | null = null;
-  /** How many pages are connected: the page's variant counts until the last one closes. */
-  #pages = 0;
+  readonly #pages = new Map<string, PageView>();
 
   private constructor(
     private readonly options: WorkspaceOptions,
@@ -95,23 +93,35 @@ export class Workspace {
     });
   }
 
-  /** Records the variant of the open screen a page shows. */
-  view(variantId: string) {
+  /**
+   * Records the variant a connected page shows on `screenId`, as its latest report. A report about a screen that
+   * isn't open any more is out of date, so it's ignored.
+   */
+  view(pageId: string, screenId: string, variantId: string) {
+    const page = this.#pages.get(pageId);
+    if (page === undefined) throw new Error("That page isn't connected.");
     const { screen } = this.#open();
+    if (screenId !== screen.id) return;
     if (!this.#asking.treeOf(screen.id).variants.some(({ id }) => id === variantId)) {
       throw new Error("That variant isn't in the tree.");
     }
-    this.#viewed = { screen: screen.id, variant: variantId };
+    page.viewed = variantId;
+    page.screen = screenId;
+    // Map order is report order, so the last entry is the page that reported last.
+    this.#pages.delete(pageId);
+    this.#pages.set(pageId, page);
     this.#changed();
   }
 
-  /** Counts a connected page until the returned function is called; with no page left, none shows a variant. */
-  pageOpened(): () => void {
-    this.#pages += 1;
+  /** Counts one of a page's event streams until the returned function is called; its last one ends its view. */
+  pageOpened(pageId: string): () => void {
+    const page = this.#pages.get(pageId) ?? { streams: 0, screen: null, viewed: null };
+    page.streams += 1;
+    this.#pages.set(pageId, page);
     return () => {
-      this.#pages -= 1;
-      if (this.#pages > 0) return;
-      this.#viewed = null;
+      page.streams -= 1;
+      if (page.streams > 0) return;
+      this.#pages.delete(pageId);
       this.#changed();
     };
   }
@@ -224,10 +234,8 @@ export class Workspace {
     const suggestions = this.#suggestions.get(screen.id) ?? screenSuggestions(this.options.facts, screen);
     this.#suggestions.set(screen.id, suggestions);
     const tree = this.#asking.treeOf(screen.id);
-    const viewed =
-      this.#viewed?.screen === screen.id
-        ? tree.variants.find((variant) => variant.id === this.#viewed?.variant)
-        : undefined;
+    const reported = [...this.#pages.values()].findLast((page) => page.screen === screen.id)?.viewed;
+    const viewed = tree.variants.find((variant) => variant.id === reported);
     return snapshotOf({
       project: { ...this.options.project, branch: this.branch },
       screens: this.options.facts.screens(),
@@ -243,6 +251,13 @@ export class Workspace {
       error: this.#error,
     });
   }
+}
+
+/** One connected page: its open event streams, and the variant it last said it shows. */
+interface PageView {
+  streams: number;
+  screen: string | null;
+  viewed: string | null;
 }
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));

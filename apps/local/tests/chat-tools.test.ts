@@ -162,10 +162,10 @@ describe("the chat tools", () => {
   });
 
   it("start from the variant the page shows, picking it as the page would, and name it", async () => {
-    const { tools, runs, post, app } = await runningWorkspace();
+    const { tools, runs, page, app } = await runningWorkspace();
     await tools.call("variance_ask", { ...TRY_LAYOUTS, count: 1 });
     await runs[0]!.accept(1, { [SCREEN_FILE]: "export default function PaywallScreen() { return 7; }\n" });
-    expect((await post("/api/view", { variant: "run1/1" })).status).toBe(202);
+    expect((await (await page("tab")).view("run1/1")).status).toBe(202);
     const status = JSON.parse((await tools.call("variance_status")).text);
     expect(status.open.viewing).toEqual({ id: "run1/1", name: "Direction 1" });
 
@@ -179,10 +179,10 @@ describe("the chat tools", () => {
   });
 
   it("start from a variant the user names", async () => {
-    const { tools, runs, post } = await runningWorkspace();
+    const { tools, runs, page } = await runningWorkspace();
     await tools.call("variance_ask", { ...TRY_LAYOUTS, count: 1 });
     await runs[0]!.accept(1, { [SCREEN_FILE]: "export default function PaywallScreen() { return 8; }\n" });
-    await post("/api/view", { variant: "run1/1" });
+    await (await page("tab")).view("run1/1");
     const asked = await tools.call("variance_ask", { ...TRY_LAYOUTS, from: "Current" });
     expect(JSON.parse(asked.text)).toMatchObject({
       from: "original",

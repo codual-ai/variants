@@ -10,14 +10,15 @@ const NOT_SIGNED_IN = "Open the link Variance printed in your terminal to see yo
  */
 export function connectSource(): Promise<VarianceSource> {
   return new Promise((resolve, reject) => {
-    const events = new EventSource(`${API.events}?${PAGE_STREAM}`);
+    const page = crypto.randomUUID();
+    const events = new EventSource(`${API.events}?${PAGE_STREAM}=${page}`);
     let connected: ReturnType<typeof sourceFrom> | undefined;
     // A reconnected stream is a new page to the server, so it hears again which variant this page shows.
     events.onopen = () => connected?.viewAgain();
     events.onmessage = (message: MessageEvent<string>) => {
       const snapshot = snapshotSchema.parse(JSON.parse(message.data));
       if (connected !== undefined) return connected.publish(snapshot);
-      connected = sourceFrom(snapshot);
+      connected = sourceFrom(snapshot, page);
       resolve(connected.source);
     };
     events.onerror = () => {
@@ -28,7 +29,7 @@ export function connectSource(): Promise<VarianceSource> {
   });
 }
 
-function sourceFrom(first: VarianceSnapshot) {
+function sourceFrom(first: VarianceSnapshot, page: string) {
   let current = first;
   const listeners = new Set<() => void>();
   const publish = (next: VarianceSnapshot) => {
@@ -36,7 +37,7 @@ function sourceFrom(first: VarianceSnapshot) {
     for (const listener of listeners) listener();
   };
   const fail = (error: string) => publish({ ...current, error });
-  let viewed: string | undefined;
+  let viewed: { screen: string; variant: string } | undefined;
   const post = (url: string, body: unknown) => {
     fetch(url, {
       method: "POST",
@@ -59,14 +60,14 @@ function sourceFrom(first: VarianceSnapshot) {
     ask: (request) => post(API.ask, request),
     pick: (variant) => post(API.pick, { variant }),
     use: (variant) => post(API.use, { variant }),
-    view: (variant) => {
-      viewed = variant;
-      post(API.view, { variant });
+    view: (screen, variant) => {
+      viewed = { screen, variant };
+      post(API.view, { page, screen, variant });
     },
     fix: (aspect, isFixed) => post(API.fixed, { aspect, fixed: isFixed }),
   };
   const viewAgain = () => {
-    if (viewed !== undefined) source.view(viewed);
+    if (viewed !== undefined) source.view(viewed.screen, viewed.variant);
   };
   return { source, publish, fail, viewAgain };
 }

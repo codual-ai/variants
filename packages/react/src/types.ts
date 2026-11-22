@@ -135,7 +135,7 @@ export interface VarianceSource {
   pick(variantId: string): void;
   use(variantId: string): void;
   /** Says which variant the page shows, so asks from outside the page grow from it too. */
-  view(variantId: string): void;
+  view(screenId: string, variantId: string): void;
   /** Fixes or frees one aspect on the open screen; an ask sets all of them to its own too. */
   fix(aspect: Aspect, isFixed: boolean): void;
 }

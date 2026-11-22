@@ -80,10 +80,11 @@ export function VarianceWorkspace({ source, theme, onThemeChange, className }: V
     (variant) => variant !== undefined && (variant.parent === null || !isSkipped(variant)),
   );
   const shownId = shown?.id;
+  const openScreenId = snapshot.screen;
   // Asks from outside the page, such as the chat, grow from the variant the page shows.
   useEffect(() => {
-    if (shownId !== undefined) source.view(shownId);
-  }, [source, shownId]);
+    if (shownId !== undefined) source.view(openScreenId, shownId);
+  }, [source, openScreenId, shownId]);
   if (shown === undefined) return null;
   const shownDetails = details[shown.id];
   const platform = shown.platforms.includes(chosenPlatform)

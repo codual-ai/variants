@@ -65,5 +65,8 @@ Options: `--agent claude-code|codex` (Cursor only with `--allow-unsandboxed-agen
   then isn't rendered again. Runs older than 14 days are cleaned up when Variance starts.
 - The Selector's parts are read from your files as they are when Variance starts; a part that only uncommitted
   edits have can't be asked about.
+- Two Variance windows on the same repository share one session file, so stopping one can remove the other's, or
+  the second replaces the first's; the chat tools then talk to the newer one or say none is running. Restart the one
+  you use.
 - Browsers send a cookie to every port of 127.0.0.1, so other servers running on your machine could see the session
   token. Pages on other origins still can't use it.

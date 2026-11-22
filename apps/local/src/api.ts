@@ -1,7 +1,7 @@
 import { keepSchema, platformSchema, selectionSchema, treeSchema } from "@variance/core/browser";
 import { z } from "zod";
 
-/** The query that marks the page's own event stream: when it closes, no page shows a variant any more. */
+/** The query naming a page's own event stream (`?page=<id>`): when its last stream closes, its view ends. */
 export const PAGE_STREAM = "page";
 
 /** The local API between the page and the server, checked on both ends; its shapes are `@variance/react`'s. */
@@ -122,7 +122,11 @@ export const startedAskSchema = z.strictObject({
 
 export const openRequestSchema = z.strictObject({ screen: z.string().min(1) });
 export const variantRequestSchema = z.strictObject({ variant: z.string().min(1) });
-export const viewRequestSchema = z.strictObject({ variant: z.string().min(1) });
+export const viewRequestSchema = z.strictObject({
+  page: z.string().min(1).max(64),
+  screen: z.string().min(1),
+  variant: z.string().min(1),
+});
 export const fixedRequestSchema = z.strictObject({ aspect: keepSchema.keyof(), fixed: z.boolean() });
 
 export type Snapshot = z.infer<typeof snapshotSchema>;

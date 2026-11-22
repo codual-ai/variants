@@ -9,7 +9,7 @@ import { serveWorkspace } from "../../src/server/http.js";
 import { Previews } from "../../src/server/previews.js";
 import { Store } from "../../src/server/store.js";
 import { Workspace } from "../../src/server/workspace.js";
-import { fakeFacts, fakeRenderer, fakeRuns, SCREEN_FILE, SCREEN_TEXT } from "./fakes.js";
+import { fakeFacts, fakeRenderer, fakeRuns, SCREEN_FILE, SCREEN_ID, SCREEN_TEXT } from "./fakes.js";
 
 const closing: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
@@ -85,8 +85,19 @@ export async function servedWorkspace(facts?: AppFacts, startRun?: StartRun) {
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
     });
+  /** A page connected on its own event stream, which says which variant it shows. */
+  const page = async (id: string) => {
+    const stream = await call(`/api/events?page=${id}`);
+    const close = async () => stream.body?.cancel();
+    closing.push(close);
+    return {
+      view: (variant: string, screen = SCREEN_ID) => post("/api/view", { page: id, screen, variant }),
+      close,
+    };
+  };
   return {
     ...opened,
+    page,
     app,
     workDir,
     server,
