@@ -5,6 +5,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { TOOL_NAMES } from "@variance/runner";
 import { afterEach, describe, expect, it } from "vitest";
+import { SKILL } from "../../runner/tests/helpers/agent.js";
 import { LAYOUT_PLAN, LAYOUTS, startRun, statusOf } from "../../runner/tests/helpers/runs.js";
 import { SCREEN_FILE, screenSource } from "../../runner/tests/helpers/screen.js";
 import { type ServedRun, serveRun } from "../src/index.js";
@@ -125,7 +126,10 @@ describe("a fake agent answering an ask end to end", () => {
       { tool: "submit_variant", arguments: { variant: 3 } },
       { tool: "list_tree" },
     ]);
-    expect(await run.startAgent(agent, tools.server).done).toEqual({ outcome: "exited", code: 0 });
+    expect(await run.startAgent(agent, tools.server, { skill: SKILL }).done).toEqual({
+      outcome: "exited",
+      code: 0,
+    });
     const results = (await readFile(path.join(run.dir, "agent.log"), "utf8"))
       .trim()
       .split("\n")

@@ -22,17 +22,19 @@ export interface AgentChoice {
   adapter: AgentAdapter;
   /** Lets an agent without a sandbox (Cursor) start; the user opted in on the command line. */
   allowUnsandboxedAgent: boolean;
+  /** The Variance skill's text, which the agent starts with. */
+  skill: string;
 }
 
 /** Starts runs the real way: a runner `Run`, its MCP tools on a local port, and the chosen agent in the background. */
-export function agentRuns({ adapter, allowUnsandboxedAgent }: AgentChoice): StartRun {
+export function agentRuns({ adapter, allowUnsandboxedAgent, skill }: AgentChoice): StartRun {
   return async (request, options) => {
     const run = await Run.create(request, options);
     let tools: ServedRun | undefined;
     try {
       tools = await serveRun(run);
       const served = tools;
-      const agent = run.startAgent(adapter, served.server, { allowUnsandboxedAgent });
+      const agent = run.startAgent(adapter, served.server, { allowUnsandboxedAgent, skill });
       return {
         id: run.id,
         selection: run.request.selection,

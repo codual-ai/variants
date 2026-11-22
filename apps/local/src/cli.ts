@@ -79,6 +79,9 @@ const OPENERS: Partial<Record<NodeJS.Platform, readonly [string, ...string[]]>> 
   win32: ["cmd", "/c", "start", ""],
 };
 
+// Reads a file this package ships, by its path from this one; the build copies the skills in beside it.
+const readOwn = (file: string) => readFile(new URL(file, import.meta.url), "utf8");
+
 async function main() {
   const { values, positionals } = parseArgs({
     options: {
@@ -107,6 +110,7 @@ async function main() {
   if (!parsed.success) throw new Error(parsed.error.issues.map((issue) => issue.message).join(" "));
   const flags = parsed.data;
   const agent = AGENTS[flags.agent];
+  const skill = await readOwn("./variance-skill.md");
 
   const repo = await gitRoot(process.cwd());
   await pruneRuns();
@@ -122,7 +126,11 @@ async function main() {
     factsProvider: designlaneFacts,
     store: new Store(workDir),
     previews,
-    startRun: agentRuns({ adapter: agent.adapter, allowUnsandboxedAgent: flags["allow-unsandboxed-agent"] }),
+    startRun: agentRuns({
+      adapter: agent.adapter,
+      allowUnsandboxedAgent: flags["allow-unsandboxed-agent"],
+      skill,
+    }),
     project: { name: path.basename(repo), agent: agent.label },
   });
   const server = await serveWorkspace({
@@ -155,7 +163,6 @@ async function main() {
 async function setup(tool: string | undefined, dryRun: boolean) {
   const parsedTool = setupToolSchema.safeParse(tool);
   if (!parsedTool.success) throw new Error(parsedTool.error.issues.map((issue) => issue.message).join(" "));
-  const readOwn = (file: string) => readFile(new URL(file, import.meta.url), "utf8");
   const cli = packageSchema.parse(JSON.parse(await readOwn("../package.json")));
   const spec = process.env.VARIANCE_CLI || `${PACKAGE}@${cli.version}`;
   const root = await gitRoot(process.cwd());

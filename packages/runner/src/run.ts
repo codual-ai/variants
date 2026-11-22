@@ -126,7 +126,7 @@ export class Run {
    * Starts the agent on the run in the background; variants it leaves unsubmitted fail when it exits. An agent
    * without its own sandbox starts only with `allowUnsandboxedAgent`.
    */
-  startAgent(adapter: AgentAdapter, server: ToolServer, options: StartOptions = {}): AgentProcess {
+  startAgent(adapter: AgentAdapter, server: ToolServer, options: StartOptions): AgentProcess {
     if (this.#agent !== undefined) throw new Error("The run's agent has already been started.");
     if (!adapter.sandboxed && options.allowUnsandboxedAgent !== true) {
       throw new Error(
@@ -135,7 +135,7 @@ export class Run {
     }
     const { timeoutMs = DEFAULT_AGENT_TIMEOUT_MS } = options;
     const worktrees = this.drafts.map((draft) => draft.worktree.dir);
-    const instruction = agentInstruction(this.request.count);
+    const instruction = agentInstruction(this.request.count, options.skill);
     const command = adapter.command({ instruction, runDir: this.dir, worktrees, server });
     const configs = command.files.map(async (file) => {
       const location = resolveInside(this.dir, file.path);
