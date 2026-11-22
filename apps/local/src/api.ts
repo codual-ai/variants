@@ -12,7 +12,7 @@ export const API = {
   previews: "/api/previews/",
 } as const;
 
-const MIN_EXPLORE = 2;
+const MIN_EXPLORE = 1;
 const MAX_EXPLORE = 5;
 
 const modeSchema = z.enum(["screen", "flow"]);
@@ -41,6 +41,7 @@ const previewScreenSchema = z.strictObject({
 const variantDetailsSchema = z.strictObject({
   name: z.string(),
   summary: z.string(),
+  isFixing: z.boolean(),
   screens: z.partialRecord(platformSchema, z.array(previewScreenSchema)),
   seconds: z.number().nonnegative().nullable(),
 });

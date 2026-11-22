@@ -39,6 +39,21 @@ export async function openWorkspace(app: { repo: string }, workDir: string, fact
   return { workspace, renderer, jobs, ...runs };
 }
 
+/** The workspace's first snapshot, from now on, that `matches`: waits on its changes, never on a clock. */
+export function snapshotWhere(
+  workspace: Workspace,
+  matches: (snapshot: Snapshot) => boolean,
+): Promise<Snapshot> {
+  return new Promise((resolve) => {
+    const stop = workspace.subscribe(() => {
+      const snapshot = workspace.snapshot();
+      if (!matches(snapshot)) return;
+      stop();
+      resolve(snapshot);
+    });
+  });
+}
+
 /** The workspace served on a free port, with a client signed in to it. */
 export async function servedWorkspace(facts?: AppFacts) {
   const app = await appRepo();

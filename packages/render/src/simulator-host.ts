@@ -1,7 +1,7 @@
 import { mkdir, readFile, rm } from "node:fs/promises";
 import path from "node:path";
 import type { Platform } from "@variance/core";
-import { lockHarness } from "./host-lock.js";
+import { type LockWait, lockHarness } from "./host-lock.js";
 import type { Appearance, RenderJob } from "./job.js";
 import { renderEach, type VariantHost } from "./render-loop.js";
 import type { Renderer } from "./renderer.js";
@@ -44,7 +44,7 @@ export function createSimulatorRenderer<H extends SimulatorHost>(
     async start(teardown) {
       if (process.platform !== "darwin")
         throw new Error("iOS rendering needs macOS with Xcode's simulators.");
-      await teardown.add(await lockSimulators(options.cacheDir));
+      await teardown.add(await lockSimulators(options.cacheDir, { signal: teardown.signal }));
       return engine.start(options.device, teardown);
     },
     async *render(running, job) {
@@ -62,9 +62,9 @@ export function createSimulatorRenderer<H extends SimulatorHost>(
 }
 
 /** Claims the cache's simulators for one host at a time; `clean` takes the same lock. */
-export async function lockSimulators(cacheDir: string): Promise<() => Promise<void>> {
+export async function lockSimulators(cacheDir: string, wait?: LockWait): Promise<() => Promise<void>> {
   await mkdir(cacheDir, { recursive: true });
-  return lockHarness(cacheDir);
+  return lockHarness(cacheDir, wait);
 }
 
 /** Boots Variance's simulator for the device type with a fixed status bar, and records how to close it. */

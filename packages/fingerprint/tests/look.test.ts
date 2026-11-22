@@ -28,14 +28,14 @@ describe.each(PLATFORM_NAMES)("look on %s", (platform) => {
   it("reads a token swapped for one already in use as the first one dropping out", () => {
     expect(lookOf(withUses(START_TRIAL, ["ink", "label", "corner"]))).toEqual({
       changed: true,
-      reasons: [`colors: removed ${keys.brand}`],
+      reasons: [`the colors removed ${keys.brand}`],
     });
   });
 
   it("names both tokens when one replaces another", () => {
     expect(lookOf(withUses(START_TRIAL, ["accent", "label", "corner"]))).toEqual({
       changed: true,
-      reasons: [`colors: ${keys.brand} → ${keys.accent}`],
+      reasons: [`the colors ${keys.brand} → ${keys.accent}`],
     });
   });
 
@@ -43,7 +43,7 @@ describe.each(PLATFORM_NAMES)("look on %s", (platform) => {
     const raw: Use = { group: "colors", raw: "#ff0000" };
     expect(lookOf(withUses(START_TRIAL, [raw, "label", "corner"]))).toEqual({
       changed: true,
-      reasons: [`colors: ${keys.brand} → #ff0000 (written in place, off the design system)`],
+      reasons: [`the colors ${keys.brand} → #ff0000 (written in place, off the design system)`],
     });
   });
 
@@ -51,7 +51,7 @@ describe.each(PLATFORM_NAMES)("look on %s", (platform) => {
     const raw: Use = { group: "colors", raw: THEME.brand };
     expect(lookOf(withUses(START_TRIAL, [raw, "label", "corner"]))).toEqual({
       changed: true,
-      reasons: [`colors: ${THEME.brand} written in place of ${keys.brand} (off the design system)`],
+      reasons: [`the colors ${THEME.brand} written in place of ${keys.brand} (off the design system)`],
     });
   });
 
@@ -60,14 +60,14 @@ describe.each(PLATFORM_NAMES)("look on %s", (platform) => {
     const screen = withUses([REGION.footer, 0], [raw]);
     expect(lookOf(screen)).toEqual({
       changed: true,
-      reasons: [`colors: ${THEME.muted} written in place of ${keys.muted} (off the design system)`],
+      reasons: [`the colors ${THEME.muted} written in place of ${keys.muted} (off the design system)`],
     });
   });
 
   it("reads a theme edit through the token's resolved value", () => {
     expect(lookOf(paywall(), { ...THEME, brand: "#ff3b30" })).toEqual({
       changed: true,
-      reasons: [`colors: ${keys.brand} ${THEME.brand} → #ff3b30 (theme edited)`],
+      reasons: [`the colors ${keys.brand} ${THEME.brand} → #ff3b30 (theme edited)`],
     });
   });
 
@@ -80,10 +80,10 @@ describe.each(PLATFORM_NAMES)("look on %s", (platform) => {
       gap: 8,
     };
     const look = lookOf(paywall(), theme);
-    expect(look.changed && look.reasons.map((reason) => reason.split(":")[0])).toEqual([
-      "type styles",
-      "fonts",
-      "corner radii",
+    expect(look.changed && look.reasons).toEqual([
+      expect.stringMatching(/^the type styles /),
+      expect.stringMatching(/^the fonts /),
+      expect.stringMatching(/^the corner radii /),
     ]);
   });
 
@@ -115,10 +115,10 @@ describe("look of typed values", () => {
       look: {
         changed: true,
         reasons: [
-          `type styles: ${keys.title} Inter, 34 pt, weight 700 → Inter, 40 pt, weight 700 (theme edited)`,
+          `the type styles ${keys.title} Inter, 34 pt, weight 700 → Inter, 40 pt, weight 700 (theme edited)`,
         ],
       },
-      layout: { changed: true, reasons: [`layout: spacing ${keys.gap} 16 → 12 (theme edited)`] },
+      layout: { changed: true, reasons: [`the spacing ${keys.gap} 16 → 12 (theme edited)`] },
     });
   });
 
@@ -158,14 +158,14 @@ describe("look of typed values", () => {
     });
     expect(compare(unresolved("theme.tintColor"), unresolved("theme.accentColor")).look).toEqual({
       changed: true,
-      reasons: ["colors: theme.tintColor → theme.accentColor"],
+      reasons: ["the colors theme.tintColor → theme.accentColor"],
     });
     const resolved = unresolved("theme.tintColor");
     const tint = resolved.tokens.colors.at(-1)!;
     resolved.tokens.colors[resolved.tokens.colors.length - 1] = { ...tint, value: "#5856d6" };
     expect(compare(unresolved("theme.tintColor"), resolved).look).toEqual({
       changed: true,
-      reasons: ["colors: theme.tintColor unresolved → #5856d6 (theme edited)"],
+      reasons: ["the colors theme.tintColor unresolved → #5856d6 (theme edited)"],
     });
   });
 });
@@ -188,7 +188,10 @@ describe("look between raw values", () => {
       value: THEME.accent,
       span: { ...base.layout.span },
     });
-    expect(compare(base, variant).look).toEqual({ changed: true, reasons: ["colors: used in new places"] });
+    expect(compare(base, variant).look).toEqual({
+      changed: true,
+      reasons: ["the colors used in new places"],
+    });
   });
 
   it("reads a value moved between elements it starts exactly at", () => {
@@ -199,7 +202,7 @@ describe("look between raw values", () => {
     variant.tokens.radii.push({ value: 6, span: { ...restore!.span, end: restore!.span.start + 1 } });
     expect(compare(base, variant).look).toEqual({
       changed: true,
-      reasons: ["corner radii: used in new places"],
+      reasons: ["the corner radii used in new places"],
     });
   });
 
@@ -210,7 +213,7 @@ describe("look between raw values", () => {
     base.tokens.spacing.push({ value: 6, span: { ...startTrial!.span, end: startTrial!.span.start + 1 } });
     variant.tokens.spacing.push({ value: 6, span: { ...restore!.span, end: restore!.span.start + 1 } });
     expect(compare(base, variant)).toMatchObject({
-      layout: { changed: true, reasons: ["layout: spacing used in new places"] },
+      layout: { changed: true, reasons: ["the spacing used in new places"] },
       look: { changed: false },
     });
   });
@@ -233,7 +236,7 @@ describe("look between raw values", () => {
     const base = factsFor("compose", paywall());
     expect(compare(base, factsFor("compose", screen)).look).toEqual({
       changed: true,
-      reasons: ["colors: used in new places"],
+      reasons: ["the colors used in new places"],
     });
   });
 
@@ -244,7 +247,7 @@ describe("look between raw values", () => {
     variant.tokens.colors.push({ ...variant.tokens.colors[0]!, value: "#1c1c1e" });
     const look = compare(base, variant).look;
     expect(look.changed && look.reasons).toEqual([
-      `colors: surface #f2f2f7, ${THEME.surface} → #1c1c1e, ${THEME.surface} (theme edited)`,
+      `the colors surface #f2f2f7, ${THEME.surface} → #1c1c1e, ${THEME.surface} (theme edited)`,
     ]);
   });
 
@@ -254,7 +257,7 @@ describe("look between raw values", () => {
     const variant = factsFor("swiftui", withUses(START_TRIAL, ["brand", "label", raw(4)]));
     expect(compare(base, variant).look).toEqual({
       changed: true,
-      reasons: ["corner radii: 8 → 4 (written in place)"],
+      reasons: ["the corner radii 8 → 4 (written in place)"],
     });
   });
 
@@ -263,6 +266,6 @@ describe("look between raw values", () => {
     const dark = structuredClone(base);
     for (const use of dark.tokens.colors) if (use.token !== undefined) use.token.theme = "dark";
     const look = compare(base, dark).look;
-    expect(look.changed && look.reasons[0]).toBe("colors: surface → surface (dark)");
+    expect(look.changed && look.reasons[0]).toBe("the colors surface → surface (dark)");
   });
 });

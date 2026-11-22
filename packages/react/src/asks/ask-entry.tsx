@@ -107,13 +107,13 @@ interface VariantLineProps {
   readonly onPreview: (variantId: string) => void;
 }
 
-/** "• Name: design words", which previews the variant; a muted placeholder until it has a picture. */
+/** "• Name: what it bets on", which previews the variant; a muted placeholder, or "Fixing…", until it can. */
 function VariantLine({ variant, place, details, isPreviewing, onPreview }: VariantLineProps) {
   if (!canPreview(variant)) {
     return (
       <li className="flex items-center gap-2 px-2 py-1 text-sm text-muted-foreground">
         <LoaderCircle aria-hidden className="size-3.5 shrink-0 animate-spin" />
-        Variant {place} on the way…
+        {details?.isFixing === true ? `Fixing variant ${place}…` : `Variant ${place} on the way…`}
       </li>
     );
   }
@@ -133,7 +133,7 @@ function VariantLine({ variant, place, details, isPreviewing, onPreview }: Varia
         </span>
         <span>
           <span className="font-medium">{details?.name ?? variant.id}</span>
-          <span className="text-muted-foreground">: {details?.summary}</span>
+          {details?.summary ? <span className="text-muted-foreground">: {details.summary}</span> : null}
         </span>
       </button>
     </li>

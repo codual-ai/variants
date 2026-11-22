@@ -36,7 +36,7 @@ describe("agent command lines", () => {
 });
 
 describe("agent sandboxes", () => {
-  it("keeps Claude Code to the worktrees, with no shell, through a settings file", async () => {
+  it("gives Claude Code only the file tools and Variance's, kept to the worktrees by a settings file", async () => {
     const { run } = await startRun();
     const worktrees = [path.join(run.dir, "variant 1"), path.join(run.dir, "variant-2")];
     const command = claudeCode.command({
@@ -47,6 +47,7 @@ describe("agent sandboxes", () => {
     });
     expect(command.args).toEqual(expect.arrayContaining(["--permission-mode", "dontAsk", "--settings"]));
     expect(command.args).not.toContain("--allowedTools");
+    expect(command.args[command.args.indexOf("--tools") + 1]).toBe("Read,Edit,Write,ToolSearch");
     const sources = command.args.indexOf("--setting-sources");
     expect(command.args[sources + 1]).toBe("project");
     const settings = JSON.parse(command.files.find((file) => file.path.includes("settings"))!.text);

@@ -56,13 +56,14 @@ export function swapReasons<T>(
   note: (to: T, from?: T) => string = () => "",
 ): string[] {
   const reasons: string[] = [];
+  const lead = subject === "" ? "" : `${subject} `;
   const swaps = Math.min(removed.length, added.length);
   for (const [index, to] of added.entries()) {
     const from = index < swaps ? removed[index] : undefined;
     const change = from === undefined ? `added ${describe(to)}` : `${describe(from)} → ${describe(to)}`;
-    reasons.push(`${subject} ${change}${note(to, from)}`);
+    reasons.push(`${lead}${change}${note(to, from)}`);
   }
-  for (const from of removed.slice(swaps)) reasons.push(`${subject} removed ${describe(from)}`);
+  for (const from of removed.slice(swaps)) reasons.push(`${lead}removed ${describe(from)}`);
   return reasons;
 }
 

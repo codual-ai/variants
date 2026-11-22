@@ -1,4 +1,4 @@
-import type { Keep } from "@variance/core";
+import { type Aspect, type Keep, keepSchema } from "@variance/core";
 import {
   type CodeSpan,
   changedAspects,
@@ -9,6 +9,7 @@ import {
   MIN_DIFFERING_CHOICES,
   outsideSelectionChanged,
   type ScreenFacts,
+  sectionsOf,
 } from "@variance/fingerprint";
 import { ASPECT_NAMES } from "./aspect-names.js";
 
@@ -30,7 +31,8 @@ const UNCHANGED = "It is the same as the variant it refines; make the change the
 export function variantProblems(check: VariantCheck): string[] {
   const { keep, base, candidate } = check;
   const problems = checkKeep(keep, base, candidate).map(
-    (violation) => `Keep holds ${ASPECT_NAMES[violation.aspect]}, but ${violation.reasons.join("; ")}.`,
+    (violation) =>
+      `${ASPECT_NAMES[violation.aspect]} is fixed, but this variant changes it: ${violation.reasons.join("; ")}. Change it back.`,
   );
   if (check.part !== undefined) {
     // A part comes from a layout that was read, so a variant whose layout can't be read can't be shown to keep the rest.
@@ -48,15 +50,60 @@ export function variantProblems(check: VariantCheck): string[] {
     if (changedAspects(base, candidate).size === 0) problems.push(UNCHANGED);
     return problems;
   }
-  if (isNearCopy(base, candidate, keep)) problems.push(tooClose("the app as it is", base, candidate, keep));
+  const isPart = check.part !== undefined;
+  if (isNearCopy(base, candidate, keep)) {
+    problems.push(tooClose("the current design", base, candidate, keep, isPart));
+  }
   for (const { label, facts } of check.earlier) {
-    if (isNearCopy(facts, candidate, keep)) problems.push(tooClose(`"${label}"`, facts, candidate, keep));
+    if (isNearCopy(facts, candidate, keep))
+      problems.push(tooClose(`"${label}"`, facts, candidate, keep, isPart));
   }
   return problems;
 }
 
-function tooClose(other: string, facts: ScreenFacts, candidate: ScreenFacts, keep: Keep): string {
+const MAX_HINTS = 4;
+const ASPECTS: readonly Aspect[] = keepSchema.keyof().options;
+
+/**
+ * Ways to differ more that Keep leaves free. For a whole screen, layout names the screen's own sections that haven't
+ * changed yet; a part's variant may only rearrange the part. Look's hints are worded as `differingChoices` words its
+ * choices, so one already made isn't offered again.
+ */
+const HINTS: Readonly<Record<Aspect, (unchanged: readonly string[] | null) => string[]>> = {
+  layout: (unchanged) =>
+    unchanged === null
+      ? ["how the selected part arranges what's in it", "the spacing"]
+      : ["the order of sections", ...unchanged.map((label) => `how "${label}" is laid out`), "the spacing"],
+  look: () => ["the colors", "the type styles", "the fonts", "the corner radii"],
+  text: () => ["the wording"],
+  journey: () => ["where the buttons lead"],
+};
+
+function tooClose(
+  other: string,
+  facts: ScreenFacts,
+  candidate: ScreenFacts,
+  keep: Keep,
+  isPart: boolean,
+): string {
   const choices = differingChoices(facts, candidate, keep);
-  const differing = choices.length === 0 ? "no choices" : choices.join(", ");
-  return `It is too close to ${other}: it differs only in ${differing}; change at least ${MIN_DIFFERING_CHOICES} choices.`;
+  const unchanged = isPart
+    ? null
+    : sectionsOf(facts.layout).flatMap(({ label }) =>
+        label === undefined || choices.some((choice) => choice.includes(`"${label}"`)) ? [] : [label],
+      );
+  const hints = ASPECTS.filter((aspect) => !keep[aspect])
+    .flatMap((aspect) => HINTS[aspect](unchanged))
+    .filter((hint) => !choices.includes(hint))
+    .slice(0, MAX_HINTS);
+  const more = MIN_DIFFERING_CHOICES - choices.length;
+  const what =
+    choices.length === 0
+      ? "it doesn't change anything that isn't fixed"
+      : `only ${choices.join("; ")} changed`;
+  const things = more === 1 ? "one more thing" : `at least ${more} things`;
+  return `Too close to ${other}: ${what}. Change ${things}: ${orList(hints)}.`;
 }
+
+const orList = (items: readonly string[]) =>
+  items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} or ${items.at(-1)}`;

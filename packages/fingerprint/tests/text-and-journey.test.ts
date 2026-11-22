@@ -15,7 +15,7 @@ describe.each(PLATFORM_NAMES)("text on %s", (platform) => {
   it("reads a rewritten string as a swap", () => {
     expect(textOf(withButton(START_TRIAL, { text: "Try it free" }))).toEqual({
       changed: true,
-      reasons: ['text: "Start free trial" → "Try it free"'],
+      reasons: ['the text "Start free trial" → "Try it free"'],
     });
   });
 
@@ -43,7 +43,7 @@ describe.each(PLATFORM_NAMES)("text on %s", (platform) => {
       ...list,
       children: [...(list.children ?? []), { kind: "text", text: "Offline mode" }],
     }));
-    expect(textOf(screen)).toEqual({ changed: true, reasons: ['text: added "Offline mode"'] });
+    expect(textOf(screen)).toEqual({ changed: true, reasons: ['the text added "Offline mode"'] });
   });
 
   it("reads a removed string", () => {
@@ -53,7 +53,7 @@ describe.each(PLATFORM_NAMES)("text on %s", (platform) => {
     }));
     expect(textOf(screen)).toEqual({
       changed: true,
-      reasons: ['text: removed "Everything you need to ship faster"'],
+      reasons: ['the text removed "Everything you need to ship faster"'],
     });
   });
 });
@@ -65,7 +65,7 @@ describe.each(PLATFORM_NAMES)("journey on %s", (platform) => {
   it("reads an action that leads somewhere new", () => {
     expect(journeyOf(withButton(START_TRIAL, { action: "plans" }))).toEqual({
       changed: true,
-      reasons: ["journey: an action to checkout → an action to plans"],
+      reasons: ["an action to checkout → an action to plans"],
     });
   });
 
@@ -82,11 +82,11 @@ describe.each(PLATFORM_NAMES)("journey on %s", (platform) => {
     variant.journey.screens.push("welcome");
     expect(compare(base, variant).journey).toEqual({
       changed: true,
-      reasons: ["journey: added screen welcome"],
+      reasons: ["added screen welcome"],
     });
     expect(compare(variant, base).journey).toEqual({
       changed: true,
-      reasons: ["journey: removed screen welcome"],
+      reasons: ["removed screen welcome"],
     });
   });
 });

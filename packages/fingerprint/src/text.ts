@@ -7,7 +7,7 @@ const quoted = (text: string) => JSON.stringify(text);
 /** Why the text changed: the user-facing strings as a multiset, so moving a string elsewhere is left to `textPlacementReasons`. */
 export function textReasons(base: readonly StringUse[], variant: readonly StringUse[]): string[] {
   const { removed, added } = multisetDifference(base.map(textOf), variant.map(textOf));
-  return swapReasons("text:", removed, added, quoted);
+  return swapReasons("the text", removed, added, quoted);
 }
 
 /** For screens with the same layout: whether the strings moved between elements. */

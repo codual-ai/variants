@@ -31,6 +31,7 @@ function details(name: string, summary: string, androidKind: "sketch" | "real" =
   return {
     name,
     summary,
+    isFixing: false,
     screens: {
       ios: [screen(name, "real")],
       android: [screen(name, androidKind)],

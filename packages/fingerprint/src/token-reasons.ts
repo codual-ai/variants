@@ -26,9 +26,8 @@ export const GROUP_NAMES: Readonly<Record<TokenGroup, string>> = {
 const WRITTEN_IN_PLACE = " (written in place)";
 const OFF_SYSTEM = " (written in place, off the design system)";
 
-/** How a group's reasons start: `colors:` for the look's groups, which read on their own; `layout: spacing`. */
-const subjectOf = (group: TokenGroup): string =>
-  ASPECT_OF[group] === "look" ? `${GROUP_NAMES[group]}:` : `${ASPECT_OF[group]}: ${GROUP_NAMES[group]}`;
+/** How a group's reasons start, as `tokenChoices` names the group: "the colors", "the spacing". */
+const subjectOf = (group: TokenGroup): string => `the ${GROUP_NAMES[group]}`;
 
 /**
  * Why `groups` changed: for each group of tokens, the distinct values used. A token is told apart by its key

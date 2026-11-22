@@ -28,6 +28,8 @@ export interface SnapshotInput {
   screenState: ScreenState;
   /** The open screen's tree with the variants of asks still being answered. */
   tree: Tree;
+  /** Its variants Variance has turned a draft of down in an ask still being answered. */
+  rejected: ReadonlySet<string>;
   suggestions: SuggestionRecord[];
   error: string | null;
 }
@@ -49,9 +51,16 @@ export function snapshotOf(input: SnapshotInput): Snapshot {
         regions: view?.regions ?? [],
       };
       const name = variant.parent === null ? ROOT_NAME : (variant.label ?? variant.id);
+      const isFixing = variant.status.state === "drafting" && input.rejected.has(variant.id);
       return [
         variant.id,
-        { name, summary: "", screens: { [platform]: [shown] }, seconds: view?.seconds ?? null },
+        {
+          name,
+          summary: variant.summary ?? "",
+          isFixing,
+          screens: { [platform]: [shown] },
+          seconds: view?.seconds ?? null,
+        },
       ];
     }),
   );

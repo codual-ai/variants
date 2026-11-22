@@ -40,7 +40,7 @@ export async function reviewDraft({
   if (!changes.ok) return changes;
   try {
     const candidate = (await app.withChanges(changes.files)).screenFacts(selection);
-    const isRefine = request.count === 1;
+    const isRefine = request.mode === "refine";
     const reasons = variantProblems({ keep, base, candidate, earlier, part, isRefine });
     return reasons.length > 0 ? { ok: false, reasons } : { ok: true, files: changes.files, facts: candidate };
   } catch (error) {

@@ -14,7 +14,7 @@ import {
   DropdownMenuTrigger,
 } from "../ui/dropdown-menu.js";
 
-const COUNTS = [2, 3, 4, 5] as const;
+const COUNTS = [1, 2, 3, 4, 5] as const;
 const ASK_MODES: readonly { readonly value: AskMode; readonly label: string }[] = [
   { value: "explore", label: "Explore" },
   { value: "refine", label: "Refine" },
@@ -203,7 +203,7 @@ function CountMenu({
         >
           {COUNTS.map((option) => (
             <DropdownMenuRadioItem key={option} value={String(option)}>
-              {option} variants
+              {option} {option === 1 ? "variant" : "variants"}
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>

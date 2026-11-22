@@ -20,6 +20,8 @@ export const variantSchema = z.strictObject({
   branch: z.string().min(1),
   /** The direction's name, as the agent planned it; the root has none. */
   label: z.string().min(1).optional(),
+  /** What the direction bets on, in one sentence for the user, as the agent planned it. */
+  summary: z.string().min(1).optional(),
   platforms: z
     .array(platformSchema)
     .min(1)

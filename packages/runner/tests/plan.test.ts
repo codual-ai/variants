@@ -18,6 +18,7 @@ describe("planning variants", () => {
     const [first] = LAYOUT_PLAN.directions;
     const plan = withDirection(1, {
       label: "Cards, wider",
+      reason: "Bets on cards, wider.",
       choices: [first!.choices[0]!, { aspect: "layout", name: "Header ", value: "Row" }],
     });
     expect(planProblems(plan, THREE)).toEqual([
@@ -28,6 +29,7 @@ describe("planning variants", () => {
   it("counts a choice one direction leaves out as differing", () => {
     const plan = withDirection(1, {
       label: "Tabs",
+      reason: "Bets on tabs.",
       choices: [{ aspect: "layout", name: "plans", value: "tabs" }],
     });
     expect(planProblems(plan, THREE)).toEqual([]);
@@ -36,6 +38,7 @@ describe("planning variants", () => {
   it("refuses a choice that changes a kept aspect", () => {
     const plan = withDirection(2, {
       label: "Form",
+      reason: "Bets on form.",
       choices: [
         { aspect: "layout", name: "plans", value: "form" },
         { aspect: "look", name: "palette", value: "dark" },
@@ -47,6 +50,7 @@ describe("planning variants", () => {
   it("refuses repeated labels and a choice named twice", () => {
     const plan = withDirection(1, {
       label: "cards",
+      reason: "Bets on cards.",
       choices: [
         { aspect: "layout", name: "plans", value: "a" },
         { aspect: "layout", name: "plans", value: "b" },

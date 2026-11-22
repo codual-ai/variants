@@ -61,6 +61,8 @@ export function fakeRenderer() {
 export interface FakeRun extends AskRun {
   request: RunRequest;
   accept(number: VariantNumber, files: Readonly<Record<string, string>>): Promise<void>;
+  /** Turns a draft down, as the checks do; with no retries left it is rejected for good. */
+  reject(number: VariantNumber, reasons: readonly string[], retriesLeft: number): void;
   fail(number: VariantNumber, reason: string): void;
   finish(): void;
   closed: boolean;
@@ -114,10 +116,20 @@ export function fakeRuns(repo: string) {
         await commitTo(repo, `variance/${id}/${number}`, files);
         settle(
           number,
-          { label: `Direction ${number}`, status: { state: "accepted" } },
+          {
+            label: `Direction ${number}`,
+            summary: `Bets on direction ${number}.`,
+            status: { state: "accepted" },
+          },
           { type: "accepted", variant: number },
         );
       },
+      reject: (number, reasons, retriesLeft) =>
+        settle(
+          number,
+          retriesLeft === 0 ? { status: { state: "rejected", reason: reasons.join(" ") } } : {},
+          { type: "rejected", variant: number, reasons, retriesLeft },
+        ),
       fail: (number, reason) =>
         settle(number, { status: { state: "failed", reason } }, { type: "failed", variant: number, reason }),
       finish: () => finish(),

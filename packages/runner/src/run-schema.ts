@@ -27,18 +27,25 @@ export function agentInstruction(count: number): string {
 export const variantNumberSchema = z.literal(VARIANT_NUMBERS);
 export type VariantNumber = z.infer<typeof variantNumberSchema>;
 
-export const runRequestSchema = z.strictObject({
-  repo: z.string().min(1),
-  baseCommit: z.string().min(1),
-  /** Where this repository's run folders go, outside it; the user's cache folder by default. */
-  workDir: z.string().min(1).optional(),
-  platform: platformSchema,
-  selection: selectionSchema,
-  ask: z.string().trim().min(1).max(MAX_ASK_LENGTH),
-  keep: keepSchema,
-  /** How many variants to make: 1 refines the parent, more explore different directions. */
-  count: z.int().min(1).max(MAX_VARIANTS),
-});
+export const runRequestSchema = z
+  .strictObject({
+    repo: z.string().min(1),
+    baseCommit: z.string().min(1),
+    /** Where this repository's run folders go, outside it; the user's cache folder by default. */
+    workDir: z.string().min(1).optional(),
+    platform: platformSchema,
+    selection: selectionSchema,
+    ask: z.string().trim().min(1).max(MAX_ASK_LENGTH),
+    keep: keepSchema,
+    /**
+     * Explore makes `count` new directions, each checked as different enough from the parent; Refine makes the one
+     * change the ask describes to the parent, so it only has to change something.
+     */
+    mode: z.enum(["explore", "refine"]),
+    /** How many variants to make; a refine makes 1. */
+    count: z.int().min(1).max(MAX_VARIANTS),
+  })
+  .refine((request) => request.mode === "explore" || request.count === 1, "A refine makes 1 variant.");
 export type RunRequest = z.infer<typeof runRequestSchema>;
 
 export interface RunOptions {

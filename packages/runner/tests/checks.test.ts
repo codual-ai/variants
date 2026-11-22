@@ -1,0 +1,77 @@
+import type { ScreenFacts } from "@variance/fingerprint";
+import { describe, expect, it } from "vitest";
+import { variantProblems } from "../src/checks.js";
+import { BASE, factsOf, type Section } from "./helpers/screen.js";
+
+const LABELS = ["Header", "Plans section", "Footer"];
+const NEW_LAYOUTS = { layout: false, look: true, text: true, journey: true };
+const NEW_LOOKS = { layout: true, look: false, text: true, journey: true };
+
+/** The screen with its sections named as the Selector names its parts. */
+function labelled(sections: readonly Section[]): ScreenFacts {
+  const facts = factsOf(sections);
+  const children = facts.layout.children.map((node, index) => ({ ...node, label: LABELS[index] }));
+  return { ...facts, layout: { ...facts.layout, children } };
+}
+
+const problemsOf = (sections: readonly Section[], keep = NEW_LAYOUTS) =>
+  variantProblems({
+    keep,
+    base: labelled(BASE),
+    candidate: labelled(sections),
+    earlier: [],
+    isRefine: false,
+  });
+
+describe("rejection reasons", () => {
+  it("says which part changed when a variant is too close, and what else could change", () => {
+    const relaid = BASE.map((section, index) =>
+      index === 1 ? { ...section, kind: "grid" as const } : section,
+    );
+    expect(problemsOf(relaid)).toEqual([
+      'Too close to the current design: only the layout of "Plans section" changed. Change one more thing: the ' +
+        'order of sections, how "Header" is laid out, how "Footer" is laid out or the spacing.',
+    ]);
+  });
+
+  it("says when nothing a variant changed counts, with a change Keep leaves free", () => {
+    expect(problemsOf(BASE, NEW_LOOKS)).toEqual([
+      "Too close to the current design: it doesn't change anything that isn't fixed. Change at least 2 things: the colors, the type " +
+        "styles, the fonts or the corner radii.",
+    ]);
+  });
+
+  it("doesn't offer a change already made, and keeps a part's hints inside the part", () => {
+    const recolored = BASE.map((section) => ({ ...section, color: "#ff0000" }));
+    expect(problemsOf(recolored, NEW_LOOKS)).toEqual([
+      "Too close to the current design: only the colors changed. Change one more thing: the type styles, the fonts " +
+        "or the corner radii.",
+    ]);
+    const relaid = BASE.map((section, index) =>
+      index === 1 ? { ...section, kind: "grid" as const } : section,
+    );
+    const part = { file: "src/screen.tsx", line: 1, start: 0, end: 1000 };
+    const [problem] = variantProblems({
+      keep: NEW_LAYOUTS,
+      base: labelled(BASE),
+      candidate: labelled(relaid),
+      earlier: [],
+      part,
+      isRefine: false,
+    });
+    expect(problem).toBe(
+      'Too close to the current design: only the layout of "Plans section" changed. Change one more thing: how ' +
+        "the selected part arranges what's in it or the spacing.",
+    );
+  });
+
+  it("says which fixed aspect a variant changed, and to change it back", () => {
+    const recolored = BASE.map((section, index) =>
+      index === 0 ? { ...section, color: "#ff0000" } : section,
+    );
+    expect(problemsOf(recolored, NEW_LAYOUTS)).toContainEqual(
+      "Colors & type is fixed, but this variant changes it: the colors #111111 → #ff0000 (written in place). Change " +
+        "it back.",
+    );
+  });
+});

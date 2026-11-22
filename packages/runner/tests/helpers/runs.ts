@@ -16,9 +16,9 @@ export const LAYOUTS: Readonly<Record<1 | 2 | 3, readonly Section[]>> = {
 
 export const LAYOUT_PLAN: Plan = {
   directions: [
-    { label: "Cards", choices: layoutChoices("cards", "grid") },
-    { label: "Tabs", choices: layoutChoices("tabs", "row") },
-    { label: "Form", choices: layoutChoices("form", "columns") },
+    { label: "Cards", reason: "Bets on cards.", choices: layoutChoices("cards", "grid") },
+    { label: "Tabs", reason: "Bets on tabs.", choices: layoutChoices("tabs", "row") },
+    { label: "Form", reason: "Bets on form.", choices: layoutChoices("form", "columns") },
   ],
 };
 
@@ -58,6 +58,7 @@ export async function startRun(request: Partial<RunRequest> = {}, app?: AppRepo,
       selection: { kind: "screen", screen: "home" },
       ask: "Make the plans easier to compare.",
       keep: NEW_LAYOUTS,
+      mode: "explore",
       count: 3,
       ...request,
     },

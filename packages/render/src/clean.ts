@@ -1,5 +1,6 @@
 import { rm } from "node:fs/promises";
 import path from "node:path";
+import { NO_WAIT } from "./host-lock.js";
 import { EXPO_GO_FOLDER } from "./rn/expo-go.js";
 import { harnessRoot as reactNativeHarness } from "./rn/harness-project.js";
 import { deleteSimulator, ownedSimulators, REGISTRY_FILE, shutdown } from "./simulator.js";
@@ -11,7 +12,7 @@ import { harnessRoot as swiftUIHarness } from "./swiftui/harness-project.js";
  * SwiftUI harnesses with their packages and builds, and Expo Go. Refuses while a render host is running.
  */
 export async function cleanIos(cacheDir: string): Promise<{ simulators: number }> {
-  const release = await lockSimulators(cacheDir);
+  const release = await lockSimulators(cacheDir, NO_WAIT);
   try {
     const simulators = await ownedSimulators(cacheDir);
     for (const udid of simulators) {

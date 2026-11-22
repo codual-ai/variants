@@ -27,7 +27,7 @@ describe.each(PLATFORM_NAMES)("checkKeep on %s", (platform) => {
         aspect: "layout",
         reasons: [`layout: ${base.layout.children[REGION.actions]!.children[0]!.id} is now text, was button`],
       },
-      { aspect: "text", reasons: ['text: "Start free trial" → "Subscribe"'] },
+      { aspect: "text", reasons: ['the text "Start free trial" → "Subscribe"'] },
     ]);
   });
 
@@ -42,7 +42,7 @@ describe.each(PLATFORM_NAMES)("checkKeep on %s", (platform) => {
     expect(checkKeep(keepLayout, base, variant)).toEqual([
       {
         aspect: "layout",
-        reasons: ["layout: spacing added 20 (written in place)"],
+        reasons: ["the spacing added 20 (written in place)"],
       },
     ]);
     expect(checkKeep(keepLook, base, variant)).toEqual([]);
@@ -63,7 +63,7 @@ describe.each(PLATFORM_NAMES)("checkKeep on %s", (platform) => {
     expect(checkKeep(keepLook, base, variant)).toEqual([
       {
         aspect: "look",
-        reasons: [`colors: ${PLATFORMS[platform].keys.brand} ${THEME.brand} → #ff3b30 (theme edited)`],
+        reasons: [`the colors ${PLATFORMS[platform].keys.brand} ${THEME.brand} → #ff3b30 (theme edited)`],
       },
     ]);
   });

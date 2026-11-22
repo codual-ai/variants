@@ -1,4 +1,6 @@
 export interface Teardown {
+  /** Aborted once stopping begins, so a start that is waiting (on the host lock, say) gives up. */
+  readonly signal: AbortSignal;
   /**
    * Records how to stop something that has just started. If stopping has already begun, it is stopped at
    * once and this throws, so a start that was interrupted goes no further.
@@ -10,8 +12,10 @@ export interface Teardown {
 
 export function createTeardown(): Teardown {
   const stops: Array<() => Promise<void>> = [];
+  const stopped = new AbortController();
   let stopping = false;
   return {
+    signal: stopped.signal,
     async add(stop) {
       if (!stopping) {
         stops.push(stop);
@@ -22,6 +26,7 @@ export function createTeardown(): Teardown {
     },
     async stopAll() {
       stopping = true;
+      stopped.abort(new Error("The renderer was stopped while it was starting."));
       let firstError: unknown;
       for (let stop = stops.pop(); stop !== undefined; stop = stops.pop()) {
         try {

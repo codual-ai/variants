@@ -6,7 +6,7 @@ import { journeyReasons } from "./journey.js";
 import { sectionChoices } from "./sections.js";
 import { checkDepth } from "./shapes.js";
 import { textReasons } from "./text.js";
-import { ASPECT_OF, GROUP_NAMES, groupsOf } from "./token-reasons.js";
+import { GROUP_NAMES, groupsOf } from "./token-reasons.js";
 
 /** Two variants must differ in at least this many choices among the aspects being varied. */
 export const MIN_DIFFERING_CHOICES = 2;
@@ -59,7 +59,7 @@ function tokenChoices(
 ): string[] {
   return groupsOf(aspect)
     .filter((group) => !sameValues(firstTokens[group], secondTokens[group]))
-    .map((group) => `${ASPECT_OF[group]}: ${GROUP_NAMES[group]}`);
+    .map((group) => `the ${GROUP_NAMES[group]}`);
 }
 
 function sameValues(first: readonly ComparedUse[], second: readonly ComparedUse[]): boolean {

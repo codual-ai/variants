@@ -1,10 +1,8 @@
-import { existsSync } from "node:fs";
 import { readFile, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { MAX_RETRIES, type Plan } from "../src/index.js";
-import { nodeAgent, SERVER } from "./helpers/agent.js";
-import { gitIn, tempRepo } from "./helpers/repo.js";
+import { MAX_RETRIES } from "../src/index.js";
+import { gitIn } from "./helpers/repo.js";
 import {
   appRepo,
   LAYOUT_PLAN,
@@ -15,7 +13,7 @@ import {
   writeScreen,
   writeVariant,
 } from "./helpers/runs.js";
-import { BASE, factsOf, rootTree, SCREEN_FILE, type Section, screenSource } from "./helpers/screen.js";
+import { BASE, SCREEN_FILE, screenSource } from "./helpers/screen.js";
 
 describe("creating a run", () => {
   it("gives each variant its own branch and worktree at the base commit", async () => {
@@ -101,7 +99,11 @@ describe("submitting variants", () => {
     expect(await run.submit(1)).toMatchObject({
       accepted: false,
       retriesLeft: MAX_RETRIES,
-      reasons: [expect.stringMatching(/^Keep holds Colors & type, but colors: #111111 → #ff0000/)],
+      reasons: [
+        expect.stringMatching(
+          /^Colors & type is fixed, but this variant changes it: the colors #111111 → #ff0000/,
+        ),
+      ],
     });
   });
 
@@ -115,7 +117,9 @@ describe("submitting variants", () => {
     );
     expect(await run.submit(1)).toMatchObject({
       accepted: false,
-      reasons: [expect.stringContaining("too close to the app as it is")],
+      reasons: [
+        expect.stringMatching(/^Too close to the current design: only the layout of section 1 changed\./),
+      ],
     });
     await writeScreen(run, 1, LAYOUTS[1]);
     await run.submit(1);
@@ -228,152 +232,5 @@ describe("submitting variants", () => {
     await writeScreen(run, 2, LAYOUTS[1]);
     const results = await Promise.all([run.submit(1), run.submit(2)]);
     expect(results.map((result) => result.accepted)).toEqual([true, false]);
-  });
-});
-
-describe("the number of variants", () => {
-  it("makes as many variants as the run asks for, and no more", async () => {
-    const { run } = await startRun({ count: 2 });
-    expect(run.tree.variants.filter((variant) => variant.parent === "root")).toHaveLength(2);
-    expect(run.context().count).toBe(2);
-    expect(run.plan(LAYOUT_PLAN)).toEqual({
-      ok: false,
-      problems: ["Plan exactly 2 directions, one per variant."],
-    });
-    await expect(run.submit(3)).rejects.toThrow("There is no variant 3.");
-  });
-
-  it("refines with one variant that changes a single word, when Text isn't fixed", async () => {
-    const { run } = await startRun({
-      count: 1,
-      keep: { layout: true, look: true, text: false, journey: true },
-    });
-    const refine: Plan["directions"][number] = {
-      label: "Warmer",
-      choices: [{ aspect: "text", name: "headline", value: "Hello" }],
-    };
-    expect(run.plan({ directions: [refine] })).toEqual({ ok: true });
-    await writeScreen(
-      run,
-      1,
-      BASE.map((section, index) => (index === 0 ? { ...section, text: "Hello" } : section)),
-    );
-    expect(await run.submit(1)).toEqual({ accepted: true });
-  });
-
-  it("rejects a refine that changes nothing, and still holds Keep", async () => {
-    const { run } = await startRun({
-      count: 1,
-      keep: { layout: true, look: true, text: false, journey: true },
-    });
-    run.plan({
-      directions: [{ label: "Warmer", choices: [{ aspect: "text", name: "headline", value: "Hi" }] }],
-    });
-    const sameFacts = `export default ${JSON.stringify(factsOf(BASE), null, 2)};\n`;
-    await writeVariant(run, 1, { [SCREEN_FILE]: sameFacts });
-    expect(await run.submit(1)).toMatchObject({
-      accepted: false,
-      reasons: [expect.stringContaining("the same as the variant it refines")],
-    });
-    await writeScreen(
-      run,
-      1,
-      BASE.map((section) => ({ ...section, color: "#ff0000" })),
-    );
-    expect(await run.submit(1)).toMatchObject({
-      accepted: false,
-      reasons: [expect.stringMatching(/^Keep holds Colors & type/)],
-    });
-  });
-
-  it("refuses more variants than a run can make", async () => {
-    await expect(startRun({ count: 6 })).rejects.toThrow();
-  });
-});
-
-describe("a screen whose layout couldn't be read", () => {
-  it("accepts a new look with the layout held, and says the layout wasn't checked", async () => {
-    const unread = (sections: readonly Section[]) =>
-      `export default ${JSON.stringify({ ...factsOf(sections), layoutUnavailable: true })};\n`;
-    const app = await tempRepo({ [SCREEN_FILE]: unread(BASE), "package.json": "{}\n" });
-    const keep = { layout: true, look: false, text: true, journey: true };
-    const { run } = await startRun({ count: 1, keep }, app);
-    run.plan({
-      directions: [{ label: "Red", choices: [{ aspect: "look", name: "palette", value: "red" }] }],
-    });
-    await writeVariant(run, 1, {
-      [SCREEN_FILE]: unread(BASE.map((section) => ({ ...section, color: "#ff0000" }))),
-    });
-    expect(await run.submit(1)).toEqual({
-      accepted: true,
-      note: "Layout couldn't be checked on this screen.",
-    });
-  });
-
-  it("rejects a part's variant whose layout can't be read, since the rest can't be checked", async () => {
-    const part = { kind: "part", screen: "home", part: "root/1" } as const;
-    const { run } = await startRun({
-      selection: part,
-      keep: { layout: false, look: false, text: false, journey: true },
-    });
-    run.plan(LAYOUT_PLAN);
-    const unread = {
-      ...factsOf(BASE.map((section) => ({ ...section, text: "Changed" }))),
-      layoutUnavailable: true,
-    };
-    await writeVariant(run, 1, { [SCREEN_FILE]: `export default ${JSON.stringify(unread)};\n` });
-    expect(await run.submit(1)).toMatchObject({
-      accepted: false,
-      reasons: [expect.stringContaining("couldn't read the variant's layout")],
-    });
-  });
-});
-
-describe("labels", () => {
-  it("puts the plan's labels in the tree and shows earlier runs' labels in the context", async () => {
-    const { run } = await startRun();
-    run.plan(LAYOUT_PLAN);
-    expect(run.tree.variants.map((variant) => variant.label)).toEqual([undefined, "Cards", "Tabs", "Form"]);
-    const app = await appRepo();
-    const tree = {
-      ...rootTree(),
-      variants: [...rootTree().variants, { ...run.tree.variants[1]!, parent: "root" }],
-    };
-    const { run: next } = await startRun({}, app, tree);
-    expect(next.context().earlierLabels).toEqual(["Cards"]);
-  });
-});
-
-describe("closing a run", () => {
-  it("removes the agent's config files and keeps its log", async () => {
-    const { run } = await startRun();
-    const agent = nodeAgent("console.log('done')");
-    await run.startAgent(agent, SERVER).done;
-    await run.close();
-    expect(existsSync(path.join(run.dir, "config/fake.json"))).toBe(false);
-    expect(existsSync(path.join(run.dir, "agent.log"))).toBe(true);
-  });
-
-  it("refuses submits once closed", async () => {
-    const { run } = await startRun();
-    run.plan(LAYOUT_PLAN);
-    await run.close();
-    await expect(run.submit(1)).rejects.toThrow("closed");
-  });
-
-  it("removes every worktree and keeps only accepted variants' branches", async () => {
-    const { run, repo } = await startRun();
-    run.plan(LAYOUT_PLAN);
-    await writeScreen(run, 1, LAYOUTS[1]);
-    await run.submit(1);
-    await run.close();
-    expect([1, 2, 3].map((number) => existsSync(path.join(run.dir, `variant-${number}`)))).toEqual([
-      false,
-      false,
-      false,
-    ]);
-    expect(gitIn(repo, "branch", "--list", "variance/*", "--format=%(refname:short)")).toBe(
-      `variance/${run.id}/1`,
-    );
   });
 });
