@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { chmod, lstat, readdir, readFile, stat, symlink } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse as parseToml } from "smol-toml";
@@ -12,7 +12,10 @@ const SKILL_FILE = ".agents/skills/variance-open/SKILL.md";
 const SPEC = "@codual/variance@1.2.3";
 const SERVER = { command: "npx", args: ["-y", SPEC, "mcp"] };
 const FRONTMATTER_END = "\n---\n";
-const MARKER = "<!-- Written by `variance setup`";
+const MARKER = "<!-- Written by `variance setup` 1.2.3,";
+const isPosix = process.platform !== "win32";
+const CRLF = "\r\n";
+const BARE_LF = /(?<!\r)\n/;
 
 interface ToolCase {
   readonly tool: SetupTool;
@@ -73,7 +76,7 @@ describe.each(CASES)("setting up $tool", (toolCase) => {
     const root = await tempDir();
     const output = await setUp(root, tool);
     expect(servers(await read(root, file))).toEqual({ variance: entry });
-    expect(await read(root, SKILL_FILE)).toBe(projectOpenSkill(OPEN_SKILL));
+    expect(await read(root, SKILL_FILE)).toBe(projectOpenSkill(OPEN_SKILL, SPEC));
     expect(output).toContain(`Created ${file}.`);
   });
 
@@ -143,7 +146,7 @@ describe.each(CASES)("setting up $tool", (toolCase) => {
     await writeFiles(root, { [file]: withOther });
     const output = await preview(root, tool);
     expect(output).toContain(`Would update ${file}:\n`);
-    expect(output).toContain(`Would create ${SKILL_FILE}:\n${projectOpenSkill(OPEN_SKILL)}`);
+    expect(output).toContain(`Would create ${SKILL_FILE}:\n${projectOpenSkill(OPEN_SKILL, SPEC)}`);
     expect(await read(root, file)).toBe(withOther);
     await expectMissing(root, SKILL_FILE);
   });
@@ -158,6 +161,36 @@ describe("the Cursor config", () => {
     const expected = { mcpServers: { ...docs, variance: { type: "stdio", ...SERVER } } };
     expect(await read(root, ".cursor/mcp.json")).toBe(`${JSON.stringify(expected, null, 4)}\n`);
   });
+
+  it("keeps the file's CRLF line endings", async () => {
+    const root = await tempDir();
+    await writeFiles(root, { ".cursor/mcp.json": '{\r\n  "mcpServers": {}\r\n}\r\n' });
+    await setUp(root, "cursor");
+    const text = await read(root, ".cursor/mcp.json");
+    expect(text).toContain(CRLF);
+    expect(text).not.toMatch(BARE_LF);
+  });
+});
+
+describe("writing a config", () => {
+  it.runIf(isPosix)("keeps its mode and leaves no temporary file beside it", async () => {
+    const root = await tempDir();
+    await writeFiles(root, { ".cursor/mcp.json": "{}\n" });
+    await chmod(path.join(root, ".cursor/mcp.json"), 0o640);
+    await setUp(root, "cursor");
+    expect((await stat(path.join(root, ".cursor/mcp.json"))).mode & 0o777).toBe(0o640);
+    expect(await readdir(path.join(root, ".cursor"))).toEqual(["mcp.json"]);
+  });
+
+  it.runIf(isPosix)("writes through a symlink to the file it points at", async () => {
+    const root = await tempDir();
+    await writeFiles(root, { "shared/mcp.json": "{}\n" });
+    await writeFiles(root, { ".cursor/.keep": "" });
+    await symlink(path.join(root, "shared/mcp.json"), path.join(root, ".cursor/mcp.json"));
+    await setUp(root, "cursor");
+    expect(JSON.parse(await read(root, "shared/mcp.json")).mcpServers.variance.command).toBe("npx");
+    expect((await lstat(path.join(root, ".cursor/mcp.json"))).isSymbolicLink()).toBe(true);
+  });
 });
 
 describe("the Codex config", () => {
@@ -168,10 +201,21 @@ describe("the Codex config", () => {
     await expect(setUp(root, "codex")).rejects.toThrow("set it by hand");
     expect(await read(root, ".codex/config.toml")).toBe(inline);
   });
+
+  it("upgrades a CRLF file in place, keeping its line endings", async () => {
+    const root = await tempDir();
+    const earlier =
+      '# mine\n[mcp_servers.variance]\ncommand = "npx"\nargs = ["-y", "@codual/variance@1.0.0", "mcp"]\n\n# docs\n[mcp_servers.docs]\ncommand = "docs-mcp"\n';
+    await writeFiles(root, { ".codex/config.toml": earlier.replaceAll("\n", CRLF) });
+    expect(await setUp(root, "codex")).toContain("Updated Variance from 1.0.0 to 1.2.3");
+    const text = await read(root, ".codex/config.toml");
+    expect(text).not.toMatch(BARE_LF);
+    expect(text).toContain(`${CRLF}${CRLF}# docs${CRLF}[mcp_servers.docs]`);
+  });
 });
 
 describe("the open skill for Codex and Cursor", () => {
-  const installed = projectOpenSkill(OPEN_SKILL);
+  const installed = projectOpenSkill(OPEN_SKILL, SPEC);
 
   it("is the plugin's skill, named for the project's skills folder, without the plugin's command", () => {
     expect(installed).toMatch(/^---\nname: variance-open\n/);
@@ -184,9 +228,20 @@ describe("the open skill for Codex and Cursor", () => {
 
   it("replaces a copy an earlier setup wrote", async () => {
     const root = await tempDir();
-    await writeFiles(root, { [SKILL_FILE]: installed.replace("# Opening Variance", "# An older version") });
+    await writeFiles(root, { [SKILL_FILE]: projectOpenSkill(OPEN_SKILL, "@codual/variance@1.0.0") });
     expect(await setUp(root, "cursor")).toContain(`Updated ${SKILL_FILE}.`);
     expect(await read(root, SKILL_FILE)).toBe(installed);
+  });
+
+  it("leaves a copy a newer setup wrote as it is", async () => {
+    const root = await tempDir();
+    const newer = projectOpenSkill(OPEN_SKILL, "@codual/variance@2.0.0");
+    await writeFiles(root, { [SKILL_FILE]: newer });
+    const output = await setUp(root, "cursor");
+    expect(output).toContain(
+      `Variance 2.0.0 is already set up in ${SKILL_FILE} (newer than this setup, 1.2.3).`,
+    );
+    expect(await read(root, SKILL_FILE)).toBe(newer);
   });
 
   it("refuses a copy without its marker, which holds the user's edits, writing nothing", async () => {

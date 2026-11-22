@@ -50,6 +50,8 @@ Options: `--agent claude-code|codex` (Cursor only with `--allow-unsandboxed-agen
 
 ## Known limits
 
+- `variance setup codex` refuses, rather than guesses at, a `.codex/config.toml` whose `variance` table has a quoted
+  name or a comment after its header; set the server by hand there.
 - Previews render React Native screens on iOS only, and need macOS with Xcode. Elsewhere the variants still
   appear, without pictures, and the workspace says why.
 - The renderer doesn't place a screen's parts on its picture yet, so the Selector lists them instead.

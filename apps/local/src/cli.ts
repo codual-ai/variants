@@ -23,8 +23,8 @@ import { gitRoot } from "./server/repo.js";
 import { Store } from "./server/store.js";
 import { Workspace } from "./server/workspace.js";
 import { removeSessionFile, sessionFileFor, writeSessionFile } from "./session-file.js";
-import { PACKAGE } from "./setup/mcp-config.js";
 import { runSetup, SETUP_TOOLS } from "./setup/setup.js";
+import { PACKAGE } from "./setup/versions.js";
 
 const HELP = `Explore real-code variants of your app's screens in your browser.
 

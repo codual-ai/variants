@@ -1,8 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import { parse as parseToml, stringify as stringifyToml } from "smol-toml";
 import { z } from "zod";
-
-export const PACKAGE = "@codual/variance";
+import { isNewer, isPackageSpec } from "./versions.js";
 
 /** What setting the server up does: nothing, nothing since a newer Variance is set up, or a write. */
 export type ServerChange =
@@ -11,15 +10,13 @@ export type ServerChange =
   | { readonly state: "written"; readonly text: string; readonly upgradedFrom: string | undefined };
 
 const SERVER_NAME = "variance";
-const PACKAGE_PREFIX = `${PACKAGE}@`;
-const PACKAGE_SPEC = new RegExp(`^${PACKAGE_PREFIX}\\S+$`);
-const RELEASE = /^(\d+)\.(\d+)\.(\d+)$/;
 // VARIANCE_CLI names a local build's apps/local folder.
 const LOCAL_BUILD = /[/\\]apps[/\\]local[/\\]?$/;
 const SERVER_TABLE = new RegExp(`^\\[mcp_servers\\.${SERVER_NAME}\\][ \\t]*\\n`, "m");
 const NEXT_TABLE = /^[ \t]*\[/m;
 const NOTE_LINE = /^[ \t]*(#.*)?$/;
 const INDENT = /^([ \t]+)\S/m;
+const CRLF = "\r\n";
 // Codex waits 10 s by default; the first start downloads the package.
 const CODEX_STARTUP_SECONDS = 60;
 const serversSchema = z.record(z.string(), z.unknown());
@@ -39,36 +36,36 @@ type Existing =
   | { readonly state: "newer"; readonly spec: string };
 type CodexConfig = z.infer<typeof codexSchema>;
 
-/** The version a package spec names, or the local build's folder. */
-export const versionOf = (spec: string) => spec.replace(PACKAGE_PREFIX, "");
-
 /** How the agent starts `variance mcp` from `spec`: a package at a version, or a local build. */
 const serverArgs = (spec: string) => ["-y", spec, "mcp"];
 
 /**
- * Sets the chat server in the Codex config, editing the user's text in place so their other entries, comments and
- * layout stay as they are.
+ * Sets the chat server in the Codex config, editing the user's text in place so their other entries, comments,
+ * layout and line endings stay as they are.
  */
 export function withCodexServer(file: string, current: string, spec: string): ServerChange {
   const entry = { command: "npx", args: serverArgs(spec), startup_timeout_sec: CODEX_STARTUP_SECONDS };
   const before = readToml(file, current);
   const found = existingServer(file, before.mcp_servers, entry, spec);
   if (found.state === "same" || found.state === "newer") return found;
+  const lines = current.replaceAll(CRLF, "\n");
   const table = stringifyToml({ mcp_servers: { [SERVER_NAME]: entry } });
-  const text = found.state === "absent" ? appended(current, table) : replacedTable(current, table);
+  const edited = found.state === "absent" ? appended(lines, table) : replacedTable(lines, table);
+  const text = edited === undefined ? undefined : withLineEndingsOf(current, edited);
   if (text === undefined || !changesOnlyServer(before, text, entry))
     throw new Error(`Couldn't set the ${SERVER_NAME} server in ${file} as it's laid out; set it by hand.`);
   return written(text, found, spec);
 }
 
-/** Sets the chat server in the Cursor config, keeping its other entries and its indentation. */
+/** Sets the chat server in the Cursor config, keeping its other entries, indentation and line endings. */
 export function withCursorServer(file: string, current: string, spec: string): ServerChange {
   const entry = { type: "stdio", command: "npx", args: serverArgs(spec) };
   const config = readJson(file, current);
   const found = existingServer(file, config.mcpServers, entry, spec);
   if (found.state === "same" || found.state === "newer") return found;
   const merged = { ...config, mcpServers: { ...config.mcpServers, [SERVER_NAME]: entry } };
-  return written(`${JSON.stringify(merged, null, INDENT.exec(current)?.[1] ?? 2)}\n`, found, spec);
+  const text = `${JSON.stringify(merged, null, INDENT.exec(current)?.[1] ?? 2)}\n`;
+  return written(withLineEndingsOf(current, text), found, spec);
 }
 
 const written = (text: string, found: Existing, spec: string): ServerChange => ({
@@ -87,23 +84,16 @@ function existingServer(
   if (found === undefined) return { state: "absent" };
   if (isDeepStrictEqual(plain(found), entry)) return { state: "same" };
   const existing = ourEntrySchema.safeParse(found).data?.args[1];
-  if (existing === undefined || !(PACKAGE_SPEC.test(existing) || LOCAL_BUILD.test(existing)))
+  if (existing === undefined || !(isPackageSpec(existing) || LOCAL_BUILD.test(existing)))
     throw new Error(
       `${file} already has a "${SERVER_NAME}" MCP server setup didn't write; remove it, then run setup again.`,
     );
   return isNewer(existing, spec) ? { state: "newer", spec: existing } : { state: "ours", spec: existing };
 }
 
-/** Whether both specs name releases and `spec` names a later one than `than`. */
-function isNewer(spec: string, than: string): boolean {
-  const [version, other] = [RELEASE.exec(versionOf(spec)), RELEASE.exec(versionOf(than))];
-  if (version === null || other === null) return false;
-  for (let part = 1; part <= 3; part += 1) {
-    const difference = Number(version[part]) - Number(other[part]);
-    if (difference !== 0) return difference > 0;
-  }
-  return false;
-}
+/** `text`, written with LF, in the line endings `original` uses. */
+const withLineEndingsOf = (original: string, text: string) =>
+  original.includes(CRLF) ? text.replaceAll("\n", CRLF) : text;
 
 function appended(current: string, table: string): string {
   const separator = current === "" ? "" : current.endsWith("\n") ? "\n" : "\n\n";

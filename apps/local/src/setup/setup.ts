@@ -1,6 +1,7 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { type ServerChange, versionOf, withCodexServer, withCursorServer } from "./mcp-config.js";
+import { type ServerChange, withCodexServer, withCursorServer } from "./mcp-config.js";
+import { isNewer, newerAlready, versionOf } from "./versions.js";
 
 export const SETUP_TOOLS = ["codex", "cursor"] as const;
 export type SetupTool = (typeof SETUP_TOOLS)[number];
@@ -30,8 +31,10 @@ const SKILL_NAME = "variance-open";
 const SKILL_FILE = `.agents/skills/${SKILL_NAME}/SKILL.md`;
 const FRONTMATTER = /^---\n([\s\S]*?)\n---\n/;
 const NAME_LINE = /^name: .*$/m;
-const GENERATED =
-  "<!-- Written by `variance setup`, which replaces this file when run again. Remove this line to keep your edits. -->";
+const PERMISSIONS = 0o777;
+const MARKER_START = "<!-- Written by `variance setup` ";
+const MARKER_END = ", which replaces this file when run again. Remove this line to keep your edits. -->";
+const MARKER = /^<!-- Written by `variance setup` (.+?), which replaces this file when run again\./m;
 
 const TOOLS = {
   codex: {
@@ -58,24 +61,37 @@ export async function runSetup(options: SetupOptions): Promise<string> {
   return [...changes.map((change) => change.done), TOOLS[options.tool].next].join("\n");
 }
 
-/** The plugin's open skill, named for a project's skills folder and marked as setup's to replace. */
-export function projectOpenSkill(source: string): string {
+/** The plugin's open skill, named for a project's skills folder and marked as setup's at `spec`'s version. */
+export function projectOpenSkill(source: string, spec: string): string {
   const frontmatter = FRONTMATTER.exec(source)?.[1];
   if (frontmatter === undefined || !NAME_LINE.test(frontmatter))
     throw new Error("The open skill's frontmatter has no name.");
   const renamed = frontmatter.replace(NAME_LINE, `name: ${SKILL_NAME}`);
-  return source.replace(`${frontmatter}\n---\n`, `${renamed}\n---\n${GENERATED}\n`);
+  const marker = `${MARKER_START}${versionOf(spec)}${MARKER_END}`;
+  return source.replace(`${frontmatter}\n---\n`, `${renamed}\n---\n${marker}\n`);
 }
 
 async function planSetup({ root, tool, openSkill, spec }: SetupOptions): Promise<FileChange[]> {
   const { file, merge } = TOOLS[tool];
   const [config, skill] = await Promise.all([readIfPresent(root, file), readIfPresent(root, SKILL_FILE)]);
-  if (skill !== undefined && !skill.includes(GENERATED))
-    throw new Error(`${SKILL_FILE} has edits of yours; remove it to have setup write it again.`);
   return [
     configChange(file, config, merge(file, config ?? "", spec), spec),
-    fileChange(SKILL_FILE, skill, projectOpenSkill(openSkill)),
+    skillChange(skill, projectOpenSkill(openSkill, spec), spec),
   ];
+}
+
+function skillChange(current: string | undefined, text: string, spec: string): FileChange {
+  if (current === undefined) return fileChange(SKILL_FILE, current, text);
+  const written = MARKER.exec(current)?.[1];
+  if (written === undefined)
+    throw new Error(`${SKILL_FILE} has edits of yours; remove it to have setup write it again.`);
+  if (!isNewer(written, spec)) return fileChange(SKILL_FILE, current, text);
+  return {
+    file: SKILL_FILE,
+    status: "unchanged",
+    text: current,
+    done: newerAlready(SKILL_FILE, written, spec),
+  };
 }
 
 function configChange(
@@ -85,10 +101,8 @@ function configChange(
   spec: string,
 ): FileChange {
   if (change.state === "same") return fileChange(file, current, current ?? "");
-  if (change.state === "newer") {
-    const done = `Variance ${versionOf(change.spec)} is already set up in ${file} (newer than this setup, ${versionOf(spec)}).`;
-    return { file, status: "unchanged", text: current ?? "", done };
-  }
+  if (change.state === "newer")
+    return { file, status: "unchanged", text: current ?? "", done: newerAlready(file, change.spec, spec) };
   const written = fileChange(file, current, change.text);
   if (change.upgradedFrom === undefined) return written;
   return {
@@ -111,16 +125,44 @@ async function applySetup(root: string, changes: readonly FileChange[]) {
     if (status === "unchanged") continue;
     const target = path.join(root, file);
     await mkdir(path.dirname(target), { recursive: true });
-    await writeFile(target, text);
+    await replaceAtomically(target, text);
   }
 }
+
+/**
+ * Writes `text` beside the file and renames it over it, so an interrupted setup never leaves the file half written.
+ * Keeps the file's mode, and writes through a symlink to the file it points at.
+ */
+async function replaceAtomically(target: string, text: string) {
+  const file = await realpath(target).catch(unlessMissing(target));
+  const mode = await stat(file).then((stats) => stats.mode & PERMISSIONS, unlessMissing(undefined));
+  const temporary = `${file}.${process.pid}.tmp`;
+  try {
+    await writeFile(temporary, text);
+    if (mode !== undefined) await chmod(temporary, mode);
+    await rename(temporary, file);
+  } catch (error) {
+    await rm(temporary, { force: true });
+    throw error;
+  }
+}
+
+/** Handles a missing file by settling with `fallback`, and rethrows any other error. */
+const unlessMissing =
+  <Fallback>(fallback: Fallback) =>
+  (error: unknown): Fallback => {
+    if (isMissing(error)) return fallback;
+    throw error;
+  };
+
+const isMissing = (error: unknown) => error instanceof Error && "code" in error && error.code === "ENOENT";
 
 /** The file's text, or undefined when there's no such file. */
 async function readIfPresent(root: string, file: string): Promise<string | undefined> {
   try {
     return await readFile(path.join(root, file), "utf8");
   } catch (error) {
-    if (error instanceof Error && "code" in error && error.code === "ENOENT") return undefined;
+    if (isMissing(error)) return undefined;
     throw error;
   }
 }
