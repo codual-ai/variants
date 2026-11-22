@@ -80,7 +80,7 @@ describe("the plugin for Claude Code", () => {
   it("opens with /variance:open, and keeps the run workflow skill out of the user's commands", async () => {
     const open = await frontmatterOf(OPEN_SKILL);
     expect(open).toMatch(/^name: open$/m);
-    expect(open).toMatch(/^description: .*\/variance:open.*"open Variance"/m);
+    expect(open).toMatch(/^description: .*"open Variance"/m);
     const run = await frontmatterOf(SKILL);
     expect(run).toMatch(/^name: variance$/m);
     expect(run).toMatch(/^user-invocable: false$/m);

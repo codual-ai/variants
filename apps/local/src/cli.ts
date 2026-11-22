@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { execFile } from "node:child_process";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -22,13 +23,16 @@ import { gitRoot } from "./server/repo.js";
 import { Store } from "./server/store.js";
 import { Workspace } from "./server/workspace.js";
 import { removeSessionFile, sessionFileFor, writeSessionFile } from "./session-file.js";
+import { runSetup, SETUP_TOOLS } from "./setup/setup.js";
+import { PACKAGE } from "./setup/versions.js";
 
 const HELP = `Explore real-code variants of your app's screens in your browser.
 
 Usage:
   npx @codual/variance [options]
   variance [options]            (once installed)
-  variance mcp                  Serve the chat tools over stdio, for Claude Code's Variance plugin.
+  variance mcp                  Serve the chat tools over stdio, for your agent's chat.
+  variance setup codex|cursor   Set up asking Variance from Codex's or Cursor's chat in this project.
 
 Run it in your app's git repository. Variance reads the app, starts a local page and opens it.
 
@@ -37,6 +41,7 @@ Options:
   --port <number>             The port to serve the page on (default: any free port).
   --no-open                   Print the page's link without opening a browser.
   --allow-unsandboxed-agent   Allow --agent cursor, which has no sandbox and can run any command as you.
+  --dry-run                   With setup: print what it would write, without writing.
   --help                      Show this help.
 
 Example:
@@ -64,6 +69,9 @@ const flagsSchema = z
     error: "Cursor has no sandbox and can run any command as you; add --allow-unsandboxed-agent to use it.",
   });
 
+const setupToolSchema = z.enum(SETUP_TOOLS, { error: "variance setup takes codex or cursor." });
+const packageSchema = z.object({ version: z.string() });
+
 const EXIT_CODES = { SIGINT: 130, SIGTERM: 143 } as const;
 const OPENERS: Partial<Record<NodeJS.Platform, readonly [string, ...string[]]>> = {
   darwin: ["open"],
@@ -78,6 +86,7 @@ async function main() {
       port: { type: "string", default: "0" },
       open: { type: "boolean", default: true },
       "allow-unsandboxed-agent": { type: "boolean", default: false },
+      "dry-run": { type: "boolean", default: false },
       help: { type: "boolean", default: false },
     },
     strict: true,
@@ -90,6 +99,8 @@ async function main() {
   }
   const [command, ...extra] = positionals;
   if (command === "mcp" && extra.length === 0) return serveChatTools();
+  if (command === "setup" && extra.length <= 1) return setup(extra[0], values["dry-run"]);
+  if (values["dry-run"]) throw new Error("--dry-run goes with variance setup.");
   if (command !== undefined)
     throw new Error(`Unknown command: ${positionals.join(" ")}. variance --help lists them.`);
   const parsed = flagsSchema.safeParse(values);
@@ -139,6 +150,24 @@ async function main() {
         .finally(() => process.exit(EXIT_CODES[signal]));
     });
   }
+}
+
+async function setup(tool: string | undefined, dryRun: boolean) {
+  const parsedTool = setupToolSchema.safeParse(tool);
+  if (!parsedTool.success) throw new Error(parsedTool.error.issues.map((issue) => issue.message).join(" "));
+  const readOwn = (file: string) => readFile(new URL(file, import.meta.url), "utf8");
+  const cli = packageSchema.parse(JSON.parse(await readOwn("../package.json")));
+  const spec = process.env.VARIANCE_CLI || `${PACKAGE}@${cli.version}`;
+  const root = await gitRoot(process.cwd());
+  console.log(
+    await runSetup({
+      root,
+      tool: parsedTool.data,
+      dryRun,
+      openSkill: await readOwn("./open-skill.md"),
+      spec,
+    }),
+  );
 }
 
 function openBrowser(url: string) {

@@ -11,7 +11,8 @@ npx @codual/variance --no-open  # print the link instead of opening a browser
 
 Installed (`npm install -g @codual/variance`), the command is `variance`.
 
-`variance mcp` serves the chat tools of Variance's Claude Code plugin over stdio: `variance_status` reads what the
+`variance mcp` serves the chat tools over stdio, for Variance's Claude Code plugin and for Codex and Cursor once
+`variance setup codex` or `variance setup cursor` has set them up in the project: `variance_status` reads what the
 running workspace shows, and `variance_ask` asks it for variants through the same local API as the page, from the
 variant the page shows and with the screen's Fixed, which the workspace keeps for the page and the chat alike.
 
@@ -49,6 +50,8 @@ Options: `--agent claude-code|codex` (Cursor only with `--allow-unsandboxed-agen
 
 ## Known limits
 
+- `variance setup codex` refuses, rather than guesses at, a `.codex/config.toml` whose `variance` table has a quoted
+  name or a comment after its header; set the server by hand there.
 - Previews render React Native screens on iOS only, and need macOS with Xcode. Elsewhere the variants still
   appear, without pictures, and the workspace says why.
 - The renderer doesn't place a screen's parts on its picture yet, so the Selector lists them instead.
