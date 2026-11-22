@@ -1,7 +1,7 @@
 import { readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { cleanReactNative } from "../src/rn/clean.js";
+import { cleanIos } from "../src/clean.js";
 import {
   deleteSimulator,
   isInstalled,
@@ -10,7 +10,7 @@ import {
   shutdown,
   simctlTimeout,
   terminate,
-} from "../src/rn/simulator.js";
+} from "../src/simulator.js";
 import { type FakeDevice, fakeXcrun } from "./helpers/fake-xcrun.js";
 import { tempDir } from "./helpers/temp.js";
 
@@ -65,32 +65,33 @@ describe("Variance's own simulator", () => {
   });
 });
 
-describe("cleanReactNative", () => {
-  it("deletes Variance's simulators and its harness, host app and device list, and nothing else", async () => {
+describe("cleanIos", () => {
+  it("deletes Variance's simulators, both harnesses, the host app and device list, and nothing else", async () => {
     const mine: FakeDevice = { udid: "MINE-1", name: "Variance iPhone 16", state: "Booted" };
     const renamed: FakeDevice = { udid: "MINE-2", name: "Demo phone", state: "Booted" };
     const xcrun = await fakeXcrun([mine, SOMEONE_ELSES, renamed]);
     const cacheDir = await tempDir({
       "devices.json": JSON.stringify({ "iPhone 16": "MINE-1", "iPhone 16 Pro": "MINE-2" }),
       "harness/rn/package.json": "{}",
+      "harness/swiftui/Variants/Package.swift": "",
       "expo-go/58.0.7/Expo Go.app/Info.plist": "",
       "other-tool/keep.txt": "keep",
     });
-    expect(await cleanReactNative(cacheDir)).toEqual({ simulators: 2 });
+    expect(await cleanIos(cacheDir)).toEqual({ simulators: 2 });
     expect(await xcrun.devices()).toEqual([SOMEONE_ELSES, renamed]);
     expect(touches(await xcrun.calls(), SOMEONE_ELSES.udid)).toBe(false);
-    for (const gone of ["devices.json", "harness/rn", "expo-go"]) {
+    for (const gone of ["devices.json", "harness/rn", "harness/swiftui", "expo-go", "host.lock"]) {
       await expect(stat(path.join(cacheDir, gone))).rejects.toThrow(/ENOENT/);
     }
     expect(await readFile(path.join(cacheDir, "other-tool/keep.txt"), "utf8")).toBe("keep");
   });
 
-  it("refuses while a render host holds the harness", async () => {
+  it("refuses while a render host holds the simulators", async () => {
     await fakeXcrun([]);
-    const cacheDir = await tempDir({ "harness/rn/host.lock": String(process.pid) });
-    await expect(cleanReactNative(cacheDir)).rejects.toThrow(/Another Variance render host/);
-    await writeFile(path.join(cacheDir, "harness/rn/host.lock"), "999999999");
-    await expect(cleanReactNative(cacheDir)).resolves.toEqual({ simulators: 0 });
+    const cacheDir = await tempDir({ "host.lock": String(process.pid) });
+    await expect(cleanIos(cacheDir)).rejects.toThrow(/Another Variance render host/);
+    await writeFile(path.join(cacheDir, "host.lock"), "999999999");
+    await expect(cleanIos(cacheDir)).resolves.toEqual({ simulators: 0 });
   });
 });
 

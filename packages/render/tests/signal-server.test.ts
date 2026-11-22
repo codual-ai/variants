@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { type SignalServer, startSignalServer } from "../src/rn/signal-server.js";
+import { type SignalServer, startSignalServer } from "../src/signal-server.js";
 
 const servers: SignalServer[] = [];
 afterEach(async () => {
@@ -27,6 +27,16 @@ describe("the signal server", () => {
     expect(settled).toBe(false);
     await post(signals, { renderId: "compact-1", status: "rendered" });
     await waiting.rendered;
+  });
+
+  it("serves the published request to a host that polls for it, and nothing before one is published", async () => {
+    const signals = await server();
+    expect((await fetch(signals.requestUrl)).status).toBe(204);
+    signals.publish({ variant: "compact", renderId: "compact-1" });
+    expect(await (await fetch(signals.requestUrl)).json()).toEqual({
+      variant: "compact",
+      renderId: "compact-1",
+    });
   });
 
   it("rejects with the app's error for this render", async () => {

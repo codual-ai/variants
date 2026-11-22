@@ -17,3 +17,20 @@ export async function acmeHabitsJob(): Promise<RenderJobInput> {
     appearance: "light",
   };
 }
+
+/** The same paywall in SwiftUI. Its `StreakBadge` isn't among the files, so the renderer stubs it. */
+export const ACME_HABITS_SWIFTUI_FOLDER = fileURLToPath(
+  new URL("../fixtures/acme-habits-paywall-swiftui/", import.meta.url),
+);
+
+export async function acmeHabitsSwiftUIJob(): Promise<RenderJobInput> {
+  const screen = await readFolder(`${ACME_HABITS_SWIFTUI_FOLDER}screen`);
+  const variants = await readVariants(`${ACME_HABITS_SWIFTUI_FOLDER}variants`);
+  return {
+    entry: "Screens/Paywall.swift",
+    files: screen.files,
+    variants: variants.map(({ id, files }) => ({ id, files })),
+    device: "iPhone 16",
+    appearance: "light",
+  };
+}

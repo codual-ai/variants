@@ -24,6 +24,10 @@ type Signal = z.infer<typeof signalSchema>;
 export interface SignalServer {
   /** Where the harness app posts its signals. */
   readonly url: string;
+  /** Where a host app that polls for its work reads the request `publish` set, as JSON. */
+  readonly requestUrl: string;
+  /** Sets what a GET of `requestUrl` returns, for host apps that poll for the render to show; undefined clears it. */
+  publish(request: Readonly<Record<string, string>> | undefined): void;
   /**
    * Starts waiting for `renderId`, before its files are written so no signal is missed. `rendered` resolves
    * when the app reports it rendered, and rejects when it reports it failed or Metro couldn't compile it. If
@@ -53,6 +57,7 @@ export async function startSignalServer(): Promise<SignalServer> {
   // The render the app shows now, as far as the host knows: moved on only by a render's own outcome, so a
   // late signal from an old render can never change it.
   let shown: string | undefined;
+  let published: string | undefined;
 
   const receive = (signal: Signal) => {
     if (pending === undefined) return;
@@ -70,6 +75,11 @@ export async function startSignalServer(): Promise<SignalServer> {
   };
 
   const server = createServer((request, response) => {
+    if (request.method === "GET") {
+      if (published === undefined) response.writeHead(204).end();
+      else response.writeHead(200, { "content-type": "application/json" }).end(published);
+      return;
+    }
     readBody(request)
       .then((body) => {
         const signal = signalSchema.safeParse(JSON.parse(body));
@@ -118,6 +128,10 @@ export async function startSignalServer(): Promise<SignalServer> {
 
   return {
     url: `http://127.0.0.1:${address.port}/signal`,
+    requestUrl: `http://127.0.0.1:${address.port}/request`,
+    publish: (request) => {
+      published = request === undefined ? undefined : JSON.stringify(request);
+    },
     expect,
     close: () =>
       new Promise<void>((resolve) => {

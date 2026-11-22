@@ -1,14 +1,19 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { defaultCacheDir } from "../cache.js";
 import { syncFolder, writeInside } from "../harness-folder.js";
-import { lockHarness } from "../host-lock.js";
-import type { Appearance, RenderJob, VariantInput } from "../job.js";
-import { renderEach } from "../render-loop.js";
+import type { RenderJob, VariantInput } from "../job.js";
 import type { Renderer } from "../renderer.js";
+import { type SignalServer, startSignalServer } from "../signal-server.js";
+import * as simulator from "../simulator.js";
+import {
+  bootDevice,
+  captureScreen,
+  createSimulatorRenderer,
+  DEFAULT_DEVICE,
+  type SimulatorHost,
+} from "../simulator-host.js";
 import type { Teardown } from "../teardown.js";
-import { warmRenderer } from "../warm-renderer.js";
 import { EXPO_GO, ensureExpoGo } from "./expo-go.js";
 import {
   EMPTY_ENTRY,
@@ -19,13 +24,10 @@ import {
   SIGNAL_MODULE,
   signalModule,
 } from "./generated.js";
-import { type HarnessProject, harnessRoot, prepareHarness } from "./harness-project.js";
+import { type HarnessProject, prepareHarness } from "./harness-project.js";
 import { type Metro, startMetro } from "./metro.js";
-import { type SignalServer, startSignalServer } from "./signal-server.js";
-import * as simulator from "./simulator.js";
 import { packageStubFiles, planStubs } from "./stubs.js";
 
-export const DEFAULT_DEVICE = "iPhone 16";
 const DEFAULT_VARIANT_TIMEOUT_MS = 20_000;
 // The first launch bundles everything from a cold Metro cache.
 const LAUNCH_TIMEOUT_MS = 180_000;
@@ -48,17 +50,11 @@ export interface ReactNativeRendererOptions {
   variantTimeoutMs?: number;
 }
 
-/** What runs on the Mac: the harness, the host app's copy, Metro and the signal server. */
-interface Services {
+interface Host extends SimulatorHost {
   project: HarnessProject;
   appPath: string;
   signals: SignalServer;
   metro: Metro;
-}
-
-interface Host extends Services {
-  teardown: Teardown;
-  device: { type: string; udid: string; appearance?: Appearance };
 }
 
 /**
@@ -69,39 +65,31 @@ interface Host extends Services {
 export function createReactNativeRenderer(options: ReactNativeRendererOptions = {}): Renderer {
   const cacheDir = options.cacheDir ?? defaultCacheDir();
   const variantTimeoutMs = options.variantTimeoutMs ?? DEFAULT_VARIANT_TIMEOUT_MS;
-  return warmRenderer<Host>({
-    platform: "react-native",
-    start: (teardown) => startHost(cacheDir, options.device ?? DEFAULT_DEVICE, teardown),
-    async *render(running, job) {
-      if (running.device.type !== job.device) await switchDevice(cacheDir, running, job.device);
-      if (running.device.appearance !== job.appearance) {
-        await simulator.setAppearance(running.device.udid, job.appearance);
-        running.device.appearance = job.appearance;
-      }
-      yield* renderEach(job.variants, {
-        show: (variant, renderId) => show(running, job, variant, renderId, variantTimeoutMs),
-        capture: () => capture(running),
-      });
+  return createSimulatorRenderer<Host>(
+    {
+      platform: "react-native",
+      bundleId: EXPO_GO.bundleId,
+      start: (deviceType, teardown) => startHost(cacheDir, deviceType, teardown),
+      openDevice: (host, deviceType) => openDevice(cacheDir, host, deviceType, host.teardown),
+      variantHost: (host, job) => ({
+        show: (variant, renderId) => show(host, job, variant, renderId, variantTimeoutMs),
+        capture: () => captureScreen(host.device.udid, host.project.root),
+      }),
     },
-  });
+    { cacheDir, device: options.device ?? DEFAULT_DEVICE },
+  );
 }
 
 async function startHost(cacheDir: string, deviceType: string, teardown: Teardown): Promise<Host> {
-  if (process.platform !== "darwin") {
-    throw new Error("React Native rendering needs macOS with Xcode's simulators.");
-  }
-  const root = harnessRoot(cacheDir);
-  await mkdir(root, { recursive: true });
-  await teardown.add(await lockHarness(root));
   const project = await prepareHarness(cacheDir);
   const appPath = await ensureExpoGo(cacheDir);
   const signals = await startSignalServer();
   await teardown.add(() => signals.close());
   await clearScreen(project.root);
   const metro = await startMetro(project.root, teardown);
-  const services: Services = { project, appPath, signals, metro };
+  const services = { project, appPath, signals, metro, teardown };
   const udid = await openDevice(cacheDir, services, deviceType, teardown);
-  return { ...services, teardown, device: { type: deviceType, udid } };
+  return { ...services, device: { type: deviceType, udid } };
 }
 
 /** Empties the screen from a previous run, so the first bundle is small and nothing stale is shown. */
@@ -115,15 +103,11 @@ async function clearScreen(root: string) {
 /** Boots Variance's simulator for the device type and opens the harness in Expo Go on it. */
 async function openDevice(
   cacheDir: string,
-  host: Services,
+  host: Omit<Host, "device">,
   deviceType: string,
   teardown: Teardown,
 ): Promise<string> {
-  const udid = await simulator.ownSimulator(cacheDir, deviceType);
-  // Recorded before booting, so a boot that times out still gets shut down.
-  await teardown.add(() => closeDevice(udid));
-  await simulator.boot(udid);
-  await simulator.fixStatusBar(udid);
+  const udid = await bootDevice(cacheDir, deviceType, EXPO_GO.bundleId, teardown);
   if (!(await simulator.isInstalled(udid, EXPO_GO.bundleId))) await simulator.install(udid, host.appPath);
   await simulator.writeDefaults(udid, EXPO_GO.bundleId, EXPO_GO_DEFAULTS);
   const renderId = `launch-${randomUUID()}`;
@@ -137,17 +121,6 @@ async function openDevice(
   }
   await launched.rendered;
   return udid;
-}
-
-async function switchDevice(cacheDir: string, host: Host, deviceType: string) {
-  await closeDevice(host.device.udid);
-  host.device = { type: deviceType, udid: await openDevice(cacheDir, host, deviceType, host.teardown) };
-}
-
-/** Closes the host app and shuts the simulator down; the simulator itself is kept for the next start. */
-async function closeDevice(udid: string) {
-  await simulator.terminate(udid, EXPO_GO.bundleId);
-  await simulator.shutdown(udid);
 }
 
 /**
@@ -181,19 +154,9 @@ async function show(host: Host, job: RenderJob, variant: VariantInput, renderId:
   });
 }
 
-const writeSignal = (host: Services, renderId: string) =>
+const writeSignal = (host: Pick<Host, "project" | "signals">, renderId: string) =>
   writeInside(
     host.project.root,
     path.join("generated", SIGNAL_MODULE),
     signalModule(renderId, host.signals.url),
   );
-
-async function capture(host: Host): Promise<Uint8Array> {
-  const file = path.join(host.project.root, "capture.png");
-  await simulator.screenshot(host.device.udid, file);
-  try {
-    return new Uint8Array(await readFile(file));
-  } finally {
-    await rm(file, { force: true });
-  }
-}

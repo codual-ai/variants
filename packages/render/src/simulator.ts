@@ -3,8 +3,8 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import { z } from "zod";
-import type { Appearance } from "../job.js";
-import { isMissingFile } from "../missing-file.js";
+import type { Appearance } from "./job.js";
+import { isMissingFile } from "./missing-file.js";
 
 const run = promisify(execFile);
 const DEVICE_PREFIX = "Variance ";

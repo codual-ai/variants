@@ -27,7 +27,7 @@ export async function lockHarness(root: string): Promise<() => Promise<void>> {
   const owner = await readOwner(lock);
   if (owner !== undefined && PID.test(owner) && isRunning(Number(owner))) {
     throw new Error(
-      `Another Variance render host (process ${owner}) is using the harness. Stop it, then try again.`,
+      `Another Variance render host (process ${owner}) is using this cache's simulators or harness. Stop it, then try again.`,
     );
   }
   if (owner !== undefined) await reclaimStaleLock(lock, owner);
