@@ -1,4 +1,10 @@
 export { defaultCacheDir } from "./cache.js";
+export { cleanCompose } from "./compose/clean.js";
+export {
+  COMPOSE_DEFAULT_DEVICE,
+  type ComposeRendererOptions,
+  createComposeRenderer,
+} from "./compose/renderer.js";
 export {
   type Appearance,
   appearanceSchema,

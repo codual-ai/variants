@@ -13,7 +13,7 @@ For iOS (SwiftUI), Android (Jetpack Compose) and React Native, with your coding 
 - [`@variance/fingerprint`](packages/fingerprint): compares a screen's facts before and after a change, to tell
   which aspects (layout and spacing, colors and type, text, user journey) a variant changed.
 - [`@variance/render`](packages/render): renders each variant of a screen from its real code, in Variance's
-  own harness on its own simulator. React Native on iOS first.
+  own harness: React Native on its own iOS simulator, Jetpack Compose on the JVM.
 - [`@variance/runner`](packages/runner): starts your coding agent in the background to answer an ask, with one
   git worktree per variant, and checks each variant it submits.
 - [`@variance/mcp`](packages/mcp): the tools your coding agent calls to read the ask, plan variants and submit

@@ -1,7 +1,7 @@
 import { readdir, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { lockHarness, reclaimStaleLock } from "../src/rn/host-lock.js";
+import { lockHarness, reclaimStaleLock } from "../src/host-lock.js";
 import { tempDir } from "./helpers/temp.js";
 
 describe("lockHarness", () => {

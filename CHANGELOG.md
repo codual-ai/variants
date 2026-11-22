@@ -18,6 +18,11 @@ and versions follow [Semantic Versioning](https://semver.org/).
   the React Native renderer (`createReactNativeRenderer`): Variance's own harness project with generated stubs,
   Expo Go on Variance's own iOS simulator, Fast Refresh per variant, and an explicit "rendered" signal before
   each screenshot. The `variance-render` command renders a folder of variants, and `variance-render clean` removes what the renderer keeps.
+- `@variance/render`: the Jetpack Compose renderer (`createComposeRenderer`): each variant compiles as a module of
+  Variance's own Gradle project on one warm Gradle daemon, then renders in one warm render JVM (Robolectric and
+  Roborazzi, no emulator) in its own class loader. The entry's `@Preview` renders by default, and placeholder
+  resources and type stubs stand in for what the job doesn't carry.
+  `variance-render compose` renders a folder of variants, and `variance-render clean` also removes the harness.
 - `@variance/core`: an `accepted` variant status (checked, not yet built), which can be picked, and an optional
   `label` on each variant.
 - `@variance/runner`: runs that answer an ask with its variants (1 to refine, 2 to 5 to explore), each on its own
