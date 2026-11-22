@@ -9,6 +9,8 @@ import { revealIn } from "../ui/reveal.js";
 
 interface ScreenPickerProps {
   readonly screens: readonly AppScreen[];
+  /** That some screens weren't scanned, and why. */
+  readonly unscanned?: string | undefined;
   readonly current: string;
   readonly onOpen: (screen: AppScreen) => void;
   readonly isOpen: boolean;
@@ -16,7 +18,14 @@ interface ScreenPickerProps {
 }
 
 /** The open screen; ⌘K or a click lists every screen and flow to search and open. */
-export function ScreenPicker({ screens, current, onOpen, isOpen, onOpenChange }: ScreenPickerProps) {
+export function ScreenPicker({
+  screens,
+  unscanned,
+  current,
+  onOpen,
+  isOpen,
+  onOpenChange,
+}: ScreenPickerProps) {
   const open = screens.find((screen) => screen.id === current);
   const Icon = open?.kind === "flow" ? Route : Smartphone;
   return (
@@ -37,6 +46,7 @@ export function ScreenPicker({ screens, current, onOpen, isOpen, onOpenChange }:
       <PopoverContent sideOffset={12} aria-label="Screens and flows" className="w-80 overflow-hidden">
         <ScreenList
           screens={screens}
+          unscanned={unscanned}
           current={current}
           onOpen={(screen) => {
             onOpen(screen);
@@ -50,11 +60,12 @@ export function ScreenPicker({ screens, current, onOpen, isOpen, onOpenChange }:
 
 interface ScreenListProps {
   readonly screens: readonly AppScreen[];
+  readonly unscanned: string | undefined;
   readonly current: string;
   readonly onOpen: (screen: AppScreen) => void;
 }
 
-function ScreenList({ screens, current, onOpen }: ScreenListProps) {
+function ScreenList({ screens, unscanned, current, onOpen }: ScreenListProps) {
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(() => Math.max(0, startIndex(screens, current)));
   const listId = useId();
@@ -136,6 +147,11 @@ function ScreenList({ screens, current, onOpen }: ScreenListProps) {
           ),
         )}
       </div>
+      {unscanned !== undefined && (
+        <p className="border-t border-border px-3 py-2 text-xs leading-normal text-muted-foreground">
+          {unscanned}
+        </p>
+      )}
       <div className="flex gap-3 border-t border-border bg-muted px-3 py-2 text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-1">
           <Kbd>↑</Kbd>

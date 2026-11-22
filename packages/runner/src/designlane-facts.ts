@@ -1,5 +1,12 @@
 import type { Selection } from "@variance/core";
-import type { FileTokens, JourneyFacts, LayoutNode, ScreenFacts, StringUse } from "@variance/fingerprint";
+import type {
+  CodeSpan,
+  FileTokens,
+  JourneyFacts,
+  LayoutNode,
+  ScreenFacts,
+  StringUse,
+} from "@variance/fingerprint";
 import { type AppView, type StringUse as DesignlaneString, readApp } from "designlane/read";
 import { fileTokensFromDesignlane } from "./designlane-tokens.js";
 import { type AppFacts, type FactsProvider, screenCode } from "./facts.js";
@@ -20,6 +27,8 @@ function factsOf(app: AppView): AppFacts {
     screenFacts: (selection) => screenFactsOf(app, facts, selection),
     filesFor: (selection) => app.filesFor(screenOf(selection)),
     parts: (screen) => (app.screenParts(screen) ?? []).map(({ id, label, span }) => ({ id, label, span })),
+    unreadableLayout: (screen) => app.layoutIssues(screen).unreadable?.span,
+    skipped: app.skipped,
   };
   return facts;
 }
@@ -36,9 +45,7 @@ function screenFactsOf(app: AppView, facts: AppFacts, selection: Selection): Scr
   const layout = layoutOf(app, selection, new Set(files));
   return {
     tokens: tokensOf(app, files),
-    ...(layout === undefined
-      ? { layout: unreadLayout(files), layoutUnavailable: true as const }
-      : { layout }),
+    ...(layout === undefined ? unread(facts.unreadableLayout(screen) ?? fileStart(files)) : { layout }),
     strings: files.flatMap((file) => (app.stringsIn(file) ?? []).map(stringOf)),
     journey: journeyOf(app, screen),
   };
@@ -123,9 +130,17 @@ const under = (parent: string, node: LayoutNode): LayoutNode => ({
 });
 
 /** The screen's root alone, for a screen whose layout Designlane couldn't read: Keep then can't hold the layout. */
-function unreadLayout(files: readonly string[]): LayoutNode {
-  return { id: "", kind: "other", span: { file: files[0] ?? "", line: 1, start: 0, end: 0 }, children: [] };
-}
+const unread = (span: CodeSpan) => ({
+  layout: { id: "", kind: "other", span, children: [] } satisfies LayoutNode,
+  layoutUnavailable: span,
+});
+
+const fileStart = (files: readonly string[]): CodeSpan => ({
+  file: files[0] ?? "",
+  line: 1,
+  start: 0,
+  end: 0,
+});
 
 /** `node` and everything in it, each of the screen's main parts with its label, so reasons can name it. */
 const labelled = (node: LayoutNode, labels: ReadonlyMap<string, string>): LayoutNode => {

@@ -50,8 +50,6 @@ Options: `--agent claude-code|codex` (Cursor only with `--allow-unsandboxed-agen
 - When another Variance preview host holds the simulators, previews wait up to 60 s for it; the wait is logged in the
   terminal only, not shown on the page.
 - Flows aren't read yet: an ask covers one screen or one of its parts.
-- With Text fixed, a dropped space next to `{…}` in React Native (" / {period}" becoming "/ {period}") isn't
-  caught yet; fixed with designlane 0.4.1.
 - Variance reads the whole repository, from its top folder, and doesn't read import aliases such as `@/` for
   previews yet.
 - A variant may change only the screen's own file and the views it places; to change a shared theme or a file

@@ -179,8 +179,8 @@ importers:
         specifier: workspace:*
         version: link:../fingerprint
       designlane:
-        specifier: 0.4.0
-        version: 0.4.0
+        specifier: 0.5.0
+        version: 0.5.0
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -1495,8 +1495,8 @@ packages:
     resolution: {integrity: sha512-0je+qPKHEMohvfRTCEo3CrPG6cAzAYgmzKyxRiYSSDkS6eGJdyVJm7WaYA5ECaAD9wLB2T4EEeymA5aFVcYXCA==}
     engines: {node: '>=6'}
 
-  designlane@0.4.0:
-    resolution: {integrity: sha512-QxKe4QzBCifjE5z9/+dSqB7ir5Dz0QwqYtj8dORDtnOxURrBAT3dKy/9QQMhloUv6ZKmF5ZHIkR44/NMmdnPFQ==}
+  designlane@0.5.0:
+    resolution: {integrity: sha512-Y50PES76qoRpzIpv9tonbG+h93g+329fE68Ae6ayE5gmCwY2ao9zwBM+RrSGkOgEDHhwKPTbgV7UnSXkJmg3uw==}
     engines: {node: '>=22'}
     hasBin: true
 
@@ -3542,7 +3542,7 @@ snapshots:
 
   dequal@2.0.3: {}
 
-  designlane@0.4.0:
+  designlane@0.5.0:
     dependencies:
       '@modelcontextprotocol/sdk': 1.32.2(zod@4.6.7)
       typescript: 5.9.3

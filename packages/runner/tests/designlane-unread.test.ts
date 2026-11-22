@@ -1,8 +1,10 @@
 import { checkKeep } from "@variance/fingerprint";
 import type { AppView } from "designlane/read";
 import { describe, expect, it, vi } from "vitest";
-import { designlaneFacts } from "../src/index.js";
+import { designlaneFacts, unreadableLayoutMessage } from "../src/index.js";
 import { tempDir, writeFiles } from "./helpers/repo.js";
+
+const STOPPED_AT = { file: "src/FeedScreen.tsx", line: 5, start: 60, end: 60 };
 
 // Designlane as it reads a screen it can't lay out: everything else still read, but no layout and no parts.
 vi.mock("designlane/read", async (importOriginal) => {
@@ -11,6 +13,11 @@ vi.mock("designlane/read", async (importOriginal) => {
     Object.assign(Object.create(view) as AppView, {
       layoutOf: () => undefined,
       screenParts: () => undefined,
+      layoutIssues: (screen: string) => ({
+        screen,
+        unreadable: { reason: "parse-error", view: screen, span: STOPPED_AT },
+        issues: [],
+      }),
       withChanges: async (changes: Readonly<Record<string, string | null>>) =>
         unread(await view.withChanges(changes)),
     });
@@ -50,7 +57,10 @@ describe("a screen whose layout Designlane can't read", () => {
   it("leaves the layout unchecked, and still checks the text", async () => {
     const app = await feedApp();
     const base = app.screenFacts(selection);
-    expect(base.layoutUnavailable).toBe(true);
+    expect(base.layoutUnavailable).toEqual(STOPPED_AT);
+    expect(unreadableLayoutMessage(STOPPED_AT)).toBe(
+      "Variance can't read this screen's layout yet (FeedScreen.tsx line 5)",
+    );
     const reworded = await app.withChanges(
       new Map([
         [

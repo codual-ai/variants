@@ -1,10 +1,12 @@
-import type { Variant } from "@variance/core";
+import type { Selection, Variant } from "@variance/core";
 import { type ServedRun, serveRun } from "@variance/mcp";
 import { type AgentAdapter, Run, type RunEvent, type RunOptions, type RunRequest } from "@variance/runner";
 
 /** One ask being answered: its run's variants and events, until the agent is done. */
 export interface AskRun {
   readonly id: string;
+  /** What the run asks about: the whole screen when the part asked about is no longer in it. */
+  readonly selection: Selection;
   /** The run's own variants, as they now stand. */
   readonly variants: readonly Variant[];
   subscribe(listener: (event: RunEvent) => void): () => void;
@@ -33,6 +35,7 @@ export function agentRuns({ adapter, allowUnsandboxedAgent }: AgentChoice): Star
       const agent = run.startAgent(adapter, served.server, { allowUnsandboxedAgent });
       return {
         id: run.id,
+        selection: run.request.selection,
         get variants() {
           return run.variants;
         },

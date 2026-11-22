@@ -50,6 +50,14 @@ describe("reading text as people see it", () => {
     expect(checkKeep(KEEP_TEXT, app.screenFacts(selection), variant.screenFacts(selection))).toEqual([]);
   });
 
+  it("catches a dropped space next to {…} with Text fixed", async () => {
+    const app = await priceApp();
+    const selection = { kind: "screen", screen: SCREEN } as const;
+    const variant = await app.withChanges(new Map([[FILE, priceScreen("<Text>/ {period}</Text>")]]));
+    const violations = checkKeep(KEEP_TEXT, app.screenFacts(selection), variant.screenFacts(selection));
+    expect(violations.map((violation) => violation.aspect)).toEqual(["text"]);
+  });
+
   it("names each of the screen's sections by its part's label", async () => {
     const app = await priceApp();
     const facts = app.screenFacts({ kind: "screen", screen: SCREEN });

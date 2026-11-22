@@ -23,4 +23,4 @@ export function checkKeep(keep: Keep, base: ScreenFacts, variant: ScreenFacts): 
 
 /** Whether either screen's layout couldn't be read, so layout can't be compared. */
 export const layoutUnavailable = (base: ScreenFacts, variant: ScreenFacts): boolean =>
-  base.layoutUnavailable === true || variant.layoutUnavailable === true;
+  base.layoutUnavailable !== undefined || variant.layoutUnavailable !== undefined;

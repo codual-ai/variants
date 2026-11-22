@@ -53,6 +53,16 @@ export function Regions({ screen, isSelecting, selection, onSelect }: RegionsPro
       </span>
     );
   }
+  if (screen.regions.length === 0 && screen.layoutNote !== undefined) {
+    return (
+      <p
+        role="status"
+        className="absolute inset-x-3 top-10 rounded-lg bg-popover px-3 py-2 text-xs leading-normal text-popover-foreground shadow-variance-lg"
+      >
+        {screen.layoutNote}
+      </p>
+    );
+  }
   const listed = screen.regions.filter((region) => region.rect === null);
   return (
     <>

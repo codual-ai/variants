@@ -31,6 +31,8 @@ export interface PreviewScreen {
   /** `null` until a sketch or real render exists. */
   readonly image: ScreenImage | null;
   readonly regions: readonly Region[];
+  /** Why the Selector has no parts here, when Variance can't read the screen's layout. */
+  readonly layoutNote?: string;
 }
 
 /** One platform's screens for a variant: one in Screen mode, the flow's screens in order in Flow mode. */
@@ -83,6 +85,8 @@ export interface Project {
   /** The coding agent that makes the variants, such as "Coding agent". */
   readonly agent: string;
   readonly screens: readonly AppScreen[];
+  /** That some screens weren't scanned, and why, when the scan left part of the project out. */
+  readonly unscanned?: string;
 }
 
 interface AskRequestBase {

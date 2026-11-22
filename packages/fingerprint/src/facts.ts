@@ -133,10 +133,10 @@ export const screenFactsSchema = z.object({
   tokens: fileTokensSchema,
   layout: layoutNodeSchema,
   /**
-   * Set when the screen's layout couldn't be read: `layout` is then only the screen's root, with no sections, and
-   * Keep can't hold the layout.
+   * Where Designlane stopped reading the screen's layout, when it couldn't: `layout` is then only the screen's root,
+   * with no sections, and Keep can't hold the layout.
    */
-  layoutUnavailable: z.literal(true).optional(),
+  layoutUnavailable: codeSpanSchema.optional(),
   strings: z.array(stringUseSchema),
   journey: journeyFactsSchema,
   renderHash: renderHashSchema.optional(),
