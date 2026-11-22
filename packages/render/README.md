@@ -4,8 +4,8 @@ Renders variants of a screen from their real code and returns a PNG of each. Var
 your app: it copies the screen and the design-system files it needs into its own small harness project, stubs
 what only the app has (navigation, state, native modules, network), and renders there.
 
-React Native renders on iOS, on a simulator Variance creates for itself. Jetpack Compose renders on the JVM,
-with no emulator.
+React Native and SwiftUI render on iOS, on a simulator Variance creates for itself. Jetpack Compose renders on
+the JVM, with no emulator.
 
 ## How React Native rendering works
 
@@ -20,6 +20,20 @@ with no emulator.
   names its importers use. Hooks return fake data, components render their children, flags such as
   `isLoading` read as false, and missing images become a transparent placeholder. To show real-looking data,
   include your own version of the module in the job's files.
+
+## How SwiftUI rendering works
+
+- **A warm host.** `start()` builds Variance's own small Xcode project (a host app linking a local Swift
+  package) with no variants, boots Variance's simulator, and launches the host there.
+- **One build per job.** Each variant's Swift files (the screen's files with the variant's on top) become
+  their own module in the package, so variants can declare the same types and one incremental build compiles
+  them all. The host then shows each variant in turn, reports when it has been drawn, and only then is the
+  screenshot taken. A variant that doesn't compile yields its compiler errors, with the job's paths, and the
+  others still render.
+- **Stubs.** A type the screen uses but the job doesn't carry becomes a view that shows the content it wraps,
+  or a box labeled with its name; an `import` of a module the harness doesn't have gets an empty module.
+  Anything used another way (a view model, a model with fields) stays a compile error: include a real or fake
+  version of it in the job's files.
 
 ## Use it
 
@@ -46,7 +60,11 @@ Or from the command line, with a folder of files and one subfolder per variant:
 
 ```sh
 variance-render rn --entry screens/Paywall.tsx --files ./screen --variants ./variants --out ./renders --alias @/=
+variance-render swiftui --entry Screens/Paywall.swift --files ./screen --variants ./variants --out ./renders
 ```
+
+`createSwiftUIRenderer()` takes the same jobs. Its `component` is the view type to render, built with no
+arguments; by default it is the type named after the entry file (`Paywall` for `Screens/Paywall.swift`).
 
 ## How Jetpack Compose rendering works
 
@@ -80,13 +98,19 @@ variance-render compose --entry ui/PaywallScreen.kt --files ./screen --variants 
   against that render's time limit.
 - Compose: `clean` stops only daemons of the Gradle Variance downloads; a daemon started through a custom
   `gradle` option is left to its idle timeout.
+- SwiftUI: stubbed types carry across the jobs of one session, so a later job that imports a real framework
+  type with the same name as an earlier stub can get the placeholder instead.
+- SwiftUI: the screenshot is taken two frames after the screen appears, so content that animates or loads
+  after appearing may be captured mid-change.
+- SwiftUI: the first variant's `durationMs` includes the build for the whole job.
 
 ## What it needs and keeps
 
 - macOS with Xcode and an iOS simulator runtime, Node 22.12 or later, and npm.
+- One iOS render host runs per cache at a time, since React Native and SwiftUI share Variance's simulators.
 - The first `start()` downloads Expo Go (about 450 MB) and installs the harness's packages (about 550 MB)
   with install scripts turned off. Both are kept in `~/Library/Caches/variance` (or `VARIANCE_CACHE_DIR`),
-  along with the list of simulators Variance created.
+  along with the list of simulators Variance created. The SwiftUI harness keeps its build there too.
 - `stop()` shuts the simulator down but keeps it, so the next start is quick.
   `variance-render clean` deletes Variance's simulators and everything it keeps in the cache.
 - Compose needs JDK 17 or later (`JAVA_HOME` or `java` on the path) and the Android SDK with the android-36

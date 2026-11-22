@@ -4,18 +4,22 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import { z } from "zod";
 import { defaultCacheDir } from "./cache.js";
+import { cleanIos } from "./clean.js";
 import { cleanCompose } from "./compose/clean.js";
 import { COMPOSE_DEFAULT_DEVICE, createComposeRenderer } from "./compose/renderer.js";
 import { appearanceSchema, parseJob, type RenderResult } from "./job.js";
 import { readFolder, readVariants } from "./read-folder.js";
-import { cleanReactNative } from "./rn/clean.js";
-import { createReactNativeRenderer, DEFAULT_DEVICE } from "./rn/renderer.js";
+import { createReactNativeRenderer } from "./rn/renderer.js";
 import { saveResult } from "./save-result.js";
+import { DEFAULT_DEVICE } from "./simulator-host.js";
+import { createSwiftUIRenderer } from "./swiftui/renderer.js";
 
-const HELP = `Renders variants of a screen: React Native on Variance's own iOS simulator, Jetpack Compose on the JVM.
+const HELP = `Renders variants of a screen: React Native and SwiftUI on Variance's own iOS simulator, Jetpack Compose on
+the JVM.
 
 Usage:
   variance-render rn --entry <file> --files <dir> --variants <dir> --out <dir> [options]
+  variance-render swiftui --entry <file> --files <dir> --variants <dir> --out <dir> [options]
   variance-render compose --entry <file> --files <dir> --variants <dir> --out <dir> [options]
   variance-render clean
 
@@ -24,8 +28,9 @@ Options:
   --files <dir>         The screen and the design-system files it needs.
   --variants <dir>      One subfolder per variant, holding the files it changes.
   --out <dir>           Where to write <variant>.png.
-  --component <name>    The export to render (default: the default export; for compose, the file's @Preview).
-  --device <type>       rn: simulator device type (default: ${DEFAULT_DEVICE}).
+  --component <name>    The export to render (default: the default export; for compose, the file's @Preview;
+                        for swiftui, the view type named after the entry file).
+  --device <type>       rn, swiftui: simulator device type (default: ${DEFAULT_DEVICE}).
                         compose: Robolectric qualifiers (default: ${COMPOSE_DEFAULT_DEVICE}).
   --appearance <mode>   light or dark (default: light).
   --alias <prefix=dir>  rn: an import alias, such as @/=src/. Repeatable.
@@ -35,12 +40,17 @@ clean deletes Variance's simulators, render harnesses, host app and Gradle from 
 
 Examples:
   variance-render rn --entry screens/Paywall.tsx --files ./screen --variants ./variants --out ./renders
+  variance-render swiftui --entry Screens/Paywall.swift --files ./screen --variants ./variants --out ./renders
   variance-render compose --entry ui/PaywallScreen.kt --files ./screen --variants ./variants --out ./renders`;
 
 const RENDERERS = {
   rn: {
     defaultDevice: DEFAULT_DEVICE,
     create: (device: string) => createReactNativeRenderer({ device }),
+  },
+  swiftui: {
+    defaultDevice: DEFAULT_DEVICE,
+    create: (device: string) => createSwiftUIRenderer({ device }),
   },
   compose: {
     defaultDevice: COMPOSE_DEFAULT_DEVICE,
@@ -76,12 +86,12 @@ async function main(argv: string[]): Promise<number> {
       console.log(HELP);
       return rest.every((arg) => arg === "--help" || arg === "-h") ? 0 : 1;
     }
-    const { simulators } = await cleanReactNative(defaultCacheDir());
+    const { simulators } = await cleanIos(defaultCacheDir());
     await cleanCompose(defaultCacheDir());
     console.log(`Removed ${simulators} simulator(s) and the render cache.`);
     return 0;
   }
-  if (command !== "rn" && command !== "compose") {
+  if (command !== "rn" && command !== "swiftui" && command !== "compose") {
     throw new Error(`Unknown command "${command}". Run variance-render --help.`);
   }
   return renderCommand(RENDERERS[command], rest);
@@ -130,8 +140,8 @@ async function renderCommand(
   });
   await mkdir(flags.out, { recursive: true });
   const renderer = platform.create(device);
-  // Ctrl-C or a kill stops the host too, even mid-start: Metro and the Gradle daemon run on their own, and
-  // the simulator would otherwise stay booted.
+  // Ctrl-C or a kill stops the host too, even mid-start: Metro, an Xcode build and the Gradle daemon run on
+  // their own, and the simulator would otherwise stay booted.
   let stoppedBy: keyof typeof EXIT_CODES | undefined;
   const stopOn = (signal: keyof typeof EXIT_CODES) => () => {
     stoppedBy = signal;

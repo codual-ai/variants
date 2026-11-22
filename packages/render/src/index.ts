@@ -1,4 +1,5 @@
 export { defaultCacheDir } from "./cache.js";
+export { cleanIos } from "./clean.js";
 export { cleanCompose } from "./compose/clean.js";
 export {
   COMPOSE_DEFAULT_DEVICE,
@@ -17,5 +18,6 @@ export {
   variantInputSchema,
 } from "./job.js";
 export type { Renderer } from "./renderer.js";
-export { cleanReactNative } from "./rn/clean.js";
-export { createReactNativeRenderer, DEFAULT_DEVICE, type ReactNativeRendererOptions } from "./rn/renderer.js";
+export { createReactNativeRenderer, type ReactNativeRendererOptions } from "./rn/renderer.js";
+export { DEFAULT_DEVICE } from "./simulator-host.js";
+export { createSwiftUIRenderer, type SwiftUIRendererOptions } from "./swiftui/renderer.js";

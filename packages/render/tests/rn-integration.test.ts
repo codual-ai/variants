@@ -3,8 +3,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { defaultCacheDir } from "../src/cache.js";
+import { cleanIos } from "../src/clean.js";
 import type { RenderResult } from "../src/job.js";
-import { cleanReactNative } from "../src/rn/clean.js";
 import { createReactNativeRenderer } from "../src/rn/renderer.js";
 import { acmeHabitsJob } from "./helpers/acme-habits.js";
 
@@ -68,7 +68,7 @@ describe.skipIf(!ENABLED)("the React Native renderer on the iOS simulator", () =
       } finally {
         await renderer.stop();
         if (!keepCache) {
-          await cleanReactNative(cacheDir);
+          await cleanIos(cacheDir);
           await rm(cacheDir, { recursive: true, force: true });
         }
       }
