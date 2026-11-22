@@ -89,7 +89,7 @@ export const LAYOUT_KINDS = [
 export const LEAF_KINDS: ReadonlySet<LayoutKind> = new Set(["text", "button", "image", "input", "spacer"]);
 
 export interface LayoutNode {
-  /** Path-based, such as `VStack[0]/List[1]`, so it survives edits elsewhere in the file. */
+  /** Path-based, such as `stack-v/list`, so it survives edits elsewhere in the file; the screen itself is "". */
   id: string;
   kind: LayoutKind;
   span: CodeSpan;
@@ -99,7 +99,7 @@ export interface LayoutNode {
 }
 
 export const layoutNodeSchema: z.ZodType<LayoutNode> = z.object({
-  id: z.string().min(1),
+  id: z.string(),
   kind: z.enum(LAYOUT_KINDS),
   span: codeSpanSchema,
   ref: z.string().min(1).optional(),
@@ -129,6 +129,11 @@ export const renderHashSchema = z.string().regex(/^[0-9a-f]{16}$/);
 export const screenFactsSchema = z.object({
   tokens: fileTokensSchema,
   layout: layoutNodeSchema,
+  /**
+   * Set when the screen's layout couldn't be read: `layout` is then only the screen's root, with no sections, and
+   * Keep can't hold the layout.
+   */
+  layoutUnavailable: z.literal(true).optional(),
   strings: z.array(stringUseSchema),
   journey: journeyFactsSchema,
   renderHash: renderHashSchema.optional(),

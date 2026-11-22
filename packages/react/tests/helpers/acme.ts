@@ -3,6 +3,7 @@ import { vi } from "vitest";
 import type {
   Ask,
   PreviewScreen,
+  Suggestion,
   VarianceSnapshot,
   VarianceSource,
   VariantDetails,
@@ -40,6 +41,20 @@ function details(name: string, summary: string, androidKind: "sketch" | "real" =
 }
 
 const KEEP_LOOKS = { layout: true, look: false, text: true, journey: true };
+
+const SUGGESTIONS: readonly Suggestion[] = [
+  {
+    text: "Give me a range of layouts",
+    fixed: { layout: false, look: true, text: true, journey: true },
+    mode: "screen",
+  },
+  { text: "Try new looks", fixed: KEEP_LOOKS, mode: "screen" },
+  {
+    text: "Make the yearly plan stand out",
+    fixed: { layout: false, look: false, text: true, journey: true },
+    mode: "screen",
+  },
+];
 
 /** The paywall one round in: two new looks, one still rendering on Android, and one the agent skipped. */
 export function acmeSnapshot(): VarianceSnapshot {
@@ -87,6 +102,8 @@ export function acmeSnapshot(): VarianceSnapshot {
     },
     asks: [ask],
     used: null,
+    suggestions: SUGGESTIONS,
+    error: null,
   };
 }
 

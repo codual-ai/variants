@@ -1,0 +1,103 @@
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { treeSchema } from "@variance/core";
+import { z } from "zod";
+import { askSchema, regionSchema } from "../api.js";
+import { PREVIEW_FILE } from "./previews.js";
+
+const STATE_FILE = "workspace.json";
+const STOPPED = "Variance stopped before this variant was finished.";
+
+const viewSchema = z.strictObject({
+  /** The preview's file name in the previews folder, once rendered. */
+  image: z.strictObject({ file: z.string().min(1), seconds: z.number().nonnegative() }).nullable(),
+  regions: z.array(regionSchema),
+  /** Seconds from the ask until it was accepted. */
+  seconds: z.number().nonnegative().nullable(),
+});
+
+const screenStateSchema = z.strictObject({
+  /** The commit the tree grows from: the user's HEAD at the first ask. */
+  rootCommit: z.string().min(1),
+  tree: treeSchema,
+  asks: z.array(askSchema),
+  views: z.record(z.string(), viewSchema),
+  used: z.string().min(1).nullable(),
+});
+
+const stateSchema = z.strictObject({
+  version: z.literal(1),
+  screen: z.string().min(1).nullable(),
+  screens: z.record(z.string(), screenStateSchema),
+});
+
+export type VariantView = z.infer<typeof viewSchema>;
+export type ScreenState = z.infer<typeof screenStateSchema>;
+export type WorkspaceState = z.infer<typeof stateSchema>;
+
+/**
+ * The project's variants trees and asks, kept in one JSON file beside its runs, outside the project. Writes go one at
+ * a time, each to a temporary file renamed into place, so a crash leaves the last whole state.
+ */
+export class Store {
+  #writes: Promise<void> = Promise.resolve();
+
+  constructor(readonly dir: string) {}
+
+  /**
+   * The saved state, or an empty one the first time. Variants still drafting when Variance stopped are failed, and
+   * their asks end when the last variant that finished did.
+   */
+  async load(): Promise<WorkspaceState> {
+    const text = await readFile(this.#file(), "utf8").catch((error: unknown) => {
+      if (error instanceof Error && "code" in error && error.code === "ENOENT") return undefined;
+      throw error;
+    });
+    if (text === undefined) return { version: 1, screen: null, screens: {} };
+    const state = stateSchema.parse(JSON.parse(text));
+    for (const screen of Object.values(state.screens)) {
+      screen.tree.variants = screen.tree.variants.map((variant) =>
+        variant.status.state === "drafting"
+          ? { ...variant, status: { state: "failed", reason: STOPPED } }
+          : variant,
+      );
+      screen.asks = screen.asks.map((ask) =>
+        ask.seconds !== null
+          ? ask
+          : { ...ask, seconds: Math.max(0, ...ask.variants.map((id) => screen.views[id]?.seconds ?? 0)) },
+      );
+    }
+    return state;
+  }
+
+  save(state: WorkspaceState): Promise<void> {
+    const write = this.#writes.then(async () => {
+      const text = JSON.stringify(stateSchema.parse(state));
+      await mkdir(this.dir, { recursive: true });
+      const temporary = `${this.#file()}.tmp`;
+      await writeFile(temporary, text, { mode: 0o600 });
+      await rename(temporary, this.#file());
+    });
+    this.#writes = write.catch(() => undefined);
+    return write;
+  }
+
+  /** Settles once every save so far is written. */
+  idle(): Promise<void> {
+    return this.#writes;
+  }
+
+  #file() {
+    return path.join(this.dir, STATE_FILE);
+  }
+}
+
+/** Whether `file` names a preview the state shows, the only files the server sends from the previews folder. */
+export function isRendered(state: WorkspaceState, file: string): boolean {
+  return (
+    PREVIEW_FILE.test(file) &&
+    Object.values(state.screens).some((screen) =>
+      Object.values(screen.views).some((view) => view.image?.file === file),
+    )
+  );
+}

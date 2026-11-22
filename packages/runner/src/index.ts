@@ -10,11 +10,12 @@ export {
   type ToolServer,
 } from "./adapters.js";
 export type { AgentExit, AgentProcess } from "./agent-process.js";
-export { fileTokensFromDesignlane } from "./designlane-tokens.js";
-export { type AppFacts, designlaneFacts, type FactsProvider } from "./facts.js";
+export { designlaneFacts } from "./designlane-facts.js";
+export type { AppFacts, FactsProvider, ScreenPartFacts, ScreenSummary } from "./facts.js";
+export { git } from "./git.js";
 export { MAX_VARIANTS, type Plan, planSchema } from "./plan.js";
 export { Run } from "./run.js";
-export { pruneRuns } from "./run-folders.js";
+export { pruneRuns, runsFolderFor } from "./run-folders.js";
 export {
   agentInstruction,
   DEFAULT_AGENT_TIMEOUT_MS,

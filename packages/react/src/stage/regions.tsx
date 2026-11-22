@@ -1,6 +1,7 @@
 import type { Selection } from "@variance/core/browser";
 import { X } from "lucide-react";
-import type { PreviewScreen } from "../types.js";
+import type { CSSProperties } from "react";
+import type { PreviewScreen, Rect, Region } from "../types.js";
 import { FOCUS_RING } from "../ui/button.js";
 import { cn } from "../ui/cn.js";
 
@@ -11,54 +12,90 @@ interface RegionsProps {
   readonly onSelect: (selection: Selection | null) => void;
 }
 
-/** The Selector's parts drawn over the screen: buttons while selecting, an outline on the selected part. */
+const SELECTED_OUTLINE = "bg-variance-selection/10 ring-2 ring-variance-selection";
+
+const placed = ({ x, y, width, height }: Rect): CSSProperties => ({
+  left: `${x * 100}%`,
+  top: `${y * 100}%`,
+  width: `${width * 100}%`,
+  height: `${height * 100}%`,
+});
+
+/**
+ * The Selector's parts on the screen: buttons while selecting, the selected part's label after. A part with a place
+ * on the screen is drawn there; parts only the code locates are listed over the screen instead.
+ */
 export function Regions({ screen, isSelecting, selection, onSelect }: RegionsProps) {
   const selected = selection?.kind === "part" && selection.screen === screen.id ? selection.part : undefined;
-  const shown = isSelecting ? screen.regions : screen.regions.filter((region) => region.id === selected);
-  return shown.map((region) => {
-    const { x, y, width, height } = region.rect;
-    const style = {
-      left: `${x * 100}%`,
-      top: `${y * 100}%`,
-      width: `${width * 100}%`,
-      height: `${height * 100}%`,
-    };
-    const isSelected = region.id === selected;
-    const outline = cn(
-      "absolute rounded-lg",
-      isSelected && "bg-variance-selection/10 ring-2 ring-variance-selection",
+  const choose = (region: Region) =>
+    // Choosing the selected part again goes back to the whole screen.
+    onSelect(region.id === selected ? null : { kind: "part", screen: screen.id, part: region.id });
+  if (!isSelecting) {
+    const region = screen.regions.find((each) => each.id === selected);
+    return region === undefined ? null : (
+      <span
+        className={cn("absolute rounded-lg", region.rect === null ? "inset-x-0 top-3" : SELECTED_OUTLINE)}
+        style={region.rect === null ? undefined : placed(region.rect)}
+      >
+        <button
+          type="button"
+          aria-label={`Deselect ${region.label}`}
+          onClick={() => onSelect(null)}
+          className={cn(
+            "absolute -top-3 left-2 inline-flex h-6 cursor-pointer items-center gap-1 rounded-md bg-variance-selection px-2 text-xs font-medium text-variance-selection-foreground shadow-variance-sm",
+            region.rect === null && "top-0",
+            FOCUS_RING,
+          )}
+        >
+          {region.label}
+          <X aria-hidden className="size-3.5" />
+        </button>
+      </span>
     );
-    if (!isSelecting)
-      return (
-        <span key={region.id} className={outline} style={style}>
-          <button
-            type="button"
-            aria-label={`Deselect ${region.label}`}
-            onClick={() => onSelect(null)}
-            className={cn(
-              "absolute -top-3 left-2 inline-flex h-6 cursor-pointer items-center gap-1 rounded-md bg-variance-selection px-2 text-xs font-medium text-variance-selection-foreground shadow-variance-sm",
-              FOCUS_RING,
-            )}
-          >
-            {region.label}
-            <X aria-hidden className="size-3.5" />
-          </button>
-        </span>
-      );
-    return (
-      <button
-        key={region.id}
-        type="button"
-        aria-label={`Select ${region.label}`}
-        aria-pressed={isSelected}
-        // Clicking the selected part again goes back to the whole screen.
-        onClick={() => onSelect(isSelected ? null : { kind: "part", screen: screen.id, part: region.id })}
-        className={cn(
-          outline,
-          "cursor-pointer outline-none ring-variance-selection hover:ring-2 focus-visible:ring-2",
-        )}
-        style={style}
-      />
-    );
-  });
+  }
+  const listed = screen.regions.filter((region) => region.rect === null);
+  return (
+    <>
+      {screen.regions.map(
+        (region) =>
+          region.rect !== null && (
+            <button
+              key={region.id}
+              type="button"
+              aria-label={`Select ${region.label}`}
+              aria-pressed={region.id === selected}
+              onClick={() => choose(region)}
+              className={cn(
+                "absolute cursor-pointer rounded-lg outline-none ring-variance-selection hover:ring-2 focus-visible:ring-2",
+                region.id === selected && SELECTED_OUTLINE,
+              )}
+              style={placed(region.rect)}
+            />
+          ),
+      )}
+      {listed.length > 0 && (
+        <ul
+          aria-label="Sections"
+          className="absolute inset-x-3 top-10 flex flex-col gap-1 rounded-lg bg-popover p-1 text-popover-foreground shadow-variance-lg"
+        >
+          {listed.map((region) => (
+            <li key={region.id}>
+              <button
+                type="button"
+                aria-label={`Select ${region.label}`}
+                aria-pressed={region.id === selected}
+                onClick={() => choose(region)}
+                className={cn(
+                  "flex h-8 w-full cursor-pointer items-center rounded-md px-2 text-left text-xs font-medium hover:bg-accent aria-pressed:bg-variance-selection/10",
+                  FOCUS_RING,
+                )}
+              >
+                {region.label}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
 }

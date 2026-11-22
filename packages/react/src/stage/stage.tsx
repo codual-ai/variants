@@ -42,7 +42,7 @@ export function Stage({ variant, details, platform, onPlatformChange, ...selecto
         >
           {screen !== undefined && <Regions screen={screen} {...selector} />}
         </Phone>
-        <RenderPill screen={screen} platform={platform} />
+        <RenderPill screen={screen} platform={platform} isDrafting={variant.status.state === "drafting"} />
       </div>
     </section>
   );
@@ -51,9 +51,10 @@ export function Stage({ variant, details, platform, onPlatformChange, ...selecto
 interface RenderPillProps {
   readonly screen: PreviewScreen | undefined;
   readonly platform: Platform;
+  readonly isDrafting: boolean;
 }
 
-function RenderPill({ screen, platform }: RenderPillProps) {
+function RenderPill({ screen, platform, isDrafting }: RenderPillProps) {
   const image = screen?.image ?? null;
   return (
     <span className="inline-flex h-7 items-center gap-2 rounded-md border border-border bg-background px-2.5 text-xs font-medium whitespace-nowrap">
@@ -68,8 +69,16 @@ function RenderPill({ screen, platform }: RenderPillProps) {
       ) : (
         <>
           <LoaderCircle aria-hidden className="size-3.5 animate-spin" />
-          {image === null ? "Drafting" : "Sketch"}
-          <span className="font-normal text-muted-foreground">· real render on the way</span>
+          {image !== null ? (
+            <>
+              Sketch
+              <span className="font-normal text-muted-foreground">· real render on the way</span>
+            </>
+          ) : isDrafting ? (
+            "Drafting"
+          ) : (
+            "On the way…"
+          )}
         </>
       )}
     </span>

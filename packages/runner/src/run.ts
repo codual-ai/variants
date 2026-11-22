@@ -1,11 +1,11 @@
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { resolveInside, type Tree, type Variant, type VariantStatus } from "@variance/core";
-import type { CodeSpan, ScreenFacts } from "@variance/fingerprint";
+import { type CodeSpan, layoutUnavailable, type ScreenFacts } from "@variance/fingerprint";
 import type { AgentAdapter, ToolServer } from "./adapters.js";
 import { type AgentExit, type AgentProcess, exitReason, startAgentProcess } from "./agent-process.js";
 import { type DraftState, removeDrafts } from "./drafts.js";
-import type { AppFacts } from "./facts.js";
+import { type AppFacts, screenCode } from "./facts.js";
 import { type Plan, planProblems } from "./plan.js";
 import { retriesLeft, reviewDraft } from "./review.js";
 import {
@@ -24,6 +24,7 @@ import { type RunSetup, setUpRun } from "./run-setup.js";
 import { commitChanges } from "./worktrees.js";
 
 const LOG_FILE = "agent.log";
+const LAYOUT_UNCHECKED = "Layout couldn't be checked on this screen.";
 
 /** One ask answered by the agent: `count` variants, each on its own branch and worktree, checked as submitted. */
 export class Run {
@@ -63,6 +64,11 @@ export class Run {
     return this.#tree;
   }
 
+  /** This run's own variants, as the tree now has them. */
+  get variants(): readonly Variant[] {
+    return this.#tree.variants.filter((variant) => this.drafts.some((draft) => draft.id === variant.id));
+  }
+
   /** Listens to the run's events; returns a function that stops listening. */
   subscribe(listener: (event: RunEvent) => void): () => void {
     this.#listeners.add(listener);
@@ -72,13 +78,15 @@ export class Run {
   /** What the agent needs to draft: the ask, the selection and its files, Keep, and each variant's folder. */
   context() {
     const { ask, selection, keep, platform, count } = this.request;
+    const files = screenCode(this.app, selection);
     return {
       ask,
       selection,
       keep,
       platform,
       count,
-      files: this.app.filesFor(selection),
+      files,
+      related: this.app.filesFor(selection).filter((file) => !files.includes(file.file)),
       maxRetries: MAX_RETRIES,
       earlierLabels: this.#earlierLabels(),
       variants: this.drafts.map((draft) => ({
@@ -197,7 +205,9 @@ export class Run {
     draft.facts = review.facts;
     this.#setStatus(draft, { state: "accepted" });
     this.#emit({ type: "accepted", variant: draft.number });
-    return { accepted: true };
+    return layoutUnavailable(base, review.facts)
+      ? { accepted: true, note: LAYOUT_UNCHECKED }
+      : { accepted: true };
   }
 
   #reject(draft: DraftState, reasons: readonly string[]): SubmitResult {

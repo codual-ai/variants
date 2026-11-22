@@ -1,7 +1,7 @@
 import type { CodeSpan, ScreenFacts } from "@variance/fingerprint";
 import { variantProblems } from "./checks.js";
 import type { DraftState } from "./drafts.js";
-import type { AppFacts } from "./facts.js";
+import { type AppFacts, screenCode } from "./facts.js";
 import { MAX_RETRIES, type RunRequest } from "./run-schema.js";
 import { type FileChanges, readChanges } from "./worktree-changes.js";
 
@@ -35,11 +35,11 @@ export async function reviewDraft({
   const changes = await readChanges(draft.worktree, {
     baseCommit,
     platform,
-    screenFiles: app.filesFor(selection),
+    screenFiles: screenCode(app, selection),
   });
   if (!changes.ok) return changes;
   try {
-    const candidate = app.withChanges(changes.files).screenFacts(selection);
+    const candidate = (await app.withChanges(changes.files)).screenFacts(selection);
     const isRefine = request.count === 1;
     const reasons = variantProblems({ keep, base, candidate, earlier, part, isRefine });
     return reasons.length > 0 ? { ok: false, reasons } : { ok: true, files: changes.files, facts: candidate };

@@ -5,6 +5,7 @@ import {
   checkKeep,
   differingChoices,
   isNearCopy,
+  layoutUnavailable,
   MIN_DIFFERING_CHOICES,
   outsideSelectionChanged,
   type ScreenFacts,
@@ -32,7 +33,13 @@ export function variantProblems(check: VariantCheck): string[] {
     (violation) => `Keep holds ${ASPECT_NAMES[violation.aspect]}, but ${violation.reasons.join("; ")}.`,
   );
   if (check.part !== undefined) {
-    const outside = outsideSelectionChanged(base, candidate, check.part);
+    // A part comes from a layout that was read, so a variant whose layout can't be read can't be shown to keep the rest.
+    const outside = layoutUnavailable(base, candidate)
+      ? {
+          changed: true,
+          reasons: ["Variance couldn't read the variant's layout to check the rest of the screen"],
+        }
+      : outsideSelectionChanged(base, candidate, check.part);
     if (outside.changed) {
       problems.push(`Only the selected part may change, but ${outside.reasons.join("; ")}.`);
     }

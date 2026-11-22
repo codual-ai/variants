@@ -1,0 +1,105 @@
+import { realpath } from "node:fs/promises";
+import path from "node:path";
+import type { AppFacts } from "@variance/runner";
+import { afterEach } from "vitest";
+import { tempDir, tempRepo, writeFiles } from "../../../../packages/runner/tests/helpers/repo.js";
+import { type Snapshot, snapshotSchema } from "../../src/api.js";
+import { serveWorkspace } from "../../src/server/http.js";
+import { Previews } from "../../src/server/previews.js";
+import { Store } from "../../src/server/store.js";
+import { Workspace } from "../../src/server/workspace.js";
+import { fakeFacts, fakeRenderer, fakeRuns, SCREEN_FILE, SCREEN_TEXT } from "./fakes.js";
+
+const closing: (() => Promise<unknown>)[] = [];
+afterEach(async () => {
+  await Promise.all(closing.splice(0).map((close) => close()));
+});
+
+/** A repository holding a one-screen app, with an unrelated file beside it. */
+export async function appRepo() {
+  const { repo, baseCommit } = await tempRepo({ [SCREEN_FILE]: SCREEN_TEXT, "README.md": "Sample\n" });
+  return { repo: await realpath(repo), baseCommit };
+}
+
+/** A workspace over the app with a fake agent, renderer and facts, kept in `workDir`. */
+export async function openWorkspace(app: { repo: string }, workDir: string, facts: AppFacts = fakeFacts()) {
+  const { renderer, jobs } = fakeRenderer();
+  const runs = fakeRuns(app.repo);
+  const workspace = await Workspace.create({
+    repo: app.repo,
+    workDir,
+    facts,
+    factsProvider: { readApp: async () => facts },
+    store: new Store(workDir),
+    previews: new Previews(renderer, path.join(workDir, "previews")),
+    startRun: runs.startRun,
+    project: { name: "sample", agent: "Coding agent" },
+  });
+  closing.push(() => workspace.close());
+  return { workspace, renderer, jobs, ...runs };
+}
+
+/** The workspace served on a free port, with a client signed in to it. */
+export async function servedWorkspace(facts?: AppFacts) {
+  const app = await appRepo();
+  const workDir = await tempDir();
+  const opened = await openWorkspace(app, workDir, facts);
+  const clientDir = await tempDir();
+  await writeFiles(clientDir, { "index.html": "<!doctype html>", "assets/app.js": "export {};" });
+  const server = await serveWorkspace({
+    workspace: opened.workspace,
+    clientDir,
+    previewsDir: path.join(workDir, "previews"),
+    port: 0,
+  });
+  closing.push(() => server.close());
+  const signedIn = await fetch(server.url, { redirect: "manual" });
+  const cookie = (signedIn.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
+  const origin = new URL(server.url).origin;
+  const call = (pathname: string, init: RequestInit = {}) =>
+    fetch(`${origin}${pathname}`, { ...init, headers: { cookie, origin, ...init.headers } });
+  const post = (pathname: string, body: unknown) =>
+    call(pathname, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  return {
+    ...opened,
+    app,
+    workDir,
+    server,
+    origin,
+    cookie,
+    signedIn,
+    call,
+    post,
+    snapshots: () => snapshots(call),
+  };
+}
+
+/** The snapshots the event stream sends, read until one matches. */
+async function snapshots(call: (pathname: string) => Promise<Response>) {
+  const response = await call("/api/events");
+  const reader = response.body?.pipeThrough(new TextDecoderStream()).getReader();
+  if (reader === undefined) throw new Error("The event stream has no body.");
+  closing.push(() => reader.cancel());
+  let buffered = "";
+  return {
+    async until(matches: (snapshot: Snapshot) => boolean): Promise<Snapshot> {
+      for (;;) {
+        const end = buffered.indexOf("\n\n");
+        if (end !== -1) {
+          const event = buffered.slice(0, end);
+          buffered = buffered.slice(end + 2);
+          const snapshot = snapshotSchema.parse(JSON.parse(event.replace(/^data: /, "")));
+          if (matches(snapshot)) return snapshot;
+          continue;
+        }
+        const { value, done } = await reader.read();
+        if (done) throw new Error("The event stream ended.");
+        buffered += value;
+      }
+    },
+  };
+}

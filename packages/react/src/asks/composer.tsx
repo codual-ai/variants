@@ -43,7 +43,7 @@ interface ComposerProps {
   /** Asks with the typed text. */
   readonly onAsk: (text: string) => void;
   readonly onOpenFixed: () => void;
-  /** The selected variant's row, shown above the box. */
+  /** What shows above the box: why the last action failed, and the selected variant's row. */
   readonly children?: ReactNode;
 }
 

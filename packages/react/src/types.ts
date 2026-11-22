@@ -21,7 +21,8 @@ export interface Rect {
 export interface Region {
   readonly id: string;
   readonly label: string;
-  readonly rect: Rect;
+  /** Where it is on the screen; `null` when only the code locates it, so the Selector lists it instead. */
+  readonly rect: Rect | null;
 }
 
 export interface PreviewScreen {
@@ -62,6 +63,13 @@ export interface Ask {
   readonly seconds: number | null;
 }
 
+/** A starting ask offered before the first one: its words, and what stays fixed and the mode that fit them. */
+export interface Suggestion {
+  readonly text: string;
+  readonly fixed: Keep;
+  readonly mode: Mode;
+}
+
 /** A screen or flow of the app that can be opened. */
 export type AppScreen =
   | { readonly kind: "screen"; readonly id: string; readonly name: string; readonly variants: number }
@@ -98,6 +106,10 @@ export interface VarianceSnapshot {
   readonly asks: readonly Ask[];
   /** The variant the agent last applied to the project, once it confirms; `null` before that. */
   readonly used: { readonly variant: string; readonly diffUrl: string } | null;
+  /** Asks to start from on the open screen, read from its code. */
+  readonly suggestions: readonly Suggestion[];
+  /** Why the last action failed, in a sentence; `null` when it didn't. */
+  readonly error: string | null;
 }
 
 /**

@@ -1,0 +1,167 @@
+import type { Tree } from "@variance/core";
+import type { AppFacts, FactsProvider, RunEvent, ScreenSummary } from "@variance/runner";
+import type { AskRequestBody } from "../api.js";
+import type { AskRun, StartRun } from "./ask-run.js";
+import type { Previews } from "./previews.js";
+import { branchCommit, changedFiles, headCommit } from "./repo.js";
+import { emptyView, freshScreen, usable } from "./screen-state.js";
+import { platformOf, ROOT_ID } from "./snapshot.js";
+import type { ScreenState, WorkspaceState } from "./store.js";
+import { variantCode } from "./variant-view.js";
+
+const MS_PER_SECOND = 1000;
+
+export interface AskingOptions {
+  repo: string;
+  /** Where the project's runs go, outside it. */
+  workDir: string;
+  facts: AppFacts;
+  /** The commit `facts` were read at. */
+  factsCommit: string;
+  factsProvider: FactsProvider;
+  previews: Previews;
+  startRun: StartRun;
+  state: WorkspaceState;
+  branch: string;
+  /** Called after every change, to publish and save it. */
+  changed: () => void;
+  /** Called with whatever went wrong in the background. */
+  fail: (error: unknown) => void;
+}
+
+/** One ask being answered on a screen. */
+interface LiveAsk {
+  screen: ScreenSummary;
+  run: AskRun;
+  started: number;
+}
+
+/**
+ * The asks being answered: each starts a run, its events update the screen's tree, and each accepted variant is
+ * read and rendered. A screen's tree is its saved tree plus the variants of its asks still being answered.
+ */
+export class Asking {
+  readonly #live: LiveAsk[] = [];
+  /** Previews being read and rendered, which closing waits for. */
+  readonly #showing = new Set<Promise<void>>();
+
+  constructor(private readonly options: AskingOptions) {}
+
+  treeOf(screenId: string): Tree {
+    const saved = this.#screenState(screenId).tree;
+    const live = this.#live.filter((ask) => ask.screen.id === screenId).flatMap((ask) => ask.run.variants);
+    return { ...saved, variants: [...saved.variants, ...live] };
+  }
+
+  async ask(screen: ScreenSummary, body: AskRequestBody) {
+    const screens = body.selection.kind === "flow" ? body.selection.screens : [body.selection.screen];
+    if (screens.some((id) => id !== screen.id)) throw new Error("Ask about the screen that's open.");
+    const screenState = await this.#current(screen, body.from);
+    const tree = this.treeOf(screen.id);
+    const from = tree.variants.find((variant) => variant.id === body.from);
+    if (from === undefined) throw new Error("That variant isn't in the tree.");
+    const { repo, workDir, factsProvider } = this.options;
+    const baseCommit =
+      from.parent === null ? screenState.rootCommit : await branchCommit(repo, usable(tree, from.id).branch);
+    const { text, mode, quickAsk, selection, keep } = body;
+    const count = mode === "explore" ? body.count : 1;
+    const platform = platformOf(screen);
+    const request = { repo, baseCommit, workDir, platform, selection, ask: text, keep, count };
+    const run = await this.options.startRun(request, { tree, parent: from.id, facts: factsProvider });
+    const variants = run.variants.map((variant) => variant.id);
+    for (const id of variants) screenState.views[id] = emptyView();
+    screenState.asks.push({
+      id: run.id,
+      text,
+      mode,
+      quickAsk,
+      from: from.id,
+      selection,
+      keep,
+      variants,
+      seconds: null,
+    });
+    const live: LiveAsk = { screen, run, started: Date.now() };
+    this.#live.push(live);
+    run.subscribe((event) => this.#onEvent(live, event));
+    void run.done.then(() => this.#finish(live));
+    if ((screenState.views[ROOT_ID]?.image ?? null) === null) {
+      this.#show(screen, ROOT_ID, async () => screenState.rootCommit);
+    }
+  }
+
+  /** Stops every agent still drafting and removes the runs' worktrees, then waits for the previews under way. */
+  async close() {
+    await Promise.all(this.#live.map(({ run }) => run.close()));
+    await Promise.all(this.#showing);
+  }
+
+  /**
+   * The screen's state to grow from. An ask from the original after the screen's code changed in the branch (a
+   * used variant committed, say) starts the screen's tree again from the branch, unless an ask is still going.
+   */
+  async #current(screen: ScreenSummary, from: string): Promise<ScreenState> {
+    const screenState = this.#screenState(screen.id);
+    if (from !== ROOT_ID || this.#live.some((ask) => ask.screen.id === screen.id)) return screenState;
+    const { repo, facts, state, branch } = this.options;
+    const head = await headCommit(repo);
+    const files = facts.filesFor({ kind: "screen", screen: screen.id }).map((file) => file.file);
+    if ((await changedFiles(repo, screenState.rootCommit, head, files)).length === 0) return screenState;
+    const fresh = await freshScreen(facts, repo, screen, branch);
+    state.screens[screen.id] = fresh;
+    return fresh;
+  }
+
+  #onEvent({ screen, run, started }: LiveAsk, event: RunEvent) {
+    if (event.type === "accepted") {
+      const id = `${run.id}/${event.variant}`;
+      const view = this.#screenState(screen.id).views[id];
+      if (view !== undefined) view.seconds = secondsSince(started);
+      this.#show(screen, id, () =>
+        branchCommit(this.options.repo, usable(this.treeOf(screen.id), id).branch),
+      );
+    }
+    this.options.changed();
+  }
+
+  async #finish(live: LiveAsk) {
+    const screenState = this.#screenState(live.screen.id);
+    const ask = screenState.asks.find((each) => each.id === live.run.id);
+    if (ask !== undefined) ask.seconds = secondsSince(live.started);
+    screenState.tree = {
+      ...screenState.tree,
+      variants: [...screenState.tree.variants, ...live.run.variants],
+    };
+    this.#live.splice(this.#live.indexOf(live), 1);
+    this.options.changed();
+    await live.run.close().catch(this.options.fail);
+  }
+
+  /** Reads the variant's parts and renders its preview in the background; a preview that fails says why. */
+  #show(screen: ScreenSummary, variantId: string, commitOf: () => Promise<string>) {
+    const { repo, facts, previews } = this.options;
+    const screenState = this.#screenState(screen.id);
+    const showing = (async () => {
+      const commit = await commitOf();
+      const code = await variantCode({ repo, facts, screen, factsCommit: this.options.factsCommit, commit });
+      const view = screenState.views[variantId] ?? emptyView();
+      screenState.views[variantId] = view;
+      view.regions = code.regions;
+      this.options.changed();
+      const preview = await previews.render(code.job);
+      if (!preview.ok) throw new Error(`Variance couldn't render a preview: ${preview.error}`);
+      view.image = { file: preview.file, seconds: preview.seconds };
+      this.options.changed();
+    })().catch(this.options.fail);
+    this.#showing.add(showing);
+    void showing.finally(() => this.#showing.delete(showing));
+  }
+
+  #screenState(screenId: string): ScreenState {
+    const screenState = this.options.state.screens[screenId];
+    if (screenState === undefined) throw new Error("That screen isn't open.");
+    return screenState;
+  }
+}
+
+const secondsSince = (started: number) => Math.round((Date.now() - started) / MS_PER_SECOND);
