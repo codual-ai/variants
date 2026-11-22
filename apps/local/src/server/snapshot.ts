@@ -49,6 +49,8 @@ export interface SnapshotInput {
   screenState: ScreenState;
   /** The open screen's tree with the variants of asks still being answered. */
   tree: Tree;
+  /** The variant asks from outside the page grow from: the one the page shows, or the picked one. */
+  viewing: string;
   /** Its variants Variance has turned a draft of down in an ask still being answered. */
   rejected: ReadonlySet<string>;
   suggestions: SuggestionRecord[];
@@ -103,8 +105,10 @@ export function snapshotOf(input: SnapshotInput): Snapshot {
     },
     screen: screen.id,
     tree: input.tree,
+    viewing: input.viewing,
     details,
     asks: screenState.asks,
+    fixed: screenState.fixed,
     used:
       screenState.used === null
         ? null

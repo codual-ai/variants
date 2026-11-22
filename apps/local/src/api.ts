@@ -1,6 +1,9 @@
 import { keepSchema, platformSchema, selectionSchema, treeSchema } from "@variance/core/browser";
 import { z } from "zod";
 
+/** The query that marks the page's own event stream: when it closes, no page shows a variant any more. */
+export const PAGE_STREAM = "page";
+
 /** The local API between the page and the server, checked on both ends; its shapes are `@variance/react`'s. */
 export const API = {
   events: "/api/events",
@@ -9,6 +12,8 @@ export const API = {
   pick: "/api/pick",
   use: "/api/use",
   diff: "/api/diff",
+  fixed: "/api/fixed",
+  view: "/api/view",
   previews: "/api/previews/",
 } as const;
 
@@ -80,9 +85,11 @@ export const snapshotSchema = z.strictObject({
   }),
   screen: z.string().min(1),
   tree: treeSchema,
+  viewing: z.string().min(1),
   details: z.record(z.string(), variantDetailsSchema),
   asks: z.array(askSchema),
   used: z.strictObject({ variant: z.string(), diffUrl: z.string() }).nullable(),
+  fixed: keepSchema,
   suggestions: z.array(suggestionSchema),
   error: z.string().nullable(),
 });
@@ -104,10 +111,22 @@ export const askRequestSchema = z.discriminatedUnion("mode", [
   z.strictObject({ ...askBase, mode: z.literal("refine") }),
 ]);
 
+/** The status of an action the workspace refused; its reason is in the snapshot as well as the response. */
+export const REFUSED = 409;
+
+/** What an ask's request answers with once its run has started. */
+export const startedAskSchema = z.strictObject({
+  id: z.string().min(1),
+  variants: z.array(z.string().min(1)),
+});
+
 export const openRequestSchema = z.strictObject({ screen: z.string().min(1) });
 export const variantRequestSchema = z.strictObject({ variant: z.string().min(1) });
+export const viewRequestSchema = z.strictObject({ variant: z.string().min(1) });
+export const fixedRequestSchema = z.strictObject({ aspect: keepSchema.keyof(), fixed: z.boolean() });
 
 export type Snapshot = z.infer<typeof snapshotSchema>;
 export type AskRequestBody = z.infer<typeof askRequestSchema>;
+export type StartedAsk = z.infer<typeof startedAskSchema>;
 export type RegionRecord = z.infer<typeof regionSchema>;
 export type SuggestionRecord = z.infer<typeof suggestionSchema>;

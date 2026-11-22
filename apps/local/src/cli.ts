@@ -1,6 +1,5 @@
 #!/usr/bin/env node
 import { execFile } from "node:child_process";
-import { realpath } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -11,22 +10,25 @@ import {
   codex,
   cursor,
   designlaneFacts,
-  git,
   pruneRuns,
   runsFolderFor,
 } from "@variance/runner";
 import { z } from "zod";
+import { serveChatTools } from "./chat/serve-chat-tools.js";
 import { agentRuns } from "./server/ask-run.js";
 import { serveWorkspace } from "./server/http.js";
 import { Previews } from "./server/previews.js";
+import { gitRoot } from "./server/repo.js";
 import { Store } from "./server/store.js";
 import { Workspace } from "./server/workspace.js";
+import { removeSessionFile, sessionFileFor, writeSessionFile } from "./session-file.js";
 
 const HELP = `Explore real-code variants of your app's screens in your browser.
 
 Usage:
   npx @codual/variance [options]
   variance [options]            (once installed)
+  variance mcp                  Serve the chat tools over stdio, for Claude Code's Variance plugin.
 
 Run it in your app's git repository. Variance reads the app, starts a local page and opens it.
 
@@ -70,7 +72,7 @@ const OPENERS: Partial<Record<NodeJS.Platform, readonly [string, ...string[]]>> 
 };
 
 async function main() {
-  const { values } = parseArgs({
+  const { values, positionals } = parseArgs({
     options: {
       agent: { type: "string", default: "claude-code" },
       port: { type: "string", default: "0" },
@@ -80,17 +82,22 @@ async function main() {
     },
     strict: true,
     allowNegative: true,
+    allowPositionals: true,
   });
   if (values.help) {
     console.log(HELP);
     return;
   }
+  const [command, ...extra] = positionals;
+  if (command === "mcp" && extra.length === 0) return serveChatTools();
+  if (command !== undefined)
+    throw new Error(`Unknown command: ${positionals.join(" ")}. variance --help lists them.`);
   const parsed = flagsSchema.safeParse(values);
   if (!parsed.success) throw new Error(parsed.error.issues.map((issue) => issue.message).join(" "));
   const flags = parsed.data;
   const agent = AGENTS[flags.agent];
 
-  const repo = await gitRoot();
+  const repo = await gitRoot(process.cwd());
   await pruneRuns();
   console.log("Reading your app…");
   const facts = await designlaneFacts.readApp(repo);
@@ -113,21 +120,25 @@ async function main() {
     previewsDir,
     port: flags.port,
   });
+  const sessionFile = sessionFileFor(repo);
+  await writeSessionFile(sessionFile, server.session).catch(async (error: unknown) => {
+    await Promise.allSettled([workspace.close(), server.close()]);
+    throw error;
+  });
   console.log(`Variance is running at ${server.url}\nPress Ctrl+C to stop.`);
   if (flags.open) openBrowser(server.url);
   for (const signal of ["SIGINT", "SIGTERM"] as const) {
     process.once(signal, () => {
       console.log("Stopping Variance…");
-      void Promise.all([workspace.close(), server.close()]).finally(() => process.exit(EXIT_CODES[signal]));
+      const stopping = [workspace.close(), server.close(), removeSessionFile(sessionFile, server.session)];
+      void Promise.allSettled(stopping)
+        .then((results) => {
+          for (const result of results)
+            if (result.status === "rejected") console.error(messageOf(result.reason));
+        })
+        .finally(() => process.exit(EXIT_CODES[signal]));
     });
   }
-}
-
-async function gitRoot(): Promise<string> {
-  const root = await git(process.cwd(), ["rev-parse", "--show-toplevel"]).catch(() => {
-    throw new Error("Run Variance in your app's git repository: it keeps each variant on its own branch.");
-  });
-  return realpath(root.trim());
 }
 
 function openBrowser(url: string) {
@@ -138,7 +149,9 @@ function openBrowser(url: string) {
   });
 }
 
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
 main().catch((error: unknown) => {
-  console.error(error instanceof Error ? error.message : String(error));
+  console.error(messageOf(error));
   process.exitCode = 1;
 });

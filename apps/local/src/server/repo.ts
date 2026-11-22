@@ -1,3 +1,4 @@
+import { realpath } from "node:fs/promises";
 import { git } from "@variance/runner";
 
 /** Pathspecs read as plain paths, never as patterns or magic, so a file name can't widen what git touches. */
@@ -37,4 +38,12 @@ export async function fileAt(repo: string, commit: string, rel: string): Promise
 /** The patch between two commits, for reading. */
 export function patch(repo: string, from: string, to: string): Promise<string> {
   return git(repo, ["diff", "--no-color", "--no-ext-diff", from, to]);
+}
+
+/** The real path of the git repository `dir` is in. */
+export async function gitRoot(dir: string): Promise<string> {
+  const root = await git(dir, ["rev-parse", "--show-toplevel"]).catch(() => {
+    throw new Error("Run Variance in your app's git repository: it keeps each variant on its own branch.");
+  });
+  return realpath(root.trim());
 }

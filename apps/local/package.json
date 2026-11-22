@@ -26,6 +26,7 @@
     "prepack": "pnpm build && node -e \"for (const f of ['LICENSE','NOTICE']) fs.copyFileSync('../../' + f, f)\""
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
     "@variance/core": "workspace:*",
     "@variance/mcp": "workspace:*",
     "@variance/render": "workspace:*",

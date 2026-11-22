@@ -1,0 +1,217 @@
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import { type Aspect, type Keep, keepSchema } from "@variance/core/browser";
+import { z } from "zod";
+import { API, type AskRequestBody, askRequestSchema, type Snapshot, startedAskSchema } from "../api.js";
+import { readSessionFile } from "../session-file.js";
+import { connectWorkspace, type WorkspaceConnection } from "./workspace-client.js";
+
+const WAIT_MS = 60_000;
+const DEFAULT_COUNT = 3;
+const ASPECTS = keepSchema.keyof().options;
+const NOT_RUNNING = "No Variance workspace is running for this project. Run /variance:open first.";
+const ASK_TIMED_OUT =
+  "Variance didn't say in time whether the ask started. Call variance_status to see whether it did before asking again.";
+const NOT_PRIVATE =
+  "Variance's session file isn't private to you, so it wasn't used. Stop Variance and run /variance:open again.";
+
+const askInputSchema = z
+  .strictObject({
+    screen: z.string().min(1).describe("The screen's id, from variance_status."),
+    text: z.string().trim().min(1).describe("What to try, in the user's words."),
+    mode: z
+      .enum(["explore", "refine"])
+      .describe("explore drafts several directions; refine makes one change."),
+    count: z
+      .int()
+      .min(1)
+      .max(5)
+      .optional()
+      .describe(`How many variants to explore (default ${DEFAULT_COUNT}).`),
+    part: z
+      .string()
+      .min(1)
+      .optional()
+      .describe("A part's id from variance_status, to change only that part."),
+    from: z
+      .string()
+      .min(1)
+      .optional()
+      .describe(
+        "The variant to start from, by id or name, when the user names one; else the one open in Variance.",
+      ),
+    fixed: z
+      .array(z.enum(ASPECTS))
+      .optional()
+      .describe(
+        "The aspects that must stay as they are, when the user says so; otherwise the workspace's Fixed applies.",
+      ),
+  })
+  .refine((input) => input.mode === "explore" || input.count === undefined, {
+    error: "count is for explore; refine drafts one variant.",
+  });
+
+type AskInput = z.infer<typeof askInputSchema>;
+
+/** Finds the session file of the project Claude Code is working in. */
+export type SessionFileFinder = () => Promise<string>;
+
+/**
+ * Registers the chat's way into a running workspace: reading what it shows, and asking as the page does. Every
+ * ask goes through the workspace's own API, so its checks and the runner's apply as they do to the page's asks.
+ */
+export function registerChatTools(server: McpServer, sessionFile: SessionFileFinder, waitMs = WAIT_MS) {
+  const withWorkspace = (use: (workspace: WorkspaceConnection) => Promise<unknown>) =>
+    answer(async () => {
+      const workspace = await connect(await sessionFile(), waitMs);
+      try {
+        return await use(workspace);
+      } finally {
+        await workspace.close();
+      }
+    });
+  server.registerTool(
+    "variance_status",
+    {
+      description:
+        "Whether a Variance workspace is running for this project, and what it shows: the project's screens, the " +
+        "open screen with the variant open in Variance (asks grow from it), its parts and what's fixed, and every " +
+        "variant's state.",
+      inputSchema: z.strictObject({}),
+    },
+    () => withWorkspace(async (workspace) => statusOf(await workspace.next(() => true), workspace.page)),
+  );
+  server.registerTool(
+    "variance_ask",
+    {
+      description:
+        "Asks the running Variance workspace for variants of a screen or one of its parts, as the user would in " +
+        "the workspace; they appear there as they're drafted. Variance's checks decide what's accepted.",
+      inputSchema: askInputSchema,
+    },
+    (input) => withWorkspace((workspace) => ask(workspace, input)),
+  );
+}
+
+async function connect(file: string, waitMs: number): Promise<WorkspaceConnection> {
+  const lookup = await readSessionFile(file);
+  if (!lookup.found) throw new Error(lookup.reason === "missing" ? NOT_RUNNING : NOT_PRIVATE);
+  const workspace = await connectWorkspace(lookup.session, waitMs);
+  if (workspace === undefined) throw new Error(NOT_RUNNING);
+  return workspace;
+}
+
+function statusOf(snapshot: Snapshot, page: string) {
+  return {
+    page,
+    project: snapshot.project.name,
+    branch: snapshot.project.branch,
+    agent: snapshot.project.agent,
+    screens: snapshot.project.screens.map(({ id, name, kind }) => ({ id, name, kind })),
+    open: {
+      screen: snapshot.screen,
+      viewing: { id: snapshot.viewing, name: nameOf(snapshot, snapshot.viewing) },
+      parts: partsOf(snapshot, snapshot.viewing),
+      fixed: ASPECTS.filter((aspect) => snapshot.fixed[aspect]),
+    },
+    variants: snapshot.tree.variants.map(({ id, status }) => ({
+      id,
+      name: nameOf(snapshot, id),
+      ...status,
+    })),
+    error: snapshot.error,
+  };
+}
+
+const nameOf = (snapshot: Snapshot, variant: string) => snapshot.details[variant]?.name ?? variant;
+
+const partsOf = (snapshot: Snapshot, variant: string) =>
+  Object.values(snapshot.details[variant]?.screens ?? {})
+    .flat()
+    .flatMap((screen) => screen.regions.map(({ id, label }) => ({ id, label })));
+
+async function ask(workspace: WorkspaceConnection, input: AskInput) {
+  const opened = await openScreen(workspace, input.screen);
+  const from = input.from === undefined ? opened.viewing : variantNamed(opened, input.from);
+  // As the page does: every ask grows from the picked variant, so the one it starts from is picked first.
+  if (from !== opened.tree.current) await workspace.post(API.pick, { variant: from });
+  const request = askRequestSchema.parse(requestFor(input, opened, from));
+  const answered = await workspace.post(API.ask, request).catch((error: unknown) => {
+    if (!isTimeout(error)) throw error;
+    throw new Error(ASK_TIMED_OUT);
+  });
+  const started = startedAskSchema.parse(answered);
+  const which = `"${nameOf(opened, from)}"${input.from === undefined ? ", the one open in Variance" : ""}`;
+  const asked =
+    request.mode === "refine"
+      ? `Asked to refine ${which}.`
+      : `Asked for ${request.count} variants of ${which}.`;
+  return {
+    ask: started.id,
+    from,
+    variants: started.variants,
+    note: `${asked} They appear in the workspace as they're drafted; variance_status shows their progress.`,
+  };
+}
+
+/** The variant with this id, or else the one variant with this name. */
+function variantNamed(snapshot: Snapshot, idOrName: string): string {
+  if (snapshot.tree.variants.some(({ id }) => id === idOrName)) return idOrName;
+  const named = snapshot.tree.variants.filter(({ id }) => nameOf(snapshot, id) === idOrName);
+  const [only, ...others] = named;
+  if (only !== undefined && others.length === 0) return only.id;
+  throw new Error(
+    only === undefined
+      ? "No variant has that id or name; see variance_status."
+      : "Several variants have that name; give its id from variance_status.",
+  );
+}
+
+/** Opens `screen` as the page does when another screen is open, and returns what it then shows. */
+async function openScreen(workspace: WorkspaceConnection, screen: string): Promise<Snapshot> {
+  const first = await workspace.next(() => true);
+  const known = first.project.screens.find((each) => each.id === screen);
+  if (known?.kind !== "screen")
+    throw new Error("That isn't one of the project's screens; see variance_status.");
+  if (first.screen === screen) return first;
+  await workspace.post(API.open, { screen });
+  return workspace.next((next) => next.screen === screen);
+}
+
+/** The ask the page would send, with the screen's Fixed unless the input says otherwise. */
+function requestFor(input: AskInput, opened: Snapshot, from: string): AskRequestBody {
+  const keep = input.fixed === undefined ? opened.fixed : keepOf(input.fixed);
+  const selection =
+    input.part === undefined
+      ? { kind: "screen" as const, screen: input.screen }
+      : { kind: "part" as const, screen: input.screen, part: input.part };
+  const base = { text: input.text, quickAsk: null, from, selection, keep };
+  return input.mode === "refine"
+    ? { ...base, mode: "refine" }
+    : { ...base, mode: "explore", count: input.count ?? DEFAULT_COUNT };
+}
+
+function keepOf(fixed: readonly Aspect[]): Keep {
+  const isFixed = (aspect: Aspect) => fixed.includes(aspect);
+  return {
+    layout: isFixed("layout"),
+    look: isFixed("look"),
+    text: isFixed("text"),
+    journey: isFixed("journey"),
+  };
+}
+
+async function answer(call: () => Promise<unknown>): Promise<CallToolResult> {
+  try {
+    return { content: [{ type: "text", text: JSON.stringify(await call(), null, 2) }] };
+  } catch (error) {
+    return { isError: true, content: [{ type: "text", text: messageOf(error) }] };
+  }
+}
+
+const isTimeout = (error: unknown) => error instanceof Error && error.name === "TimeoutError";
+
+function messageOf(error: unknown): string {
+  if (isTimeout(error)) return "Variance didn't answer in time.";
+  return error instanceof Error ? error.message : String(error);
+}

@@ -1,21 +1,10 @@
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { gitIn, tempDir } from "../../../packages/runner/tests/helpers/repo.js";
+import { gitIn } from "../../../packages/runner/tests/helpers/repo.js";
 import { entryFor } from "../src/server/variant-view.js";
-import { fakeFacts, SCREEN_FILE, SCREEN_ID } from "./helpers/fakes.js";
-import { appRepo, openWorkspace, servedWorkspace, snapshotWhere } from "./helpers/served.js";
-
-const KEEP_TEXT = { layout: false, look: false, text: true, journey: true };
-const explore = (count: number) => ({
-  text: "Make the yearly plan stand out",
-  quickAsk: null,
-  from: "original",
-  selection: { kind: "screen", screen: SCREEN_ID },
-  keep: KEEP_TEXT,
-  mode: "explore",
-  count,
-});
+import { explore, fakeFacts, SCREEN_FILE, SCREEN_ID } from "./helpers/fakes.js";
+import { servedWorkspace } from "./helpers/served.js";
 
 describe("the local API", () => {
   it("sends the project, the open screen's tree, its parts and its suggestions", async () => {
@@ -155,7 +144,9 @@ describe("the local API", () => {
     const stream = await snapshots();
     await post("/api/ask", explore(2));
     await stream.until((snapshot) => snapshot.asks.length === 1);
-    await post("/api/pick", { variant: "run1/2" });
+    const refused = await post("/api/pick", { variant: "run1/2" });
+    expect(refused.status).toBe(409);
+    expect(await refused.text()).toContain("not accepted");
     expect((await stream.until((snapshot) => snapshot.error !== null)).error).toContain("not accepted");
     await runs[0]!.accept(2, { [SCREEN_FILE]: "export default function PaywallScreen() { return 4; }\n" });
     await post("/api/pick", { variant: "run1/2" });
@@ -251,30 +242,5 @@ describe("the local API", () => {
     expect((await post("/api/ask", { ...explore(0) })).status).toBe(400);
     expect((await post("/api/open", { screen: "" })).status).toBe(400);
     expect((await post("/api/nothing", {})).status).toBe(404);
-  });
-});
-
-describe("reopening Variance", () => {
-  it("shows earlier rounds, and fails variants that were still drafting when it stopped", async () => {
-    const app = await appRepo();
-    const workDir = await tempDir();
-    const first = await openWorkspace(app, workDir);
-    const asked = snapshotWhere(first.workspace, (snapshot) => snapshot.asks.length === 1);
-    first.workspace.ask(explore(2) as Parameters<typeof first.workspace.ask>[0]);
-    await asked;
-    await first.runs[0]!.accept(1, {
-      [SCREEN_FILE]: "export default function PaywallScreen() { return 5; }\n",
-    });
-    expect(first.workspace.snapshot().details["run1/1"]?.seconds).not.toBeNull();
-    await first.workspace.close();
-
-    const reopened = (await openWorkspace(app, workDir)).workspace.snapshot();
-    expect(reopened.asks.map((ask) => ask.text)).toEqual(["Make the yearly plan stand out"]);
-    expect(reopened.tree.variants.map((variant) => variant.status.state)).toEqual([
-      "built",
-      "accepted",
-      "failed",
-    ]);
-    expect(reopened.asks[0]?.seconds).not.toBeNull();
   });
 });

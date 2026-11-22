@@ -5,7 +5,16 @@ import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { resolveInside } from "@variance/core";
 import { z } from "zod";
-import { API, askRequestSchema, openRequestSchema, variantRequestSchema } from "../api.js";
+import {
+  API,
+  askRequestSchema,
+  fixedRequestSchema,
+  openRequestSchema,
+  PAGE_STREAM,
+  REFUSED,
+  variantRequestSchema,
+  viewRequestSchema,
+} from "../api.js";
 import {
   BAD_URL,
   cookieName,
@@ -38,6 +47,8 @@ const CONTENT_POLICY =
 export interface LocalServer {
   /** The link that signs a browser in to this session. */
   url: string;
+  /** The port and token a local client signs in with. */
+  session: Session;
   close(): Promise<void>;
 }
 
@@ -64,6 +75,7 @@ export async function serveWorkspace(options: ServeOptions): Promise<LocalServer
     }
     route(request, url, response, session, options).catch((error: unknown) => {
       if (error instanceof BodyTooLarge) return send(response, 413, "text/plain", error.message);
+      if (error instanceof Refused) return send(response, REFUSED, "text/plain", error.message);
       if (error instanceof z.ZodError)
         return send(response, 400, "text/plain", "Variance can't read that request.");
       if (!response.headersSent) response.writeHead(500, { "content-type": "text/plain" });
@@ -73,6 +85,7 @@ export async function serveWorkspace(options: ServeOptions): Promise<LocalServer
   session.port = await listen(http, options.port);
   return {
     url: `http://${HOST}:${session.port}${SESSION_PATH}${session.token}`,
+    session,
     close: () =>
       new Promise((resolve) => {
         http.close(() => resolve());
@@ -94,7 +107,10 @@ async function route(
     if (url.pathname === "/") return sendFile(response, path.join(options.clientDir, "index.html"));
     if (url.pathname.startsWith(ASSETS))
       return sendNamed(response, options.clientDir, "assets", url.pathname);
-    if (url.pathname === API.events) return streamSnapshots(request, response, workspace);
+    if (url.pathname === API.events) {
+      if (url.searchParams.has(PAGE_STREAM)) request.on("close", workspace.pageOpened());
+      return streamSnapshots(request, response, workspace);
+    }
     if (url.pathname.startsWith(API.previews)) {
       const file = url.pathname.slice(API.previews.length);
       if (!workspace.hasPreview(file)) return notFound(response);
@@ -107,16 +123,27 @@ async function route(
   }
   const act = request.method === "POST" ? ACTIONS.get(url.pathname) : undefined;
   if (act === undefined) return notFound(response);
-  act(workspace, await jsonBody(request));
-  send(response, 202, "text/plain", "");
+  const result = await act(workspace, await jsonBody(request)).catch((error: unknown) => {
+    throw new Refused(error instanceof Error ? error.message : String(error));
+  });
+  send(response, 202, "application/json", JSON.stringify(result ?? null));
 }
 
-// Actions answer at once; their progress and failures reach the page in later snapshots.
-const ACTIONS = new Map<string, (workspace: Workspace, body: unknown) => void>([
+// Actions answer once they're done or refused (an ask once its run has started); progress reaches the page in
+// later snapshots.
+const ACTIONS = new Map<string, (workspace: Workspace, body: unknown) => Promise<unknown>>([
   [API.open, (workspace, body) => workspace.open(openRequestSchema.parse(body).screen)],
   [API.ask, (workspace, body) => workspace.ask(askRequestSchema.parse(body))],
   [API.pick, (workspace, body) => workspace.pick(variantRequestSchema.parse(body).variant)],
   [API.use, (workspace, body) => workspace.use(variantRequestSchema.parse(body).variant)],
+  [
+    API.fixed,
+    (workspace, body) => {
+      const { aspect, fixed } = fixedRequestSchema.parse(body);
+      return workspace.fix(aspect, fixed);
+    },
+  ],
+  [API.view, async (workspace, body) => workspace.view(viewRequestSchema.parse(body).variant)],
 ]);
 
 function signIn(response: ServerResponse, pathname: string, session: Session) {
@@ -136,6 +163,9 @@ function streamSnapshots(request: IncomingMessage, response: ServerResponse, wor
   const stop = workspace.subscribe(push);
   request.on("close", stop);
 }
+
+/** An action the workspace refused; the snapshot it publishes says why too. */
+class Refused extends Error {}
 
 class BodyTooLarge extends Error {
   constructor() {

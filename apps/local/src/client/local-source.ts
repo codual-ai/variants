@@ -1,5 +1,5 @@
 import type { VarianceSnapshot, VarianceSource } from "@variance/react";
-import { API, snapshotSchema } from "../api.js";
+import { API, PAGE_STREAM, REFUSED, snapshotSchema } from "../api.js";
 
 const LOST = "Lost the connection to Variance. Start it again in your terminal, then reload this page.";
 const NOT_SIGNED_IN = "Open the link Variance printed in your terminal to see your app here.";
@@ -10,8 +10,10 @@ const NOT_SIGNED_IN = "Open the link Variance printed in your terminal to see yo
  */
 export function connectSource(): Promise<VarianceSource> {
   return new Promise((resolve, reject) => {
-    const events = new EventSource(API.events);
+    const events = new EventSource(`${API.events}?${PAGE_STREAM}`);
     let connected: ReturnType<typeof sourceFrom> | undefined;
+    // A reconnected stream is a new page to the server, so it hears again which variant this page shows.
+    events.onopen = () => connected?.viewAgain();
     events.onmessage = (message: MessageEvent<string>) => {
       const snapshot = snapshotSchema.parse(JSON.parse(message.data));
       if (connected !== undefined) return connected.publish(snapshot);
@@ -34,6 +36,7 @@ function sourceFrom(first: VarianceSnapshot) {
     for (const listener of listeners) listener();
   };
   const fail = (error: string) => publish({ ...current, error });
+  let viewed: string | undefined;
   const post = (url: string, body: unknown) => {
     fetch(url, {
       method: "POST",
@@ -41,7 +44,8 @@ function sourceFrom(first: VarianceSnapshot) {
       body: JSON.stringify(body),
     })
       .then(async (response) => {
-        if (!response.ok) fail(await response.text());
+        // A refused action's reason arrives in a snapshot, in order with the others; only other failures show here.
+        if (!response.ok && response.status !== REFUSED) fail(await response.text());
       })
       .catch(() => fail(LOST));
   };
@@ -55,6 +59,14 @@ function sourceFrom(first: VarianceSnapshot) {
     ask: (request) => post(API.ask, request),
     pick: (variant) => post(API.pick, { variant }),
     use: (variant) => post(API.use, { variant }),
+    view: (variant) => {
+      viewed = variant;
+      post(API.view, { variant });
+    },
+    fix: (aspect, isFixed) => post(API.fixed, { aspect, fixed: isFixed }),
   };
-  return { source, publish, fail };
+  const viewAgain = () => {
+    if (viewed !== undefined) source.view(viewed);
+  };
+  return { source, publish, fail, viewAgain };
 }

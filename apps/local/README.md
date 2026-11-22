@@ -11,6 +11,10 @@ npx @codual/variance --no-open  # print the link instead of opening a browser
 
 Installed (`npm install -g @codual/variance`), the command is `variance`.
 
+`variance mcp` serves the chat tools of Variance's Claude Code plugin over stdio: `variance_status` reads what the
+running workspace shows, and `variance_ask` asks it for variants through the same local API as the page, from the
+variant the page shows and with the screen's Fixed, which the workspace keeps for the page and the chat alike.
+
 Options: `--agent claude-code|codex` (Cursor only with `--allow-unsandboxed-agent`, since it has no sandbox),
 `--port <number>` (any free port by default) and `--no-open`. `variance --help` lists them.
 
@@ -37,6 +41,9 @@ Options: `--agent claude-code|codex` (Cursor only with `--allow-unsandboxed-agen
   127.0.0.1 (see Known limits).
 - Requests for any other host name are refused, so a web page can't reach the server through a rebound domain;
   requests from another page's origin are refused, and changes must come from the Variance page.
+- While it runs, Variance keeps its port and token in `session.json` beside the runs in your cache folder, readable
+  by you only, and removes it when it stops. The chat tools read it, refuse a file others can read, and talk only
+  to 127.0.0.1 with that token and the page's origin, so the server's checks apply to them unchanged.
 - The page loads nothing from the internet: its fonts are bundled, and its content policy allows only its own
   scripts, styles, previews and connections.
 

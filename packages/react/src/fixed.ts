@@ -18,9 +18,6 @@ export const ASPECTS: Readonly<Record<Aspect, AspectWords>> = {
   journey: { label: "User journey", description: "Screens and steps in a flow", receipt: "journey" },
 };
 
-/** Stay on brand: colors and type, text and the user journey are fixed, and the layout is free. */
-export const DEFAULT_FIXED: Keep = { layout: false, look: true, text: true, journey: true };
-
 /** The quick asks on the selected variant: Explore asks with a preset for what stays fixed. */
 export type QuickAsk = "new-looks" | "new-layouts" | "new-journeys";
 

@@ -1,6 +1,6 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { treeSchema } from "@variance/core";
+import { DEFAULT_FIXED, keepSchema, treeSchema } from "@variance/core";
 import { z } from "zod";
 import { askSchema, regionSchema } from "../api.js";
 import { PREVIEW_FILE } from "./previews.js";
@@ -23,6 +23,8 @@ const screenStateSchema = z.strictObject({
   asks: z.array(askSchema),
   views: z.record(z.string(), viewSchema),
   used: z.string().min(1).nullable(),
+  /** What stays fixed for the next ask; states saved before it was kept take the default. */
+  fixed: keepSchema.default(DEFAULT_FIXED),
 });
 
 const stateSchema = z.strictObject({

@@ -1,0 +1,12 @@
+{
+  "name": "codual-variance",
+  "description": "Variance for Claude Code.",
+  "owner": { "name": "Hyperion Arc Inc." },
+  "plugins": [
+    {
+      "name": "variance",
+      "source": "./",
+      "description": "Explore real-code variants of your app's screens, from the Variance workspace or from the chat."
+    }
+  ]
+}

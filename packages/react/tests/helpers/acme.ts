@@ -95,6 +95,7 @@ export function acmeSnapshot(): VarianceSnapshot {
     },
     screen: "paywall",
     tree,
+    viewing: "original",
     details: {
       original: details("Current", "main"),
       dark: details("Dark premium", "near-black with gold accents"),
@@ -103,6 +104,7 @@ export function acmeSnapshot(): VarianceSnapshot {
     },
     asks: [ask],
     used: null,
+    fixed: KEEP_LOOKS,
     suggestions: SUGGESTIONS,
     error: null,
   };
@@ -122,10 +124,14 @@ export function fakeSource(first: VarianceSnapshot = acmeSnapshot()) {
     ask: vi.fn<VarianceSource["ask"]>(),
     pick: vi.fn<VarianceSource["pick"]>(),
     use: vi.fn<VarianceSource["use"]>(),
+    view: vi.fn<VarianceSource["view"]>(),
+    fix: vi.fn<VarianceSource["fix"]>((aspect, isFixed) =>
+      publish({ ...current, fixed: { ...current.fixed, [aspect]: isFixed } }),
+    ),
   } satisfies VarianceSource;
-  const publish = (next: VarianceSnapshot) => {
+  function publish(next: VarianceSnapshot) {
     current = next;
     for (const listener of listeners) listener();
-  };
+  }
   return { source, publish };
 }

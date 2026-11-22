@@ -1,6 +1,7 @@
 ---
 name: variance
 description: Draft real-code design variants of a screen, part or flow with Variance's MCP tools. Use when Variance starts you on an ask, or when the user asks for variants through Variance.
+user-invocable: false
 ---
 
 # Drafting variants with Variance

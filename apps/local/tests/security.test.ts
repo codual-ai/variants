@@ -1,5 +1,6 @@
 import { request } from "node:http";
 import { describe, expect, it } from "vitest";
+import { SCREEN_ID } from "./helpers/fakes.js";
 import { servedWorkspace } from "./helpers/served.js";
 
 /** A raw request, so the test sets Host and Origin exactly as another page or a rebound domain would. */
@@ -20,7 +21,7 @@ function raw(
       response.on("end", () => resolve({ status: response.statusCode ?? 0, body }));
     });
     sent.on("error", reject);
-    sent.end(options.method === "POST" ? JSON.stringify({ screen: "x" }) : undefined);
+    sent.end(options.method === "POST" ? JSON.stringify({ screen: SCREEN_ID }) : undefined);
   });
 }
 

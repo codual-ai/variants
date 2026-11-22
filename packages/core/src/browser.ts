@@ -1,4 +1,4 @@
-export { type Aspect, keepViolations } from "./keep.js";
+export { type Aspect, DEFAULT_FIXED, keepViolations } from "./keep.js";
 export {
   type Keep,
   keepSchema,

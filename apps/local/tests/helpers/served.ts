@@ -4,6 +4,7 @@ import type { AppFacts } from "@variance/runner";
 import { afterEach } from "vitest";
 import { tempDir, tempRepo, writeFiles } from "../../../../packages/runner/tests/helpers/repo.js";
 import { type Snapshot, snapshotSchema } from "../../src/api.js";
+import type { StartRun } from "../../src/server/ask-run.js";
 import { serveWorkspace } from "../../src/server/http.js";
 import { Previews } from "../../src/server/previews.js";
 import { Store } from "../../src/server/store.js";
@@ -22,7 +23,12 @@ export async function appRepo() {
 }
 
 /** A workspace over the app with a fake agent, renderer and facts, kept in `workDir`. */
-export async function openWorkspace(app: { repo: string }, workDir: string, facts: AppFacts = fakeFacts()) {
+export async function openWorkspace(
+  app: { repo: string },
+  workDir: string,
+  facts: AppFacts = fakeFacts(),
+  startRun?: StartRun,
+) {
   const { renderer, jobs } = fakeRenderer();
   const runs = fakeRuns(app.repo);
   const workspace = await Workspace.create({
@@ -32,7 +38,7 @@ export async function openWorkspace(app: { repo: string }, workDir: string, fact
     factsProvider: { readApp: async () => facts },
     store: new Store(workDir),
     previews: new Previews(renderer, path.join(workDir, "previews")),
-    startRun: runs.startRun,
+    startRun: startRun ?? runs.startRun,
     project: { name: "sample", agent: "Coding agent" },
   });
   closing.push(() => workspace.close());
@@ -55,10 +61,10 @@ export function snapshotWhere(
 }
 
 /** The workspace served on a free port, with a client signed in to it. */
-export async function servedWorkspace(facts?: AppFacts) {
+export async function servedWorkspace(facts?: AppFacts, startRun?: StartRun) {
   const app = await appRepo();
   const workDir = await tempDir();
-  const opened = await openWorkspace(app, workDir, facts);
+  const opened = await openWorkspace(app, workDir, facts, startRun);
   const clientDir = await tempDir();
   await writeFiles(clientDir, { "index.html": "<!doctype html>", "assets/app.js": "export {};" });
   const server = await serveWorkspace({

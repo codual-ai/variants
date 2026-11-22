@@ -1,4 +1,4 @@
-import { createTree, type Tree, type Variant } from "@variance/core";
+import { createTree, DEFAULT_FIXED, type Tree, type Variant } from "@variance/core";
 import type { AppFacts, ScreenSummary } from "@variance/runner";
 import { headCommit } from "./repo.js";
 import { platformOf, ROOT_ID, regionsOf } from "./snapshot.js";
@@ -43,8 +43,11 @@ export async function freshScreen(
   });
   const original = { ...emptyView(), regions: regionsOf(facts.parts(screen.id)) };
   const rootCommit = await headCommit(repo);
-  return { rootCommit, tree, asks: [], views: { [ROOT_ID]: original }, used: null };
+  return { rootCommit, tree, asks: [], views: { [ROOT_ID]: original }, used: null, fixed: DEFAULT_FIXED };
 }
+
+/** Whether new variants can grow from `variant`: the original, or one that passed its checks. */
+export const canGrowFrom = (variant: Variant) => variant.parent === null || USABLE.has(variant.status.state);
 
 /** The variant `id`, which must have passed its checks to be used or grown from. */
 export function usable(tree: Tree, id: string): Variant {
