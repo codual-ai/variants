@@ -82,27 +82,35 @@ describe("Variance's MCP tools", () => {
     await client.close();
   });
 
-  it("asks for a one-sentence reason with each direction, for the user", async () => {
+  it("asks for a concept, a one-sentence bet and a hierarchy with each direction", async () => {
     const { tools } = await servedRun();
     const client = await connect(tools.server);
     const { tools: listed } = await client.listTools();
-    const plan = listed.find((tool) => tool.name === "plan_variants");
-    expect(JSON.stringify(plan?.inputSchema)).toContain('"reason"');
-    const directions = LAYOUT_PLAN.directions.map(({ reason: _reason, ...rest }) => rest);
+    const plan = JSON.stringify(listed.find((tool) => tool.name === "plan_variants")?.inputSchema);
+    for (const field of ["concept", "bet", "hierarchy", "first", "action", "order"]) {
+      expect(plan).toContain(`"${field}"`);
+    }
+    const directions = LAYOUT_PLAN.directions.map(({ bet: _bet, ...rest }) => rest);
     const result = await client.callTool({ name: "plan_variants", arguments: { directions } });
     expect(result.isError).toBe(true);
     await client.close();
   });
 
-  it("hands over the ask as user data, apart from Variance's rules", async () => {
+  it("hands over the ask as user data, apart from Variance's rules and the reference examples", async () => {
     const { tools } = await servedRun();
     const client = await connect(tools.server);
     const context = JSON.parse(textOf(await client.callTool({ name: "get_context", arguments: {} })));
     expect(context).toMatchObject({
       note: expect.stringContaining("userData"),
-      userData: { ask: "Make the plans easier to compare.", files: [SCREEN_FILE] },
+      userData: {
+        ask: "Make the plans easier to compare.",
+        files: [SCREEN_FILE],
+        startsFrom: { id: "root", concept: null },
+      },
+      examples: [],
       variants: [{ number: 1, folder: "variant-1", label: null, state: "drafting" }, {}, {}],
     });
+    expect(context.userData).not.toHaveProperty("examples");
     await client.close();
   });
 });

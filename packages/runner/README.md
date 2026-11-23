@@ -8,6 +8,9 @@ the screen as it is, and no variant may be a near copy of the app or of another 
 something). A rejected variant can be fixed twice; then it is marked rejected in the variants tree, with the
 reason. The tree updates live, with an event for each step.
 
+An optional `ConceptSource` (`examplesFor(screen)`) adds reference examples to the agent's context; there is none
+by default.
+
 The facts it compares come from a `FactsProvider`; `designlaneFacts` reads them with Designlane's
 `designlane/read`. A variant may change the screen's own file and the views it places, never the files it imports,
 its state types or its theme, which other screens share.

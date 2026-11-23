@@ -42,6 +42,8 @@ export class Run {
   private readonly app: AppFacts;
   private readonly base: ScreenFacts;
   private readonly part: CodeSpan | undefined;
+  private readonly parent: string;
+  private readonly examples: readonly string[];
 
   private constructor(setup: RunSetup) {
     this.id = setup.id;
@@ -51,6 +53,8 @@ export class Run {
     this.app = setup.app;
     this.base = setup.base;
     this.part = setup.part;
+    this.parent = setup.parent;
+    this.examples = setup.examples;
     this.#tree = setup.tree;
   }
 
@@ -74,7 +78,10 @@ export class Run {
     return () => this.#listeners.delete(listener);
   }
 
-  /** What the agent needs to draft: the ask, the selection and its files, Keep, and each variant's folder. */
+  /**
+   * What the agent needs to draft: the ask, the selection and its files, Keep, each variant's folder, the concept
+   * of the variant it starts from, and any reference examples for the screen.
+   */
   context() {
     const { ask, selection, keep, platform, mode, count } = this.request;
     const files = screenCode(this.app, selection);
@@ -88,7 +95,10 @@ export class Run {
       files,
       related: this.app.filesFor(selection).filter((file) => !files.includes(file.file)),
       maxRetries: MAX_RETRIES,
-      earlierLabels: this.#earlierLabels(),
+      earlierLabels: this.#earlier("label"),
+      earlierConcepts: this.#earlier("concept"),
+      startsFrom: this.#startsFrom(),
+      examples: this.examples,
       variants: this.drafts.map((draft) => ({
         number: draft.number,
         folder: path.basename(draft.worktree.dir),
@@ -103,14 +113,21 @@ export class Run {
     if (this.drafts.some((draft) => draft.attempts > 0)) {
       throw new Error("The variants are already being submitted, so the plan can't change.");
     }
-    const problems = planProblems(plan, { ...this.request, earlierLabels: this.#earlierLabels() });
+    // A refine keeps the concept of the variant it refines, so only an explore must find new ones.
+    const earlierConcepts = this.request.mode === "explore" ? this.#earlier("concept") : [];
+    const problems = planProblems(plan, {
+      ...this.request,
+      earlierLabels: this.#earlier("label"),
+      earlierConcepts,
+    });
     if (problems.length > 0) return { ok: false, problems };
     this.#planned = true;
     this.drafts.forEach((draft, index) => {
       const direction = plan.directions[index];
       if (direction === undefined) return;
       draft.label = direction.label;
-      this.#update(draft, { label: direction.label, summary: direction.reason });
+      const { label, bet, concept, hierarchy } = direction;
+      this.#update(draft, { label, summary: bet, concept, hierarchy });
     });
     return { ok: true };
   }
@@ -221,12 +238,26 @@ export class Run {
     return { accepted: false, reasons, retriesLeft: left };
   }
 
-  #earlierLabels(): string[] {
-    return this.#tree.variants.flatMap((variant) =>
-      variant.label === undefined || this.drafts.some((draft) => draft.id === variant.id)
-        ? []
-        : [variant.label],
-    );
+  /** The labels or concepts of the screen's variants from earlier runs; a tree holds one screen's variants. */
+  #earlier(field: "label" | "concept"): string[] {
+    return this.#tree.variants.flatMap((variant) => {
+      const value = variant[field];
+      return value === undefined || this.drafts.some((draft) => draft.id === variant.id) ? [] : [value];
+    });
+  }
+
+  /** The variant this run starts from, with its concept, bet and hierarchy when an agent planned it. */
+  #startsFrom() {
+    const parent = this.#tree.variants.find((variant) => variant.id === this.parent);
+    if (parent === undefined) throw new Error(`The run's parent ${this.parent} isn't in the tree.`);
+    const { id, label, concept, summary, hierarchy } = parent;
+    return {
+      id,
+      label: label ?? null,
+      concept: concept ?? null,
+      bet: summary ?? null,
+      hierarchy: hierarchy ?? null,
+    };
   }
 
   #failUnsubmitted(reason: string) {
@@ -247,7 +278,10 @@ export class Run {
     this.#update(draft, { status });
   }
 
-  #update(draft: DraftState, change: Partial<Pick<Variant, "label" | "summary" | "status">>) {
+  #update(
+    draft: DraftState,
+    change: Partial<Pick<Variant, "label" | "summary" | "concept" | "hierarchy" | "status">>,
+  ) {
     const variants = this.#tree.variants.map((variant) =>
       variant.id === draft.id ? { ...variant, ...change } : variant,
     );

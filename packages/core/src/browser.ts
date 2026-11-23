@@ -1,5 +1,7 @@
 export { type Aspect, DEFAULT_FIXED, keepViolations } from "./keep.js";
 export {
+  type Hierarchy,
+  hierarchySchema,
   type Keep,
   keepSchema,
   type Platform,

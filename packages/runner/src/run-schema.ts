@@ -1,6 +1,6 @@
 import { keepSchema, platformSchema, selectionSchema, type Tree } from "@variance/core";
 import { z } from "zod";
-import type { FactsProvider } from "./facts.js";
+import type { FactsProvider, ScreenSummary } from "./facts.js";
 import { MAX_VARIANTS, VARIANT_NUMBERS } from "./plan.js";
 
 /** A rejected variant can be fixed and submitted this many more times before it is rejected for good. */
@@ -21,7 +21,7 @@ export function agentInstruction(count: number, skill: string): string {
   const plan =
     count === 1
       ? "plan_variants with its 1 direction"
-      : `plan_variants with ${count} genuinely different directions`;
+      : `plan_variants with ${count} directions, each a different concept`;
   const start = [
     `You are drafting design variants with Variance. Write ${variants} using the Variance tools.`,
     `Call get_context first, then ${plan}, then write each variant only in its own folder and call`,
@@ -61,6 +61,14 @@ export interface RunOptions {
   /** The variant the run starts from; its branch's head is `baseCommit`. */
   parent: string;
   facts: FactsProvider;
+  /** Adds reference examples for the selected screens to the agent's context; none without one. */
+  concepts?: ConceptSource;
+}
+
+/** Where reference examples of concepts for a screen come from, such as a future database of real screens. */
+export interface ConceptSource {
+  /** Short descriptions of concepts other screens of this kind use; empty when there are none. */
+  examplesFor(screen: ScreenSummary): Promise<readonly string[]>;
 }
 
 export interface StartOptions {

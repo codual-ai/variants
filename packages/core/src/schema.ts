@@ -14,6 +14,16 @@ export const variantStatusSchema = z.discriminatedUnion("state", [
   z.strictObject({ state: z.literal("failed"), reason: z.string().min(1) }),
 ]);
 
+const MAX_HIERARCHY_LENGTH = 200;
+const hierarchyPart = z.string().trim().min(1).max(MAX_HIERARCHY_LENGTH);
+
+/** What a design puts first, its main action and where it sits, and the order of its content. */
+export const hierarchySchema = z.strictObject({
+  first: hierarchyPart,
+  action: hierarchyPart,
+  order: hierarchyPart,
+});
+
 export const variantSchema = z.strictObject({
   id: z.string().min(1),
   parent: z.string().min(1).nullable(),
@@ -22,6 +32,9 @@ export const variantSchema = z.strictObject({
   label: z.string().min(1).optional(),
   /** What the direction bets on, in one sentence for the user, as the agent planned it. */
   summary: z.string().min(1).optional(),
+  /** The direction's concept, a short name for its bet, as the agent planned it. */
+  concept: z.string().min(1).optional(),
+  hierarchy: hierarchySchema.optional(),
   platforms: z
     .array(platformSchema)
     .min(1)
@@ -87,4 +100,5 @@ export type VariantStatus = z.infer<typeof variantStatusSchema>;
 export type Variant = z.infer<typeof variantSchema>;
 export type Tree = z.infer<typeof treeSchema>;
 export type Keep = z.infer<typeof keepSchema>;
+export type Hierarchy = z.infer<typeof hierarchySchema>;
 export type Selection = z.infer<typeof selectionSchema>;
