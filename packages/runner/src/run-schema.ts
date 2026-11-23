@@ -11,17 +11,18 @@ const MAX_ASK_LENGTH = 2_000;
 const FRONTMATTER = /^---\n[\s\S]*?\n---\n/;
 
 /**
- * The fixed instruction an agent starts with: the count, then the Variance skill's body, Variance's own workflow
- * guide. The ask reaches the agent only through the tools.
+ * The fixed instruction an agent starts with: the count and whether the concept is fixed, then the Variance skill's
+ * body, Variance's own workflow guide. The ask reaches the agent only through the tools.
  */
-export function agentInstruction(count: number, skill: string): string {
+export function agentInstruction(count: number, skill: string, conceptFixed = false): string {
   const guide = skill.replace(FRONTMATTER, "").trim();
   if (guide === "") throw new Error("The Variance skill is empty.");
   const variants = count === 1 ? "exactly 1 variant" : `exactly ${count} variants`;
+  const concepts = conceptFixed ? "all one concept in new designs" : "each a different concept";
   const plan =
     count === 1
       ? "plan_variants with its 1 direction"
-      : `plan_variants with ${count} directions, each a different concept`;
+      : `plan_variants with ${count} directions, ${concepts}`;
   const start = [
     `You are drafting design variants with Variance. Write ${variants} using the Variance tools.`,
     `Call get_context first, then ${plan}, then write each variant only in its own folder and call`,

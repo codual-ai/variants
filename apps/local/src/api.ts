@@ -22,7 +22,11 @@ const MAX_EXPLORE = 5;
 
 const modeSchema = z.enum(["screen", "flow"]);
 const askModeSchema = z.enum(["explore", "refine"]);
-const quickAskSchema = z.enum(["new-looks", "new-layouts", "new-journeys"]);
+const quickAskSchema = z.union([
+  z.enum(["new-concepts", "new-designs"]),
+  // Asks saved before concepts, when the quick asks named the aspect they freed.
+  z.enum(["new-looks", "new-layouts", "new-journeys"]).transform(() => "new-designs" as const),
+]);
 
 const rectSchema = z.strictObject({ x: z.number(), y: z.number(), width: z.number(), height: z.number() });
 

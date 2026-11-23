@@ -137,7 +137,7 @@ describe("submitting variants", () => {
     const part = { kind: "part", screen: "home", part: "root/1" } as const;
     const { run } = await startRun({
       selection: part,
-      keep: { layout: false, look: false, text: true, journey: true },
+      keep: { concept: false, layout: false, look: false, text: true, journey: true },
     });
     run.plan(LAYOUT_PLAN);
     const moved = BASE.map((section, index) => ({

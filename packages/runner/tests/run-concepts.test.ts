@@ -25,7 +25,7 @@ describe("concepts", () => {
 
   it("gives a refine the concept it starts from, and lets it keep that concept", async () => {
     const { cards, tree } = await treeWithCards();
-    const keep = { layout: true, look: true, text: false, journey: true };
+    const keep = { concept: false, layout: true, look: true, text: false, journey: true };
     const { run } = await startRun({ mode: "refine", count: 1, keep }, await appRepo(), tree, {
       parent: cards.id,
     });
@@ -42,6 +42,32 @@ describe("concepts", () => {
       { aspect: "text", name: "headline", value: "Hi" },
     ]);
     expect(run.plan({ directions: [refine] })).toEqual({ ok: true });
+  });
+
+  it("keeps the base's concept and bet on every variant with Concept fixed", async () => {
+    const { cards, tree } = await treeWithCards();
+    const keep = { concept: true, layout: false, look: false, text: true, journey: true };
+    const { run } = await startRun({ count: 2, keep }, await appRepo(), tree, { parent: cards.id });
+    const palette = (value: string) => [
+      { aspect: "look" as const, name: "palette", value },
+      { aspect: "layout" as const, name: "plans", value },
+    ];
+    const plan = [
+      direction("Dark", "Featured first", palette("dark")),
+      direction("Light", "Featured first", palette("light")),
+    ];
+    expect(run.plan({ directions: plan })).toEqual({ ok: true });
+    for (const variant of run.variants) {
+      expect(variant).toMatchObject({ concept: "Featured first", summary: "Bets on cards." });
+    }
+  });
+
+  it("gives every variant the first direction's bet with Concept fixed on the original", async () => {
+    const keep = { concept: true, layout: false, look: true, text: true, journey: true };
+    const { run } = await startRun({ keep }, await appRepo());
+    const plan = LAYOUT_PLAN.directions.map((each) => ({ ...each, concept: "Featured first" }));
+    expect(run.plan({ directions: plan })).toEqual({ ok: true });
+    expect(new Set(run.variants.map((variant) => variant.summary))).toEqual(new Set(["Bets on cards."]));
   });
 
   it("refuses an explore that repeats an earlier variant's concept", async () => {

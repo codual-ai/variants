@@ -196,6 +196,7 @@ export function VarianceWorkspace({ source, theme, onThemeChange, className }: V
           <SelectorButton isSelecting={isSelecting} onSelectingChange={setSelecting} />
           <FixedControl
             fixed={fixed}
+            scope={selection.kind}
             onFixedChange={source.fix}
             isOpen={isFixedOpen}
             onOpenChange={setFixedOpen}
@@ -245,7 +246,6 @@ export function VarianceWorkspace({ source, theme, onThemeChange, className }: V
                   variant={shown}
                   snapshot={snapshot}
                   platform={platform}
-                  mode={mode}
                   onUse={() => {
                     source.use(shown.id);
                     focusComposer();

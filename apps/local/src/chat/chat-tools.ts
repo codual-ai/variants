@@ -194,6 +194,7 @@ function requestFor(input: AskInput, opened: Snapshot, from: string): AskRequest
 function keepOf(fixed: readonly Aspect[]): Keep {
   const isFixed = (aspect: Aspect) => fixed.includes(aspect);
   return {
+    concept: isFixed("concept"),
     layout: isFixed("layout"),
     look: isFixed("look"),
     text: isFixed("text"),

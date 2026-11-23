@@ -1,7 +1,8 @@
-import { type Aspect, DEFAULT_FIXED, type Keep } from "@variance/core/browser";
+import { type Aspect, DEFAULT_FIXED, type Keep, type Selection } from "@variance/core/browser";
 import {
   ChevronDown,
   LayoutTemplate,
+  Lightbulb,
   type LucideIcon,
   Palette,
   Pin,
@@ -16,12 +17,15 @@ import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover.js";
 
 interface FixedControlProps {
   readonly fixed: Keep;
+  /** What is selected, which the descriptions name. */
+  readonly scope: Selection["kind"];
   readonly onFixedChange: (aspect: Aspect, isFixed: boolean) => void;
   readonly isOpen: boolean;
   readonly onOpenChange: (isOpen: boolean) => void;
 }
 
 const ICONS: Readonly<Record<Aspect, LucideIcon>> = {
+  concept: Lightbulb,
   layout: LayoutTemplate,
   look: Palette,
   text: Type,
@@ -31,7 +35,7 @@ const ICONS: Readonly<Record<Aspect, LucideIcon>> = {
 const labelsOf = (fixed: Keep) => fixedAspects(fixed).map((aspect) => ASPECTS[aspect].label);
 
 /** What every ask must leave alone, whatever is selected; Variance sets aside variants that change it. */
-export function FixedControl({ fixed, onFixedChange, isOpen, onOpenChange }: FixedControlProps) {
+export function FixedControl({ fixed, scope, onFixedChange, isOpen, onOpenChange }: FixedControlProps) {
   const kept = labelsOf(fixed);
   const keptText = kept.length > 0 ? kept.join(", ") : "nothing";
   return (
@@ -73,7 +77,7 @@ export function FixedControl({ fixed, onFixedChange, isOpen, onOpenChange }: Fix
               <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
               <span>
                 <span className="block text-sm">{ASPECTS[aspect].label}</span>
-                <span className="text-xs text-muted-foreground">{ASPECTS[aspect].description}</span>
+                <span className="text-xs text-muted-foreground">{ASPECTS[aspect].description(scope)}</span>
               </span>
               <span
                 aria-hidden

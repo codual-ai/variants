@@ -1,4 +1,4 @@
-import { type Aspect, keepSchema } from "@variance/core";
+import { DESIGN_ASPECTS, type DesignAspect } from "@variance/core";
 import { type Comparison, comparisonOf } from "./changes.js";
 import { comparedUsesOf } from "./compared-uses.js";
 import type { ScreenFacts } from "./facts.js";
@@ -8,7 +8,7 @@ import { checkDepth } from "./shapes.js";
 import { textPlacementReasons, textReasons } from "./text.js";
 import { groupsOf, tokenPlacementReasons, tokenReasons } from "./token-reasons.js";
 
-export type ScreenComparison = Readonly<Record<Aspect, Comparison>>;
+export type ScreenComparison = Readonly<Record<DesignAspect, Comparison>>;
 
 /**
  * For each aspect, whether the variant changed it from the base, with readable reasons when it did. Throws when a
@@ -37,12 +37,10 @@ export function compare(baseFacts: ScreenFacts, variantFacts: ScreenFacts): Scre
 }
 
 /** The aspects the variant changed from the base. */
-export function changedAspects(base: ScreenFacts, variant: ScreenFacts): ReadonlySet<Aspect> {
+export function changedAspects(base: ScreenFacts, variant: ScreenFacts): ReadonlySet<DesignAspect> {
   return changedIn(compare(base, variant));
 }
 
-const ASPECTS: readonly Aspect[] = keepSchema.keyof().options;
-
-export function changedIn(comparison: ScreenComparison): ReadonlySet<Aspect> {
-  return new Set(ASPECTS.filter((aspect) => comparison[aspect].changed));
+export function changedIn(comparison: ScreenComparison): ReadonlySet<DesignAspect> {
+  return new Set(DESIGN_ASPECTS.filter((aspect) => comparison[aspect].changed));
 }

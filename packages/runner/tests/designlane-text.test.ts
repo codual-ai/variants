@@ -5,7 +5,7 @@ import { tempDir, writeFiles } from "./helpers/repo.js";
 
 const SCREEN = "react-native:src/PriceScreen.tsx#PriceScreen";
 const FILE = "src/PriceScreen.tsx";
-const KEEP_TEXT = { layout: false, look: false, text: true, journey: false };
+const KEEP_TEXT = { concept: false, layout: false, look: false, text: true, journey: false };
 
 const priceScreen = (price: string) => `import { ScrollView, Text, View } from "react-native";
 

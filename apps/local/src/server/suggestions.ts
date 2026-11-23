@@ -16,11 +16,11 @@ const PLAN_WORDS: ReadonlySet<string> = new Set([
 ]);
 const NAME_WORD = /[A-Z]?[a-z]+|[A-Z]+(?![a-z])/g;
 
-const NEW_LAYOUTS: Keep = { layout: false, look: true, text: true, journey: true };
-const NEW_LOOKS: Keep = { layout: true, look: false, text: true, journey: true };
-const NEW_TEXT: Keep = { layout: true, look: true, text: false, journey: true };
-const NEW_JOURNEYS: Keep = { layout: true, look: true, text: false, journey: false };
-const STAND_OUT: Keep = { layout: false, look: false, text: true, journey: true };
+const NEW_LAYOUTS: Keep = { concept: false, layout: false, look: true, text: true, journey: true };
+const NEW_LOOKS: Keep = { concept: false, layout: true, look: false, text: true, journey: true };
+const NEW_TEXT: Keep = { concept: false, layout: true, look: true, text: false, journey: true };
+const NEW_JOURNEYS: Keep = { concept: false, layout: true, look: true, text: false, journey: false };
+const STAND_OUT: Keep = { concept: false, layout: false, look: false, text: true, journey: true };
 
 const screenAsk = (text: string, fixed: Keep): SuggestionRecord => ({ text, fixed, mode: "screen" });
 

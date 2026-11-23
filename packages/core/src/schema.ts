@@ -80,6 +80,8 @@ export const treeSchema = z
   });
 
 export const keepSchema = z.strictObject({
+  /** The idea the screen bets on; a Keep saved before concepts could be fixed leaves it free. */
+  concept: z.boolean().default(false),
   layout: z.boolean(),
   look: z.boolean(),
   text: z.boolean(),

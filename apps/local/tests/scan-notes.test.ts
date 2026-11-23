@@ -43,7 +43,7 @@ describe("reopening after Designlane renamed a screen's parts", () => {
       quickAsk: null,
       from: "original",
       selection: { kind: "part", screen: SCREEN_ID, part: "stack-v/lazy-list" },
-      keep: { layout: false, look: false, text: true, journey: true },
+      keep: { concept: false, layout: false, look: false, text: true, journey: true },
       mode: "explore",
       count: 1,
     });

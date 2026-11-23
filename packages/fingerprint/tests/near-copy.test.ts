@@ -4,9 +4,9 @@ import { differingChoices, isNearCopy, MAX_MATCHED_SECTIONS, type ScreenFacts } 
 import { editPart, factsFor, type Part, PLATFORM_NAMES, THEME } from "./helpers/paywall.js";
 import { paywall, REGION } from "./helpers/paywall-screen.js";
 
-const VARY_ALL: Keep = { layout: false, look: false, text: false, journey: false };
-const NEW_LOOKS: Keep = { layout: true, look: false, text: true, journey: true };
-const NEW_LAYOUTS: Keep = { layout: false, look: true, text: true, journey: true };
+const VARY_ALL: Keep = { concept: false, layout: false, look: false, text: false, journey: false };
+const NEW_LOOKS: Keep = { concept: false, layout: true, look: false, text: true, journey: true };
+const NEW_LAYOUTS: Keep = { concept: false, layout: false, look: true, text: true, journey: true };
 
 const withKind = (screen: Part, path: readonly number[], kind: Part["kind"]) =>
   editPart(screen, path, (part) => ({ ...part, kind }));

@@ -3,28 +3,19 @@ import { roundNumber } from "../ask-rounds.js";
 import { fixedReceipt } from "../ask-summary.js";
 import { SelectedVariant, UsedVariant } from "../asks/selected-variant.js";
 import type { QuickAsk } from "../fixed.js";
-import type { Mode, VarianceSnapshot } from "../types.js";
+import type { VarianceSnapshot } from "../types.js";
 
 interface SelectedRowProps {
   readonly variant: Variant;
   readonly snapshot: VarianceSnapshot;
   readonly platform: Platform;
-  readonly mode: Mode;
   readonly onUse: () => void;
   readonly onPick: () => void;
   readonly onQuickAsk: (quickAsk: QuickAsk) => void;
 }
 
 /** The previewed variant's row in the composer, or the confirmation once it is in the code. */
-export function SelectedRow({
-  variant,
-  snapshot,
-  platform,
-  mode,
-  onUse,
-  onPick,
-  onQuickAsk,
-}: SelectedRowProps) {
+export function SelectedRow({ variant, snapshot, platform, onUse, onPick, onQuickAsk }: SelectedRowProps) {
   const { details, asks, used, tree } = snapshot;
   const name = details[variant.id]?.name ?? variant.id;
   if (used?.variant === variant.id) return <UsedVariant name={name} diffUrl={used.diffUrl} />;
@@ -43,7 +34,6 @@ export function SelectedRow({
       variant={variant}
       details={details[variant.id]}
       platform={platform}
-      mode={mode}
       number={number}
       parentName={parentName}
       receipt={ask === undefined ? null : fixedReceipt(ask.selection, ask.keep)}

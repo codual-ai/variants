@@ -4,6 +4,8 @@ export {
   ancestors,
   createTree,
   DEFAULT_FIXED,
+  DESIGN_ASPECTS,
+  type DesignAspect,
   type Hierarchy,
   hierarchySchema,
   type Keep,

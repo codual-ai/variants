@@ -1,4 +1,4 @@
-import { type Aspect, type Keep, keepSchema } from "@variance/core";
+import { DESIGN_ASPECTS, type DesignAspect, type Keep } from "@variance/core";
 import {
   type CodeSpan,
   changedAspects,
@@ -62,14 +62,13 @@ export function variantProblems(check: VariantCheck): string[] {
 }
 
 const MAX_HINTS = 4;
-const ASPECTS: readonly Aspect[] = keepSchema.keyof().options;
 
 /**
  * Ways to differ more that Keep leaves free. For a whole screen, layout names the screen's own sections that haven't
  * changed yet; a part's variant may only rearrange the part. Look's hints are worded as `differingChoices` words its
  * choices, so one already made isn't offered again.
  */
-const HINTS: Readonly<Record<Aspect, (unchanged: readonly string[] | null) => string[]>> = {
+const HINTS: Readonly<Record<DesignAspect, (unchanged: readonly string[] | null) => string[]>> = {
   layout: (unchanged) =>
     unchanged === null
       ? ["how the selected part arranges what's in it", "the spacing"]
@@ -92,7 +91,7 @@ function tooClose(
     : sectionsOf(facts.layout).flatMap(({ label }) =>
         label === undefined || choices.some((choice) => choice.includes(`"${label}"`)) ? [] : [label],
       );
-  const hints = ASPECTS.filter((aspect) => !keep[aspect])
+  const hints = DESIGN_ASPECTS.filter((aspect) => !keep[aspect])
     .flatMap((aspect) => HINTS[aspect](unchanged))
     .filter((hint) => !choices.includes(hint))
     .slice(0, MAX_HINTS);

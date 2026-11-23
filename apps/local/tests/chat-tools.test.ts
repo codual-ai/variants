@@ -84,7 +84,8 @@ describe("the chat tools", () => {
 
   it("ask as the page does, from the variant open in Variance, holding what the user says is fixed", async () => {
     const { tools, runs, snapshots } = await runningWorkspace();
-    const asked = await tools.call("variance_ask", { ...TRY_LAYOUTS, fixed: ["look", "text", "journey"] });
+    const fixed = ["concept", "look", "text", "journey"];
+    const asked = await tools.call("variance_ask", { ...TRY_LAYOUTS, fixed });
     expect(asked.isError).toBe(false);
     expect(JSON.parse(asked.text)).toMatchObject({
       ask: "run1",
@@ -97,7 +98,7 @@ describe("the chat tools", () => {
       count: 3,
       ask: "Try 3 paywall layouts",
       selection: { kind: "screen", screen: SCREEN_ID },
-      keep: { layout: false, look: true, text: true, journey: true },
+      keep: { concept: true, layout: false, look: true, text: true, journey: true },
     });
     const shown = await (await snapshots()).until(() => true);
     expect(shown.asks[0]).toMatchObject({ from: "original", quickAsk: null });
@@ -151,8 +152,10 @@ describe("the chat tools", () => {
     const { tools, runs, post } = await runningWorkspace();
     expect((await post("/api/fixed", { aspect: "layout", fixed: true })).status).toBe(202);
     expect((await post("/api/fixed", { aspect: "look", fixed: false })).status).toBe(202);
-    const fixed = { layout: true, look: false, text: true, journey: true };
+    expect((await post("/api/fixed", { aspect: "concept", fixed: true })).status).toBe(202);
+    const fixed = { concept: true, layout: true, look: false, text: true, journey: true };
     expect(JSON.parse((await tools.call("variance_status")).text).open.fixed).toEqual([
+      "concept",
       "layout",
       "text",
       "journey",

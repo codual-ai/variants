@@ -54,8 +54,8 @@ describe("suggestions for a screen", () => {
       name: "Home",
       facts: facts({ strings: ["Today"], list: true }),
     });
-    expect(headline?.fixed).toEqual({ layout: true, look: true, text: false, journey: true });
-    expect(grid?.fixed).toEqual({ layout: false, look: true, text: true, journey: true });
+    expect(headline?.fixed).toEqual({ concept: false, layout: true, look: true, text: false, journey: true });
+    expect(grid?.fixed).toEqual({ concept: false, layout: false, look: true, text: true, journey: true });
   });
 
   it("reads plans from the screen's name as a whole word, not inside another", () => {

@@ -36,7 +36,7 @@ export default function FeedScreen() {
 }
 `;
 const selection = { kind: "screen", screen: SCREEN } as const;
-const KEEP_LAYOUT = { layout: true, look: false, text: false, journey: false };
+const KEEP_LAYOUT = { concept: false, layout: true, look: false, text: false, journey: false };
 
 async function feedApp() {
   const root = await tempDir();

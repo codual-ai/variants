@@ -4,8 +4,8 @@ import { variantProblems } from "../src/checks.js";
 import { BASE, factsOf, type Section } from "./helpers/screen.js";
 
 const LABELS = ["Header", "Plans section", "Footer"];
-const NEW_LAYOUTS = { layout: false, look: true, text: true, journey: true };
-const NEW_LOOKS = { layout: true, look: false, text: true, journey: true };
+const NEW_LAYOUTS = { concept: false, layout: false, look: true, text: true, journey: true };
+const NEW_LOOKS = { concept: false, layout: true, look: false, text: true, journey: true };
 
 /** The screen with its sections named as the Selector names its parts. */
 function labelled(sections: readonly Section[]): ScreenFacts {

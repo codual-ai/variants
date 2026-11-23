@@ -1,10 +1,11 @@
 import type { Platform, Variant } from "@variance/core/browser";
 import { Check, CircleCheck, Ellipsis } from "lucide-react";
 import { useEffect, useState } from "react";
-import type { QuickAsk } from "../fixed.js";
+import { QUICK_ASKS, type QuickAsk } from "../fixed.js";
 import { Phone } from "../stage/phone.js";
-import type { Mode, VariantDetails } from "../types.js";
+import type { VariantDetails } from "../types.js";
 import { Button } from "../ui/button.js";
+import { cn } from "../ui/cn.js";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -18,7 +19,6 @@ export interface SelectedVariantProps {
   readonly variant: Variant;
   readonly details: VariantDetails | undefined;
   readonly platform: Platform;
-  readonly mode: Mode;
   /** Its round and place, such as "2.1", or "Refine"; `null` when it came from no ask. */
   readonly number: string | null;
   readonly parentName: string;
@@ -32,19 +32,8 @@ export interface SelectedVariantProps {
 
 /** The previewed variant above the ask box, with what to do next: use it, pick it, or ask for more like it. */
 export function SelectedVariant(props: SelectedVariantProps) {
-  const {
-    variant,
-    details,
-    platform,
-    mode,
-    number,
-    parentName,
-    receipt,
-    isCurrent,
-    onUse,
-    onPick,
-    onQuickAsk,
-  } = props;
+  const { variant, details, platform, number, parentName, receipt, isCurrent, onUse, onPick, onQuickAsk } =
+    props;
   const state = variantState(variant, details);
   const name = details?.name ?? variant.id;
   const origin = number === null ? `from ${parentName}` : `${number} · from ${parentName}`;
@@ -86,22 +75,17 @@ export function SelectedVariant(props: SelectedVariantProps) {
         <Button variant="outline" size="sm" className="px-2 text-xs" disabled={isCurrent} onClick={onPick}>
           Pick this one
         </Button>
-        <Button
-          variant="secondary"
-          size="sm"
-          className="ml-auto px-2 text-xs"
-          onClick={() => onQuickAsk("new-looks")}
-        >
-          New looks
-        </Button>
-        <Button
-          variant="secondary"
-          size="sm"
-          className="px-2 text-xs"
-          onClick={() => onQuickAsk(mode === "flow" ? "new-journeys" : "new-layouts")}
-        >
-          {mode === "flow" ? "New journeys" : "New layouts"}
-        </Button>
+        {(["new-concepts", "new-designs"] as const).map((quickAsk, index) => (
+          <Button
+            key={quickAsk}
+            variant="secondary"
+            size="sm"
+            className={cn("px-2 text-xs", index === 0 && "ml-auto")}
+            onClick={() => onQuickAsk(quickAsk)}
+          >
+            {QUICK_ASKS[quickAsk].text}
+          </Button>
+        ))}
       </div>
     </section>
   );

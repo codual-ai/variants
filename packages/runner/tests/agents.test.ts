@@ -66,6 +66,11 @@ describe("the Variance skill", () => {
     for (const field of fields) expect(instruction).toContain(`\`${field}\``);
   });
 
+  it("asks for different concepts, or one concept in new designs with Concept fixed", () => {
+    expect(agentInstruction(3, SKILL)).toContain("3 directions, each a different concept");
+    expect(agentInstruction(3, SKILL, true)).toContain("3 directions, all one concept in new designs");
+  });
+
   it("refuses an empty skill", () => {
     expect(() => agentInstruction(3, "---\nname: variance\n---\n")).toThrow("empty");
   });

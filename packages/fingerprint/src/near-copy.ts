@@ -1,4 +1,4 @@
-import type { Aspect, Keep } from "@variance/core";
+import type { DesignAspect, Keep } from "@variance/core";
 import { type ComparedUse, type ComparedUses, comparedUsesOf } from "./compared-uses.js";
 import type { ScreenFacts } from "./facts.js";
 import { hashDistance } from "./image-hash.js";
@@ -30,7 +30,7 @@ export const SAME_RENDER_DISTANCE = 4;
  */
 export function differingChoices(first: ScreenFacts, second: ScreenFacts, keep: Keep): string[] {
   checkDepth(first.layout, second.layout);
-  const varied = (aspect: Aspect) => !keep[aspect];
+  const varied = (aspect: DesignAspect) => !keep[aspect];
   const uses: [ComparedUses, ComparedUses] = [comparedUsesOf(first.tokens), comparedUsesOf(second.tokens)];
   return [
     ...(varied("layout")

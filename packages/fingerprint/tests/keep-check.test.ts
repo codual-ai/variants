@@ -4,7 +4,7 @@ import { changedAspects, checkKeep } from "../src/index.js";
 import { editPart, factsFor, PLATFORM_NAMES, PLATFORMS, THEME } from "./helpers/paywall.js";
 import { paywall, REGION } from "./helpers/paywall-screen.js";
 
-const KEEP_ALL_BUT_LOOK: Keep = { layout: true, look: false, text: true, journey: true };
+const KEEP_ALL_BUT_LOOK: Keep = { concept: false, layout: true, look: false, text: true, journey: true };
 
 describe.each(PLATFORM_NAMES)("checkKeep on %s", (platform) => {
   const base = factsFor(platform, paywall());
@@ -37,8 +37,8 @@ describe.each(PLATFORM_NAMES)("checkKeep on %s", (platform) => {
       uses: [{ group: "spacing", raw: 20 }],
     }));
     const variant = factsFor(platform, screen);
-    const keepLayout: Keep = { layout: true, look: false, text: false, journey: false };
-    const keepLook: Keep = { layout: false, look: true, text: true, journey: true };
+    const keepLayout: Keep = { concept: false, layout: true, look: false, text: false, journey: false };
+    const keepLook: Keep = { concept: false, layout: false, look: true, text: true, journey: true };
     expect(checkKeep(keepLayout, base, variant)).toEqual([
       {
         aspect: "layout",
@@ -50,7 +50,7 @@ describe.each(PLATFORM_NAMES)("checkKeep on %s", (platform) => {
 
   it("keeps corner radii with the look", () => {
     const variant = factsFor(platform, paywall(), { ...THEME, corner: 20 });
-    const keepLayout: Keep = { layout: true, look: false, text: true, journey: true };
+    const keepLayout: Keep = { concept: false, layout: true, look: false, text: true, journey: true };
     expect(checkKeep(keepLayout, base, variant)).toEqual([]);
     expect(checkKeep({ ...keepLayout, look: true }, base, variant).map(({ aspect }) => aspect)).toEqual([
       "look",

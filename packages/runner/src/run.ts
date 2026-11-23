@@ -6,7 +6,7 @@ import type { AgentAdapter, ToolServer } from "./adapters.js";
 import { type AgentExit, type AgentProcess, exitReason, startAgentProcess } from "./agent-process.js";
 import { type DraftState, removeDrafts } from "./drafts.js";
 import { type AppFacts, screenCode, unreadableLayoutMessage } from "./facts.js";
-import { type Plan, planProblems } from "./plan.js";
+import { type Plan, planProblems, sharedConcept } from "./plan.js";
 import { retriesLeft, reviewDraft } from "./review.js";
 import {
   agentInstruction,
@@ -42,7 +42,7 @@ export class Run {
   private readonly app: AppFacts;
   private readonly base: ScreenFacts;
   private readonly part: CodeSpan | undefined;
-  private readonly parent: string;
+  private readonly parent: Variant;
   private readonly examples: readonly string[];
 
   private constructor(setup: RunSetup) {
@@ -114,20 +114,22 @@ export class Run {
       throw new Error("The variants are already being submitted, so the plan can't change.");
     }
     // A refine keeps the concept of the variant it refines, so only an explore must find new ones.
-    const earlierConcepts = this.request.mode === "explore" ? this.#earlier("concept") : [];
     const problems = planProblems(plan, {
       ...this.request,
       earlierLabels: this.#earlier("label"),
-      earlierConcepts,
+      earlierConcepts: this.request.mode === "explore" ? this.#earlier("concept") : [],
+      baseConcept: this.parent.concept,
     });
     if (problems.length > 0) return { ok: false, problems };
     this.#planned = true;
+    const kept = this.request.keep.concept ? sharedConcept(plan, this.parent) : undefined;
     this.drafts.forEach((draft, index) => {
       const direction = plan.directions[index];
       if (direction === undefined) return;
       draft.label = direction.label;
       const { label, bet, concept, hierarchy } = direction;
-      this.#update(draft, { label, summary: bet, concept, hierarchy });
+      const summary = kept?.summary ?? bet;
+      this.#update(draft, { label, summary, concept: kept?.concept ?? concept, hierarchy });
     });
     return { ok: true };
   }
@@ -152,7 +154,7 @@ export class Run {
     }
     const { timeoutMs = DEFAULT_AGENT_TIMEOUT_MS } = options;
     const worktrees = this.drafts.map((draft) => draft.worktree.dir);
-    const instruction = agentInstruction(this.request.count, options.skill);
+    const instruction = agentInstruction(this.request.count, options.skill, this.request.keep.concept);
     const command = adapter.command({ instruction, runDir: this.dir, worktrees, server });
     const configs = command.files.map(async (file) => {
       const location = resolveInside(this.dir, file.path);
@@ -248,9 +250,7 @@ export class Run {
 
   /** The variant this run starts from, with its concept, bet and hierarchy when an agent planned it. */
   #startsFrom() {
-    const parent = this.#tree.variants.find((variant) => variant.id === this.parent);
-    if (parent === undefined) throw new Error(`The run's parent ${this.parent} isn't in the tree.`);
-    const { id, label, concept, summary, hierarchy } = parent;
+    const { id, label, concept, summary, hierarchy } = this.parent;
     return {
       id,
       label: label ?? null,

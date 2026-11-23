@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { tempDir } from "../../../packages/runner/tests/helpers/repo.js";
+import { tempDir, writeFiles } from "../../../packages/runner/tests/helpers/repo.js";
 import { Store } from "../src/server/store.js";
 import { explore, fakeFacts, KEEP_TEXT, SCREEN_FILE, SCREEN_ID } from "./helpers/fakes.js";
 import { appRepo, openWorkspace, servedWorkspace, snapshotWhere } from "./helpers/served.js";
@@ -15,13 +15,13 @@ describe("what stays fixed and what the page shows", () => {
     const other = { ...paywall!, id: "react-native:src/Other.tsx#Other", name: "Other" };
     const { post, snapshots, page } = await servedWorkspace({ ...facts, screens: () => [paywall!, other] });
     const stream = await snapshots();
-    const free = { layout: false, look: false, text: false, journey: false };
+    const free = { concept: false, layout: false, look: false, text: false, journey: false };
     for (const aspect of ["look", "text", "journey"]) await post("/api/fixed", { aspect, fixed: false });
     const tab = await page("tab");
     await tab.view("original");
     await post("/api/open", { screen: other.id });
     const opened = await stream.until((snapshot) => snapshot.screen === other.id);
-    expect(opened.fixed).toEqual({ layout: false, look: true, text: true, journey: true });
+    expect(opened.fixed).toEqual({ concept: false, layout: false, look: true, text: true, journey: true });
     await post("/api/open", { screen: SCREEN_ID });
     expect((await stream.until((snapshot) => snapshot.screen === SCREEN_ID)).fixed).toEqual(free);
   });
@@ -30,12 +30,13 @@ describe("what stays fixed and what the page shows", () => {
     const { post, snapshots } = await servedWorkspace();
     const stream = await snapshots();
     expect((await stream.until(() => true)).fixed).toEqual({
+      concept: false,
       layout: false,
       look: true,
       text: true,
       journey: true,
     });
-    const free = { layout: false, look: false, text: false, journey: false };
+    const free = { concept: false, layout: false, look: false, text: false, journey: false };
     for (const aspect of ["look", "text", "journey"]) await post("/api/fixed", { aspect, fixed: false });
     expect((await stream.until((snapshot) => !snapshot.fixed.journey)).fixed).toEqual(free);
     await post("/api/ask", explore(2));
@@ -132,5 +133,34 @@ describe("reopening Variance", () => {
     ]);
     expect(reopened.asks[0]?.seconds).not.toBeNull();
     expect(reopened.fixed).toEqual(KEEP_TEXT);
+  });
+
+  it("reads a Fixed and an ask saved before concepts as leaving the concept free", async () => {
+    const dir = await tempDir();
+    const old = { layout: true, look: false, text: true, journey: true };
+    const variant = {
+      id: "root",
+      parent: null,
+      branch: "main",
+      platforms: ["ios"],
+      status: { state: "built" },
+    };
+    const ask = {
+      id: "r1",
+      text: "Same layout, new looks",
+      mode: "explore",
+      quickAsk: "new-looks",
+      from: "root",
+    };
+    const selection = { kind: "screen", screen: SCREEN_ID };
+    const saved = { ...ask, selection, keep: old, variants: [], seconds: 1 };
+    const tree = { current: "root", variants: [variant] };
+    const screen = { rootCommit: "abc", tree, asks: [saved], views: {}, used: null, fixed: old };
+    await writeFiles(dir, {
+      "workspace.json": JSON.stringify({ version: 1, screen: null, screens: { s: screen } }),
+    });
+    const { screens } = await new Store(dir).load();
+    expect(screens.s?.fixed).toEqual({ ...old, concept: false });
+    expect(screens.s?.asks[0]).toMatchObject({ quickAsk: "new-designs", keep: { ...old, concept: false } });
   });
 });
