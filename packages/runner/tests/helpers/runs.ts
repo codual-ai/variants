@@ -1,7 +1,14 @@
 import path from "node:path";
 import type { Keep } from "@variance/core";
 import { afterEach } from "vitest";
-import { type Plan, Run, type RunEvent, type RunRequest, type VariantNumber } from "../../src/index.js";
+import {
+  type Plan,
+  Run,
+  type RunEvent,
+  type RunOptions,
+  type RunRequest,
+  type VariantNumber,
+} from "../../src/index.js";
 import { tempRepo, writeFiles } from "./repo.js";
 import { BASE, fakeFacts, rootTree, SCREEN_FILE, type Section, screenSource } from "./screen.js";
 
@@ -14,15 +21,26 @@ export const LAYOUTS: Readonly<Record<1 | 2 | 3, readonly Section[]>> = {
   3: BASE.map((section, index) => ({ ...section, kind: (["form", "grid", "tabs"] as const)[index]! })),
 };
 
+type Direction = Plan["directions"][number];
+
+/** A direction betting on its label, with its label first in its hierarchy. */
+export const direction = (label: string, concept: string, choices: Direction["choices"]): Direction => ({
+  label,
+  concept,
+  bet: `Bets on ${label.toLowerCase()}.`,
+  hierarchy: { first: label, action: "Buy", order: `${label}, plans, buy` },
+  choices,
+});
+
 export const LAYOUT_PLAN: Plan = {
   directions: [
-    { label: "Cards", reason: "Bets on cards.", choices: layoutChoices("cards", "grid") },
-    { label: "Tabs", reason: "Bets on tabs.", choices: layoutChoices("tabs", "row") },
-    { label: "Form", reason: "Bets on form.", choices: layoutChoices("form", "columns") },
+    direction("Cards", "Featured first", layoutChoices("cards", "grid")),
+    direction("Tabs", "Pure stream", layoutChoices("tabs", "row")),
+    direction("Form", "Grouped digest", layoutChoices("form", "columns")),
   ],
 };
 
-function layoutChoices(plans: string, header: string): Plan["directions"][number]["choices"] {
+function layoutChoices(plans: string, header: string): Direction["choices"] {
   return [
     { aspect: "layout", name: "plans", value: plans },
     { aspect: "layout", name: "header", value: header },
@@ -47,7 +65,12 @@ export const appRepo = () =>
 type AppRepo = Awaited<ReturnType<typeof appRepo>>;
 
 /** A run over the app, closed after the test, with every event it emits recorded. */
-export async function startRun(request: Partial<RunRequest> = {}, app?: AppRepo, tree = rootTree()) {
+export async function startRun(
+  request: Partial<RunRequest> = {},
+  app?: AppRepo,
+  tree = rootTree(),
+  options: Partial<Pick<RunOptions, "parent" | "concepts">> = {},
+) {
   const { repo, workDir, baseCommit } = app ?? (await appRepo());
   const run = await Run.create(
     {
@@ -62,7 +85,7 @@ export async function startRun(request: Partial<RunRequest> = {}, app?: AppRepo,
       count: 3,
       ...request,
     },
-    { tree, parent: "root", facts: fakeFacts },
+    { tree, parent: "root", facts: fakeFacts, ...options },
   );
   open.push(run);
   const events: RunEvent[] = [];

@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { mkdir, realpath, rm } from "node:fs/promises";
 import path from "node:path";
-import { addChild, resolveInside, type Tree } from "@variance/core";
+import { addChild, resolveInside, type Selection, type Tree } from "@variance/core";
 import type { CodeSpan, ScreenFacts } from "@variance/fingerprint";
 import { branchOf, type DraftState, draftState, removeDrafts, worktreeFolder } from "./drafts.js";
 import { type AppFacts, partSpan } from "./facts.js";
@@ -22,6 +22,10 @@ export interface RunSetup {
   base: ScreenFacts;
   part: CodeSpan | undefined;
   tree: Tree;
+  /** The variant the run starts from. */
+  parent: string;
+  /** Reference examples for the selected screens, from the run's `ConceptSource`. */
+  examples: readonly string[];
 }
 
 /**
@@ -65,6 +69,7 @@ export async function setUpRun(input: RunRequest, options: RunOptions): Promise<
       options.tree,
     );
     const base = app.screenFacts(asked);
+    const examples = await examplesFor(app, asked, options);
     return {
       id,
       dir,
@@ -74,12 +79,21 @@ export async function setUpRun(input: RunRequest, options: RunOptions): Promise<
       base,
       part,
       tree,
+      parent: options.parent,
+      examples,
     };
   } catch (error) {
     await removeDrafts(repo, drafts);
     await rm(dir, { recursive: true, force: true });
     throw error;
   }
+}
+
+async function examplesFor(app: AppFacts, selection: Selection, { concepts }: RunOptions) {
+  if (concepts === undefined) return [];
+  const ids = selection.kind === "flow" ? selection.screens : [selection.screen];
+  const screens = app.screens().filter((screen) => ids.includes(screen.id));
+  return (await Promise.all(screens.map((screen) => concepts.examplesFor(screen)))).flat();
 }
 
 const wholeScreen = (screen: string) => ({ kind: "screen", screen }) as const;

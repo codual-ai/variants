@@ -24,6 +24,7 @@ export { Run } from "./run.js";
 export { pruneRuns, runsFolderFor } from "./run-folders.js";
 export {
   agentInstruction,
+  type ConceptSource,
   DEFAULT_AGENT_TIMEOUT_MS,
   MAX_RETRIES,
   type PlanResult,

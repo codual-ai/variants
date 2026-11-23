@@ -4,6 +4,8 @@ export {
   ancestors,
   createTree,
   DEFAULT_FIXED,
+  type Hierarchy,
+  hierarchySchema,
   type Keep,
   keepSchema,
   keepViolations,

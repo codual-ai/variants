@@ -1,4 +1,4 @@
-import { type Keep, keepSchema } from "@variance/core";
+import { hierarchySchema, type Keep, keepSchema } from "@variance/core";
 import { MIN_DIFFERING_CHOICES } from "@variance/fingerprint";
 import { z } from "zod";
 import { ASPECT_NAMES } from "./aspect-names.js";
@@ -8,7 +8,8 @@ export const VARIANT_NUMBERS = [1, 2, 3, 4, 5] as const;
 export const MAX_VARIANTS = VARIANT_NUMBERS.length;
 const MAX_LABEL_LENGTH = 60;
 const MAX_CHOICE_LENGTH = 200;
-const MAX_REASON_LENGTH = 200;
+const MAX_BET_LENGTH = 200;
+const MAX_CONCEPT_LENGTH = 60;
 const MAX_CHOICES = 12;
 
 const WHITESPACE = /\s+/g;
@@ -22,8 +23,11 @@ export const choiceSchema = z.strictObject({
 
 export const directionSchema = z.strictObject({
   label: z.string().trim().min(1).max(MAX_LABEL_LENGTH),
+  /** A short name for the direction's idea, such as "Remove the risk". */
+  concept: z.string().trim().min(1).max(MAX_CONCEPT_LENGTH),
   /** One sentence for the user: what this variant bets on. */
-  reason: z.string().trim().min(1).max(MAX_REASON_LENGTH),
+  bet: z.string().trim().min(1).max(MAX_BET_LENGTH),
+  hierarchy: hierarchySchema,
   choices: z.array(choiceSchema).min(1).max(MAX_CHOICES),
 });
 
@@ -40,30 +44,68 @@ export interface PlanRules {
   /** How many directions the run asked for. */
   count: number;
   earlierLabels?: readonly string[];
+  /** The concepts of the screen's variants from earlier runs, which a new direction can't repeat. */
+  earlierConcepts?: readonly string[];
 }
 
 /**
- * Why a plan can't be drafted, or empty when it can: it has `count` directions, labels differ from each other and
- * from `earlierLabels`, no choice touches a kept aspect, and every two directions differ in at least
- * `MIN_DIFFERING_CHOICES` choices. A choice one direction names and another leaves out counts as differing, since
- * leaving it out keeps the app's.
+ * Why a plan can't be drafted, or empty when it can: it has `count` directions; no two share a label, a concept
+ * or (with Layout free) a hierarchy, and none repeats an earlier variant's label or concept; no choice touches a kept aspect; and
+ * every two directions differ in at least `MIN_DIFFERING_CHOICES` choices. A choice one direction names and another
+ * leaves out counts as differing, since leaving it out keeps the app's.
  */
-export function planProblems(plan: Plan, { keep, count, earlierLabels = [] }: PlanRules): string[] {
+export function planProblems(plan: Plan, rules: PlanRules): string[] {
+  const { keep, count, earlierLabels = [], earlierConcepts = [] } = rules;
   const problems: string[] = [];
   if (plan.directions.length !== count) {
     problems.push(`Plan exactly ${count} direction${count === 1 ? "" : "s"}, one per variant.`);
   }
   const labels = plan.directions.map((direction) => normalized(direction.label));
   if (new Set(labels).size < labels.length) problems.push("Each direction needs its own label.");
-  const taken = new Set(earlierLabels.map(normalized));
+  problems.push(...repeated(plan.directions, "concept", (direction) => direction.concept));
+  // With Layout kept, every direction keeps the current hierarchy.
+  if (!keep.layout) problems.push(...repeated(plan.directions, "hierarchy", hierarchyKey));
+  const takenLabels = new Set(earlierLabels.map(normalized));
+  const takenConcepts = new Set(earlierConcepts.map(normalized));
   for (const direction of plan.directions) {
-    if (taken.has(normalized(direction.label))) {
+    if (takenLabels.has(normalized(direction.label))) {
       problems.push(`"${direction.label}" is already an earlier variant's label; pick a new one.`);
     }
+    if (takenConcepts.has(normalized(direction.concept))) {
+      problems.push(
+        `"${direction.label}" repeats the concept "${direction.concept}" of an earlier variant; bet on a new one.`,
+      );
+    }
+    problems.push(...directionProblems(direction, keep));
   }
-  for (const direction of plan.directions) problems.push(...directionProblems(direction, keep));
-  plan.directions.forEach((first, index) => {
-    for (const second of plan.directions.slice(index + 1)) {
+  problems.push(...tooAlike(plan.directions));
+  return problems;
+}
+
+/** A problem for each direction whose `key` an earlier direction in the plan already has. */
+function repeated(
+  directions: readonly Direction[],
+  what: string,
+  key: (direction: Direction) => string,
+): string[] {
+  const seen = new Map<string, string>();
+  const problems: string[] = [];
+  for (const direction of directions) {
+    const value = normalized(key(direction));
+    const earlier = seen.get(value);
+    if (earlier === undefined) seen.set(value, direction.label);
+    else problems.push(`"${earlier}" and "${direction.label}" have the same ${what}; make each its own.`);
+  }
+  return problems;
+}
+
+const hierarchyKey = ({ hierarchy }: Direction) =>
+  JSON.stringify([hierarchy.first, hierarchy.action, hierarchy.order].map(normalized));
+
+function tooAlike(directions: readonly Direction[]): string[] {
+  const problems: string[] = [];
+  directions.forEach((first, index) => {
+    for (const second of directions.slice(index + 1)) {
       const differing = differingCount(first, second);
       if (differing < MIN_DIFFERING_CHOICES) {
         problems.push(

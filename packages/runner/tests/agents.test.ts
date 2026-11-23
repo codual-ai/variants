@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { hierarchySchema } from "@variance/core";
 import { describe, expect, it } from "vitest";
 import {
   type AgentAdapter,
@@ -10,6 +11,7 @@ import {
   cursor,
   DEFAULT_AGENTS,
 } from "../src/index.js";
+import { directionSchema } from "../src/plan.js";
 import { nodeAgent, SERVER, SKILL } from "./helpers/agent.js";
 import { startRun, statusOf } from "./helpers/runs.js";
 
@@ -56,6 +58,12 @@ describe("the Variance skill", () => {
     expect(instruction).toContain(SKILL.slice(SKILL.indexOf("# Drafting variants")).trim());
     expect(instruction).not.toContain("user-invocable");
     expect(instruction).not.toContain("Make it calmer");
+  });
+
+  it("names every field a planned direction needs, and the agent is told them", () => {
+    const fields = [...Object.keys(directionSchema.shape), ...Object.keys(hierarchySchema.shape)];
+    const instruction = agentInstruction(3, SKILL);
+    for (const field of fields) expect(instruction).toContain(`\`${field}\``);
   });
 
   it("refuses an empty skill", () => {

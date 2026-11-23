@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { Plan } from "../src/index.js";
 import { tempRepo } from "./helpers/repo.js";
-import { LAYOUT_PLAN, LAYOUTS, startRun, writeScreen, writeVariant } from "./helpers/runs.js";
+import { direction, LAYOUT_PLAN, LAYOUTS, startRun, writeScreen, writeVariant } from "./helpers/runs.js";
 import { BASE, factsOf, SCREEN_FILE, type Section } from "./helpers/screen.js";
 
 describe("explore and refine", () => {
@@ -45,11 +44,7 @@ describe("the number of variants", () => {
       count: 1,
       keep: { layout: true, look: true, text: false, journey: true },
     });
-    const refine: Plan["directions"][number] = {
-      label: "Warmer",
-      reason: "Bets on warmer.",
-      choices: [{ aspect: "text", name: "headline", value: "Hello" }],
-    };
+    const refine = direction("Warmer", "custom", [{ aspect: "text", name: "headline", value: "Hello" }]);
     expect(run.plan({ directions: [refine] })).toEqual({ ok: true });
     await writeScreen(
       run,
@@ -66,13 +61,7 @@ describe("the number of variants", () => {
       keep: { layout: true, look: true, text: false, journey: true },
     });
     run.plan({
-      directions: [
-        {
-          label: "Warmer",
-          reason: "Bets on warmer.",
-          choices: [{ aspect: "text", name: "headline", value: "Hi" }],
-        },
-      ],
+      directions: [direction("Warmer", "custom", [{ aspect: "text", name: "headline", value: "Hi" }])],
     });
     const sameFacts = `export default ${JSON.stringify(factsOf(BASE), null, 2)};\n`;
     await writeVariant(run, 1, { [SCREEN_FILE]: sameFacts });
@@ -106,13 +95,7 @@ describe("a screen whose layout couldn't be read", () => {
     const keep = { layout: true, look: false, text: true, journey: true };
     const { run } = await startRun({ mode: "refine", count: 1, keep }, app);
     run.plan({
-      directions: [
-        {
-          label: "Red",
-          reason: "Bets on red.",
-          choices: [{ aspect: "look", name: "palette", value: "red" }],
-        },
-      ],
+      directions: [direction("Red", "custom", [{ aspect: "look", name: "palette", value: "red" }])],
     });
     await writeVariant(run, 1, {
       [SCREEN_FILE]: unread(BASE.map((section) => ({ ...section, color: "#ff0000" }))),

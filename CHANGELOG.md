@@ -32,7 +32,12 @@ and versions follow [Semantic Versioning](https://semver.org/).
   in the user's cache, with `pruneRuns`.
 - `@variance/mcp`: `serveRun`, a local MCP server with `get_context`, `plan_variants`, `submit_variant` and
   `list_tree`, behind a per-run bearer token.
-- The Variance skill (`skills/variance/SKILL.md`), which teaches agents the workflow.
+- The Variance skill (`skills/variance/SKILL.md`), which teaches agents the workflow: each explored variant is a
+  different concept (a bet on the user's question), with its own hierarchy.
+- `@variance/runner`: each planned direction names its `concept`, its `bet` (shown as the variant's summary) and
+  its `hierarchy`, saved with the variant; no two may share a concept or a hierarchy, and an explore can't repeat
+  an earlier variant's concept. `get_context` gives the starting variant's concept, and a `ConceptSource` can add
+  reference examples.
 - `@variance/core/browser`: everything in `@variance/core` except `resolveInside`, for code that runs in a browser.
 - `@variance/react`: the Variance workspace (`VarianceWorkspace`): asks with their progress and a composer, the
   variant on a phone with its platform and render state, and the variants tree, themed by the host app's CSS
