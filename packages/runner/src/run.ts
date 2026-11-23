@@ -6,7 +6,7 @@ import type { AgentAdapter, ToolServer } from "./adapters.js";
 import { type AgentExit, type AgentProcess, exitReason, startAgentProcess } from "./agent-process.js";
 import { type DraftState, removeDrafts } from "./drafts.js";
 import { type AppFacts, screenCode, unreadableLayoutMessage } from "./facts.js";
-import { type Plan, planProblems, sharedConcept } from "./plan.js";
+import { type Plan, planProblems } from "./plan.js";
 import { retriesLeft, reviewDraft } from "./review.js";
 import {
   agentInstruction,
@@ -119,17 +119,16 @@ export class Run {
       earlierLabels: this.#earlier("label"),
       earlierConcepts: this.request.mode === "explore" ? this.#earlier("concept") : [],
       baseConcept: this.parent.concept,
+      baseBet: this.parent.summary,
     });
     if (problems.length > 0) return { ok: false, problems };
     this.#planned = true;
-    const kept = this.request.keep.concept ? sharedConcept(plan, this.parent) : undefined;
     this.drafts.forEach((draft, index) => {
       const direction = plan.directions[index];
       if (direction === undefined) return;
       draft.label = direction.label;
       const { label, bet, concept, hierarchy } = direction;
-      const summary = kept?.summary ?? bet;
-      this.#update(draft, { label, summary, concept: kept?.concept ?? concept, hierarchy });
+      this.#update(draft, { label, summary: bet, concept, hierarchy });
     });
     return { ok: true };
   }

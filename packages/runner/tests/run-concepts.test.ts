@@ -44,7 +44,7 @@ describe("concepts", () => {
     expect(run.plan({ directions: [refine] })).toEqual({ ok: true });
   });
 
-  it("keeps the base's concept and bet on every variant with Concept fixed", async () => {
+  it("keeps the base's concept with Concept fixed, saving each design note as the variant's summary", async () => {
     const { cards, tree } = await treeWithCards();
     const keep = { concept: true, layout: false, look: false, text: true, journey: true };
     const { run } = await startRun({ count: 2, keep }, await appRepo(), tree, { parent: cards.id });
@@ -52,22 +52,19 @@ describe("concepts", () => {
       { aspect: "look" as const, name: "palette", value },
       { aspect: "layout" as const, name: "plans", value },
     ];
-    const plan = [
-      direction("Dark", "Featured first", palette("dark")),
-      direction("Light", "Featured first", palette("light")),
-    ];
-    expect(run.plan({ directions: plan })).toEqual({ ok: true });
-    for (const variant of run.variants) {
-      expect(variant).toMatchObject({ concept: "Featured first", summary: "Bets on cards." });
-    }
-  });
-
-  it("gives every variant the first direction's bet with Concept fixed on the original", async () => {
-    const keep = { concept: true, layout: false, look: true, text: true, journey: true };
-    const { run } = await startRun({ keep }, await appRepo());
-    const plan = LAYOUT_PLAN.directions.map((each) => ({ ...each, concept: "Featured first" }));
-    expect(run.plan({ directions: plan })).toEqual({ ok: true });
-    expect(new Set(run.variants.map((variant) => variant.summary))).toEqual(new Set(["Bets on cards."]));
+    const dark = { ...direction("Dark", "Featured first", palette("dark")), bet: "Dark cards, same promise" };
+    const light = direction("Light", "Featured first", palette("light"));
+    expect(run.plan({ directions: [dark, { ...light, bet: " bets on CARDS. " }] })).toEqual({
+      ok: false,
+      problems: [
+        expect.stringMatching(/^"Light" repeats the bet it starts from; say what its design changes/),
+      ],
+    });
+    expect(run.plan({ directions: [dark, light] })).toEqual({ ok: true });
+    expect(run.variants.map(({ concept, summary }) => ({ concept, summary }))).toEqual([
+      { concept: "Featured first", summary: "Dark cards, same promise" },
+      { concept: "Featured first", summary: "Bets on light." },
+    ]);
   });
 
   it("refuses an explore that repeats an earlier variant's concept", async () => {

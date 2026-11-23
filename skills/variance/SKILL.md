@@ -36,11 +36,12 @@ Invent concepts for *this* screen from the app's real context; these examples on
 3. **Pick the concepts.** With Concept free ("Design directions"), exploring, pick `count` bets that differ
    from each other, from `startsFrom` and from `earlierConcepts`, preferring those most likely to move the
    screen's job; exploring with `count` 1 means one new concept. With Concept kept ("More like this"), every
-   variant reuses the concept name and bet of `startsFrom` (from the original, all share one concept) and
-   differs only in design, within what Keep leaves free. A refine keeps the concept of `startsFrom` and makes
-   the one change the ask describes. With Layout kept, every variant keeps the current hierarchy: pick only
-   concepts that work without moving anything, through what Keep leaves free. Never invent features or content
-   the app doesn't have; reuse its real copy, data and actions.
+   variant keeps the concept and bet of `startsFrom` (from the original, all share one concept): reuse its
+   concept name, differ only in design within what Keep leaves free, and make each `bet` a design note on what
+   the design changes, such as "Plans as a two-up comparison, same promise", never the starting bet again. A refine
+   keeps the concept of `startsFrom` and makes the one change the ask describes. With Layout kept, every
+   variant keeps the current hierarchy: pick only concepts that work without moving anything, through what Keep
+   leaves free. Never invent features or content the app doesn't have; reuse its real copy, data and actions.
 4. **Describe each concept's hierarchy** before code: the first element seen (and the biggest), the main action
    and where it sits, and the order of content. With Concept free, two concepts with the same hierarchy are the
    same design: change one. Blurred, the screens should look like different shapes, and each bet should read

@@ -1,4 +1,4 @@
-import { DESIGN_ASPECTS, hierarchySchema, type Keep, type Variant } from "@variance/core";
+import { DESIGN_ASPECTS, hierarchySchema, type Keep } from "@variance/core";
 import { MIN_DIFFERING_CHOICES } from "@variance/fingerprint";
 import { z } from "zod";
 import { ASPECT_NAMES } from "./aspect-names.js";
@@ -48,11 +48,14 @@ export interface PlanRules {
   earlierConcepts?: readonly string[];
   /** The concept of the variant the run starts from, which every direction reuses with Concept kept. */
   baseConcept?: string | undefined;
+  /** The bet of the variant the run starts from, which a direction's design note can't just repeat. */
+  baseBet?: string | undefined;
 }
 
 /**
  * Why a plan can't be drafted, or empty when it can: it has `count` directions and no two share a label; with
- * Concept kept, every direction reuses the base's concept (or, without one, a single shared concept); otherwise no
+ * Concept kept, every direction reuses the base's concept (or, without one, a single shared concept) and its bet
+ * says what its design changes rather than repeating the base's; otherwise no
  * two share a concept or (with Layout free) a hierarchy, and none repeats an earlier variant's concept. No direction
  * repeats an earlier label, no choice touches a kept aspect, and every two directions differ in at least
  * `MIN_DIFFERING_CHOICES` choices. A choice one direction names and another leaves out counts as differing, since
@@ -66,9 +69,7 @@ export function planProblems(plan: Plan, rules: PlanRules): string[] {
   }
   const labels = plan.directions.map((direction) => normalized(direction.label));
   if (new Set(labels).size < labels.length) problems.push("Each direction needs its own label.");
-  problems.push(
-    ...(keep.concept ? sameConcept(plan.directions, rules.baseConcept) : newConcepts(plan, rules)),
-  );
+  problems.push(...(keep.concept ? sameConcept(plan.directions, rules) : newConcepts(plan, rules)));
   const takenLabels = new Set(earlierLabels.map(normalized));
   for (const direction of plan.directions) {
     if (takenLabels.has(normalized(direction.label))) {
@@ -80,23 +81,26 @@ export function planProblems(plan: Plan, rules: PlanRules): string[] {
   return problems;
 }
 
-/** With Concept kept: a problem for each direction whose concept isn't the base's, or the first direction's. */
-function sameConcept(directions: readonly Direction[], baseConcept: string | undefined): string[] {
+/**
+ * With Concept kept: a problem for each direction whose concept isn't the base's (or the first direction's), and for
+ * each whose bet repeats the base's instead of saying what its design changes.
+ */
+function sameConcept(directions: readonly Direction[], { baseConcept, baseBet }: PlanRules): string[] {
   const concept = baseConcept ?? directions[0]?.concept;
-  if (concept === undefined) return [];
-  return directions
-    .filter((direction) => normalized(direction.concept) !== normalized(concept))
-    .map(
-      (direction) =>
+  const problems: string[] = [];
+  for (const direction of directions) {
+    if (concept !== undefined && normalized(direction.concept) !== normalized(concept)) {
+      problems.push(
         `"${direction.label}" has the concept "${direction.concept}", but Concept is fixed; use "${concept}".`,
-    );
-}
-
-/** The concept and bet every variant keeps with Concept fixed: the base's, or from the original the first direction's. */
-export function sharedConcept(plan: Plan, base: Variant): Pick<Variant, "concept" | "summary"> {
-  const first = plan.directions[0];
-  if (base.concept !== undefined || first === undefined) return base;
-  return { concept: first.concept, summary: first.bet };
+      );
+    }
+    if (baseBet !== undefined && normalized(direction.bet) === normalized(baseBet)) {
+      problems.push(
+        `"${direction.label}" repeats the bet it starts from; say what its design changes, such as "Plans as a two-up comparison, same promise".`,
+      );
+    }
+  }
+  return problems;
 }
 
 /** With Concept free: each direction's own concept and, with Layout free, its own hierarchy, none taken earlier. */
