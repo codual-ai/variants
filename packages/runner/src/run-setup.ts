@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { mkdir, realpath, rm } from "node:fs/promises";
 import path from "node:path";
-import { addChild, resolveInside, type Selection, type Tree } from "@variance/core";
+import { addChild, resolveInside, type Selection, type Tree, type Variant } from "@variance/core";
 import type { CodeSpan, ScreenFacts } from "@variance/fingerprint";
 import { branchOf, type DraftState, draftState, removeDrafts, worktreeFolder } from "./drafts.js";
 import { type AppFacts, partSpan } from "./facts.js";
@@ -23,7 +23,7 @@ export interface RunSetup {
   part: CodeSpan | undefined;
   tree: Tree;
   /** The variant the run starts from. */
-  parent: string;
+  parent: Variant;
   /** Reference examples for the selected screens, from the run's `ConceptSource`. */
   examples: readonly string[];
 }
@@ -68,6 +68,8 @@ export async function setUpRun(input: RunRequest, options: RunOptions): Promise<
         }),
       options.tree,
     );
+    const parent = tree.variants.find((variant) => variant.id === options.parent);
+    if (parent === undefined) throw new Error(`The run's parent ${options.parent} isn't in the tree.`);
     const base = app.screenFacts(asked);
     const examples = await examplesFor(app, asked, options);
     return {
@@ -79,7 +81,7 @@ export async function setUpRun(input: RunRequest, options: RunOptions): Promise<
       base,
       part,
       tree,
-      parent: options.parent,
+      parent,
       examples,
     };
   } catch (error) {

@@ -1,20 +1,29 @@
 import { describe, expect, it } from "vitest";
-import { type Aspect, type Keep, keepViolations } from "../src/index.js";
+import { DEFAULT_FIXED, type DesignAspect, type Keep, keepSchema, keepViolations } from "../src/index.js";
 
-const KEEP_ALL_BUT_LAYOUT: Keep = { layout: false, look: true, text: true, journey: true };
+const KEEP_ALL_BUT_LAYOUT: Keep = { concept: false, layout: false, look: true, text: true, journey: true };
 
 describe("keepViolations", () => {
   it("allows changes to aspects that aren't kept", () => {
-    expect(keepViolations(KEEP_ALL_BUT_LAYOUT, new Set<Aspect>(["layout"]))).toEqual([]);
+    expect(keepViolations(KEEP_ALL_BUT_LAYOUT, new Set<DesignAspect>(["layout"]))).toEqual([]);
   });
 
   it("lists every kept aspect the candidate changed, in a fixed order", () => {
-    const changed = new Set<Aspect>(["journey", "layout", "look"]);
+    const changed = new Set<DesignAspect>(["journey", "layout", "look"]);
     expect(keepViolations(KEEP_ALL_BUT_LAYOUT, changed)).toEqual(["look", "journey"]);
   });
 
   it("allows anything when nothing is kept", () => {
-    const keepNothing: Keep = { layout: false, look: false, text: false, journey: false };
-    expect(keepViolations(keepNothing, new Set<Aspect>(["layout", "look", "text", "journey"]))).toEqual([]);
+    const keepNothing: Keep = { concept: false, layout: false, look: false, text: false, journey: false };
+    expect(keepViolations(keepNothing, new Set<DesignAspect>(["layout", "look", "text", "journey"]))).toEqual(
+      [],
+    );
+  });
+
+  it("leaves the concept free by default and in a Keep saved before it could be fixed", () => {
+    expect(DEFAULT_FIXED.concept).toBe(false);
+    const saved = { layout: true, look: false, text: true, journey: true };
+    expect(keepSchema.parse(saved)).toEqual({ ...saved, concept: false });
+    expect(keepSchema.parse({ ...saved, concept: true }).concept).toBe(true);
   });
 });

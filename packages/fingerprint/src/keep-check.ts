@@ -1,9 +1,9 @@
-import { type Aspect, type Keep, keepViolations } from "@variance/core";
+import { type DesignAspect, type Keep, keepViolations } from "@variance/core";
 import { changedIn, compare } from "./compare.js";
 import type { ScreenFacts } from "./facts.js";
 
 export interface KeepViolation {
-  aspect: Aspect;
+  aspect: DesignAspect;
   reasons: readonly [string, ...string[]];
 }
 

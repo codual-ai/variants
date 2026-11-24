@@ -42,7 +42,7 @@ describe("the number of variants", () => {
     const { run } = await startRun({
       mode: "refine",
       count: 1,
-      keep: { layout: true, look: true, text: false, journey: true },
+      keep: { concept: false, layout: true, look: true, text: false, journey: true },
     });
     const refine = direction("Warmer", "custom", [{ aspect: "text", name: "headline", value: "Hello" }]);
     expect(run.plan({ directions: [refine] })).toEqual({ ok: true });
@@ -58,7 +58,7 @@ describe("the number of variants", () => {
     const { run } = await startRun({
       mode: "refine",
       count: 1,
-      keep: { layout: true, look: true, text: false, journey: true },
+      keep: { concept: false, layout: true, look: true, text: false, journey: true },
     });
     run.plan({
       directions: [direction("Warmer", "custom", [{ aspect: "text", name: "headline", value: "Hi" }])],
@@ -92,7 +92,7 @@ describe("a screen whose layout couldn't be read", () => {
     const unread = (sections: readonly Section[]) =>
       `export default ${JSON.stringify({ ...factsOf(sections), layoutUnavailable: STOPPED_AT })};\n`;
     const app = await tempRepo({ [SCREEN_FILE]: unread(BASE), "package.json": "{}\n" });
-    const keep = { layout: true, look: false, text: true, journey: true };
+    const keep = { concept: false, layout: true, look: false, text: true, journey: true };
     const { run } = await startRun({ mode: "refine", count: 1, keep }, app);
     run.plan({
       directions: [direction("Red", "custom", [{ aspect: "look", name: "palette", value: "red" }])],
@@ -110,7 +110,7 @@ describe("a screen whose layout couldn't be read", () => {
     const part = { kind: "part", screen: "home", part: "root/1" } as const;
     const { run } = await startRun({
       selection: part,
-      keep: { layout: false, look: false, text: false, journey: true },
+      keep: { concept: false, layout: false, look: false, text: false, journey: true },
     });
     run.plan(LAYOUT_PLAN);
     const unread = {

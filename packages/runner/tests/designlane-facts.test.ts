@@ -95,7 +95,7 @@ export default function WrapScreen() {
     });
     const app = await designlaneFacts.readApp(root);
     const selection = { kind: "screen", screen: "react-native:src/WrapScreen.tsx#WrapScreen" } as const;
-    const keepLayout = { layout: true, look: false, text: false, journey: false };
+    const keepLayout = { concept: false, layout: true, look: false, text: false, journey: false };
     const base = app.screenFacts(selection);
     for (const [outer, inner] of [
       ["ScrollView", "View"],
@@ -131,7 +131,7 @@ export default function ShellScreen() {
     const app = await designlaneFacts.readApp(root);
     const selection = { kind: "screen", screen: "react-native:src/ShellScreen.tsx#ShellScreen" } as const;
     const variant = await app.withChanges(new Map([["src/ShellScreen.tsx", shelled("ScrollView")]]));
-    const keepLayout = { layout: true, look: false, text: false, journey: false };
+    const keepLayout = { concept: false, layout: true, look: false, text: false, journey: false };
     const violations = checkKeep(keepLayout, app.screenFacts(selection), variant.screenFacts(selection));
     expect(violations.map((violation) => violation.aspect)).toEqual(["layout"]);
   });

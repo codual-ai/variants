@@ -153,7 +153,7 @@ async function commitTo(repo: string, branch: string, files: Readonly<Record<str
 }
 
 /** What an ask holds fixed in these tests: the text and the journey. */
-export const KEEP_TEXT = { layout: false, look: false, text: true, journey: true };
+export const KEEP_TEXT = { concept: false, layout: false, look: false, text: true, journey: true };
 
 /** An Explore ask about the whole screen, from the original, for `count` variants. */
 export const explore = (count: number) => ({

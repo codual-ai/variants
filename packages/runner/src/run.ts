@@ -42,7 +42,7 @@ export class Run {
   private readonly app: AppFacts;
   private readonly base: ScreenFacts;
   private readonly part: CodeSpan | undefined;
-  private readonly parent: string;
+  private readonly parent: Variant;
   private readonly examples: readonly string[];
 
   private constructor(setup: RunSetup) {
@@ -114,11 +114,12 @@ export class Run {
       throw new Error("The variants are already being submitted, so the plan can't change.");
     }
     // A refine keeps the concept of the variant it refines, so only an explore must find new ones.
-    const earlierConcepts = this.request.mode === "explore" ? this.#earlier("concept") : [];
     const problems = planProblems(plan, {
       ...this.request,
       earlierLabels: this.#earlier("label"),
-      earlierConcepts,
+      earlierConcepts: this.request.mode === "explore" ? this.#earlier("concept") : [],
+      baseConcept: this.parent.concept,
+      baseBet: this.parent.summary,
     });
     if (problems.length > 0) return { ok: false, problems };
     this.#planned = true;
@@ -152,7 +153,7 @@ export class Run {
     }
     const { timeoutMs = DEFAULT_AGENT_TIMEOUT_MS } = options;
     const worktrees = this.drafts.map((draft) => draft.worktree.dir);
-    const instruction = agentInstruction(this.request.count, options.skill);
+    const instruction = agentInstruction(this.request.count, options.skill, this.request.keep.concept);
     const command = adapter.command({ instruction, runDir: this.dir, worktrees, server });
     const configs = command.files.map(async (file) => {
       const location = resolveInside(this.dir, file.path);
@@ -248,9 +249,7 @@ export class Run {
 
   /** The variant this run starts from, with its concept, bet and hierarchy when an agent planned it. */
   #startsFrom() {
-    const parent = this.#tree.variants.find((variant) => variant.id === this.parent);
-    if (parent === undefined) throw new Error(`The run's parent ${this.parent} isn't in the tree.`);
-    const { id, label, concept, summary, hierarchy } = parent;
+    const { id, label, concept, summary, hierarchy } = this.parent;
     return {
       id,
       label: label ?? null,

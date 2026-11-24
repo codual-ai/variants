@@ -4,7 +4,10 @@ import { planProblems } from "../src/plan.js";
 import { direction, LAYOUT_PLAN, NEW_LAYOUTS } from "./helpers/runs.js";
 
 const THREE = { keep: NEW_LAYOUTS, count: 3 };
-const NEW_LOOKS = { keep: { layout: true, look: false, text: true, journey: true }, count: 2 };
+const NEW_LOOKS = {
+  keep: { concept: false, layout: true, look: false, text: true, journey: true },
+  count: 2,
+};
 
 const withDirection = (index: number, replacement: Plan["directions"][number]): Plan => ({
   directions: LAYOUT_PLAN.directions.map((original, at) => (at === index ? replacement : original)),
@@ -131,5 +134,46 @@ describe("planning variants", () => {
   it("takes one direction for a refine, with no other direction to differ from", () => {
     const refine = { directions: LAYOUT_PLAN.directions.slice(0, 1) };
     expect(planProblems(refine, { keep: NEW_LAYOUTS, count: 1 })).toEqual([]);
+  });
+
+  describe("with Concept fixed", () => {
+    const SAME_CONCEPT = { keep: { ...NEW_LOOKS.keep, concept: true }, count: 2 };
+    const sameIdea = (label: string, concept: string, palette: string, type: string) => ({
+      ...direction(label, concept, look(palette, type)),
+      hierarchy: { first: "Cards", action: "Buy", order: "Cards, plans, buy" },
+    });
+
+    it("takes new designs of the base's concept, sharing its hierarchy", () => {
+      const plan = {
+        directions: [
+          sameIdea("Dark", "featured FIRST", "dark", "serif"),
+          sameIdea("Light", "Featured first", "light", "mono"),
+        ],
+      };
+      const rules = { ...SAME_CONCEPT, baseConcept: "Featured first", earlierConcepts: ["Featured first"] };
+      expect(planProblems(plan, rules)).toEqual([]);
+    });
+
+    it("refuses a direction with another concept than the base's, or than the first without one", () => {
+      const plan = {
+        directions: [
+          sameIdea("Dark", "Night mode", "dark", "serif"),
+          sameIdea("Light", "Featured first", "light", "mono"),
+        ],
+      };
+      expect(planProblems(plan, { ...SAME_CONCEPT, baseConcept: "Featured first" })).toEqual([
+        '"Dark" has the concept "Night mode", but Concept is fixed; use "Featured first".',
+      ]);
+      expect(planProblems(plan, SAME_CONCEPT)).toEqual([
+        '"Light" has the concept "Featured first", but Concept is fixed; use "Night mode".',
+      ]);
+    });
+
+    it("takes no choice about the concept itself", () => {
+      const choices = [{ aspect: "concept", name: "idea", value: "new" }];
+      expect(planSchema.safeParse({ directions: [{ ...LAYOUT_PLAN.directions[0], choices }] }).success).toBe(
+        false,
+      );
+    });
   });
 });

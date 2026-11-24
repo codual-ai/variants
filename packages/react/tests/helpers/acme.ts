@@ -41,18 +41,18 @@ function details(name: string, summary: string, androidKind: "sketch" | "real" =
   };
 }
 
-const KEEP_LOOKS = { layout: true, look: false, text: true, journey: true };
+const KEEP_LOOKS = { concept: false, layout: true, look: false, text: true, journey: true };
 
 const SUGGESTIONS: readonly Suggestion[] = [
   {
     text: "Give me a range of layouts",
-    fixed: { layout: false, look: true, text: true, journey: true },
+    fixed: { concept: false, layout: false, look: true, text: true, journey: true },
     mode: "screen",
   },
   { text: "Try new looks", fixed: KEEP_LOOKS, mode: "screen" },
   {
     text: "Make the yearly plan stand out",
-    fixed: { layout: false, look: false, text: true, journey: true },
+    fixed: { concept: false, layout: false, look: false, text: true, journey: true },
     mode: "screen",
   },
 ];
@@ -75,7 +75,7 @@ export function acmeSnapshot(): VarianceSnapshot {
     id: "r1",
     text: "Same layout, new looks",
     mode: "explore",
-    quickAsk: "new-looks",
+    quickAsk: "new-designs",
     from: "original",
     keep: KEEP_LOOKS,
     variants: ["dark", "minimal", "sage"],

@@ -36,8 +36,9 @@ export function registerTools(server: McpServer, run: Run) {
         "Propose one direction per variant (count from get_context) before writing any code, each a label, its " +
         "concept (a short name for its idea), its bet (one sentence for the user), its hierarchy (first element, " +
         "main action, content order) and its choices by aspect (layout, look, text, journey). Returns ok, or the " +
-        "problems to fix: no two directions may share a concept or (with Layout free) a hierarchy, an explore may " +
-        "not repeat an earlier variant's concept, none may change an aspect Keep holds, and every two must differ in at least 2 choices.",
+        "problems to fix: with Concept kept, every direction reuses the concept of startsFrom and its bet says " +
+        "what its design changes; otherwise no two may share a concept or (with Layout free) a hierarchy and an " +
+        "explore may not repeat an earlier variant's concept. None may change an aspect Keep holds, and every two must differ in at least 2 choices.",
       inputSchema: planSchema,
     },
     (plan) => answer(() => run.plan(plan)),

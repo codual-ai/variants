@@ -12,7 +12,7 @@ import {
 import { tempRepo, writeFiles } from "./repo.js";
 import { BASE, fakeFacts, rootTree, SCREEN_FILE, type Section, screenSource } from "./screen.js";
 
-export const NEW_LAYOUTS: Keep = { layout: false, look: true, text: true, journey: true };
+export const NEW_LAYOUTS: Keep = { concept: false, layout: false, look: true, text: true, journey: true };
 
 /** Three layouts that differ from the base and from each other in at least two sections. */
 export const LAYOUTS: Readonly<Record<1 | 2 | 3, readonly Section[]>> = {

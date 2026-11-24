@@ -62,13 +62,13 @@ describe("VarianceWorkspace", () => {
 
   it("keeps the last round's aspects, and Fixed's switches change what an ask may change", async () => {
     const { user } = renderWorkspace();
-    expect(keepLine()).toHaveAccessibleName("Changing: Colors & type. Set Fixed");
+    expect(keepLine()).toHaveAccessibleName("Changing: Design direction, Colors & type. Set Fixed");
 
     await user.click(screen.getByRole("button", { name: /^Fixed:/ }));
     const text = screen.getByRole("switch", { name: /^Text/ });
     expect(text).toBeChecked();
     await user.click(text);
-    expect(keepLine()).toHaveAccessibleName("Changing: Colors & type, Text. Set Fixed");
+    expect(keepLine()).toHaveAccessibleName("Changing: Design direction, Colors & type, Text. Set Fixed");
 
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog", { name: "Fixed" })).not.toBeInTheDocument();
@@ -87,7 +87,7 @@ describe("VarianceWorkspace", () => {
       quickAsk: null,
       from: "original",
       selection: { kind: "screen", screen: "paywall" },
-      keep: { layout: true, look: false, text: true, journey: true },
+      keep: { concept: false, layout: true, look: false, text: true, journey: true },
     });
   });
 
@@ -119,7 +119,7 @@ describe("VarianceWorkspace", () => {
 
   it("deselects a part from its label on the phone, by clicking it again, or with the scope chip's ×", async () => {
     const { user } = renderWorkspace();
-    const whole = "Changing: Colors & type. Set Fixed";
+    const whole = "Changing: Design direction, Colors & type. Set Fixed";
     await user.click(screen.getByRole("button", { name: /^Selector/ }));
     await user.click(screen.getByRole("button", { name: "Select Plans" }));
     await user.click(screen.getByRole("button", { name: /^Selector/ }));
@@ -202,14 +202,14 @@ describe("VarianceWorkspace", () => {
   it("sends a quick ask's Fixed preset, picking the variant it grows from", async () => {
     const { source, user } = renderWorkspace();
     await user.click(card("Dark premium"));
-    await user.click(screen.getByRole("button", { name: "New layouts" }));
+    await user.click(screen.getByRole("button", { name: "More like this" }));
     expect(source.pick).toHaveBeenCalledWith("dark");
     expect(source.ask).toHaveBeenCalledWith(
       expect.objectContaining({
-        text: "Same look, new layouts",
-        quickAsk: "new-layouts",
+        text: "More like this",
+        quickAsk: "new-designs",
         from: "dark",
-        keep: { layout: false, look: true, text: true, journey: true },
+        keep: { concept: true, layout: false, look: false, text: true, journey: true },
       }),
     );
   });
@@ -226,7 +226,7 @@ describe("VarianceWorkspace", () => {
         text: "Try new looks",
         mode: "explore",
         count: 3,
-        keep: { layout: true, look: false, text: true, journey: true },
+        keep: { concept: false, layout: true, look: false, text: true, journey: true },
       }),
     );
   });

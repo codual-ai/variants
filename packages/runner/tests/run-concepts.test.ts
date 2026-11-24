@@ -25,7 +25,7 @@ describe("concepts", () => {
 
   it("gives a refine the concept it starts from, and lets it keep that concept", async () => {
     const { cards, tree } = await treeWithCards();
-    const keep = { layout: true, look: true, text: false, journey: true };
+    const keep = { concept: false, layout: true, look: true, text: false, journey: true };
     const { run } = await startRun({ mode: "refine", count: 1, keep }, await appRepo(), tree, {
       parent: cards.id,
     });
@@ -42,6 +42,29 @@ describe("concepts", () => {
       { aspect: "text", name: "headline", value: "Hi" },
     ]);
     expect(run.plan({ directions: [refine] })).toEqual({ ok: true });
+  });
+
+  it("keeps the base's concept with Concept fixed, saving each design note as the variant's summary", async () => {
+    const { cards, tree } = await treeWithCards();
+    const keep = { concept: true, layout: false, look: false, text: true, journey: true };
+    const { run } = await startRun({ count: 2, keep }, await appRepo(), tree, { parent: cards.id });
+    const palette = (value: string) => [
+      { aspect: "look" as const, name: "palette", value },
+      { aspect: "layout" as const, name: "plans", value },
+    ];
+    const dark = { ...direction("Dark", "Featured first", palette("dark")), bet: "Dark cards, same promise" };
+    const light = direction("Light", "Featured first", palette("light"));
+    expect(run.plan({ directions: [dark, { ...light, bet: " bets on CARDS. " }] })).toEqual({
+      ok: false,
+      problems: [
+        expect.stringMatching(/^"Light" repeats the bet it starts from; say what its design changes/),
+      ],
+    });
+    expect(run.plan({ directions: [dark, light] })).toEqual({ ok: true });
+    expect(run.variants.map(({ concept, summary }) => ({ concept, summary }))).toEqual([
+      { concept: "Featured first", summary: "Dark cards, same promise" },
+      { concept: "Featured first", summary: "Bets on light." },
+    ]);
   });
 
   it("refuses an explore that repeats an earlier variant's concept", async () => {
