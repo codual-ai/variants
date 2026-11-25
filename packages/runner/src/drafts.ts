@@ -34,12 +34,15 @@ export function draftState(runId: string, number: VariantNumber, worktree: Workt
   };
 }
 
-/** What the agent hears about variant `number`, added in place of `rejected`. */
-export function replacementOf(rejected: VariantNumber, number: VariantNumber) {
+/** What the agent hears about variant `number`, added in place of `rejected`; with Concept fixed it keeps the concept. */
+export function replacementOf(rejected: VariantNumber, number: VariantNumber, isConceptFixed: boolean) {
   const folder = worktreeFolder(number);
+  const direction = isConceptFixed
+    ? "one direction that keeps the concept in a new design"
+    : "one direction unlike every direction so far";
   const next =
     `Variant ${rejected} is set aside. Variance added variant ${number} in its place: call plan_variants with ` +
-    `variant ${number} and one direction unlike every direction so far, write it in ${folder}, then submit it.`;
+    `variant ${number} and ${direction}, write it in ${folder}, then submit it.`;
   return { variant: number, folder, next };
 }
 

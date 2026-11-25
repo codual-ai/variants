@@ -58,6 +58,7 @@ describe("the local API", () => {
     runs[0]!.finish();
     const finished = await stream.until((snapshot) => snapshot.asks[0]?.seconds !== null);
     expect(finished.asks[0]?.seconds).toBeGreaterThanOrEqual(0);
+    expect(finished.asks[0]?.ended).toBe("interrupted");
     await expect.poll(() => runs[0]?.closed).toBe(true);
   });
 

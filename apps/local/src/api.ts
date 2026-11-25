@@ -67,6 +67,11 @@ export const askSchema = z.strictObject({
   variants: z.array(z.string().min(1)),
   /** How many variants were asked for; asks saved before replacements don't have it. */
   count: z.int().min(MIN_EXPLORE).max(MAX_EXPLORE).exactOptional(),
+  /**
+   * Why the ask ended short of its count: no replacements or time were left ("exhausted"), or its agent or
+   * Variance stopped before it was done ("interrupted"). Absent when it wasn't short.
+   */
+  ended: z.enum(["exhausted", "interrupted"]).exactOptional(),
   seconds: z.number().nonnegative().nullable(),
 });
 

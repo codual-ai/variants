@@ -41,7 +41,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - `@variance/runner`: replacements. A variant rejected for good gets a new variant in its place (at most 6 a
   run, within its first 10 minutes), which the agent plans with `plan_variants` by its `variant` number and
   submits, so an ask still makes the count asked for. The workspace never shows a failed variant: it shows progress
-  toward the count and, when an ask falls short, that its variants are the ones that fit what's fixed.
+  toward the count and, when an ask runs out of replacements or time, that its variants are the ones that fit
+  what's fixed. One whose agent crashed or that Variance stopped says it stopped early.
 - `@variance/core/browser`: everything in `@variance/core` except `resolveInside`, for code that runs in a browser.
 - `@variance/react`: the Variance workspace (`VarianceWorkspace`): asks with their progress and a composer, the
   variant on a phone with its platform and render state, and the variants tree, themed by the host app's CSS

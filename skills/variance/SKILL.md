@@ -70,8 +70,10 @@ Invent design directions for *this* screen from the app's real context; these ex
    rejected for good.
 9. **Draft any replacement.** So the user still gets `count` variants, a variant rejected for good may come back
    with a `replacement`: a new variant number and folder. Call `plan_variants` with that `variant` and one
-   direction for it, a new concept unlike every direction so far (with Concept kept, the same concept in a new design), then write and
-   submit it like the others. A run adds at most 6 replacements, and none after its first 10 minutes.
+   direction for it: a new concept unlike every direction so far, or with Design direction fixed, the same
+   concept in a new design; a refine's replacement makes the same change another way, in at least one different
+   choice. Then write and submit it like the others. A run adds at most 6 replacements, none after its first 10
+   minutes, and once it has one it ends when those 10 minutes are up.
 
 `list_tree` shows every variant's status when you need it. Stop when every variant, replacements included, is
 accepted or rejected.

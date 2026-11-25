@@ -127,7 +127,7 @@ describe("reopening Variance", () => {
     const reopened = (await openWorkspace(app, workDir)).workspace.snapshot();
     expect(reopened.asks.map((ask) => ask.text)).toEqual(["Make the yearly plan stand out"]);
     expect(reopened.tree.variants.map((variant) => variant.status.state)).toEqual(["built", "accepted"]);
-    expect(reopened.asks[0]).toMatchObject({ variants: ["run1/1"], count: 2 });
+    expect(reopened.asks[0]).toMatchObject({ variants: ["run1/1"], count: 2, ended: "interrupted" });
     expect(reopened.asks[0]?.seconds).not.toBeNull();
     expect(reopened.fixed).toEqual(KEEP_TEXT);
   });

@@ -61,12 +61,12 @@ export interface SnapshotInput {
   error: string | null;
 }
 
+const isShown = ({ status }: Variant) => status.state !== "failed" && status.state !== "rejected";
+
 /**
  * What the page shows: the project, and the open screen's tree, asks and previews. A variant that failed is left
  * out, since a replacement takes its place; its reason stays in the saved tree and the run's log.
  */
-const isShown = ({ status }: Variant) => status.state !== "failed" && status.state !== "rejected";
-
 export function snapshotOf(input: SnapshotInput): Snapshot {
   const { screen, screenState, state } = input;
   const platform = platformOf(screen);

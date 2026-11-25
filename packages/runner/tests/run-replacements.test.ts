@@ -115,6 +115,10 @@ describe("replacing a variant rejected for good", () => {
     });
     run.plan(change("Warmer", "cards"));
     await failForGood(run, 1);
+    expect(run.plan({ ...change("Welcoming", "cards"), variant: 2 })).toEqual({
+      ok: false,
+      problems: ['"Welcoming" makes the same choices as "Warmer"; change at least one.'],
+    });
     expect(run.plan({ ...change("Welcoming", "tiles"), variant: 2 })).toEqual({ ok: true });
   });
 });

@@ -57,6 +57,8 @@ export interface PlanRules {
   baseBet?: string | undefined;
   /** The run's directions already planned, which a replacement's must differ from like any two in a plan. */
   planned?: readonly Direction[];
+  /** For a refine's replacement: the directions it replaces, from which it must differ in at least one choice. */
+  replaced?: readonly Direction[];
 }
 
 /**
@@ -85,6 +87,11 @@ export function planProblems(plan: Plan, rules: PlanRules): string[] {
     problems.push(...directionProblems(direction, keep));
   }
   problems.push(...tooAlike([...(rules.planned ?? []), ...plan.directions]));
+  for (const old of rules.replaced ?? []) {
+    for (const direction of plan.directions.filter((each) => differingCount(old, each) === 0)) {
+      problems.push(`"${direction.label}" makes the same choices as "${old.label}"; change at least one.`);
+    }
+  }
   return problems;
 }
 

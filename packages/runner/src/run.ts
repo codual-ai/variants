@@ -1,13 +1,13 @@
-import { mkdir, rm, writeFile } from "node:fs/promises";
-import path from "node:path";
+import { rm } from "node:fs/promises";
 import { addChild, resolveInside, type Tree, type Variant, type VariantStatus } from "@variance/core";
 import type { CodeSpan, ScreenFacts } from "@variance/fingerprint";
 import type { AgentAdapter, ToolServer } from "./adapters.js";
-import { type AgentExit, type AgentProcess, exitReason, startAgentProcess } from "./agent-process.js";
+import { type AgentProcess, exitReason } from "./agent-process.js";
 import { addDraft, type DraftState, removeDrafts, replacementOf, worktreeFolder } from "./drafts.js";
 import { type AppFacts, unreadableLayoutMessage } from "./facts.js";
 import { MAX_REPLACEMENTS, type Plan, planProblems, VARIANT_NUMBERS } from "./plan.js";
 import { retriesLeft, reviewDraft } from "./review.js";
+import { launchAgent } from "./run-agent.js";
 import { draftsToPlan, earlierOf, runContext } from "./run-context.js";
 import {
   agentInstruction,
@@ -24,8 +24,6 @@ import {
 import { type RunSetup, setUpRun } from "./run-setup.js";
 import { commitChanges } from "./worktrees.js";
 
-const LOG_FILE = "agent.log";
-
 /** One ask answered by the agent: `count` variants, each on its own branch and worktree, checked as submitted. */
 export class Run {
   #tree: Tree;
@@ -34,6 +32,7 @@ export class Run {
   #closed = false;
   #replacements = 0;
   readonly #created = Date.now();
+  #deadline: NodeJS.Timeout | undefined;
   readonly #configFiles: string[] = [];
   readonly #listeners = new Set<(event: RunEvent) => void>();
 
@@ -109,6 +108,7 @@ export class Run {
       baseConcept: this.parent.concept ?? planned[0]?.concept,
       baseBet: this.parent.summary,
       planned: isExplore ? planned : [],
+      replaced: isExplore ? [] : planned,
     });
     if (problems.length > 0) return { ok: false, problems };
     open.forEach((draft, index) => {
@@ -144,36 +144,18 @@ export class Run {
     const numbers = VARIANT_NUMBERS.slice(0, this.request.count + MAX_REPLACEMENTS);
     const worktrees = numbers.map((number) => resolveInside(this.dir, worktreeFolder(number)));
     const instruction = agentInstruction(this.request.count, options.skill, this.request.keep.concept);
-    const command = adapter.command({ instruction, runDir: this.dir, worktrees, server });
-    const configs = command.files.map(async (file) => {
-      const location = resolveInside(this.dir, file.path);
-      this.#configFiles.push(location);
-      await mkdir(path.dirname(location), { recursive: true });
-      await writeFile(location, file.text, { mode: 0o600 });
-    });
     for (const draft of this.drafts) this.#emit({ type: "drafting", variant: draft.number });
-    let agent: AgentProcess | undefined;
-    let stopped = false;
-    const done = Promise.all(configs)
-      .then(() => {
-        if (stopped) return { outcome: "exited", code: null } as const;
-        agent = startAgentProcess(command, {
-          cwd: this.dir,
-          logFile: path.join(this.dir, LOG_FILE),
-          timeoutMs,
-          passEnv: adapter.passEnv,
-        });
-        return agent.done;
-      })
-      .catch((error: unknown): AgentExit => ({ outcome: "failed-to-start", reason: messageOf(error) }))
-      .then(async (exit) => {
-        await this.#queue.then(() => this.#failUnsubmitted(exitReason(adapter.name, exit)));
-        return exit;
-      });
-    const stop = () => {
-      stopped = true;
-      agent?.stop();
-    };
+    const agent = launchAgent({
+      adapter,
+      job: { instruction, runDir: this.dir, worktrees, server },
+      timeoutMs,
+      configFiles: this.#configFiles,
+    });
+    const done = agent.done.then(async (exit) => {
+      await this.#queue.then(() => this.#failUnsubmitted(exitReason(adapter.name, exit)));
+      return exit;
+    });
+    const stop = agent.stop;
     this.#agent = { done, stop };
     return this.#agent;
   }
@@ -185,6 +167,7 @@ export class Run {
   async close() {
     if (this.#closed) return;
     this.#closed = true;
+    clearTimeout(this.#deadline);
     if (this.#agent !== undefined) {
       this.#agent.stop();
       await this.#agent.done;
@@ -232,15 +215,16 @@ export class Run {
     }
     this.#emit({ type: "rejected", variant: draft.number, reasons, retriesLeft: left });
     const result = { accepted: false, reasons, retriesLeft: left } as const;
-    const isOver =
-      this.#replacements === MAX_REPLACEMENTS || Date.now() - this.#created > REPLACEMENT_BUDGET_MS;
-    if (left > 0 || isOver) return result;
+    const canReplace = this.#replacements < MAX_REPLACEMENTS && this.#budgetLeft() > 0;
+    if (left > 0 || !canReplace) return result;
     return { ...result, replacement: await this.#replace(draft) };
   }
 
   /** Adds a fresh variant in place of one rejected for good, for the agent to plan, write and submit. */
   async #replace(rejected: DraftState) {
     this.#replacements += 1;
+    // Once a replacement starts, the agent stops when the budget runs out, so an ask with one ends on time.
+    this.#deadline ??= setTimeout(() => this.#agent?.stop(), this.#budgetLeft()).unref();
     const number = VARIANT_NUMBERS[this.drafts.length];
     if (number === undefined) throw new Error("The run has no variant numbers left.");
     const draft = await addDraft({ ...this.request, id: this.id, dir: this.dir }, number);
@@ -254,7 +238,7 @@ export class Run {
       status,
     });
     this.#emit({ type: "replacing", variant: number, replaces: rejected.number });
-    return replacementOf(rejected.number, number);
+    return replacementOf(rejected.number, number, this.request.keep.concept);
   }
 
   #earlier(field: "label" | "concept"): string[] {
@@ -267,6 +251,10 @@ export class Run {
       this.#setStatus(draft, { state: "failed", reason });
       this.#emit({ type: "failed", variant: draft.number, reason });
     }
+  }
+
+  #budgetLeft() {
+    return REPLACEMENT_BUDGET_MS - (Date.now() - this.#created);
   }
 
   #draft(number: VariantNumber): DraftState {
@@ -293,5 +281,3 @@ export class Run {
     for (const listener of this.#listeners) listener(event);
   }
 }
-
-const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));

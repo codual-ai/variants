@@ -3,7 +3,7 @@ import { Check, ChevronRight, LoaderCircle } from "lucide-react";
 import { useId } from "react";
 import { fixedReceipt, scopeLabel } from "../ask-summary.js";
 import type { ShownAsk } from "../shown-asks.js";
-import type { VariantDetails } from "../types.js";
+import type { Ask, VariantDetails } from "../types.js";
 import { Badge } from "../ui/badge.js";
 import { FOCUS_RING } from "../ui/button.js";
 import { cn } from "../ui/cn.js";
@@ -20,6 +20,13 @@ interface AskEntryProps {
 }
 
 const plural = (count: number) => `${count} ${count === 1 ? "variant" : "variants"}`;
+
+/** Why an ask came back short, in plain words that never say a variant failed. */
+const ENDED_LINES: Readonly<Record<NonNullable<Ask["ended"]>, string>> = {
+  exhausted:
+    "These are the design directions that fit what you’ve fixed. Free something in Fixed to explore more.",
+  interrupted: "Stopped early. Ask again to continue.",
+};
 
 /** "Making 3 variants…", then "2 ready · 1 drafting": progress toward the count, never what went wrong. */
 function progress(ready: number, wanted: number): string {
@@ -92,11 +99,8 @@ export function AskEntry({ ask, variants, details, previewing, onPreview, isOpen
               />
             ))}
           </ul>
-          {!isWorking && ready < ask.wanted && (
-            <p className="mt-2 text-xs text-muted-foreground">
-              These are the design directions that fit what you’ve fixed. Free something in Fixed to explore
-              more.
-            </p>
+          {!isWorking && ask.ended !== undefined && (
+            <p className="mt-2 text-xs text-muted-foreground">{ENDED_LINES[ask.ended]}</p>
           )}
           {receipt !== null && (
             <p className="mt-3 flex items-center gap-2 border-t border-border pt-3 text-xs text-muted-foreground">
@@ -118,13 +122,13 @@ interface VariantLineProps {
   readonly onPreview: (variantId: string) => void;
 }
 
-/** "• Name: what it bets on", which previews the variant; a muted placeholder, or "Fixing…", until it can. */
+/** "• Name: what it bets on", which previews the variant; a muted "Drafting variant 2…" until it can. */
 function VariantLine({ variant, place, details, isPreviewing, onPreview }: VariantLineProps) {
   if (!canPreview(variant)) {
     return (
       <li className="flex items-center gap-2 px-2 py-1 text-sm text-muted-foreground">
         <LoaderCircle aria-hidden className="size-3.5 shrink-0 animate-spin" />
-        {details?.isFixing === true ? `Fixing variant ${place}…` : `Drafting variant ${place}…`}
+        Drafting variant {place}…
       </li>
     );
   }

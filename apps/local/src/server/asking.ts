@@ -6,7 +6,7 @@ import type { Previews } from "./previews.js";
 import { branchCommit, changedFiles, headCommit } from "./repo.js";
 import { emptyView, freshScreen, usable } from "./screen-state.js";
 import { platformOf, ROOT_ID } from "./snapshot.js";
-import type { ScreenState, WorkspaceState } from "./store.js";
+import { endingOf, type ScreenState, type WorkspaceState } from "./store.js";
 import { variantCode } from "./variant-view.js";
 
 const MS_PER_SECOND = 1000;
@@ -146,7 +146,11 @@ export class Asking {
   async #finish(live: LiveAsk) {
     const screenState = this.#screenState(live.screen.id);
     const ask = screenState.asks.find((each) => each.id === live.run.id);
-    if (ask !== undefined) ask.seconds = secondsSince(live.started);
+    if (ask !== undefined) {
+      ask.seconds = secondsSince(live.started);
+      const ended = endingOf(ask, live.run.variants);
+      if (ended !== undefined) ask.ended = ended;
+    }
     screenState.tree = {
       ...screenState.tree,
       variants: [...screenState.tree.variants, ...live.run.variants],

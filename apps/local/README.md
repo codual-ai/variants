@@ -59,8 +59,10 @@ Options: `--agent claude-code|codex` (Cursor only with `--allow-unsandboxed-agen
   screen's tree again from your branch; the earlier rounds aren't shown any more.
 - When another Variance preview host holds the simulators, previews wait up to 60 s for it; the wait is logged in the
   terminal only, not shown on the page.
-- An ask replaces at most 6 variants, and none after its first 10 minutes. One that still falls short shows the
-  variants it has and says they are the design directions that fit what's fixed.
+- An ask replaces at most 6 variants, none after its first 10 minutes, and once it has replaced one its agent
+  stops when those 10 minutes are up. An ask that
+  runs out of replacements or time shows the variants it has and says they are the design directions that fit
+  what's fixed; one whose agent crashed or timed out, or that Variance stopped, says it stopped early.
 - Flows aren't read yet: an ask covers one screen or one of its sections.
 - Variance reads the whole repository, from its top folder, and doesn't read import aliases such as `@/` for
   previews yet.
