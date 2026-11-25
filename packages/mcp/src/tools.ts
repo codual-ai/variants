@@ -17,9 +17,9 @@ export function registerTools(server: McpServer, run: Run) {
     "get_context",
     {
       description:
-        "Call this first. Returns the user's ask, the selected screen, part or flow with its source files, what Keep " +
-        "holds, how many variants to write (count), the folder each one must be written in, the variant this run " +
-        "starts from (startsFrom, with its concept, bet and hierarchy), the concepts earlier variants used, and " +
+        "Call this first. Returns the user's ask, the selected screen, part or flow with its source files, what is " +
+        "Fixed (keep), how many variants to write (count), the folder each one must be written in, the variant " +
+        "this run starts from (startsFrom, with its concept, bet and hierarchy), the concepts earlier variants used, and " +
         "any reference examples.",
       inputSchema: NO_INPUT,
     },
@@ -34,11 +34,12 @@ export function registerTools(server: McpServer, run: Run) {
     {
       description:
         "Propose one direction per variant (count from get_context) before writing any code, each a label, its " +
-        "concept (a short name for its idea), its bet (one sentence for the user), its hierarchy (first element, " +
-        "main action, content order) and its choices by aspect (layout, look, text, journey). Returns ok, or the " +
-        "problems to fix: with Concept kept, every direction reuses the concept of startsFrom and its bet says " +
-        "what its design changes; otherwise no two may share a concept or (with Layout free) a hierarchy and an " +
-        "explore may not repeat an earlier variant's concept. None may change an aspect Keep holds, and every two must differ in at least 2 choices.",
+        "concept (the design direction's short name), its bet (one plain sentence for the user, with no " +
+        "'Bets that…'), its hierarchy (first element, main action, content order) and its choices by aspect " +
+        "(layout, look, text, journey). Returns ok, or the problems to fix: with Design direction fixed, every " +
+        "direction reuses the concept of startsFrom and its bet says what its design changes; otherwise no two may " +
+        "share a concept or (with Layout free) a hierarchy and an explore may not repeat an earlier variant's " +
+        "concept. None may change a Fixed aspect, and every two must differ in at least 2 choices.",
       inputSchema: planSchema,
     },
     (plan) => answer(() => run.plan(plan)),
@@ -48,8 +49,8 @@ export function registerTools(server: McpServer, run: Run) {
     {
       description:
         "Call after writing a variant's files in its folder. Variance checks only that folder: allowed screen files, " +
-        "Keep, the selection, and that it isn't a near copy. Returns accepted (with a note on anything it couldn't " +
-        "check), or the reasons and how many retries are left.",
+        "what is Fixed, the selection, and that it isn't a near copy. Returns accepted (with a note on anything it " +
+        "couldn't check), or the reasons and how many retries are left.",
       inputSchema: z.strictObject({ variant: variantNumberSchema }),
     },
     ({ variant }) => answer(() => run.submit(variant)),

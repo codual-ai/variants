@@ -46,12 +46,12 @@ describe("Concept as a Fixed aspect", () => {
     );
   });
 
-  it("says a fixed design direction is unchanged in the ask's receipt", () => {
+  it("says a fixed design direction is kept in the ask's receipt", () => {
     const snapshot = acmeSnapshot();
     const keep = { concept: true, layout: false, look: false, text: true, journey: true };
     const asks = snapshot.asks.map((ask) => ({ ...ask, keep }));
     renderWorkspace(fakeSource({ ...snapshot, asks }));
     const entry = screen.getByRole("region", { name: "Same layout, new looks" });
-    expect(entry).toHaveTextContent("Your design direction, text and journey are unchanged");
+    expect(entry).toHaveTextContent("Kept your design direction, text and journey");
   });
 });

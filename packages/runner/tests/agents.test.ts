@@ -161,7 +161,7 @@ describe("running the agent in the background", () => {
     expect(existsSync(path.join(run.dir, "config/fake.json"))).toBe(true);
     expect(statusOf(run, 2)).toEqual({
       state: "failed",
-      reason: "fake-agent stopped before submitting this variant.",
+      reason: "fake-agent stopped before finishing this variant.",
     });
     expect(events.map((event) => event.type)).toEqual([
       "drafting",
@@ -186,7 +186,7 @@ describe("running the agent in the background", () => {
     const helper = Number(await readFile(path.join(run.dir, "helper.pid"), "utf8"));
     await expect.poll(() => isAlive(helper)).toBe(false);
     expect(statusOf(run, 1)).toMatchObject({
-      reason: "fake-agent ran out of time before submitting this variant.",
+      reason: "fake-agent ran out of time on this variant.",
     });
   });
 

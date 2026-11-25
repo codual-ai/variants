@@ -128,7 +128,7 @@ describe.each(CASES)("setting up $tool", (toolCase) => {
     const root = await tempDir();
     await writeFiles(root, { [file]: earlier("@codual/variance@1.10.0") });
     const output = await setUp(root, tool);
-    expect(output).toContain(`Variance 1.10.0 is already set up in ${file} (newer than this setup, 1.2.3).`);
+    expect(output).toContain(`${file} already has a newer Variance (1.10.0), so setup left it as is.`);
     expect(await read(root, file)).toBe(earlier("@codual/variance@1.10.0"));
   });
 
@@ -136,7 +136,7 @@ describe.each(CASES)("setting up $tool", (toolCase) => {
     const root = await tempDir();
     await writeFiles(root, { [file]: different });
     await expect(setUp(root, tool)).rejects.toThrow(
-      `${file} already has a "variance" MCP server setup didn't write`,
+      `${file} already has a “variance” server that setup didn't add`,
     );
     expect(await read(root, file)).toBe(different);
   });
@@ -198,7 +198,7 @@ describe("the Codex config", () => {
     const root = await tempDir();
     const inline = 'mcp_servers = { docs = { command = "docs-mcp" } }\n';
     await writeFiles(root, { ".codex/config.toml": inline });
-    await expect(setUp(root, "codex")).rejects.toThrow("set it by hand");
+    await expect(setUp(root, "codex")).rejects.toThrow("Add it by hand");
     expect(await read(root, ".codex/config.toml")).toBe(inline);
   });
 
@@ -238,9 +238,7 @@ describe("the open skill for Codex and Cursor", () => {
     const newer = projectOpenSkill(OPEN_SKILL, "@codual/variance@2.0.0");
     await writeFiles(root, { [SKILL_FILE]: newer });
     const output = await setUp(root, "cursor");
-    expect(output).toContain(
-      `Variance 2.0.0 is already set up in ${SKILL_FILE} (newer than this setup, 1.2.3).`,
-    );
+    expect(output).toContain(`${SKILL_FILE} already has a newer Variance (2.0.0), so setup left it as is.`);
     expect(await read(root, SKILL_FILE)).toBe(newer);
   });
 
@@ -248,7 +246,7 @@ describe("the open skill for Codex and Cursor", () => {
     const root = await tempDir();
     const edited = "my own version\n";
     await writeFiles(root, { [SKILL_FILE]: edited });
-    await expect(setUp(root, "cursor")).rejects.toThrow(`${SKILL_FILE} has edits of yours`);
+    await expect(setUp(root, "cursor")).rejects.toThrow(`You've edited ${SKILL_FILE}`);
     expect(await read(root, SKILL_FILE)).toBe(edited);
     await expectMissing(root, ".cursor/mcp.json");
   });

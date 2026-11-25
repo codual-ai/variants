@@ -21,7 +21,7 @@ describe("the local API", () => {
       "Rewrite the headline",
       "Try a grid instead of a list",
       "Make the yearly plan stand out",
-      "Give me a range of layouts",
+      "Try different layouts",
     ]);
   });
 

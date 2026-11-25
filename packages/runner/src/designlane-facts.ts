@@ -57,7 +57,7 @@ function tokensOf(app: AppView, files: readonly string[]): FileTokens {
     return tokens === undefined ? [] : [fileTokensFromDesignlane(tokens)];
   });
   const [first] = each;
-  if (first === undefined) throw new Error("Designlane couldn't read the screen's code.");
+  if (first === undefined) throw new Error("Variance can't read this screen's code yet.");
   return {
     framework: first.framework,
     colors: each.flatMap((tokens) => tokens.colors),

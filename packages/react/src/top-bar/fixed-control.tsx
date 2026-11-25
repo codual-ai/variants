@@ -58,7 +58,7 @@ export function FixedControl({ fixed, scope, onFixedChange, isOpen, onOpenChange
       <PopoverContent aria-label="Fixed" className="w-80 p-2">
         <h3 className="px-2 pt-1 pb-1 text-sm font-semibold">Fixed on every ask</h3>
         <p className="px-2 pb-2 text-xs text-muted-foreground">
-          Variants can’t change what’s fixed. Variance checks the code and skips any that do.
+          Variants can’t change what’s fixed. Variance checks each one and skips any that do.
         </p>
         {ASPECT_ORDER.map((aspect) => {
           const Icon = ICONS[aspect];

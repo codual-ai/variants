@@ -45,11 +45,11 @@ const KEEP_LOOKS = { concept: false, layout: true, look: false, text: true, jour
 
 const SUGGESTIONS: readonly Suggestion[] = [
   {
-    text: "Give me a range of layouts",
+    text: "Try different layouts",
     fixed: { concept: false, layout: false, look: true, text: true, journey: true },
     mode: "screen",
   },
-  { text: "Try new looks", fixed: KEEP_LOOKS, mode: "screen" },
+  { text: "Try new colors & type", fixed: KEEP_LOOKS, mode: "screen" },
   {
     text: "Make the yearly plan stand out",
     fixed: { concept: false, layout: false, look: false, text: true, journey: true },

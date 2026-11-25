@@ -121,7 +121,9 @@ describe("submitting variants", () => {
     expect(await run.submit(1)).toMatchObject({
       accepted: false,
       reasons: [
-        expect.stringMatching(/^Too close to the current design: only the layout of section 1 changed\./),
+        expect.stringMatching(
+          /^Too close to the variant it started from: only the layout of section 1 changed\./,
+        ),
       ],
     });
     await writeScreen(run, 1, LAYOUTS[1]);

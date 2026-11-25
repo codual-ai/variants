@@ -53,7 +53,7 @@ export function withCodexServer(file: string, current: string, spec: string): Se
   const edited = found.state === "absent" ? appended(lines, table) : replacedTable(lines, table);
   const text = edited === undefined ? undefined : withLineEndingsOf(current, edited);
   if (text === undefined || !changesOnlyServer(before, text, entry))
-    throw new Error(`Couldn't set the ${SERVER_NAME} server in ${file} as it's laid out; set it by hand.`);
+    throw new Error(`Couldn't add the ${SERVER_NAME} server to ${file} automatically. Add it by hand.`);
   return written(text, found, spec);
 }
 
@@ -86,7 +86,7 @@ function existingServer(
   const existing = ourEntrySchema.safeParse(found).data?.args[1];
   if (existing === undefined || !(isPackageSpec(existing) || LOCAL_BUILD.test(existing)))
     throw new Error(
-      `${file} already has a "${SERVER_NAME}" MCP server setup didn't write; remove it, then run setup again.`,
+      `${file} already has a “${SERVER_NAME}” server that setup didn't add. Remove it, then run setup again.`,
     );
   return isNewer(existing, spec) ? { state: "newer", spec: existing } : { state: "ours", spec: existing };
 }
@@ -162,9 +162,9 @@ function readJson(file: string, text: string) {
 function parseConfig<Config>(file: string, schema: z.ZodType<Config>, parsed: unknown): Config {
   const config = schema.safeParse(parsed);
   if (!config.success)
-    throw new Error(`${file} isn't laid out as an MCP config; fix it, then run setup again.`);
+    throw new Error(`Setup can't read ${file} as an MCP config. Check it, then run setup again.`);
   return config.data;
 }
 
 const unreadable = (file: string, format: string) =>
-  new Error(`Couldn't read ${file} as ${format}; fix it, then run setup again.`);
+  new Error(`Couldn't read ${file} as ${format}. Check it, then run setup again.`);

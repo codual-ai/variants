@@ -123,7 +123,7 @@ export function Composer(props: ComposerProps) {
         </span>
         <ToggleGroup.Root
           type="single"
-          aria-label="Ask mode"
+          aria-label="Explore or Refine"
           value={askMode}
           onValueChange={(value) => {
             const next = ASK_MODES.find((option) => option.value === value);
@@ -161,13 +161,13 @@ export function Composer(props: ComposerProps) {
         {props.unavailable !== null ? (
           <span>{props.unavailable}</span>
         ) : summary.kind === "blocked" ? (
-          <span>Everything is fixed. Free something in Fixed to get variants.</span>
+          <span>Everything is fixed. Turn something off in Fixed to get variants.</span>
         ) : (
           <span>
             Changing: <span className="text-foreground">{summary.changing}</span>
           </span>
         )}
-        <span className="sr-only">{". Set Fixed"}</span>
+        <span className="sr-only">{". Change what’s fixed"}</span>
       </button>
     </form>
   );

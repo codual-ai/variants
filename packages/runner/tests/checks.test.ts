@@ -29,14 +29,14 @@ describe("rejection reasons", () => {
       index === 1 ? { ...section, kind: "grid" as const } : section,
     );
     expect(problemsOf(relaid)).toEqual([
-      'Too close to the current design: only the layout of "Plans section" changed. Change one more thing: the ' +
+      'Too close to the variant it started from: only the layout of "Plans section" changed. Change one more thing: the ' +
         'order of sections, how "Header" is laid out, how "Footer" is laid out or the spacing.',
     ]);
   });
 
   it("says when nothing a variant changed counts, with a change Keep leaves free", () => {
     expect(problemsOf(BASE, NEW_LOOKS)).toEqual([
-      "Too close to the current design: it doesn't change anything that isn't fixed. Change at least 2 things: the colors, the type " +
+      "Too close to the variant it started from: it doesn't change anything that isn't fixed. Change at least 2 things: the colors, the type " +
         "styles, the fonts or the corner radii.",
     ]);
   });
@@ -44,7 +44,7 @@ describe("rejection reasons", () => {
   it("doesn't offer a change already made, and keeps a part's hints inside the part", () => {
     const recolored = BASE.map((section) => ({ ...section, color: "#ff0000" }));
     expect(problemsOf(recolored, NEW_LOOKS)).toEqual([
-      "Too close to the current design: only the colors changed. Change one more thing: the type styles, the fonts " +
+      "Too close to the variant it started from: only the colors changed. Change one more thing: the type styles, the fonts " +
         "or the corner radii.",
     ]);
     const relaid = BASE.map((section, index) =>
@@ -60,7 +60,7 @@ describe("rejection reasons", () => {
       isRefine: false,
     });
     expect(problem).toBe(
-      'Too close to the current design: only the layout of "Plans section" changed. Change one more thing: how ' +
+      'Too close to the variant it started from: only the layout of "Plans section" changed. Change one more thing: how ' +
         "the selected part arranges what's in it or the spacing.",
     );
   });

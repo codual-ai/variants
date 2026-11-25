@@ -212,7 +212,7 @@ function ScreenOption({ id, screen, isCurrent, isActive, onOpen }: ScreenOptionP
             className={cn("size-3.5 text-foreground", count === 0 && "ml-auto")}
             strokeWidth={2.4}
           />
-          <span className="sr-only">(open)</span>
+          <span className="sr-only">(open now)</span>
         </>
       ) : (
         count > 0 && (

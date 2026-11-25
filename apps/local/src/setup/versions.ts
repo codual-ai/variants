@@ -22,5 +22,5 @@ export function isNewer(version: string, than: string): boolean {
 }
 
 /** What to say when setup leaves a newer Variance in `file` as it is. */
-export const newerAlready = (file: string, existing: string, spec: string) =>
-  `Variance ${versionOf(existing)} is already set up in ${file} (newer than this setup, ${versionOf(spec)}).`;
+export const newerAlready = (file: string, existing: string) =>
+  `${file} already has a newer Variance (${versionOf(existing)}), so setup left it as is.`;

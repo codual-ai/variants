@@ -40,7 +40,7 @@ const TOOLS = {
   codex: {
     file: ".codex/config.toml",
     merge: withCodexServer,
-    next: `Codex reads .codex/config.toml in trusted projects only. Then say "open Variance", or use $${SKILL_NAME}.`,
+    next: `Codex only reads .codex/config.toml in trusted projects. Then say "open Variance", or use $${SKILL_NAME}.`,
   },
   cursor: {
     file: ".cursor/mcp.json",
@@ -84,13 +84,13 @@ function skillChange(current: string | undefined, text: string, spec: string): F
   if (current === undefined) return fileChange(SKILL_FILE, current, text);
   const written = MARKER.exec(current)?.[1];
   if (written === undefined)
-    throw new Error(`${SKILL_FILE} has edits of yours; remove it to have setup write it again.`);
+    throw new Error(`You've edited ${SKILL_FILE}, so setup left it alone. Delete it to get a fresh copy.`);
   if (!isNewer(written, spec)) return fileChange(SKILL_FILE, current, text);
   return {
     file: SKILL_FILE,
     status: "unchanged",
     text: current,
-    done: newerAlready(SKILL_FILE, written, spec),
+    done: newerAlready(SKILL_FILE, written),
   };
 }
 
@@ -102,7 +102,7 @@ function configChange(
 ): FileChange {
   if (change.state === "same") return fileChange(file, current, current ?? "");
   if (change.state === "newer")
-    return { file, status: "unchanged", text: current ?? "", done: newerAlready(file, change.spec, spec) };
+    return { file, status: "unchanged", text: current ?? "", done: newerAlready(file, change.spec) };
   const written = fileChange(file, current, change.text);
   if (change.upgradedFrom === undefined) return written;
   return {

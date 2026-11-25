@@ -66,15 +66,15 @@ describe("suggestions for a screen", () => {
   it("fills up with the general asks, and offers only those when the code can't be read", () => {
     expect(texts("Home", facts({ strings: ["Today"] }))).toEqual([
       "Rewrite the headline",
-      "Give me a range of layouts",
-      "Try new looks",
-      "New onboarding journeys",
+      "Try different layouts",
+      "Try new colors & type",
+      "Try new onboarding journeys",
     ]);
     expect(texts("Home", undefined)).toEqual([
-      "Give me a range of layouts",
-      "Try new looks",
+      "Try different layouts",
+      "Try new colors & type",
       "Rewrite the headline",
-      "New onboarding journeys",
+      "Try new onboarding journeys",
     ]);
   });
 });

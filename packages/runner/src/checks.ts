@@ -39,7 +39,9 @@ export function variantProblems(check: VariantCheck): string[] {
     const outside = layoutUnavailable(base, candidate)
       ? {
           changed: true,
-          reasons: ["Variance couldn't read the variant's layout to check the rest of the screen"],
+          reasons: [
+            "Variance can't read this variant's layout yet, so it couldn't check the rest of the screen",
+          ],
         }
       : outsideSelectionChanged(base, candidate, check.part);
     if (outside.changed) {
@@ -52,7 +54,7 @@ export function variantProblems(check: VariantCheck): string[] {
   }
   const isPart = check.part !== undefined;
   if (isNearCopy(base, candidate, keep)) {
-    problems.push(tooClose("the current design", base, candidate, keep, isPart));
+    problems.push(tooClose("the variant it started from", base, candidate, keep, isPart));
   }
   for (const { label, facts } of check.earlier) {
     if (isNearCopy(facts, candidate, keep))

@@ -30,7 +30,7 @@ export function FirstRun({ count, suggestions, onSuggest }: FirstRunProps) {
         <Mark size={18} />
       </span>
       <p className="text-sm leading-normal text-muted-foreground">
-        Ask for variants of any screen, part or flow. Your agent makes{" "}
+        Ask for variants of any screen, section or flow. Your coding agent makes{" "}
         {count === 1 ? "1, on its own branch." : `${count}, each on its own branch.`}
       </p>
       <div className="flex flex-wrap gap-2">

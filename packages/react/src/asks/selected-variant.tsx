@@ -19,27 +19,24 @@ export interface SelectedVariantProps {
   readonly variant: Variant;
   readonly details: VariantDetails | undefined;
   readonly platform: Platform;
-  /** Its round and place, such as "2.1", or "Refine"; `null` when it came from no ask. */
+  /** Its round, such as "Round 2", or "Refine"; `null` when it came from no ask. */
   readonly number: string | null;
   readonly parentName: string;
-  /** What its ask promised to leave alone, such as "Your text, colors and journey are unchanged". */
+  /** What its ask promised to leave alone, such as "Kept your text and journey". */
   readonly receipt: string | null;
-  readonly isCurrent: boolean;
   readonly onUse: () => void;
-  readonly onPick: () => void;
   readonly onQuickAsk: (quickAsk: QuickAsk) => void;
 }
 
-/** The previewed variant above the ask box, with what to do next: use it, pick it, or ask for more like it. */
+/** The previewed variant above the ask box, with what to do next: use it, or ask for more like it. */
 export function SelectedVariant(props: SelectedVariantProps) {
-  const { variant, details, platform, number, parentName, receipt, isCurrent, onUse, onPick, onQuickAsk } =
-    props;
+  const { variant, details, platform, number, parentName, receipt, onUse, onQuickAsk } = props;
   const state = variantState(variant, details);
   const name = details?.name ?? variant.id;
   const origin = number === null ? `from ${parentName}` : `${number} · from ${parentName}`;
   return (
     <section
-      aria-label="Selected variant"
+      aria-label="Variant on the phone"
       className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-3 border-b border-border bg-muted/50 p-3"
     >
       <Phone
@@ -71,9 +68,6 @@ export function SelectedVariant(props: SelectedVariantProps) {
       <div className="col-span-2 flex items-center gap-1">
         <Button size="sm" className="px-2 text-xs" onClick={onUse}>
           Use this one
-        </Button>
-        <Button variant="outline" size="sm" className="px-2 text-xs" disabled={isCurrent} onClick={onPick}>
-          Pick this one
         </Button>
         {(["new-concepts", "new-designs"] as const).map((quickAsk, index) => (
           <Button
@@ -113,7 +107,7 @@ function BranchMenu({ branch }: { readonly branch: string }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon-sm" aria-label="Branch and more" className="ml-auto">
+        <Button variant="ghost" size="icon-sm" aria-label="More" className="ml-auto">
           <Ellipsis aria-hidden />
         </Button>
       </DropdownMenuTrigger>
@@ -146,7 +140,7 @@ export function UsedVariant({ name, diffUrl }: { readonly name: string; readonly
         href={diffUrl}
         className="ml-auto text-sm font-medium whitespace-nowrap underline decoration-input underline-offset-4"
       >
-        View diff
+        See changes
       </a>
     </div>
   );

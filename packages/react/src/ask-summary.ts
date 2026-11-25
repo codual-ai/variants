@@ -21,11 +21,11 @@ export function summarizeAsk(selection: Selection, scope: string, fixed: Keep): 
   return { kind: "ready", changing: free.join(", ") };
 }
 
-/** The plain-words promise for a finished ask, such as "Your colors, text and journey are unchanged". */
+/** The plain-words promise for a finished ask, such as "Kept your colors and type, text and journey". */
 export function fixedReceipt(selection: Selection, fixed: Keep): string | null {
-  if (selection.kind === "part") return "The rest of the screen is unchanged";
+  if (selection.kind === "part") return "Kept the rest of the screen";
   const words = fixedAspects(fixed).map((aspect) => ASPECTS[aspect].receipt);
   if (words.length === 0) return null;
   const list = words.length === 1 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`;
-  return `Your ${list} ${words.length === 1 ? "is" : "are"} unchanged`;
+  return `Kept your ${list}`;
 }

@@ -25,7 +25,7 @@ export const directionSchema = z.strictObject({
   label: z.string().trim().min(1).max(MAX_LABEL_LENGTH),
   /** A short name for the direction's idea, such as "Remove the risk". */
   concept: z.string().trim().min(1).max(MAX_CONCEPT_LENGTH),
-  /** One sentence for the user: what this variant bets on. */
+  /** The why: one plain sentence for the user on what this variant tries. */
   bet: z.string().trim().min(1).max(MAX_BET_LENGTH),
   hierarchy: hierarchySchema,
   choices: z.array(choiceSchema).min(1).max(MAX_CHOICES),

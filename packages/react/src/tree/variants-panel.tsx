@@ -135,8 +135,8 @@ export function VariantsPanel({
           <div className="px-5 pt-1 text-center">
             <div className="text-sm font-medium">No variants yet</div>
             <div className="mt-1 text-xs text-muted-foreground">
-              Ask on the left and {count} variants grow here, each real code on its own branch. Click one to
-              preview it.
+              Ask on the left, and {count} variants appear here, each on its own branch. Click one to preview
+              it.
             </div>
           </div>
         )}

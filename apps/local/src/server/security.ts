@@ -27,7 +27,8 @@ export const BAD_URL: Refusal = { status: 400, message: "That address isn't one 
  */
 export function refusalOf(request: IncomingMessage, url: URL, session: Session): Refusal | undefined {
   const expected = origin(session.port);
-  if (request.headers.host !== `${HOST}:${session.port}`) return { status: 403, message: "Wrong host." };
+  if (request.headers.host !== `${HOST}:${session.port}`)
+    return { status: 403, message: "Open Variance from the link in your terminal." };
   const from = request.headers.origin;
   if (from !== undefined && from !== expected)
     return { status: 403, message: "Other sites can't use Variance." };
