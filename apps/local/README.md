@@ -26,8 +26,9 @@ Options: `--agent claude-code|codex` (Cursor only with `--allow-unsandboxed-agen
 - **Asking.** Each ask starts a run from the commit you're on: one branch and worktree per variant (one to five to
   explore, one to refine), Variance's tools for your agent on a local port, and your agent in the background.
   Progress toward the count appears as it happens; a variant the agent can't get right is quietly replaced.
-- **Previews.** React Native screens render on Variance's own iOS simulator. It starts with the first ask; until it's
-  ready the phone shows “Preview on the way…”.
+- **Previews.** Each screen renders with its app's framework: SwiftUI and React Native on Variance's own iOS
+  simulator, taking turns there, and Jetpack Compose on Android with no emulator. Each starts with its first
+  preview; until it's ready the phone shows “Preview on the way…”.
 - **Using a variant.** "Use this one" writes the files the variant changed into your working tree, uncommitted,
   for you to review and commit. Variance refuses when any of those files has uncommitted changes or changed in
   your branch in a way the variants didn't, and during a merge, rebase or cherry-pick; it never touches any other
@@ -52,8 +53,11 @@ Options: `--agent claude-code|codex` (Cursor only with `--allow-unsandboxed-agen
 
 - `variance setup codex` refuses, rather than guesses at, a `.codex/config.toml` whose `variance` table has a quoted
   name or a comment after its header; set the server by hand there.
-- Previews render React Native screens on iOS only, and need macOS with Xcode. Elsewhere the variants still
-  appear, without pictures, and the workspace says why.
+- SwiftUI and React Native previews need macOS with Xcode. Elsewhere those variants still appear, without pictures,
+  and the workspace says why.
+- Compose previews need Java and the Android SDK.
+- A Compose screen renders its file's `@Preview` composable (its only one, or the one named after the file), not the
+  screen's own composable.
 - Previews don't show where each section is yet, so the Selector lists them instead.
 - After you commit a used variant, the next ask from Current, once no ask on that screen is still going, starts the
   screen's tree again from your branch; the earlier rounds aren't shown any more.

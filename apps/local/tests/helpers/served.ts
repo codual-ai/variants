@@ -38,7 +38,7 @@ export async function openWorkspace(
     facts,
     factsProvider: { readApp: async () => facts },
     store: new Store(workDir),
-    previews: new Previews(renderer, path.join(workDir, "previews")),
+    previews: new Previews(() => renderer, path.join(workDir, "previews")),
     startRun: startRun ?? runs.startRun,
     project: { name: "sample", agent: "Coding agent" },
   });

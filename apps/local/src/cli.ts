@@ -4,7 +4,6 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { createReactNativeRenderer } from "@variance/render";
 import {
   type AgentAdapter,
   claudeCode,
@@ -18,7 +17,7 @@ import { z } from "zod";
 import { serveChatTools } from "./chat/serve-chat-tools.js";
 import { agentRuns } from "./server/ask-run.js";
 import { serveWorkspace } from "./server/http.js";
-import { Previews } from "./server/previews.js";
+import { Previews, rendererFor } from "./server/previews.js";
 import { gitRoot } from "./server/repo.js";
 import { Store } from "./server/store.js";
 import { Workspace } from "./server/workspace.js";
@@ -118,7 +117,7 @@ async function main() {
   const facts = await designlaneFacts.readApp(repo);
   const workDir = runsFolderFor(repo);
   const previewsDir = path.join(workDir, "previews");
-  const previews = new Previews(createReactNativeRenderer(), previewsDir);
+  const previews = new Previews(rendererFor, previewsDir);
   const workspace = await Workspace.create({
     repo,
     workDir,
