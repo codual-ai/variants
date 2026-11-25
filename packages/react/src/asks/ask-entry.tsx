@@ -1,13 +1,12 @@
 import type { Variant } from "@variance/core/browser";
-import { Check, ChevronRight, Info, LoaderCircle } from "lucide-react";
+import { Check, ChevronRight, LoaderCircle } from "lucide-react";
 import { useId } from "react";
 import { fixedReceipt, scopeLabel } from "../ask-summary.js";
 import type { ShownAsk } from "../shown-asks.js";
-import type { VariantDetails } from "../types.js";
+import type { Ask, VariantDetails } from "../types.js";
 import { Badge } from "../ui/badge.js";
 import { FOCUS_RING } from "../ui/button.js";
 import { cn } from "../ui/cn.js";
-import { Tooltip } from "../ui/tooltip.js";
 import { canPreview } from "../variant-state.js";
 
 interface AskEntryProps {
@@ -22,6 +21,19 @@ interface AskEntryProps {
 
 const plural = (count: number) => `${count} ${count === 1 ? "variant" : "variants"}`;
 
+/** Why an ask came back short, in plain words that never say a variant failed. */
+const ENDED_LINES: Readonly<Record<NonNullable<Ask["ended"]>, string>> = {
+  exhausted:
+    "These are the design directions that fit what you’ve fixed. Free something in Fixed to explore more.",
+  interrupted: "Stopped early. Ask again to continue.",
+};
+
+/** "Making 3 variants…", then "2 ready · 1 drafting": progress toward the count, never what went wrong. */
+function progress(ready: number, wanted: number): string {
+  if (ready === 0) return `Making ${plural(wanted)}…`;
+  return ready < wanted ? `${ready} ready · ${wanted - ready} drafting` : `${ready} ready`;
+}
+
 /** One ask: folded to a line, or open with a line per variant to preview and what stayed fixed. */
 export function AskEntry({ ask, variants, details, previewing, onPreview, isOpen, onToggle }: AskEntryProps) {
   const bodyId = useId();
@@ -29,6 +41,7 @@ export function AskEntry({ ask, variants, details, previewing, onPreview, isOpen
     const variant = variants.get(id);
     return variant === undefined ? [] : [variant];
   });
+  const ready = shown.filter(canPreview).length;
   const isWorking = ask.seconds === null;
   const time = isWorking ? "" : `${ask.seconds}s`;
   const receipt = isWorking ? null : fixedReceipt(ask.selection, ask.keep);
@@ -60,7 +73,7 @@ export function AskEntry({ ask, variants, details, previewing, onPreview, isOpen
           {isWorking ? (
             <Badge>
               <LoaderCircle aria-hidden className="animate-spin" />
-              Making {plural(ask.variants.length)}…
+              {progress(ready, ask.wanted)}
             </Badge>
           ) : isOpen ? (
             time
@@ -86,7 +99,9 @@ export function AskEntry({ ask, variants, details, previewing, onPreview, isOpen
               />
             ))}
           </ul>
-          {ask.skipped.length > 0 && <SkippedNote reasons={ask.skipped} />}
+          {!isWorking && ask.ended !== undefined && (
+            <p className="mt-2 text-xs text-muted-foreground">{ENDED_LINES[ask.ended]}</p>
+          )}
           {receipt !== null && (
             <p className="mt-3 flex items-center gap-2 border-t border-border pt-3 text-xs text-muted-foreground">
               <Check aria-hidden className="size-3.5 shrink-0 text-variance-success" />
@@ -107,13 +122,13 @@ interface VariantLineProps {
   readonly onPreview: (variantId: string) => void;
 }
 
-/** "• Name: what it bets on", which previews the variant; a muted placeholder, or "Fixing…", until it can. */
+/** "• Name: what it bets on", which previews the variant; a muted "Drafting variant 2…" until it can. */
 function VariantLine({ variant, place, details, isPreviewing, onPreview }: VariantLineProps) {
   if (!canPreview(variant)) {
     return (
       <li className="flex items-center gap-2 px-2 py-1 text-sm text-muted-foreground">
         <LoaderCircle aria-hidden className="size-3.5 shrink-0 animate-spin" />
-        {details?.isFixing === true ? `Fixing variant ${place}…` : `Drafting variant ${place}…`}
+        Drafting variant {place}…
       </li>
     );
   }
@@ -137,23 +152,5 @@ function VariantLine({ variant, place, details, isPreviewing, onPreview }: Varia
         </span>
       </button>
     </li>
-  );
-}
-
-/** "1 skipped", with why on hover or focus. */
-function SkippedNote({ reasons }: { readonly reasons: readonly string[] }) {
-  return (
-    <Badge className="mt-2">
-      {reasons.length} skipped
-      <Tooltip content={reasons.join(" ")}>
-        <button
-          type="button"
-          aria-label="Why it was skipped"
-          className={cn("cursor-help rounded-full text-muted-foreground hover:text-foreground", FOCUS_RING)}
-        >
-          <Info aria-hidden />
-        </button>
-      </Tooltip>
-    </Badge>
   );
 }

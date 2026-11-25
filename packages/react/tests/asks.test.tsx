@@ -5,6 +5,19 @@ import { acmeSnapshot, fakeSource, variant } from "./helpers/acme.js";
 import { card, renderWorkspace } from "./helpers/render.js";
 
 const askBox = () => screen.getByRole("textbox", { name: "Your ask" });
+const DRAFTING = { state: "drafting" } as const;
+
+/** The acme ask for 3 with one failed variant: still going with its replacement drafting, or ended short. */
+function askForThree(stage: "replacing" | "exhausted" | "interrupted") {
+  const replaced = stage === "replacing";
+  const base = acmeSnapshot();
+  const replacement = variant("again", "original", DRAFTING);
+  const tree = { ...base.tree, variants: [...base.tree.variants, ...(replaced ? [replacement] : [])] };
+  const ids = [...base.asks[0]!.variants, ...(replaced ? ["again"] : [])];
+  const ended = replaced ? {} : { ended: stage };
+  const ask = { ...base.asks[0]!, variants: ids, count: 3, seconds: replaced ? null : 41, ...ended };
+  return { ...base, tree, asks: [ask] };
+}
 
 describe("VarianceWorkspace asks", () => {
   afterEach(() => vi.restoreAllMocks());
@@ -69,16 +82,48 @@ describe("VarianceWorkspace asks", () => {
     };
     act(() => publish({ ...base, tree, details, asks: [{ ...base.asks[0]!, seconds: null }] }));
     const entry = screen.getByRole("region", { name: "Same layout, new looks" });
-    expect(entry).toHaveTextContent("Making 2 variants…");
-    expect(entry).toHaveTextContent("Fixing variant 2…");
+    expect(entry).toHaveTextContent("1 ready · 1 drafting");
+    expect(entry).toHaveTextContent("Drafting variant 2…");
+    expect(document.body).not.toHaveTextContent(/Fixing/);
     expect(within(entry).getByRole("button", { name: "Dark premium" })).toHaveTextContent(/^•Dark premium$/);
+  });
+
+  it("counts toward the 3 asked for while a replacement drafts, and never mentions the failed one", () => {
+    const { publish } = renderWorkspace();
+    act(() => publish(askForThree("replacing")));
+    const entry = screen.getByRole("region", { name: "Same layout, new looks" });
+    expect(entry).toHaveTextContent("2 ready · 1 drafting");
+    expect(entry).toHaveTextContent("Drafting variant 3…");
+    expect(document.body).not.toHaveTextContent(/skip|Only/i);
+  });
+
+  it("ends an ask that came back short with what fits, and no failure text", () => {
+    const { publish } = renderWorkspace();
+    act(() => publish(askForThree("exhausted")));
+    expect(screen.getByRole("region", { name: "Same layout, new looks" })).toHaveTextContent(
+      "These are the design directions that fit what you’ve fixed. Free something in Fixed to explore more.",
+    );
+    expect(document.body).not.toHaveTextContent(/skip|tries|fail|worked out|Make \d more/i);
+    expect(screen.queryByRole("button", { name: /more/i })).not.toBeInTheDocument();
+  });
+
+  it("says plainly that an interrupted ask stopped early", () => {
+    const { publish } = renderWorkspace();
+    act(() => publish(askForThree("interrupted")));
+    const entry = screen.getByRole("region", { name: "Same layout, new looks" });
+    expect(entry).toHaveTextContent("Stopped early. Ask again to continue.");
+    expect(document.body).not.toHaveTextContent(/These are the design directions|skip|fail|interrupt/i);
   });
 
   it("says Making 1 variant for an Explore of one", () => {
     const { publish } = renderWorkspace();
     const base = acmeSnapshot();
     const ask = { ...base.asks[0]!, variants: ["dark"], seconds: null };
-    act(() => publish({ ...base, asks: [ask] }));
+    const tree = {
+      ...base.tree,
+      variants: [variant("original", null), variant("dark", "original", DRAFTING)],
+    };
+    act(() => publish({ ...base, tree, asks: [ask] }));
     expect(screen.getByRole("region", { name: "Same layout, new looks" })).toHaveTextContent(
       "Making 1 variant…",
     );

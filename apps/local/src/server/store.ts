@@ -1,6 +1,6 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { DEFAULT_FIXED, keepSchema, treeSchema } from "@variance/core";
+import { DEFAULT_FIXED, keepSchema, treeSchema, type Variant } from "@variance/core";
 import { z } from "zod";
 import { askSchema, regionSchema } from "../api.js";
 import { PREVIEW_FILE } from "./previews.js";
@@ -63,11 +63,12 @@ export class Store {
           ? { ...variant, status: { state: "failed", reason: STOPPED } }
           : variant,
       );
-      screen.asks = screen.asks.map((ask) =>
-        ask.seconds !== null
-          ? ask
-          : { ...ask, seconds: Math.max(0, ...ask.variants.map((id) => screen.views[id]?.seconds ?? 0)) },
-      );
+      screen.asks = screen.asks.map((ask) => {
+        if (ask.seconds !== null) return ask;
+        const ended = endingOf(ask, screen.tree.variants);
+        const seconds = Math.max(0, ...ask.variants.map((id) => screen.views[id]?.seconds ?? 0));
+        return { ...ask, seconds, ...(ended !== undefined && { ended }) };
+      });
     }
     return state;
   }
@@ -92,6 +93,20 @@ export class Store {
   #file() {
     return path.join(this.dir, STATE_FILE);
   }
+}
+
+type SavedAsk = ScreenState["asks"][number];
+
+/**
+ * How an ask that is over ended, from its variants: nothing once it made its count; "interrupted" when any was
+ * left unsettled (still drafting, or missing) as it stopped; otherwise every one settled and its replacements ran
+ * out, "exhausted".
+ */
+export function endingOf(ask: SavedAsk, variants: readonly Variant[]): SavedAsk["ended"] {
+  const states = ask.variants.map((id) => variants.find((variant) => variant.id === id)?.status.state);
+  const made = states.filter((state) => state === "accepted").length;
+  if (made >= (ask.count ?? made)) return undefined;
+  return states.some((state) => state !== "accepted" && state !== "rejected") ? "interrupted" : "exhausted";
 }
 
 /** Whether `file` names a preview the state shows, the only files the server sends from the previews folder. */

@@ -16,7 +16,7 @@ import { RootCard, VariantCard } from "./variant-card.js";
 interface VariantsPanelProps {
   readonly tree: Tree;
   readonly details: Readonly<Record<string, VariantDetails>>;
-  /** The asks with skipped variants already left out. */
+  /** The asks with failed variants already left out. */
   readonly asks: readonly Ask[];
   readonly platform: Platform;
   readonly previewing: string;

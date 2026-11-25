@@ -1,23 +1,22 @@
 import type { Tree } from "@variance/core/browser";
 import type { Ask } from "./types.js";
 
-/** An ask as the workspace shows it: only the variants that made it, and why the others were skipped. */
+/** An ask as the workspace shows it: only the variants still in it, and how many it set out to make. */
 export interface ShownAsk extends Ask {
-  readonly skipped: readonly string[];
+  readonly wanted: number;
 }
 
-/** Leaves out the variants the agent couldn't get working, keeping each one's reason. */
+/**
+ * Leaves out the variants the agent couldn't get working; replacements take their place. An ask saved before
+ * replacements wanted only the variants it kept, so it never reads as short.
+ */
 export function withoutSkipped(asks: readonly Ask[], tree: Tree): readonly ShownAsk[] {
   const byId = new Map(tree.variants.map((variant) => [variant.id, variant]));
   return asks.map((ask) => {
-    const variants: string[] = [];
-    const skipped: string[] = [];
-    for (const id of ask.variants) {
-      const status = byId.get(id)?.status;
-      if (status === undefined) continue;
-      if (status.state === "failed" || status.state === "rejected") skipped.push(status.reason);
-      else variants.push(id);
-    }
-    return { ...ask, variants, skipped };
+    const variants = ask.variants.filter((id) => {
+      const state = byId.get(id)?.status.state;
+      return state !== undefined && state !== "failed" && state !== "rejected";
+    });
+    return { ...ask, variants, wanted: ask.count ?? variants.length };
   });
 }

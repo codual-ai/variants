@@ -25,7 +25,7 @@ Options: `--agent claude-code|codex` (Cursor only with `--allow-unsandboxed-agen
   what the screen shows, which picks the suggestions to start from.
 - **Asking.** Each ask starts a run from the commit you're on: one branch and worktree per variant (one to five to
   explore, one to refine), Variance's tools for your agent on a local port, and your agent in the background.
-  Progress, and why any variant was skipped, appear as they happen.
+  Progress toward the count appears as it happens; a variant the agent can't get right is quietly replaced.
 - **Previews.** React Native screens render on Variance's own iOS simulator. It starts with the first ask; until it's
   ready the phone shows “Preview on the way…”.
 - **Using a variant.** "Use this one" writes the files the variant changed into your working tree, uncommitted,
@@ -59,12 +59,16 @@ Options: `--agent claude-code|codex` (Cursor only with `--allow-unsandboxed-agen
   screen's tree again from your branch; the earlier rounds aren't shown any more.
 - When another Variance preview host holds the simulators, previews wait up to 60 s for it; the wait is logged in the
   terminal only, not shown on the page.
+- An ask replaces at most 6 variants, none after its first 10 minutes, and once it has replaced one its agent
+  stops when those 10 minutes are up. An ask that
+  runs out of replacements or time shows the variants it has and says they are the design directions that fit
+  what's fixed; one whose agent crashed or timed out, or that Variance stopped, says it stopped early.
 - Flows aren't read yet: an ask covers one screen or one of its sections.
 - Variance reads the whole repository, from its top folder, and doesn't read import aliases such as `@/` for
   previews yet.
 - A variant may change only the screen's own file and the views it places; to change a shared theme or a file
   the screen imports, ask your agent directly.
-- Variants still drafting when Variance stops are skipped when it starts again, and a preview still rendering
+- Variants still drafting when Variance stops are left out when it starts again, and a preview still rendering
   then isn't rendered again. Runs older than 14 days are cleaned up when Variance starts.
 - The Selector's sections are read from your files as they are when Variance starts; a section that only
   uncommitted edits have can't be asked about.

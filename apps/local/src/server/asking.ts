@@ -6,7 +6,7 @@ import type { Previews } from "./previews.js";
 import { branchCommit, changedFiles, headCommit } from "./repo.js";
 import { emptyView, freshScreen, usable } from "./screen-state.js";
 import { platformOf, ROOT_ID } from "./snapshot.js";
-import type { ScreenState, WorkspaceState } from "./store.js";
+import { endingOf, type ScreenState, type WorkspaceState } from "./store.js";
 import { variantCode } from "./variant-view.js";
 
 const MS_PER_SECOND = 1000;
@@ -90,6 +90,7 @@ export class Asking {
       selection: run.selection,
       keep,
       variants,
+      count,
       seconds: null,
     });
     const live: LiveAsk = { screen, run, started: Date.now(), rejected: new Set() };
@@ -127,6 +128,11 @@ export class Asking {
   #onEvent({ screen, run, started, rejected }: LiveAsk, event: RunEvent) {
     const id = `${run.id}/${event.variant}`;
     if (event.type === "rejected") rejected.add(id);
+    if (event.type === "replacing") {
+      const screenState = this.#screenState(screen.id);
+      screenState.asks.find((ask) => ask.id === run.id)?.variants.push(id);
+      screenState.views[id] = emptyView();
+    }
     if (event.type === "accepted") {
       const view = this.#screenState(screen.id).views[id];
       if (view !== undefined) view.seconds = secondsSince(started);
@@ -140,7 +146,11 @@ export class Asking {
   async #finish(live: LiveAsk) {
     const screenState = this.#screenState(live.screen.id);
     const ask = screenState.asks.find((each) => each.id === live.run.id);
-    if (ask !== undefined) ask.seconds = secondsSince(live.started);
+    if (ask !== undefined) {
+      ask.seconds = secondsSince(live.started);
+      const ended = endingOf(ask, live.run.variants);
+      if (ended !== undefined) ask.ended = ended;
+    }
     screenState.tree = {
       ...screenState.tree,
       variants: [...screenState.tree.variants, ...live.run.variants],

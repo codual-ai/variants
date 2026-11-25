@@ -1,6 +1,9 @@
+import { rm } from "node:fs/promises";
+import { resolveInside } from "@variance/core";
 import type { ScreenFacts } from "@variance/fingerprint";
+import type { Direction } from "./plan.js";
 import type { VariantNumber } from "./run-schema.js";
-import { deleteBranch, removeWorktree, type Worktree } from "./worktrees.js";
+import { addWorktree, deleteBranch, removeWorktree, type Worktree } from "./worktrees.js";
 
 /** What the run knows about one variant while the agent drafts it. */
 export interface DraftState {
@@ -10,7 +13,8 @@ export interface DraftState {
   worktree: Worktree;
   attempts: number;
   state: "drafting" | "accepted" | "rejected" | "failed";
-  label?: string;
+  /** The direction the agent planned for it, once it has. */
+  direction?: Direction;
   facts?: ScreenFacts;
 }
 
@@ -28,6 +32,39 @@ export function draftState(runId: string, number: VariantNumber, worktree: Workt
     attempts: 0,
     state: "drafting",
   };
+}
+
+/** What the agent hears about variant `number`, added in place of `rejected`; with Concept fixed it keeps the concept. */
+export function replacementOf(rejected: VariantNumber, number: VariantNumber, isConceptFixed: boolean) {
+  const folder = worktreeFolder(number);
+  const direction = isConceptFixed
+    ? "one direction that keeps the concept in a new design"
+    : "one direction unlike every direction so far";
+  const next =
+    `Variant ${rejected} is set aside. Variance added variant ${number} in its place: call plan_variants with ` +
+    `variant ${number} and ${direction}, write it in ${folder}, then submit it.`;
+  return { variant: number, folder, next };
+}
+
+/** Where a run is: its repository, id, folder and base commit. */
+export interface RunPlace {
+  repo: string;
+  id: string;
+  dir: string;
+  baseCommit: string;
+}
+
+/**
+ * Adds variant `number` of the run: its branch and worktree from the base commit. Anything the agent wrote in the
+ * folder before it existed is removed first.
+ */
+export async function addDraft(
+  { repo, id: runId, dir: runDir, baseCommit }: RunPlace,
+  number: VariantNumber,
+) {
+  const folder = resolveInside(runDir, worktreeFolder(number));
+  await rm(folder, { recursive: true, force: true });
+  return draftState(runId, number, await addWorktree(repo, folder, branchOf(runId, number), baseCommit));
 }
 
 /**

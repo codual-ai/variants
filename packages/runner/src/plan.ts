@@ -3,9 +3,12 @@ import { MIN_DIFFERING_CHOICES } from "@variance/fingerprint";
 import { z } from "zod";
 import { ASPECT_NAMES } from "./aspect-names.js";
 
-/** A run makes up to this many variants, numbered from 1: one to refine a variant, several to explore. */
-export const VARIANT_NUMBERS = [1, 2, 3, 4, 5] as const;
-export const MAX_VARIANTS = VARIANT_NUMBERS.length;
+/** A run makes up to this many variants: one to refine a variant, several to explore. */
+export const MAX_VARIANTS = 5;
+/** A run starts at most this many replacements, each for a variant rejected for good. */
+export const MAX_REPLACEMENTS = 6;
+/** The numbers a run's variants and replacements can have, from 1. */
+export const VARIANT_NUMBERS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] as const;
 const MAX_LABEL_LENGTH = 60;
 const MAX_CHOICE_LENGTH = 200;
 const MAX_BET_LENGTH = 200;
@@ -33,6 +36,8 @@ export const directionSchema = z.strictObject({
 
 export const planSchema = z.strictObject({
   directions: z.array(directionSchema).min(1).max(MAX_VARIANTS),
+  /** The replacement this plan is for, once submitting has started; then it has one direction. */
+  variant: z.literal(VARIANT_NUMBERS).exactOptional(),
 });
 
 export type Choice = z.infer<typeof choiceSchema>;
@@ -50,6 +55,10 @@ export interface PlanRules {
   baseConcept?: string | undefined;
   /** The bet of the variant the run starts from, which a direction's design note can't just repeat. */
   baseBet?: string | undefined;
+  /** The run's directions already planned, which a replacement's must differ from like any two in a plan. */
+  planned?: readonly Direction[];
+  /** For a refine's replacement: the directions it replaces, from which it must differ in at least one choice. */
+  replaced?: readonly Direction[];
 }
 
 /**
@@ -77,7 +86,12 @@ export function planProblems(plan: Plan, rules: PlanRules): string[] {
     }
     problems.push(...directionProblems(direction, keep));
   }
-  problems.push(...tooAlike(plan.directions));
+  problems.push(...tooAlike([...(rules.planned ?? []), ...plan.directions]));
+  for (const old of rules.replaced ?? []) {
+    for (const direction of plan.directions.filter((each) => differingCount(old, each) === 0)) {
+      problems.push(`"${direction.label}" makes the same choices as "${old.label}"; change at least one.`);
+    }
+  }
   return problems;
 }
 
@@ -104,10 +118,10 @@ function sameConcept(directions: readonly Direction[], { baseConcept, baseBet }:
 }
 
 /** With Concept free: each direction's own concept and, with Layout free, its own hierarchy, none taken earlier. */
-function newConcepts(plan: Plan, { keep, earlierConcepts = [] }: PlanRules): string[] {
+function newConcepts(plan: Plan, { keep, earlierConcepts = [], planned = [] }: PlanRules): string[] {
   const problems = repeated(plan.directions, "concept", (direction) => direction.concept);
   // With Layout kept, every direction keeps the current hierarchy.
-  if (!keep.layout) problems.push(...repeated(plan.directions, "hierarchy", hierarchyKey));
+  if (!keep.layout) problems.push(...repeated([...planned, ...plan.directions], "hierarchy", hierarchyKey));
   const taken = new Set(earlierConcepts.map(normalized));
   for (const direction of plan.directions) {
     if (taken.has(normalized(direction.concept))) {

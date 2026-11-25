@@ -57,7 +57,7 @@ const SUGGESTIONS: readonly Suggestion[] = [
   },
 ];
 
-/** The paywall one round in: two new looks, one still rendering on Android, and one the agent skipped. */
+/** The paywall one round in, saved before replacements: two new looks, one still rendering on Android, one failed. */
 export function acmeSnapshot(): VarianceSnapshot {
   const tree: Tree = {
     current: "original",

@@ -62,7 +62,12 @@ export interface Ask {
   readonly from: string;
   readonly selection: Selection;
   readonly keep: Keep;
+  /** Every variant the ask started, replacements included. */
   readonly variants: readonly string[];
+  /** How many variants were asked for; asks saved before replacements don't have it. */
+  readonly count?: number;
+  /** Why it ended short of its count: out of replacements or time, or stopped before it was done. */
+  readonly ended?: "exhausted" | "interrupted";
   /** Seconds until every variant settled; `null` while some are still going. */
   readonly seconds: number | null;
 }
