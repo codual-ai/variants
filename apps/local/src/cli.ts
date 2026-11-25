@@ -31,8 +31,8 @@ const HELP = `Explore real-code variants of your app's screens in your browser.
 Usage:
   npx @codual/variance [options]
   variance [options]            (once installed)
-  variance mcp                  Serve the chat tools over stdio, for your agent's chat.
-  variance setup codex|cursor   Set up asking Variance from Codex's or Cursor's chat in this project.
+  variance mcp                  Run the chat tools for your coding agent (MCP over stdio).
+  variance setup codex|cursor   Let Codex or Cursor ask Variance from chat, in this project.
 
 Run it in your app's git repository. Variance reads the app, starts a local page and opens it.
 
@@ -56,12 +56,12 @@ const AGENTS: Readonly<Record<(typeof AGENT_NAMES)[number], { adapter: AgentAdap
 
 const flagsSchema = z
   .object({
-    agent: z.enum(AGENT_NAMES, { error: "--agent is claude-code, codex or cursor." }),
+    agent: z.enum(AGENT_NAMES, { error: "--agent must be claude-code, codex or cursor." }),
     port: z.coerce
-      .number({ error: "--port is a number." })
+      .number({ error: "--port must be a number." })
       .int()
       .min(0)
-      .max(65_535, "--port is at most 65535."),
+      .max(65_535, "--port must be 65535 or less."),
     open: z.boolean(),
     "allow-unsandboxed-agent": z.boolean(),
   })
@@ -69,7 +69,7 @@ const flagsSchema = z
     error: "Cursor has no sandbox and can run any command as you; add --allow-unsandboxed-agent to use it.",
   });
 
-const setupToolSchema = z.enum(SETUP_TOOLS, { error: "variance setup takes codex or cursor." });
+const setupToolSchema = z.enum(SETUP_TOOLS, { error: "Use variance setup codex or variance setup cursor." });
 const packageSchema = z.object({ version: z.string() });
 
 const EXIT_CODES = { SIGINT: 130, SIGTERM: 143 } as const;
@@ -103,9 +103,9 @@ async function main() {
   const [command, ...extra] = positionals;
   if (command === "mcp" && extra.length === 0) return serveChatTools();
   if (command === "setup" && extra.length <= 1) return setup(extra[0], values["dry-run"]);
-  if (values["dry-run"]) throw new Error("--dry-run goes with variance setup.");
+  if (values["dry-run"]) throw new Error("--dry-run only works with variance setup.");
   if (command !== undefined)
-    throw new Error(`Unknown command: ${positionals.join(" ")}. variance --help lists them.`);
+    throw new Error(`Unknown command: ${positionals.join(" ")}. Run variance --help to see the commands.`);
   const parsed = flagsSchema.safeParse(values);
   if (!parsed.success) throw new Error(parsed.error.issues.map((issue) => issue.message).join(" "));
   const flags = parsed.data;
@@ -181,7 +181,7 @@ function openBrowser(url: string) {
   const [file, ...args] = OPENERS[process.platform] ?? [];
   if (file === undefined) return;
   execFile(file, [...args, url], (error) => {
-    if (error !== null) console.log("Couldn't open a browser; open the link above instead.");
+    if (error !== null) console.log("Couldn't open a browser. Open the link above instead.");
   });
 }
 

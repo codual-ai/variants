@@ -23,7 +23,7 @@ describe("what Variance couldn't read", () => {
 
   it("notes in the screen picker that some screens weren't scanned", async () => {
     const snapshot = acmeSnapshot();
-    const unscanned = "Some screens weren't scanned: this project is very large";
+    const unscanned = "Some screens are missing: the project is too large to read in full";
     const { user } = renderWorkspace(
       fakeSource({ ...snapshot, project: { ...snapshot.project, unscanned } }),
     );

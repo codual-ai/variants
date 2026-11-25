@@ -26,10 +26,10 @@ const screenAsk = (text: string, fixed: Keep): SuggestionRecord => ({ text, fixe
 
 // Offered after the screen's own suggestions, and in their place when its code suggests none.
 const FALLBACKS: readonly SuggestionRecord[] = [
-  screenAsk("Give me a range of layouts", NEW_LAYOUTS),
-  screenAsk("Try new looks", NEW_LOOKS),
+  screenAsk("Try different layouts", NEW_LAYOUTS),
+  screenAsk("Try new colors & type", NEW_LOOKS),
   screenAsk("Rewrite the headline", NEW_TEXT),
-  { text: "New onboarding journeys", fixed: NEW_JOURNEYS, mode: "flow" },
+  { text: "Try new onboarding journeys", fixed: NEW_JOURNEYS, mode: "flow" },
 ];
 
 /** What the screen's name and facts say it holds, for suggesting asks; facts are absent when the code can't be read. */

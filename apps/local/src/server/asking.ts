@@ -69,7 +69,7 @@ export class Asking {
     const screenState = await this.#current(screen, body.from);
     const tree = this.treeOf(screen.id);
     const from = tree.variants.find((variant) => variant.id === body.from);
-    if (from === undefined) throw new Error("That variant isn't in the tree.");
+    if (from === undefined) throw new Error("That variant is gone. Reload the page.");
     const { repo, workDir, factsProvider } = this.options;
     const baseCommit =
       from.parent === null ? screenState.rootCommit : await branchCommit(repo, usable(tree, from.id).branch);
@@ -162,7 +162,7 @@ export class Asking {
       view.regions = code.regions;
       this.options.changed();
       const preview = await previews.render(code.job);
-      if (!preview.ok) throw new Error(`Variance couldn't render a preview: ${preview.error}`);
+      if (!preview.ok) throw new Error(`Variance couldn't make a preview: ${preview.error}`);
       view.image = { file: preview.file, seconds: preview.seconds };
       this.options.changed();
     })().catch(this.options.fail);

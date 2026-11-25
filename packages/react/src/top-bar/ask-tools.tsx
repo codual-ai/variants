@@ -20,7 +20,7 @@ export function ModeToggle({
   return (
     <ToggleGroup.Root
       type="single"
-      aria-label="Mode"
+      aria-label="Screen or flow"
       value={mode}
       onValueChange={(value) => {
         const next = MODES.find((option) => option.value === value);

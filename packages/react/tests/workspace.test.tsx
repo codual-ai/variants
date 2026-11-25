@@ -62,13 +62,15 @@ describe("VarianceWorkspace", () => {
 
   it("keeps the last round's aspects, and Fixed's switches change what an ask may change", async () => {
     const { user } = renderWorkspace();
-    expect(keepLine()).toHaveAccessibleName("Changing: Design direction, Colors & type. Set Fixed");
+    expect(keepLine()).toHaveAccessibleName("Changing: Design direction, Colors & type. Change what’s fixed");
 
     await user.click(screen.getByRole("button", { name: /^Fixed:/ }));
     const text = screen.getByRole("switch", { name: /^Text/ });
     expect(text).toBeChecked();
     await user.click(text);
-    expect(keepLine()).toHaveAccessibleName("Changing: Design direction, Colors & type, Text. Set Fixed");
+    expect(keepLine()).toHaveAccessibleName(
+      "Changing: Design direction, Colors & type, Text. Change what’s fixed",
+    );
 
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog", { name: "Fixed" })).not.toBeInTheDocument();
@@ -95,7 +97,7 @@ describe("VarianceWorkspace", () => {
     const { source, user } = renderWorkspace();
     await user.click(screen.getByRole("button", { name: /^Selector/ }));
     await user.click(screen.getByRole("button", { name: "Select Plans" }));
-    expect(keepLine()).toHaveAccessibleName("Changing: Plans. Set Fixed");
+    expect(keepLine()).toHaveAccessibleName("Changing: Plans. Change what’s fixed");
     expect(screen.getByRole("button", { name: "Ask" })).toBeDisabled();
     await user.type(screen.getByRole("textbox", { name: "Your ask" }), "Make the plans simpler");
     await user.dblClick(screen.getByRole("button", { name: "Ask" }));
@@ -119,7 +121,7 @@ describe("VarianceWorkspace", () => {
 
   it("deselects a part from its label on the phone, by clicking it again, or with the scope chip's ×", async () => {
     const { user } = renderWorkspace();
-    const whole = "Changing: Design direction, Colors & type. Set Fixed";
+    const whole = "Changing: Design direction, Colors & type. Change what’s fixed";
     await user.click(screen.getByRole("button", { name: /^Selector/ }));
     await user.click(screen.getByRole("button", { name: "Select Plans" }));
     await user.click(screen.getByRole("button", { name: /^Selector/ }));
@@ -137,15 +139,14 @@ describe("VarianceWorkspace", () => {
     expect(keepLine()).toHaveAccessibleName(whole);
   });
 
-  it("previews a variant from the tree and picks it", async () => {
-    const { source, user } = renderWorkspace();
+  it("previews a variant from the tree", async () => {
+    const { user } = renderWorkspace();
     await user.click(card("Dark premium"));
     expect(card("Dark premium")).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("img", { name: "Dark premium on iOS" })).toBeVisible();
-    expect(screen.getByRole("region", { name: "Selected variant" })).toHaveTextContent("1.1 · from Current");
-
-    await user.click(screen.getByRole("button", { name: "Pick this one" }));
-    expect(source.pick).toHaveBeenCalledWith("dark");
+    expect(screen.getByRole("region", { name: "Variant on the phone" })).toHaveTextContent(
+      "Round 1 · from Current",
+    );
   });
 
   it("uses a variant and confirms once the agent has put it in the code", async () => {
@@ -156,7 +157,7 @@ describe("VarianceWorkspace", () => {
 
     act(() => publish({ ...acmeSnapshot(), used: { variant: "dark", diffUrl: "#diff" } }));
     expect(screen.getByRole("status")).toHaveTextContent("Dark premium is now in your code");
-    expect(screen.getByRole("link", { name: "View diff" })).toHaveAttribute("href", "#diff");
+    expect(screen.getByRole("link", { name: "See changes" })).toHaveAttribute("href", "#diff");
   });
 
   it("lists each finished variant as a line that previews it, with what stayed fixed", async () => {
@@ -166,14 +167,14 @@ describe("VarianceWorkspace", () => {
     await user.click(line);
     expect(line).toHaveAttribute("aria-pressed", "true");
     expect(card("Dark premium")).toHaveAttribute("aria-pressed", "true");
-    expect(entry).toHaveTextContent("Your layout, text and journey are unchanged");
+    expect(entry).toHaveTextContent("Kept your layout, text and journey");
   });
 
   it("counts a skipped variant quietly and shows no failure anywhere", async () => {
     const { user } = renderWorkspace();
     const entry = screen.getByRole("region", { name: "Same layout, new looks" });
     expect(entry).toHaveTextContent("1 skipped");
-    await user.hover(within(entry).getByRole("button", { name: "Why skipped" }));
+    await user.hover(within(entry).getByRole("button", { name: "Why it was skipped" }));
     expect(await screen.findByRole("tooltip")).toHaveTextContent(
       "The agent couldn’t get this one working after 2 tries.",
     );
@@ -195,7 +196,7 @@ describe("VarianceWorkspace", () => {
       ),
     };
     act(() => publish({ ...skipped, tree }));
-    expect(screen.queryByRole("region", { name: "Selected variant" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Variant on the phone" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Dark premium/ })).not.toBeInTheDocument();
   });
 
@@ -219,11 +220,11 @@ describe("VarianceWorkspace", () => {
     const { source, user } = renderWorkspace(
       fakeSource({ ...empty, tree: { ...empty.tree, variants: empty.tree.variants.slice(0, 1) }, asks: [] }),
     );
-    expect(screen.getByText(/Your agent makes 3/)).toBeVisible();
-    await user.click(screen.getByRole("button", { name: "Try new looks" }));
+    expect(screen.getByText(/Your coding agent makes 3/)).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Try new colors & type" }));
     expect(source.ask).toHaveBeenCalledWith(
       expect.objectContaining({
-        text: "Try new looks",
+        text: "Try new colors & type",
         mode: "explore",
         count: 3,
         keep: { concept: false, layout: true, look: false, text: true, journey: true },
@@ -236,7 +237,7 @@ describe("VarianceWorkspace", () => {
     renderWorkspace(
       fakeSource({ ...empty, tree: { ...empty.tree, variants: empty.tree.variants.slice(0, 1) }, asks: [] }),
     );
-    expect(screen.getAllByRole("button", { name: /stand out|range of layouts|new looks/ })).toHaveLength(3);
+    expect(screen.getAllByRole("button", { name: /stand out|different layouts|new colors/ })).toHaveLength(3);
   });
 
   it("lists the parts only the code locates, and selects one", async () => {
@@ -284,6 +285,6 @@ describe("VarianceWorkspace", () => {
     expect(android).toHaveTextContent("On the way");
     await user.click(android);
     expect(screen.getByRole("img", { name: "Warm minimal on Android" })).toBeVisible();
-    expect(screen.getByText(/real render on the way/)).toBeVisible();
+    expect(screen.getByText(/real preview on the way/)).toBeVisible();
   });
 });

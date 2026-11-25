@@ -99,11 +99,11 @@ export class Workspace {
    */
   view(pageId: string, screenId: string, variantId: string) {
     const page = this.#pages.get(pageId);
-    if (page === undefined) throw new Error("That page isn't connected.");
+    if (page === undefined) throw new Error("This page lost its connection. Reload it.");
     const { screen } = this.#open();
     if (screenId !== screen.id) return;
     if (!this.#asking.treeOf(screen.id).variants.some(({ id }) => id === variantId)) {
-      throw new Error("That variant isn't in the tree.");
+      throw new Error("That variant is gone. Reload the page.");
     }
     page.viewed = variantId;
     page.screen = screenId;
@@ -181,7 +181,7 @@ export class Workspace {
   #open(): { screen: ScreenSummary; state: ScreenState } {
     const screen = screenIn(this.options.facts, this.state.screen ?? "");
     const screenState = screen === undefined ? undefined : this.state.screens[screen.id];
-    if (screen === undefined || screenState === undefined) throw new Error("No screen is open.");
+    if (screen === undefined || screenState === undefined) throw new Error("Open a screen first.");
     return { screen, state: screenState };
   }
 

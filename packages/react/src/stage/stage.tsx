@@ -61,7 +61,7 @@ function RenderPill({ screen, platform, isDrafting }: RenderPillProps) {
       {image?.kind === "real" ? (
         <>
           <span aria-hidden className="size-2 rounded-full bg-variance-success" />
-          Real render
+          Real preview
           <span className="font-normal text-muted-foreground">
             · {RENDERERS[platform]} · {image.seconds}s
           </span>
@@ -72,12 +72,12 @@ function RenderPill({ screen, platform, isDrafting }: RenderPillProps) {
           {image !== null ? (
             <>
               Sketch
-              <span className="font-normal text-muted-foreground">· real render on the way</span>
+              <span className="font-normal text-muted-foreground">· real preview on the way</span>
             </>
           ) : isDrafting ? (
-            "Drafting"
+            "Drafting…"
           ) : (
-            "On the way…"
+            "Preview on the way…"
           )}
         </>
       )}

@@ -55,8 +55,8 @@ export function VariantCard({
         <span className="block truncate text-xs font-medium">{details?.name ?? variant.id}</span>
         <span className="block truncate text-xs text-muted-foreground">{details?.summary}</span>
       </span>
-      {state.state === "rendering" && <Flag label="On the way…" />}
-      {state.state === "drafting" && <Flag label={details?.isFixing === true ? "Fixing" : "Drafting"} />}
+      {state.state === "rendering" && <Flag label="Preview on the way…" />}
+      {state.state === "drafting" && <Flag label={details?.isFixing === true ? "Fixing…" : "Drafting…"} />}
     </button>
   );
 }

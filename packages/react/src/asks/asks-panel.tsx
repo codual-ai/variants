@@ -18,7 +18,7 @@ interface AsksPanelProps {
   readonly children: ReactNode;
 }
 
-/** Every ask so far, newest open and older ones folded, with a divider where a variant was picked. */
+/** Every ask so far, newest open and older ones folded, with a divider where an ask started from another variant. */
 export function AsksPanel(props: AsksPanelProps) {
   const { tree, details, asks, previewing, onPreview, firstRun, children } = props;
   // Asks the person opened or folded; the rest follow the default, where only the newest is open.
@@ -39,12 +39,12 @@ export function AsksPanel(props: AsksPanelProps) {
           ? firstRun
           : asks.map((ask, index) => {
               const previous = asks[index - 1];
-              const isPick = previous !== undefined && previous.from !== ask.from;
+              const isNewStart = previous !== undefined && previous.from !== ask.from;
               return (
                 <Fragment key={ask.id}>
-                  {isPick && (
+                  {isNewStart && (
                     <p className="flex items-center gap-2 text-xs text-muted-foreground before:flex-1 before:border-t before:border-border after:flex-1 after:border-t after:border-border">
-                      Picked{" "}
+                      Started from{" "}
                       <span className="font-medium text-foreground">
                         {details[ask.from]?.name ?? ask.from}
                       </span>

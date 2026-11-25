@@ -70,7 +70,7 @@ export function TopBar({ project, picker, children, treeToggle, theme, onThemeCh
       <Button
         variant="ghost"
         size="icon-sm"
-        aria-label={theme === "dark" ? "Use the light theme" : "Use the dark theme"}
+        aria-label={theme === "dark" ? "Light theme" : "Dark theme"}
         onClick={() => onThemeChange(theme === "dark" ? "light" : "dark")}
       >
         {theme === "dark" ? <Sun aria-hidden className="size-4" /> : <Moon aria-hidden className="size-4" />}

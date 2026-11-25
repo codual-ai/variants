@@ -9,11 +9,11 @@ import { connectWorkspace, type WorkspaceConnection } from "./workspace-client.j
 const WAIT_MS = 60_000;
 const DEFAULT_COUNT = 3;
 const ASPECTS = keepSchema.keyof().options;
-const NOT_RUNNING = "No Variance workspace is running for this project. Run /variance:open first.";
+const NOT_RUNNING = "No Variance workspace is running for this project. Say “open Variance” first.";
 const ASK_TIMED_OUT =
   "Variance didn't say in time whether the ask started. Call variance_status to see whether it did before asking again.";
 const NOT_PRIVATE =
-  "Variance's session file isn't private to you, so it wasn't used. Stop Variance and run /variance:open again.";
+  "Variance's session file isn't private to you, so it wasn't used. Stop Variance and say “open Variance” again.";
 
 const askInputSchema = z
   .strictObject({
@@ -141,7 +141,7 @@ async function ask(workspace: WorkspaceConnection, input: AskInput) {
     throw new Error(ASK_TIMED_OUT);
   });
   const started = startedAskSchema.parse(answered);
-  const which = `"${nameOf(opened, from)}"${input.from === undefined ? ", the one open in Variance" : ""}`;
+  const which = `"${nameOf(opened, from)}"${input.from === undefined ? ", the one on the phone in Variance" : ""}`;
   const asked =
     request.mode === "refine"
       ? `Asked to refine ${which}.`

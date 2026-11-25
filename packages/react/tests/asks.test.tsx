@@ -9,7 +9,7 @@ const askBox = () => screen.getByRole("textbox", { name: "Your ask" });
 describe("VarianceWorkspace asks", () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it("picks the variant a typed ask grows from, so the Picked divider stays true", async () => {
+  it("picks the variant a typed ask grows from, so the Started from divider stays true", async () => {
     const { source, publish, user } = renderWorkspace();
     await user.click(card("Dark premium"));
     await user.type(askBox(), "Bolder{Enter}");
@@ -21,7 +21,7 @@ describe("VarianceWorkspace asks", () => {
     act(() =>
       publish({ ...before, tree: { ...before.tree, current: "dark" }, asks: [...before.asks, next] }),
     );
-    expect(screen.getByText("Picked").parentElement).toHaveTextContent("Picked Dark premium");
+    expect(screen.getByText("Started from").parentElement).toHaveTextContent("Started from Dark premium");
   });
 
   it("can't ask about the whole screen while every aspect is fixed", async () => {
@@ -31,7 +31,7 @@ describe("VarianceWorkspace asks", () => {
     await user.keyboard("{Escape}");
     await user.type(askBox(), "Anything");
     expect(screen.getByRole("button", { name: /Everything is fixed/ })).toHaveTextContent(
-      "Everything is fixed. Free something in Fixed to get variants.",
+      "Everything is fixed. Turn something off in Fixed to get variants.",
     );
     expect(screen.getByRole("button", { name: "Ask" })).toBeDisabled();
   });
@@ -104,7 +104,7 @@ describe("VarianceWorkspace asks", () => {
     // After user-event's setup, which puts in a clipboard of its own.
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
     await user.click(card("Dark premium"));
-    await user.click(screen.getByRole("button", { name: "Branch and more" }));
+    await user.click(screen.getByRole("button", { name: "More" }));
     const item = screen.getByRole("menuitem", { name: /variance\/dark/ });
     await user.click(item);
     expect(writeText).toHaveBeenCalledWith("variance/dark");

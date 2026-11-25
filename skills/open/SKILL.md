@@ -14,6 +14,6 @@ When the user asks to open Variance or to try variants of a screen through it:
    Wait for `Variance is running at <link>`; Variance opens it in the browser. Tell the user the link, or the
    error it printed if it exits.
 3. To ask, call `variance_ask` with the screen's id from `variance_status` and the user's words: `explore` with a
-   count for several directions, `refine` for one change. It starts from the variant open in Variance and keeps
-   the workspace's Fixed unless the user says what to keep. Tell the user the starting variant it names; the
+   count for several directions, `refine` for one change. It starts from the variant on the phone in Variance and keeps
+   what's Fixed there unless the user says what to keep. Tell the user the starting variant it names; the
    variants appear in the workspace, and `variance_status` shows their progress.

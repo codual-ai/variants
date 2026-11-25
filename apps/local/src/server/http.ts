@@ -154,7 +154,13 @@ const ACTIONS = new Map<string, (workspace: Workspace, body: unknown) => Promise
 ]);
 
 function signIn(response: ServerResponse, pathname: string, session: Session) {
-  if (!isSessionLink(pathname, session)) return send(response, 401, "text/plain", "That link has expired.");
+  if (!isSessionLink(pathname, session))
+    return send(
+      response,
+      401,
+      "text/plain",
+      "That link has expired. Open the newest link from your terminal.",
+    );
   response
     .writeHead(303, {
       location: "/",

@@ -101,7 +101,7 @@ export function startAgentProcess(command: AgentCommand, options: AgentProcessOp
 
 /** Why the variants an agent left unsubmitted failed, from how it exited. */
 export function exitReason(agent: string, exit: AgentExit): string {
-  if (exit.outcome === "timed-out") return `${agent} ran out of time before submitting this variant.`;
-  if (exit.outcome === "failed-to-start") return `${agent} couldn't start (${exit.reason}); is it installed?`;
-  return `${agent} stopped before submitting this variant.`;
+  if (exit.outcome === "timed-out") return `${agent} ran out of time on this variant.`;
+  if (exit.outcome === "failed-to-start") return `${agent} couldn't start (${exit.reason}). Is it installed?`;
+  return `${agent} stopped before finishing this variant.`;
 }

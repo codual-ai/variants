@@ -30,10 +30,18 @@ export const ASPECTS: Readonly<Record<Aspect, AspectWords>> = {
     description: (scope) => `The design approach for this ${SCOPE_NAMES[scope]}`,
     receipt: "design direction",
   },
-  layout: { label: "Layout", description: () => "Structure, order and spacing", receipt: "layout" },
-  look: { label: "Colors & type", description: () => "Colors, fonts, type styles, radii", receipt: "colors" },
-  text: { label: "Text", description: () => "Any wording", receipt: "text" },
-  journey: { label: "User journey", description: () => "Screens and steps in a flow", receipt: "journey" },
+  layout: { label: "Layout", description: () => "What goes where, and the spacing", receipt: "layout" },
+  look: {
+    label: "Colors & type",
+    description: () => "Colors, fonts and corners",
+    receipt: "colors and type",
+  },
+  text: { label: "Text", description: () => "All the words on screen", receipt: "text" },
+  journey: {
+    label: "User journey",
+    description: () => "Where buttons lead, and the steps",
+    receipt: "journey",
+  },
 };
 
 /** The quick asks on the selected variant: Explore asks with a preset for what stays fixed. */

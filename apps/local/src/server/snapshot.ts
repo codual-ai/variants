@@ -34,11 +34,11 @@ export function layoutNoteOf(facts: AppFacts, screen: string): string | undefine
 /** Says quietly that the screen list may be missing some, when the scan left part of the project out. */
 export function unscannedNote({ truncated, unreadable }: AppFacts["skipped"]): string | undefined {
   const why = [
-    truncated && "this project is very large",
+    truncated && "the project is too large to read in full",
     unreadable.length === 1 && `Variance couldn't open ${unreadable[0]}`,
     unreadable.length > 1 && `Variance couldn't open ${unreadable.length} folders`,
   ].filter((each) => each !== false);
-  return why.length === 0 ? undefined : `Some screens weren't scanned: ${why.join("; ")}`;
+  return why.length === 0 ? undefined : `Some screens are missing: ${why.join("; ")}`;
 }
 
 export interface SnapshotInput {

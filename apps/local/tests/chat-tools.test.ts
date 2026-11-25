@@ -13,7 +13,7 @@ import { fakeFacts, SCREEN_FILE, SCREEN_ID } from "./helpers/fakes.js";
 import { servedWorkspace } from "./helpers/served.js";
 
 const SETTINGS_ID = "react-native:src/SettingsScreen.tsx#SettingsScreen";
-const NOT_RUNNING = "No Variance workspace is running for this project. Run /variance:open first.";
+const NOT_RUNNING = "No Variance workspace is running for this project. Say “open Variance” first.";
 const TRY_LAYOUTS = { screen: SCREEN_ID, text: "Try 3 paywall layouts", mode: "explore", count: 3 };
 
 const resultSchema = z.object({
@@ -91,7 +91,7 @@ describe("the chat tools", () => {
       ask: "run1",
       from: "original",
       variants: ["run1/1", "run1/2", "run1/3"],
-      note: expect.stringMatching(/^Asked for 3 variants of "Current", the one open in Variance\./),
+      note: expect.stringMatching(/^Asked for 3 variants of "Current", the one on the phone in Variance\./),
     });
     expect(runs[0]?.request).toMatchObject({
       mode: "explore",
@@ -176,7 +176,7 @@ describe("the chat tools", () => {
     const asked = await tools.call("variance_ask", refine);
     expect(JSON.parse(asked.text)).toMatchObject({
       from: "run1/1",
-      note: expect.stringMatching(/^Asked to refine "Direction 1", the one open in Variance\./),
+      note: expect.stringMatching(/^Asked to refine "Direction 1", the one on the phone in Variance\./),
     });
     expect(runs[1]?.request.baseCommit).toBe(gitIn(app.repo, "rev-parse", "variance/run1/1"));
   });

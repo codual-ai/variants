@@ -15,7 +15,7 @@ describe("explore and refine", () => {
     );
     expect(await run.submit(1)).toMatchObject({
       accepted: false,
-      reasons: [expect.stringMatching(/^Too close to the current design/)],
+      reasons: [expect.stringMatching(/^Too close to the variant it started from/)],
     });
     await writeScreen(run, 1, LAYOUTS[1]);
     expect(await run.submit(1)).toEqual({ accepted: true });
@@ -120,7 +120,7 @@ describe("a screen whose layout couldn't be read", () => {
     await writeVariant(run, 1, { [SCREEN_FILE]: `export default ${JSON.stringify(unread)};\n` });
     expect(await run.submit(1)).toMatchObject({
       accepted: false,
-      reasons: [expect.stringContaining("couldn't read the variant's layout")],
+      reasons: [expect.stringContaining("can't read this variant's layout yet")],
     });
   });
 });

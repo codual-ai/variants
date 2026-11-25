@@ -49,10 +49,10 @@ export async function applyVariant({ repo, chain, commit, earlier }: ApplyReques
   }
   const changed = await Promise.all(chain.map((from) => changedFiles(repo, from, commit)));
   const files = [...new Set(changed.flat())];
-  if (files.length === 0) return { ok: false, reason: "This variant changes nothing to apply." };
+  if (files.length === 0) return { ok: false, reason: "This variant has no changes to use." };
   const obstructed = await obstructedFiles(repo, files);
   if (obstructed.length > 0) {
-    return { ok: false, reason: `Something in your folder is where ${listed(obstructed)} would go.` };
+    return { ok: false, reason: `A file is already where ${listed(obstructed)} would go.` };
   }
   const moved = await movedFiles(repo, [...chain, commit], files);
   if (moved.length > 0) {

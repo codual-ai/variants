@@ -53,7 +53,7 @@ export const canGrowFrom = (variant: Variant) => variant.parent === null || USAB
 export function usable(tree: Tree, id: string): Variant {
   const variant = tree.variants.find((each) => each.id === id);
   if (variant === undefined || variant.parent === null || !USABLE.has(variant.status.state)) {
-    throw new Error("That variant hasn't passed its checks yet.");
+    throw new Error("That variant isn't ready yet.");
   }
   return variant;
 }

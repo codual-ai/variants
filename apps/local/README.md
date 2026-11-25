@@ -14,24 +14,24 @@ Installed (`npm install -g @codual/variance`), the command is `variance`.
 `variance mcp` serves the chat tools over stdio, for Variance's Claude Code plugin and for Codex and Cursor once
 `variance setup codex` or `variance setup cursor` has set them up in the project: `variance_status` reads what the
 running workspace shows, and `variance_ask` asks it for variants through the same local API as the page, from the
-variant the page shows and with the screen's Fixed, which the workspace keeps for the page and the chat alike.
+variant on the phone, keeping what's Fixed.
 
 Options: `--agent claude-code|codex` (Cursor only with `--allow-unsandboxed-agent`, since it has no sandbox),
 `--port <number>` (any free port by default) and `--no-open`. `variance --help` lists them.
 
 ## What happens
 
-- **Reading.** Variance reads the app with Designlane: its screens, each screen's parts for the Selector, and
+- **Reading.** Variance reads the app: its screens, each screen's sections for the Selector, and
   what the screen shows, which picks the suggestions to start from.
 - **Asking.** Each ask starts a run from the commit you're on: one branch and worktree per variant (one to five to
   explore, one to refine), Variance's tools for your agent on a local port, and your agent in the background.
-  Progress, rejections and their reasons appear as they happen.
-- **Previews.** React Native screens render on Variance's own iOS simulator. It starts with the first ask; until a
-  picture is ready the phone shows "On the way…".
+  Progress, and why any variant was skipped, appear as they happen.
+- **Previews.** React Native screens render on Variance's own iOS simulator. It starts with the first ask; until it's
+  ready the phone shows “Preview on the way…”.
 - **Using a variant.** "Use this one" writes the files the variant changed into your working tree, uncommitted,
   for you to review and commit. Variance refuses when any of those files has uncommitted changes or changed in
   your branch in a way the variants didn't, and during a merge, rebase or cherry-pick; it never touches any other
-  file. Committing a used variant and refining it again works. "View diff" shows the change.
+  file. Committing a used variant and refining it again works. "See changes" shows the change.
 - **Saved.** The variants tree and asks are kept in one file beside the runs in your cache folder
   (`~/Library/Caches/variance/runs` on macOS), never in your project, so reopening Variance shows earlier rounds.
 
@@ -54,20 +54,20 @@ Options: `--agent claude-code|codex` (Cursor only with `--allow-unsandboxed-agen
   name or a comment after its header; set the server by hand there.
 - Previews render React Native screens on iOS only, and need macOS with Xcode. Elsewhere the variants still
   appear, without pictures, and the workspace says why.
-- The renderer doesn't place a screen's parts on its picture yet, so the Selector lists them instead.
+- Previews don't show where each section is yet, so the Selector lists them instead.
 - After you commit a used variant, the next ask from Current, once no ask on that screen is still going, starts the
   screen's tree again from your branch; the earlier rounds aren't shown any more.
 - When another Variance preview host holds the simulators, previews wait up to 60 s for it; the wait is logged in the
   terminal only, not shown on the page.
-- Flows aren't read yet: an ask covers one screen or one of its parts.
+- Flows aren't read yet: an ask covers one screen or one of its sections.
 - Variance reads the whole repository, from its top folder, and doesn't read import aliases such as `@/` for
   previews yet.
 - A variant may change only the screen's own file and the views it places; to change a shared theme or a file
   the screen imports, ask your agent directly.
-- Variants still drafting when Variance stops are marked failed when it starts again, and a preview still rendering
+- Variants still drafting when Variance stops are skipped when it starts again, and a preview still rendering
   then isn't rendered again. Runs older than 14 days are cleaned up when Variance starts.
-- The Selector's parts are read from your files as they are when Variance starts; a part that only uncommitted
-  edits have can't be asked about.
+- The Selector's sections are read from your files as they are when Variance starts; a section that only
+  uncommitted edits have can't be asked about.
 - Two Variance windows on the same repository share one session file, so stopping one can remove the other's, or
   the second replaces the first's; the chat tools then talk to the newer one or say none is running. Restart the one
   you use.

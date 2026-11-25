@@ -8,10 +8,10 @@ For iOS (SwiftUI), Android (Jetpack Compose) and React Native, with your coding 
 
 ## Packages
 
-- [`@variance/core`](packages/core): the variants tree, the Keep check and the guard that keeps every write
+- [`@variance/core`](packages/core): the variants tree, the Fixed check and the guard that keeps every write
   inside the project.
 - [`@variance/fingerprint`](packages/fingerprint): compares a screen's facts before and after a change, to tell
-  which aspects (layout and spacing, colors and type, text, user journey) a variant changed.
+  what a variant changed: its layout, colors and type, text or user journey.
 - [`@variance/render`](packages/render): renders each variant of a screen from its real code, in Variance's
   own harness: React Native on its own iOS simulator, Jetpack Compose on the JVM.
 - [`@variance/runner`](packages/runner): starts your coding agent in the background to answer an ask, with one
@@ -34,9 +34,9 @@ This repository is also a Claude Code plugin marketplace. In a Claude Code sessi
 /plugin install variance@codual-variance
 ```
 
-Run `/variance:open`, or say "open Variance", to start the workspace on your project and open it. Then ask Claude to "try 3 paywall layouts":
-the chat tools (`variance_status`, `variance_ask`) ask the running workspace, from the variant open there and with
-its Fixed, and the variants appear in it. To try a local build, set `VARIANCE_CLI` to its `apps/local` folder.
+Run `/variance:open`, or say “open Variance”, to open the workspace on your project. Then ask Claude to “try 3
+paywall layouts”: the variants appear in the workspace, starting from the one on the phone and keeping what's Fixed.
+To try a local build, set `VARIANCE_CLI` to its `apps/local` folder.
 
 ## In Codex and Cursor
 
@@ -47,12 +47,14 @@ npx @codual/variance setup codex    # .codex/config.toml and .agents/skills/vari
 npx @codual/variance setup cursor   # .cursor/mcp.json and .agents/skills/variance-open
 ```
 
-It adds the chat tools' MCP server, at this version, beside your other servers, and installs the open skill. Running
-it again changes nothing, or upgrades what it wrote to this version; it never downgrades a newer one. It refuses a
-config it can't read, and a `variance` server or skill it didn't write (remove the skill's `Written by variance
-setup` line to keep your edits). `--dry-run` prints what it would write. Codex reads `.codex/config.toml` in
-trusted projects only; setup gives the server 60 s to start there, since its first start downloads the package.
-Then say "open Variance" (or use `$variance-open` in Codex, `/variance-open` in Cursor) and ask as in Claude Code.
+It adds the chat tools' MCP server beside your other servers, and installs the open skill. `--dry-run` prints
+what it would write.
+
+Run it again to upgrade; it never downgrades. It leaves alone a config it can't read, and a `variance` server or
+skill it didn't write (remove the skill's `Written by variance setup` line to keep your edits).
+
+Codex only reads `.codex/config.toml` in trusted projects; setup gives the server 60 s to start there, since its
+first start downloads the package. Then say "open Variance" (or use `$variance-open` in Codex, `/variance-open` in Cursor) and ask as in Claude Code.
 
 ## Planned packages
 
@@ -66,6 +68,8 @@ You need Node 22.12 or later and pnpm.
 pnpm install
 pnpm check   # lint, typecheck, test and build
 ```
+
+User-facing words follow [docs/terms.md](docs/terms.md).
 
 ## License
 

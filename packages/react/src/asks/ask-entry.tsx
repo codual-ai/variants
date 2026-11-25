@@ -113,7 +113,7 @@ function VariantLine({ variant, place, details, isPreviewing, onPreview }: Varia
     return (
       <li className="flex items-center gap-2 px-2 py-1 text-sm text-muted-foreground">
         <LoaderCircle aria-hidden className="size-3.5 shrink-0 animate-spin" />
-        {details?.isFixing === true ? `Fixing variant ${place}…` : `Variant ${place} on the way…`}
+        {details?.isFixing === true ? `Fixing variant ${place}…` : `Drafting variant ${place}…`}
       </li>
     );
   }
@@ -148,7 +148,7 @@ function SkippedNote({ reasons }: { readonly reasons: readonly string[] }) {
       <Tooltip content={reasons.join(" ")}>
         <button
           type="button"
-          aria-label="Why skipped"
+          aria-label="Why it was skipped"
           className={cn("cursor-help rounded-full text-muted-foreground hover:text-foreground", FOCUS_RING)}
         >
           <Info aria-hidden />

@@ -56,7 +56,7 @@ export class Previews {
         await writeFile(resolveInside(this.dir, file), result.png);
         return { ok: true, file, seconds: Number((result.durationMs / MS_PER_SECOND).toFixed(1)) };
       }
-      return { ok: false, error: "The renderer returned nothing." };
+      return { ok: false, error: "The preview came back empty." };
     } catch (error) {
       return { ok: false, error: error instanceof Error ? error.message : String(error) };
     }

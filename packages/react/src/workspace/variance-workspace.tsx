@@ -250,10 +250,6 @@ export function VarianceWorkspace({ source, theme, onThemeChange, className }: V
                     source.use(shown.id);
                     focusComposer();
                   }}
-                  onPick={() => {
-                    source.pick(shown.id);
-                    focusComposer();
-                  }}
                   onQuickAsk={askQuick}
                 />
               )}
