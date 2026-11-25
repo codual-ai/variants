@@ -1,18 +1,19 @@
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { resolveInside, type Tree, type Variant, type VariantStatus } from "@variance/core";
+import { addChild, resolveInside, type Tree, type Variant, type VariantStatus } from "@variance/core";
 import type { CodeSpan, ScreenFacts } from "@variance/fingerprint";
 import type { AgentAdapter, ToolServer } from "./adapters.js";
 import { type AgentExit, type AgentProcess, exitReason, startAgentProcess } from "./agent-process.js";
-import { type DraftState, removeDrafts } from "./drafts.js";
-import { type AppFacts, screenCode, unreadableLayoutMessage } from "./facts.js";
-import { type Plan, planProblems } from "./plan.js";
+import { addDraft, type DraftState, removeDrafts, replacementOf, worktreeFolder } from "./drafts.js";
+import { type AppFacts, unreadableLayoutMessage } from "./facts.js";
+import { MAX_REPLACEMENTS, type Plan, planProblems, VARIANT_NUMBERS } from "./plan.js";
 import { retriesLeft, reviewDraft } from "./review.js";
+import { draftsToPlan, earlierOf, runContext } from "./run-context.js";
 import {
   agentInstruction,
   DEFAULT_AGENT_TIMEOUT_MS,
-  MAX_RETRIES,
   type PlanResult,
+  REPLACEMENT_BUDGET_MS,
   type RunEvent,
   type RunOptions,
   type RunRequest,
@@ -28,17 +29,18 @@ const LOG_FILE = "agent.log";
 /** One ask answered by the agent: `count` variants, each on its own branch and worktree, checked as submitted. */
 export class Run {
   #tree: Tree;
-  #planned = false;
   #queue: Promise<unknown> = Promise.resolve();
   #agent: AgentProcess | undefined;
   #closed = false;
+  #replacements = 0;
+  readonly #created = Date.now();
   readonly #configFiles: string[] = [];
   readonly #listeners = new Set<(event: RunEvent) => void>();
 
   readonly id: string;
   readonly dir: string;
   readonly request: RunRequest;
-  private readonly drafts: readonly DraftState[];
+  private readonly drafts: DraftState[];
   private readonly app: AppFacts;
   private readonly base: ScreenFacts;
   private readonly part: CodeSpan | undefined;
@@ -78,55 +80,41 @@ export class Run {
     return () => this.#listeners.delete(listener);
   }
 
-  /**
-   * What the agent needs to draft: the ask, the selection and its files, Keep, each variant's folder, the concept
-   * of the variant it starts from, and any reference examples for the screen.
-   */
+  /** What the agent needs to draft, as `get_context` returns it. */
   context() {
-    const { ask, selection, keep, platform, mode, count } = this.request;
-    const files = screenCode(this.app, selection);
-    return {
-      ask,
-      selection,
-      keep,
-      platform,
-      mode,
-      count,
-      files,
-      related: this.app.filesFor(selection).filter((file) => !files.includes(file.file)),
-      maxRetries: MAX_RETRIES,
-      earlierLabels: this.#earlier("label"),
-      earlierConcepts: this.#earlier("concept"),
-      startsFrom: this.#startsFrom(),
-      examples: this.examples,
-      variants: this.drafts.map((draft) => ({
-        number: draft.number,
-        folder: path.basename(draft.worktree.dir),
-        label: draft.label ?? null,
-        state: draft.state,
-      })),
-    };
+    const { request, app, drafts, parent, examples } = this;
+    return runContext({ request, app, tree: this.#tree, drafts, parent, examples });
   }
 
-  /** Takes the agent's `count` directions if they differ enough and respect Keep; they can change until a submit. */
+  /**
+   * Takes the agent's `count` directions if they differ enough and respect Keep; they can change until a submit.
+   * After that, it takes the one direction of the replacement it names, new against every direction so far.
+   */
   plan(plan: Plan): PlanResult {
-    if (this.drafts.some((draft) => draft.attempts > 0)) {
-      throw new Error("The variants are already being submitted, so the plan can't change.");
-    }
-    // A refine keeps the concept of the variant it refines, so only an explore must find new ones.
+    const open = draftsToPlan(this.drafts, plan.variant);
+    const planned = this.drafts
+      .filter((draft) => !open.includes(draft))
+      .flatMap((draft) => draft.direction ?? []);
+    const taken = (field: "label" | "concept") => [
+      ...this.#earlier(field),
+      ...planned.map((each) => each[field]),
+    ];
+    // A refine keeps the concept and change of the variant it refines, so only an explore must find new ones.
+    const isExplore = this.request.mode === "explore";
     const problems = planProblems(plan, {
       ...this.request,
-      earlierLabels: this.#earlier("label"),
-      earlierConcepts: this.request.mode === "explore" ? this.#earlier("concept") : [],
-      baseConcept: this.parent.concept,
+      count: open.length,
+      earlierLabels: taken("label"),
+      earlierConcepts: isExplore ? taken("concept") : [],
+      baseConcept: this.parent.concept ?? planned[0]?.concept,
       baseBet: this.parent.summary,
+      planned: isExplore ? planned : [],
     });
     if (problems.length > 0) return { ok: false, problems };
-    this.#planned = true;
-    this.drafts.forEach((draft, index) => {
+    open.forEach((draft, index) => {
       const direction = plan.directions[index];
       if (direction === undefined) return;
-      draft.label = direction.label;
+      draft.direction = direction;
       const { label, bet, concept, hierarchy } = direction;
       this.#update(draft, { label, summary: bet, concept, hierarchy });
     });
@@ -152,7 +140,9 @@ export class Run {
       );
     }
     const { timeoutMs = DEFAULT_AGENT_TIMEOUT_MS } = options;
-    const worktrees = this.drafts.map((draft) => draft.worktree.dir);
+    // Replacements' folders too, which the run adds only when a variant is rejected for good.
+    const numbers = VARIANT_NUMBERS.slice(0, this.request.count + MAX_REPLACEMENTS);
+    const worktrees = numbers.map((number) => resolveInside(this.dir, worktreeFolder(number)));
     const instruction = agentInstruction(this.request.count, options.skill, this.request.keep.concept);
     const command = adapter.command({ instruction, runDir: this.dir, worktrees, server });
     const configs = command.files.map(async (file) => {
@@ -206,19 +196,24 @@ export class Run {
 
   async #check(draft: DraftState): Promise<SubmitResult> {
     if (this.#closed) throw new Error("The run is closed.");
-    if (!this.#planned) throw new Error("Plan the variants with plan_variants before submitting one.");
+    if (draft.direction === undefined)
+      throw new Error(`Plan variant ${draft.number} with plan_variants first.`);
     if (draft.state !== "drafting") throw new Error(`Variant ${draft.number} is already ${draft.state}.`);
     draft.attempts += 1;
     this.#emit({ type: "submitted", variant: draft.number, attempt: draft.attempts });
     const earlier = this.drafts.flatMap((other) =>
       other.facts === undefined
         ? []
-        : [{ label: other.label ?? `variant ${other.number}`, facts: other.facts }],
+        : [{ label: other.direction?.label ?? `variant ${other.number}`, facts: other.facts }],
     );
     const { request, app, base, part } = this;
     const review = await reviewDraft({ draft, request, app, base, part, earlier });
-    if (!review.ok) return this.#reject(draft, review.reasons);
-    await commitChanges(draft.worktree, review.files, `Variance variant ${draft.number}: ${draft.label}`);
+    if (!review.ok) return await this.#reject(draft, review.reasons);
+    await commitChanges(
+      draft.worktree,
+      review.files,
+      `Variance variant ${draft.number}: ${draft.direction.label}`,
+    );
     draft.state = "accepted";
     draft.facts = review.facts;
     this.#setStatus(draft, { state: "accepted" });
@@ -229,34 +224,41 @@ export class Run {
       : { accepted: true, note: `${unreadableLayoutMessage(unread)}, so its layout wasn't checked.` };
   }
 
-  #reject(draft: DraftState, reasons: readonly string[]): SubmitResult {
+  async #reject(draft: DraftState, reasons: readonly string[]): Promise<SubmitResult> {
     const left = retriesLeft(draft);
     if (left === 0) {
       draft.state = "rejected";
       this.#setStatus(draft, { state: "rejected", reason: reasons.join(" ") });
     }
     this.#emit({ type: "rejected", variant: draft.number, reasons, retriesLeft: left });
-    return { accepted: false, reasons, retriesLeft: left };
+    const result = { accepted: false, reasons, retriesLeft: left } as const;
+    const isOver =
+      this.#replacements === MAX_REPLACEMENTS || Date.now() - this.#created > REPLACEMENT_BUDGET_MS;
+    if (left > 0 || isOver) return result;
+    return { ...result, replacement: await this.#replace(draft) };
   }
 
-  /** The labels or concepts of the screen's variants from earlier runs; a tree holds one screen's variants. */
-  #earlier(field: "label" | "concept"): string[] {
-    return this.#tree.variants.flatMap((variant) => {
-      const value = variant[field];
-      return value === undefined || this.drafts.some((draft) => draft.id === variant.id) ? [] : [value];
-    });
-  }
-
-  /** The variant this run starts from, with its concept, bet and hierarchy when an agent planned it. */
-  #startsFrom() {
-    const { id, label, concept, summary, hierarchy } = this.parent;
-    return {
+  /** Adds a fresh variant in place of one rejected for good, for the agent to plan, write and submit. */
+  async #replace(rejected: DraftState) {
+    this.#replacements += 1;
+    const number = VARIANT_NUMBERS[this.drafts.length];
+    if (number === undefined) throw new Error("The run has no variant numbers left.");
+    const draft = await addDraft({ ...this.request, id: this.id, dir: this.dir }, number);
+    this.drafts.push(draft);
+    const { id, branch } = draft;
+    const status = { state: "drafting" } as const;
+    this.#tree = addChild(this.#tree, this.parent.id, {
       id,
-      label: label ?? null,
-      concept: concept ?? null,
-      bet: summary ?? null,
-      hierarchy: hierarchy ?? null,
-    };
+      branch,
+      platforms: [this.request.platform],
+      status,
+    });
+    this.#emit({ type: "replacing", variant: number, replaces: rejected.number });
+    return replacementOf(rejected.number, number);
+  }
+
+  #earlier(field: "label" | "concept"): string[] {
+    return earlierOf(this.#tree, this.drafts, field);
   }
 
   #failUnsubmitted(reason: string) {

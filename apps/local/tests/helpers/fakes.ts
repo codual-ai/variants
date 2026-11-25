@@ -66,6 +66,8 @@ export interface FakeRun extends AskRun {
   /** Turns a draft down, as the checks do; with no retries left it is rejected for good. */
   reject(number: VariantNumber, reasons: readonly string[], retriesLeft: number): void;
   fail(number: VariantNumber, reason: string): void;
+  /** Adds variant `number`, drafting, in place of one rejected for good. */
+  replace(number: VariantNumber, replaces: VariantNumber): void;
   finish(): void;
   closed: boolean;
 }
@@ -76,7 +78,7 @@ export function fakeRuns(repo: string) {
   const startRun: StartRun = async (request, options) => {
     const id = `run${runs.length + 1}`;
     let variants: Variant[] = [];
-    for (let number = 1; number <= request.count; number++) {
+    const add = (number: number) => {
       const branch = `variance/${id}/${number}`;
       gitIn(repo, "branch", branch, request.baseCommit);
       const status = { state: "drafting" } as const;
@@ -87,7 +89,8 @@ export function fakeRuns(repo: string) {
         platforms: [request.platform],
         status,
       });
-    }
+    };
+    for (let number = 1; number <= request.count; number++) add(number);
     const listeners = new Set<(event: RunEvent) => void>();
     let finish = () => {};
     const done = new Promise<void>((resolve) => {
@@ -135,6 +138,10 @@ export function fakeRuns(repo: string) {
         ),
       fail: (number, reason) =>
         settle(number, { status: { state: "failed", reason } }, { type: "failed", variant: number, reason }),
+      replace: (number, replaces) => {
+        add(number);
+        for (const listener of listeners) listener({ type: "replacing", variant: number, replaces });
+      },
       finish: () => finish(),
     };
     runs.push(run);

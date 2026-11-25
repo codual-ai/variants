@@ -6,7 +6,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { TOOL_NAMES } from "@variance/runner";
 import { afterEach, describe, expect, it } from "vitest";
 import { SKILL } from "../../runner/tests/helpers/agent.js";
-import { LAYOUT_PLAN, LAYOUTS, startRun, statusOf } from "../../runner/tests/helpers/runs.js";
+import { direction, LAYOUT_PLAN, LAYOUTS, startRun, statusOf } from "../../runner/tests/helpers/runs.js";
 import { SCREEN_FILE, screenSource } from "../../runner/tests/helpers/screen.js";
 import { type ServedRun, serveRun } from "../src/index.js";
 import { fakeAgent } from "./helpers/agent.js";
@@ -74,7 +74,7 @@ describe("Variance's MCP tools", () => {
   it("refuses paths and unknown fields, so an agent can only name its variant by number", async () => {
     const { tools } = await servedRun();
     const client = await connect(tools.server);
-    for (const args of [{ variant: 1, path: "../../elsewhere" }, { variant: 6 }, { variant: "1" }]) {
+    for (const args of [{ variant: 1, path: "../../elsewhere" }, { variant: 12 }, { variant: "1" }]) {
       const result = await client.callTool({ name: "submit_variant", arguments: args });
       expect(result.isError).toBe(true);
       expect(textOf(result)).toMatch(/validation/i);
@@ -162,5 +162,45 @@ describe("a fake agent answering an ask end to end", () => {
       "failed",
     ]);
     expect(events.filter((event) => event.type === "accepted")).toHaveLength(2);
+  });
+});
+
+describe("a fake agent replacing a variant rejected for good", () => {
+  it("is told about the replacement, drafts it, and still delivers the 3 variants asked for", async () => {
+    const { run, tools } = await servedRun();
+    const screen = (variant: 1 | 2 | 4, layout: (typeof LAYOUTS)[1]) => ({
+      write: { variant, files: { [SCREEN_FILE]: screenSource(layout) } },
+    });
+    const submit = (variant: number) => ({ tool: "submit_variant", arguments: { variant } });
+    const replacement = direction("Grid", "Side by side", [
+      { aspect: "layout", name: "plans", value: "grid" },
+      { aspect: "layout", name: "header", value: "stack" },
+    ]);
+    const agent = fakeAgent([
+      { tool: "plan_variants", arguments: LAYOUT_PLAN },
+      screen(1, LAYOUTS[1]),
+      submit(1),
+      screen(2, LAYOUTS[2]),
+      submit(2),
+      { write: { variant: 3, files: { ".github/workflows/ci.yml": "on: push" } } },
+      submit(3),
+      submit(3),
+      submit(3),
+      { tool: "plan_variants", arguments: { variant: 4, directions: [replacement] } },
+      screen(4, LAYOUTS[3]),
+      submit(4),
+    ]);
+    await run.startAgent(agent, tools.server, { skill: SKILL }).done;
+    const results = (await readFile(path.join(run.dir, "agent.log"), "utf8"))
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line));
+    expect(results.every((result) => !result.isError)).toBe(true);
+    expect(JSON.parse(results[5].text)).toMatchObject({
+      retriesLeft: 0,
+      replacement: { variant: 4, folder: "variant-4", next: expect.stringContaining("plan_variants") },
+    });
+    expect(JSON.parse(results.at(-1).text)).toEqual({ accepted: true });
+    expect(run.variants.filter((variant) => variant.status.state === "accepted")).toHaveLength(3);
   });
 });

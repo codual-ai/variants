@@ -46,10 +46,8 @@ describe("the local API", () => {
     const shown = await stream.until(
       (snapshot) => snapshot.details["run1/1"]?.screens["react-native"]?.[0]?.image !== null,
     );
-    expect(shown.tree.variants.find((variant) => variant.id === "run1/2")?.status).toEqual({
-      state: "failed",
-      reason: "The agent couldn't get this one working.",
-    });
+    expect(shown.tree.variants.map((variant) => variant.id)).not.toContain("run1/2");
+    expect(JSON.stringify(shown)).not.toContain("couldn't get this one working");
     expect(shown.details["run1/1"]).toMatchObject({
       name: "Direction 1",
       summary: "Bets on direction 1.",
@@ -63,7 +61,7 @@ describe("the local API", () => {
     await expect.poll(() => runs[0]?.closed).toBe(true);
   });
 
-  it("shows a variant the agent is fixing as still going, then skipped with its reason", async () => {
+  it("shows a variant the agent is fixing as still going, then rejected and replaced in its ask", async () => {
     const { post, snapshots, runs } = await servedWorkspace();
     const stream = await snapshots();
     await post("/api/ask", explore(2));
@@ -74,11 +72,11 @@ describe("the local API", () => {
       state: "drafting",
     });
     runs[0]!.reject(1, ["Still too close.", "Change the order of sections."], 0);
-    const skipped = await stream.until((snapshot) => snapshot.details["run1/1"]?.isFixing === false);
-    expect(skipped.tree.variants.find((variant) => variant.id === "run1/1")?.status).toEqual({
-      state: "rejected",
-      reason: "Still too close. Change the order of sections.",
-    });
+    runs[0]!.replace(3, 1);
+    const replaced = await stream.until((snapshot) => snapshot.details["run1/3"] !== undefined);
+    expect(replaced.asks[0]).toMatchObject({ count: 2, variants: ["run1/2", "run1/3"] });
+    expect(JSON.stringify(replaced)).not.toContain("Still too close");
+    expect(replaced.tree.variants.find((variant) => variant.id === "run1/3")?.status.state).toBe("drafting");
   });
 
   it("explores with one variant, unlike a refine", async () => {

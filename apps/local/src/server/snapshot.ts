@@ -1,4 +1,4 @@
-import type { Platform, Tree } from "@variance/core";
+import type { Platform, Tree, Variant } from "@variance/core";
 import {
   type AppFacts,
   type ScreenPartFacts,
@@ -61,12 +61,19 @@ export interface SnapshotInput {
   error: string | null;
 }
 
-/** What the page shows: the project, and the open screen's tree, asks and previews. */
+/**
+ * What the page shows: the project, and the open screen's tree, asks and previews. A variant that failed is left
+ * out, since a replacement takes its place; its reason stays in the saved tree and the run's log.
+ */
+const isShown = ({ status }: Variant) => status.state !== "failed" && status.state !== "rejected";
+
 export function snapshotOf(input: SnapshotInput): Snapshot {
   const { screen, screenState, state } = input;
   const platform = platformOf(screen);
+  const variants = input.tree.variants.filter(isShown);
+  const kept = new Set(variants.map((variant) => variant.id));
   const details = Object.fromEntries(
-    input.tree.variants.map((variant) => {
+    variants.map((variant) => {
       const view = screenState.views[variant.id];
       const image = view?.image ?? null;
       const shown = {
@@ -100,14 +107,14 @@ export function snapshotOf(input: SnapshotInput): Snapshot {
         kind: "screen",
         id: each.id,
         name: each.name,
-        variants: (state.screens[each.id]?.tree.variants.length ?? 1) - 1,
+        variants: (state.screens[each.id]?.tree.variants.filter(isShown).length ?? 1) - 1,
       })),
     },
     screen: screen.id,
-    tree: input.tree,
+    tree: { ...input.tree, variants },
     viewing: input.viewing,
     details,
-    asks: screenState.asks,
+    asks: screenState.asks.map((ask) => ({ ...ask, variants: ask.variants.filter((id) => kept.has(id)) })),
     fixed: screenState.fixed,
     used:
       screenState.used === null

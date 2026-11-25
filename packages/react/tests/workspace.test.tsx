@@ -170,14 +170,9 @@ describe("VarianceWorkspace", () => {
     expect(entry).toHaveTextContent("Kept your layout, text and journey");
   });
 
-  it("counts a skipped variant quietly and shows no failure anywhere", async () => {
-    const { user } = renderWorkspace();
-    const entry = screen.getByRole("region", { name: "Same layout, new looks" });
-    expect(entry).toHaveTextContent("1 skipped");
-    await user.hover(within(entry).getByRole("button", { name: "Why it was skipped" }));
-    expect(await screen.findByRole("tooltip")).toHaveTextContent(
-      "The agent couldn’t get this one working after 2 tries.",
-    );
+  it("loads an ask saved before replacements with nothing about the variant that failed", () => {
+    renderWorkspace();
+    expect(document.body).not.toHaveTextContent(/skip|tries|worked out/i);
     expect(screen.queryByRole("button", { name: "Use this one" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Fresh sage/ })).not.toBeInTheDocument();
   });

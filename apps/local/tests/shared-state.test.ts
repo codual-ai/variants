@@ -111,7 +111,7 @@ describe("what stays fixed and what the page shows", () => {
 });
 
 describe("reopening Variance", () => {
-  it("shows earlier rounds, and fails variants that were still drafting when it stopped", async () => {
+  it("shows earlier rounds, leaving out variants that were still drafting when it stopped", async () => {
     const app = await appRepo();
     const workDir = await tempDir();
     const first = await openWorkspace(app, workDir);
@@ -126,11 +126,8 @@ describe("reopening Variance", () => {
 
     const reopened = (await openWorkspace(app, workDir)).workspace.snapshot();
     expect(reopened.asks.map((ask) => ask.text)).toEqual(["Make the yearly plan stand out"]);
-    expect(reopened.tree.variants.map((variant) => variant.status.state)).toEqual([
-      "built",
-      "accepted",
-      "failed",
-    ]);
+    expect(reopened.tree.variants.map((variant) => variant.status.state)).toEqual(["built", "accepted"]);
+    expect(reopened.asks[0]).toMatchObject({ variants: ["run1/1"], count: 2 });
     expect(reopened.asks[0]?.seconds).not.toBeNull();
     expect(reopened.fixed).toEqual(KEEP_TEXT);
   });

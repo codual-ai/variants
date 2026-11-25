@@ -90,6 +90,7 @@ export class Asking {
       selection: run.selection,
       keep,
       variants,
+      count,
       seconds: null,
     });
     const live: LiveAsk = { screen, run, started: Date.now(), rejected: new Set() };
@@ -127,6 +128,11 @@ export class Asking {
   #onEvent({ screen, run, started, rejected }: LiveAsk, event: RunEvent) {
     const id = `${run.id}/${event.variant}`;
     if (event.type === "rejected") rejected.add(id);
+    if (event.type === "replacing") {
+      const screenState = this.#screenState(screen.id);
+      screenState.asks.find((ask) => ask.id === run.id)?.variants.push(id);
+      screenState.views[id] = emptyView();
+    }
     if (event.type === "accepted") {
       const view = this.#screenState(screen.id).views[id];
       if (view !== undefined) view.seconds = secondsSince(started);

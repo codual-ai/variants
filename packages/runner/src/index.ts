@@ -28,6 +28,7 @@ export {
   DEFAULT_AGENT_TIMEOUT_MS,
   MAX_RETRIES,
   type PlanResult,
+  REPLACEMENT_BUDGET_MS,
   type RunEvent,
   type RunOptions,
   type RunRequest,

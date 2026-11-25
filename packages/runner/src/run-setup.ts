@@ -3,12 +3,12 @@ import { mkdir, realpath, rm } from "node:fs/promises";
 import path from "node:path";
 import { addChild, resolveInside, type Selection, type Tree, type Variant } from "@variance/core";
 import type { CodeSpan, ScreenFacts } from "@variance/fingerprint";
-import { branchOf, type DraftState, draftState, removeDrafts, worktreeFolder } from "./drafts.js";
+import { addDraft, type DraftState, removeDrafts, worktreeFolder } from "./drafts.js";
 import { type AppFacts, partSpan } from "./facts.js";
 import { VARIANT_NUMBERS } from "./plan.js";
 import { runsFolderFor, writeRunRecord } from "./run-folders.js";
 import { type RunOptions, type RunRequest, runRequestSchema } from "./run-schema.js";
-import { addWorktree, resolveCommit } from "./worktrees.js";
+import { resolveCommit } from "./worktrees.js";
 
 const RUN_ID_BYTES = 4;
 
@@ -17,7 +17,7 @@ export interface RunSetup {
   id: string;
   dir: string;
   request: RunRequest;
-  drafts: readonly DraftState[];
+  drafts: DraftState[];
   app: AppFacts;
   base: ScreenFacts;
   part: CodeSpan | undefined;
@@ -49,8 +49,7 @@ export async function setUpRun(input: RunRequest, options: RunOptions): Promise<
   try {
     await writeRunRecord(realWorkDir, id, { repo, baseCommit });
     for (const number of VARIANT_NUMBERS.slice(0, request.count)) {
-      const folder = resolveInside(dir, worktreeFolder(number));
-      drafts.push(draftState(id, number, await addWorktree(repo, folder, branchOf(id, number), baseCommit)));
+      drafts.push(await addDraft({ repo, id, dir, baseCommit }, number));
     }
     // Every worktree starts at the base commit, so any of them reads as the base before the agent writes.
     const app = await options.facts.readApp(resolveInside(dir, worktreeFolder(1)));

@@ -71,6 +71,25 @@ describe("the Variance skill", () => {
     expect(agentInstruction(3, SKILL, true)).toContain("3 directions, all one concept in new designs");
   });
 
+  it("tells the agent about replacements and lets it write in their folders before they exist", async () => {
+    const instruction = agentInstruction(3, SKILL);
+    expect(instruction).toMatch(/rejected for good, Variance may add a replacement variant: plan it/);
+    expect(instruction).toContain("**Draft any replacement.**");
+    const { run } = await startRun();
+    let worktrees: readonly string[] = [];
+    const recording: AgentAdapter = {
+      ...nodeAgent(""),
+      command: (job) => {
+        worktrees = job.worktrees;
+        return nodeAgent("").command(job);
+      },
+    };
+    await run.startAgent(recording, SERVER, { skill: SKILL }).done;
+    expect(worktrees.map((dir) => path.basename(dir))).toEqual(
+      [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `variant-${n}`),
+    );
+  });
+
   it("refuses an empty skill", () => {
     expect(() => agentInstruction(3, "---\nname: variance\n---\n")).toThrow("empty");
   });

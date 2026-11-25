@@ -65,6 +65,8 @@ export const askSchema = z.strictObject({
   selection: selectionSchema,
   keep: keepSchema,
   variants: z.array(z.string().min(1)),
+  /** How many variants were asked for; asks saved before replacements don't have it. */
+  count: z.int().min(MIN_EXPLORE).max(MAX_EXPLORE).exactOptional(),
   seconds: z.number().nonnegative().nullable(),
 });
 
