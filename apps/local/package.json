@@ -1,7 +1,7 @@
 {
   "name": "@codual/variance",
   "version": "0.0.0",
-  "description": "Variance on your machine: run it in your React Native project to explore real-code variants in your browser.",
+  "description": "Variance on your machine: run it in your app's project to explore real-code variants in your browser.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/codual-ai/variance.git",

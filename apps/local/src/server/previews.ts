@@ -1,9 +1,13 @@
 import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
-import { resolveInside } from "@variance/core";
-import type { Renderer } from "@variance/render";
+import { type Platform, resolveInside } from "@variance/core";
+import {
+  createComposeRenderer,
+  createReactNativeRenderer,
+  createSwiftUIRenderer,
+  type Renderer,
+} from "@variance/render";
 
-const DEVICE = "iPhone 16";
 const MS_PER_SECOND = 1000;
 const NAME_LENGTH = 24;
 /** A preview's file name, as `previewName` makes it: never a path. */
@@ -13,10 +17,12 @@ export const PREVIEW_FILE = /^[0-9a-f]{24}\.png$/;
 export interface PreviewJob {
   screen: string;
   commit: string;
+  platform: Platform;
   /** The screen's file, which exports `component`. */
   entry: string;
   component: string;
   files: Readonly<Record<string, string>>;
+  device: string;
 }
 
 export type Preview = { ok: true; file: string; seconds: number } | { ok: false; error: string };
@@ -26,27 +32,40 @@ export type Preview = { ok: true; file: string; seconds: number } | { ok: false;
 const previewName = (job: PreviewJob) =>
   createHash("sha256").update(`${job.screen}\0${job.commit}`).digest("hex").slice(0, NAME_LENGTH);
 
+const RENDERERS: Readonly<Record<Platform, () => Renderer>> = {
+  ios: () => createSwiftUIRenderer(),
+  android: () => createComposeRenderer(),
+  "react-native": () => createReactNativeRenderer(),
+};
+
+// SwiftUI and React Native renderers each hold Variance's simulators until they stop, so they take turns.
+const ON_SIMULATOR: ReadonlySet<Platform> = new Set(["ios", "react-native"]);
+
+/** The renderer that draws a platform's screens: SwiftUI on iOS, Compose on Android, React Native. */
+export const rendererFor = (platform: Platform): Renderer => RENDERERS[platform]();
+
 /**
- * Renders previews with one renderer for the whole session, started on the first render, and keeps each PNG in
- * `dir`. The renderer takes jobs one at a time.
+ * Renders previews with one renderer per platform, each made and started on its platform's first render, and keeps
+ * each PNG in `dir`. Each renderer takes jobs one at a time; SwiftUI and React Native swap on the simulators.
  */
 export class Previews {
-  #started: Promise<void> | undefined;
+  /** Each platform's renderer, with its start; a failed start is forgotten, so the next render tries again. */
+  readonly #running = new Map<Platform, { renderer: Renderer; started: Promise<void> }>();
 
   constructor(
-    private readonly renderer: Renderer,
+    private readonly createRenderer: (platform: Platform) => Renderer,
     readonly dir: string,
   ) {}
 
   async render(job: PreviewJob): Promise<Preview> {
     try {
-      await this.#start();
-      const results = this.renderer.render({
+      const renderer = await this.#start(job.platform);
+      const results = renderer.render({
         entry: job.entry,
         component: job.component,
         files: job.files,
         variants: [{ id: previewName(job), files: {} }],
-        device: DEVICE,
+        device: job.device,
         appearance: "light",
       });
       for await (const result of results) {
@@ -62,16 +81,37 @@ export class Previews {
     }
   }
 
-  stop(): Promise<void> {
-    return this.#started === undefined ? Promise.resolve() : this.renderer.stop();
+  async stop(): Promise<void> {
+    const running = [...this.#running.values()];
+    this.#running.clear();
+    await Promise.all(running.map(({ renderer }) => renderer.stop()));
   }
 
-  #start(): Promise<void> {
-    // A failed start is forgotten, so the next render tries again.
-    this.#started ??= this.renderer.start().catch((error: unknown) => {
-      this.#started = undefined;
+  async #start(platform: Platform): Promise<Renderer> {
+    const running = this.#running.get(platform);
+    if (running !== undefined) {
+      await running.started;
+      return running.renderer;
+    }
+    const renderer = this.createRenderer(platform);
+    const entry = { renderer, started: this.#handOver(platform).then(() => renderer.start()) };
+    this.#running.set(platform, entry);
+    try {
+      await entry.started;
+    } catch (error) {
+      if (this.#running.get(platform) === entry) this.#running.delete(platform);
       throw error;
-    });
-    return this.#started;
+    }
+    return renderer;
+  }
+
+  /** Stops the other renderer on Variance's simulators, if `platform` needs them. */
+  async #handOver(platform: Platform): Promise<void> {
+    if (!ON_SIMULATOR.has(platform)) return;
+    for (const [other, { renderer }] of this.#running) {
+      if (other === platform || !ON_SIMULATOR.has(other)) continue;
+      this.#running.delete(other);
+      await renderer.stop();
+    }
   }
 }

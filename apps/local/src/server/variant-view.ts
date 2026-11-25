@@ -1,10 +1,11 @@
+import { COMPOSE_DEFAULT_DEVICE, DEFAULT_DEVICE } from "@variance/render";
 import type { AppFacts, ScreenSummary } from "@variance/runner";
 import type { PreviewJob } from "./previews.js";
 import { changedFiles, fileAt } from "./repo.js";
-import { regionsOf } from "./snapshot.js";
+import { platformOf, regionsOf } from "./snapshot.js";
 import type { VariantView } from "./store.js";
 
-/** The module the renderer starts from: it imports the screen's file and hands on the screen's component. */
+/** The React Native module the renderer starts from: it imports the screen's file and hands on its component. */
 const ENTRY = "variance-screen.tsx";
 const EXTENSION = /\.[jt]sx?$/;
 
@@ -35,14 +36,28 @@ export async function variantCode(
   }
   return {
     regions: regionsOf(facts.parts(screen.id)),
-    job: {
-      screen: screen.id,
-      commit,
-      entry: ENTRY,
-      component: "default",
-      files: { ...files, [ENTRY]: entryFor(screen) },
-    },
+    job: { screen: screen.id, commit, platform: platformOf(screen), ...jobFor(screen, files) },
   };
+}
+
+/** What a screen's renderer needs: SwiftUI's view by name, Compose's `@Preview` (the default), or RN's entry. */
+function jobFor(
+  screen: ScreenSummary,
+  files: Record<string, string>,
+): Pick<PreviewJob, "entry" | "component" | "files" | "device"> {
+  switch (screen.framework) {
+    case "swiftui":
+      return { entry: screen.file, component: screen.name, files, device: DEFAULT_DEVICE };
+    case "compose":
+      return { entry: screen.file, component: "default", files, device: COMPOSE_DEFAULT_DEVICE };
+    case "react-native":
+      return {
+        entry: ENTRY,
+        component: "default",
+        files: { ...files, [ENTRY]: entryFor(screen) },
+        device: DEFAULT_DEVICE,
+      };
+  }
 }
 
 /**
