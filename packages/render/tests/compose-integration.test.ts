@@ -72,7 +72,7 @@ describe.skipIf(!ENABLED)("the Compose renderer on the JVM", () => {
       const keepCache = process.env.VARIANTS_CACHE_DIR !== undefined;
       const cacheDir = keepCache
         ? defaultCacheDir()
-        : await mkdtemp(path.join(tmpdir(), "variance-compose-"));
+        : await mkdtemp(path.join(tmpdir(), "variants-compose-"));
       const renderer = createComposeRenderer({ cacheDir });
       try {
         const started = performance.now();

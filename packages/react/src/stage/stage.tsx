@@ -1,4 +1,4 @@
-import type { Platform, Selection, Variant } from "@variance/core/browser";
+import type { Platform, Selection, Variant } from "@codual/variants-core/browser";
 import { LoaderCircle } from "lucide-react";
 import type { PreviewScreen, VariantDetails } from "../types.js";
 import { PLATFORM_LABELS, RENDERERS } from "../variant-state.js";
@@ -22,7 +22,7 @@ export function Stage({ variant, details, platform, onPlatformChange, ...selecto
   return (
     <section
       aria-label="Preview"
-      className="variance-dots relative flex min-h-0 min-w-0 flex-col items-center justify-center bg-variance-canvas px-6 py-4 [container-type:size]"
+      className="variants-dots relative flex min-h-0 min-w-0 flex-col items-center justify-center bg-variants-canvas px-6 py-4 [container-type:size]"
     >
       <div className="absolute top-3 right-3 z-20">
         <PlatformMenu
@@ -38,7 +38,7 @@ export function Stage({ variant, details, platform, onPlatformChange, ...selecto
           image={screen?.image ?? null}
           height="min(760px, calc(100cqh - 66px), calc((100cqw - 48px) * 844 / 390))"
           alt={`${details?.name ?? variant.id} on ${PLATFORM_LABELS[platform]}`}
-          className="shadow-variance-phone"
+          className="shadow-variants-phone"
         >
           {screen !== undefined && <Regions screen={screen} {...selector} />}
         </Phone>
@@ -60,7 +60,7 @@ function RenderPill({ screen, platform, isDrafting }: RenderPillProps) {
     <span className="inline-flex h-7 items-center gap-2 rounded-md border border-border bg-background px-2.5 text-xs font-medium whitespace-nowrap">
       {image?.kind === "real" ? (
         <>
-          <span aria-hidden className="size-2 rounded-full bg-variance-success" />
+          <span aria-hidden className="size-2 rounded-full bg-variants-success" />
           Real preview
           <span className="font-normal text-muted-foreground">
             · {RENDERERS[platform]} · {image.seconds}s

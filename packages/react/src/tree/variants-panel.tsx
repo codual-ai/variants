@@ -1,4 +1,4 @@
-import { ancestors, type Platform, type Tree } from "@variance/core/browser";
+import { ancestors, type Platform, type Tree } from "@codual/variants-core/browser";
 import { GitBranch } from "lucide-react";
 import { type KeyboardEvent, useEffect, useRef } from "react";
 import { roundLabel } from "../ask-rounds.js";
@@ -147,7 +147,7 @@ export function VariantsPanel({
           Your path
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <i aria-hidden className="w-3.5 border-t-2 border-variance-line" />
+          <i aria-hidden className="w-3.5 border-t-2 border-variants-line" />
           Other variants
         </span>
         <span className="ml-auto inline-flex items-center gap-1">

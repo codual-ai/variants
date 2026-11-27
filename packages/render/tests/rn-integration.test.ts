@@ -29,7 +29,7 @@ describe.skipIf(!ENABLED)("the React Native renderer on the iOS simulator", () =
     async () => {
       // With VARIANTS_CACHE_DIR set, the warm harness and device there are reused and kept.
       const keepCache = process.env.VARIANTS_CACHE_DIR !== undefined;
-      const cacheDir = keepCache ? defaultCacheDir() : await mkdtemp(path.join(tmpdir(), "variance-rn-"));
+      const cacheDir = keepCache ? defaultCacheDir() : await mkdtemp(path.join(tmpdir(), "variants-rn-"));
       const renderer = createReactNativeRenderer({ cacheDir, variantTimeoutMs: 15_000 });
       try {
         const started = performance.now();

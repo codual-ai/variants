@@ -19,7 +19,7 @@ export interface RenderServer {
   stop(): Promise<void>;
 }
 
-/** How to start the JVM: what the server module's `varianceServer` task wrote to `server.txt`. */
+/** How to start the JVM: what the server module's `variantsServer` task wrote to `server.txt`. */
 export interface ServerLaunch {
   java: string;
   args: string[];

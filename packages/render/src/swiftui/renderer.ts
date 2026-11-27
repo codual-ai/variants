@@ -18,7 +18,7 @@ import { buildEmptyHost, buildJob, type Stubs } from "./build-job.js";
 import { prepareHarness } from "./harness-project.js";
 import { appPath } from "./xcodebuild.js";
 
-const BUNDLE_ID = "dev.variance.host";
+const BUNDLE_ID = "dev.variants.host";
 const DEFAULT_VARIANT_TIMEOUT_MS = 20_000;
 
 export interface SwiftUIRendererOptions {
@@ -41,7 +41,7 @@ interface Host extends SimulatorHost {
 }
 
 /**
- * Renders SwiftUI screens on Variance's own iOS simulator. The variants of a job compile into Variance's
+ * Renders SwiftUI screens on Codual's own iOS simulator. The variants of a job compile into Codual's
  * own host app in one incremental build, each as its own module; the warm app then shows each variant in
  * turn and reports when it has been drawn, and only then is the screenshot taken. Jobs render one at a time.
  */
@@ -107,15 +107,15 @@ function variantHost(host: Host, job: RenderJob, timeoutMs: number): VariantHost
 async function openApp(host: Host) {
   const app = appPath(host.root);
   // The executable changes with every build that changed anything.
-  const build = (await stat(path.join(app, "VarianceHost"))).mtimeMs;
+  const build = (await stat(path.join(app, "VariantsHost"))).mtimeMs;
   const { udid } = host.device;
   if (host.running?.udid === udid && host.running.build === build) return;
   // A fresh launch must not pick up the last request, which may be the one that crashed the app.
   host.signals.publish(undefined);
   await simulator.install(udid, app);
   await simulator.launch(udid, BUNDLE_ID, [
-    ...["-VarianceRequestURL", host.signals.requestUrl],
-    ...["-VarianceSignalURL", host.signals.url],
+    ...["-VariantsRequestURL", host.signals.requestUrl],
+    ...["-VariantsSignalURL", host.signals.url],
   ]);
   host.running = { udid, build };
 }

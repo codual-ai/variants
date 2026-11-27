@@ -3,7 +3,7 @@ import { parse as parseToml, stringify as stringifyToml } from "smol-toml";
 import { z } from "zod";
 import { isNewer, isPackageSpec } from "./versions.js";
 
-/** What setting the server up does: nothing, nothing since a newer Variance is set up, or a write. */
+/** What setting the server up does: nothing, nothing since a newer Codual is set up, or a write. */
 export type ServerChange =
   | { readonly state: "same" }
   | { readonly state: "newer"; readonly spec: string }

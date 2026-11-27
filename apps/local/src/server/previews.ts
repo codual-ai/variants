@@ -1,12 +1,12 @@
 import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
-import { type Platform, resolveInside } from "@variance/core";
+import { type Platform, resolveInside } from "@codual/variants-core";
 import {
   createComposeRenderer,
   createReactNativeRenderer,
   createSwiftUIRenderer,
   type Renderer,
-} from "@variance/render";
+} from "@codual/variants-render";
 
 const MS_PER_SECOND = 1000;
 const NAME_LENGTH = 24;
@@ -38,7 +38,7 @@ const RENDERERS: Readonly<Record<Platform, () => Renderer>> = {
   "react-native": () => createReactNativeRenderer(),
 };
 
-// SwiftUI and React Native renderers each hold Variance's simulators until they stop, so they take turns.
+// SwiftUI and React Native renderers each hold Codual's simulators until they stop, so they take turns.
 const ON_SIMULATOR: ReadonlySet<Platform> = new Set(["ios", "react-native"]);
 
 /** The renderer that draws a platform's screens: SwiftUI on iOS, Compose on Android, React Native. */
@@ -105,7 +105,7 @@ export class Previews {
     return renderer;
   }
 
-  /** Stops the other renderer on Variance's simulators, if `platform` needs them. */
+  /** Stops the other renderer on Codual's simulators, if `platform` needs them. */
   async #handOver(platform: Platform): Promise<void> {
     if (!ON_SIMULATOR.has(platform)) return;
     for (const [other, { renderer }] of this.#running) {

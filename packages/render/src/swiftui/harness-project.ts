@@ -10,7 +10,7 @@ const TEMPLATE_FILES = [path.join(PROJECT, "project.pbxproj"), "Host/HostApp.swi
 export const harnessRoot = (cacheDir: string) => path.join(cacheDir, "harness", "swiftui");
 
 /**
- * Variance's own Xcode project in the cache: a small host app that links a local package holding the
+ * Codual's own Xcode project in the cache: a small host app that links a local package holding the
  * variants. The user's app is never built; only the screen's files are copied into the package later.
  * Unchanged template files are left alone, so the next build stays incremental.
  */

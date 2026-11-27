@@ -1,4 +1,4 @@
-import type { CodeSpan, ScreenFacts } from "@variance/fingerprint";
+import type { CodeSpan, ScreenFacts } from "@codual/variants-fingerprint";
 import { variantProblems } from "./checks.js";
 import type { DraftState } from "./drafts.js";
 import { type AppFacts, screenCode } from "./facts.js";

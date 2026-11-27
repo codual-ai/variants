@@ -8,17 +8,17 @@ For iOS (SwiftUI), Android (Jetpack Compose) and React Native, with your coding 
 
 ## Packages
 
-- [`@variance/core`](packages/core): the variants tree, the Fixed check and the guard that keeps every write
+- [`@codual/variants-core`](packages/core): the variants tree, the Fixed check and the guard that keeps every write
   inside the project.
-- [`@variance/fingerprint`](packages/fingerprint): compares a screen's facts before and after a change, to tell
+- [`@codual/variants-fingerprint`](packages/fingerprint): compares a screen's facts before and after a change, to tell
   what a variant changed: its layout, colors and type, text or user journey.
-- [`@variance/render`](packages/render): renders each variant of a screen from its real code, in Codual's
+- [`@codual/variants-render`](packages/render): renders each variant of a screen from its real code, in Codual's
   own harness: SwiftUI and React Native on its own iOS simulator, Jetpack Compose on the JVM.
-- [`@variance/runner`](packages/runner): starts your coding agent in the background to answer an ask, with one
+- [`@codual/variants-runner`](packages/runner): starts your coding agent in the background to answer an ask, with one
   git worktree per variant, and checks each variant it submits.
-- [`@variance/mcp`](packages/mcp): the tools your coding agent calls to read the ask, plan variants and submit
+- [`@codual/variants-mcp`](packages/mcp): the tools your coding agent calls to read the ask, plan variants and submit
   them.
-- [`@variance/react`](packages/react): the Codual Variants workspace (asks, the phone preview and the variants tree)
+- [`@codual/variants-react`](packages/react): the Codual Variants workspace (asks, the phone preview and the variants tree)
   as a React component.
 
 - [`@codual/variants`](apps/local): the `variants` command, which runs the workspace on your machine.

@@ -1,7 +1,7 @@
+import { NO_ROOM } from "@codual/variants-core/browser";
 import { act, screen, within } from "@testing-library/react";
-import { NO_ROOM } from "@variance/core/browser";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { VarianceSnapshot } from "../src/types.js";
+import type { VariantsSnapshot } from "../src/types.js";
 import { acmeSnapshot, fakeSource, variant } from "./helpers/acme.js";
 import { card, renderWorkspace } from "./helpers/render.js";
 
@@ -20,7 +20,7 @@ function askForThree(stage: "replacing" | "exhausted" | "interrupted") {
   return { ...base, tree, asks: [ask] };
 }
 
-describe("VarianceWorkspace asks", () => {
+describe("VariantsWorkspace asks", () => {
   afterEach(() => vi.restoreAllMocks());
 
   it("picks the variant a typed ask grows from, so the Started from divider stays true", async () => {
@@ -50,7 +50,7 @@ describe("VarianceWorkspace asks", () => {
 
   it("explains that a flow with no screens drawn has nothing to ask about yet", async () => {
     const base = acmeSnapshot();
-    const flow: VarianceSnapshot = {
+    const flow: VariantsSnapshot = {
       ...base,
       screen: "onboarding",
       tree: { current: "original", variants: [variant("original", null)] },

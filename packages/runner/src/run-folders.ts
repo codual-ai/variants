@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
-import { resolveInside } from "@variance/core";
+import { resolveInside } from "@codual/variants-core";
 import { z } from "zod";
 import { branchOf, throwAll } from "./drafts.js";
 import { git } from "./git.js";
@@ -23,10 +23,10 @@ const thisHost = (): Host => ({ platform: process.platform, env: process.env, ho
 
 /** Where every repository's runs live: the user's cache folder, never inside a repository. */
 export function runsRoot(host: Host = thisHost()): string {
-  if (host.platform === "darwin") return path.join(host.home, "Library", "Caches", "variance", "runs");
+  if (host.platform === "darwin") return path.join(host.home, "Library", "Caches", "codual-variants", "runs");
   const cache = host.env.XDG_CACHE_HOME;
   const base = cache !== undefined && path.isAbsolute(cache) ? cache : path.join(host.home, ".cache");
-  return path.join(base, "variance", "runs");
+  return path.join(base, "codual-variants", "runs");
 }
 
 /** The folder holding one repository's runs, named by a short hash of the repository's real path. */

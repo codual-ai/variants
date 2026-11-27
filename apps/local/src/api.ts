@@ -1,10 +1,10 @@
-import { keepSchema, platformSchema, selectionSchema, treeSchema } from "@variance/core/browser";
+import { keepSchema, platformSchema, selectionSchema, treeSchema } from "@codual/variants-core/browser";
 import { z } from "zod";
 
 /** The query naming a page's own event stream (`?page=<id>`): when its last stream closes, its view ends. */
 export const PAGE_STREAM = "page";
 
-/** The local API between the page and the server, checked on both ends; its shapes are `@variance/react`'s. */
+/** The local API between the page and the server, checked on both ends; its shapes are `@codual/variants-react`'s. */
 export const API = {
   events: "/api/events",
   open: "/api/open",
@@ -69,7 +69,7 @@ export const askSchema = z.strictObject({
   count: z.int().min(MIN_EXPLORE).max(MAX_EXPLORE).exactOptional(),
   /**
    * Why the ask ended short of its count: no replacements or time were left ("exhausted"), or its agent or
-   * Variance stopped before it was done ("interrupted"). Absent when it wasn't short.
+   * Codual stopped before it was done ("interrupted"). Absent when it wasn't short.
    */
   ended: z.enum(["exhausted", "interrupted"]).exactOptional(),
   seconds: z.number().nonnegative().nullable(),

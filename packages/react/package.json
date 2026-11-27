@@ -1,5 +1,5 @@
 {
-  "name": "@variance/react",
+  "name": "@codual/variants-react",
   "version": "0.0.0",
   "description": "The Codual Variants workspace as a React component: asks, the phone preview and the variants tree.",
   "repository": {
@@ -13,12 +13,12 @@
   "types": "dist/index.d.ts",
   "exports": {
     ".": {
-      "@variance/source": "./src/index.ts",
+      "@codual/variants-source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
     "./styles.css": {
-      "@variance/source": "./src/styles.css",
+      "@codual/variants-source": "./src/styles.css",
       "default": "./dist/styles.css"
     }
   },
@@ -44,7 +44,7 @@
     "tailwindcss": "^4.0.0"
   },
   "dependencies": {
-    "@variance/core": "workspace:*",
+    "@codual/variants-core": "workspace:*",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
     "lucide-react": "1.68.0",

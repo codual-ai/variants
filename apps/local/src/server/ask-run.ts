@@ -1,6 +1,12 @@
-import type { Selection, Variant } from "@variance/core";
-import { type ServedRun, serveRun } from "@variance/mcp";
-import { type AgentAdapter, Run, type RunEvent, type RunOptions, type RunRequest } from "@variance/runner";
+import type { Selection, Variant } from "@codual/variants-core";
+import { type ServedRun, serveRun } from "@codual/variants-mcp";
+import {
+  type AgentAdapter,
+  Run,
+  type RunEvent,
+  type RunOptions,
+  type RunRequest,
+} from "@codual/variants-runner";
 
 /** One ask being answered: its run's variants and events, until the agent is done. */
 export interface AskRun {
@@ -22,7 +28,7 @@ export interface AgentChoice {
   adapter: AgentAdapter;
   /** Lets an agent without a sandbox (Cursor) start; the user opted in on the command line. */
   allowUnsandboxedAgent: boolean;
-  /** The Variance skill's text, which the agent starts with. */
+  /** The Codual Variants skill's text, which the agent starts with. */
   skill: string;
 }
 

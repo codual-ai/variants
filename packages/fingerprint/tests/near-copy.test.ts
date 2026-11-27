@@ -1,4 +1,4 @@
-import type { Keep } from "@variance/core";
+import type { Keep } from "@codual/variants-core";
 import { describe, expect, it } from "vitest";
 import { differingChoices, isNearCopy, MAX_MATCHED_SECTIONS, type ScreenFacts } from "../src/index.js";
 import { editPart, factsFor, type Part, PLATFORM_NAMES, THEME } from "./helpers/paywall.js";

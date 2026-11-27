@@ -63,7 +63,7 @@ export function TopBar({ project, picker, children, treeToggle, theme, onThemeCh
       >
         <Terminal aria-hidden className="size-4 text-muted-foreground" />
         <span className="@max-[1279px]/workspace:sr-only">{project.agent}</span>
-        <span aria-hidden className="size-1.5 rounded-full bg-variance-success" />
+        <span aria-hidden className="size-1.5 rounded-full bg-variants-success" />
         <span className="sr-only">connected</span>
       </span>
       {treeToggle}

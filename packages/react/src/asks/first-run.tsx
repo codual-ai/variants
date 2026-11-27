@@ -1,4 +1,4 @@
-import type { Aspect } from "@variance/core/browser";
+import type { Aspect } from "@codual/variants-core/browser";
 import { LayoutTemplate, type LucideIcon, Palette, Route, Type } from "lucide-react";
 import type { Suggestion } from "../types.js";
 import { Button } from "../ui/button.js";
@@ -22,7 +22,7 @@ interface FirstRunProps {
   readonly onSuggest: (suggestion: Suggestion) => void;
 }
 
-/** Before the first ask: what Variance does, and a few asks to start from. */
+/** Before the first ask: what Codual does, and a few asks to start from. */
 export function FirstRun({ count, suggestions, onSuggest }: FirstRunProps) {
   return (
     <div className="mt-auto flex flex-col gap-3">

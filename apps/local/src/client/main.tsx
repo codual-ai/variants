@@ -1,5 +1,5 @@
 import "./styles.css";
-import { type Theme, type VarianceSource, VarianceWorkspace } from "@variance/react";
+import { type Theme, type VariantsSource, VariantsWorkspace } from "@codual/variants-react";
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { connectSource } from "./local-source.js";
@@ -7,7 +7,7 @@ import { connectSource } from "./local-source.js";
 const systemTheme = (): Theme =>
   window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 
-function App({ source }: { readonly source: VarianceSource }) {
+function App({ source }: { readonly source: VariantsSource }) {
   const [theme, setTheme] = useState<Theme>(systemTheme);
   // On the page root, so menus rendered at the end of body get the theme too.
   useEffect(() => {
@@ -16,7 +16,7 @@ function App({ source }: { readonly source: VarianceSource }) {
   return (
     <main className="h-dvh font-sans antialiased">
       <h1 className="sr-only">Codual Variants</h1>
-      <VarianceWorkspace source={source} theme={theme} onThemeChange={setTheme} />
+      <VariantsWorkspace source={source} theme={theme} onThemeChange={setTheme} />
     </main>
   );
 }

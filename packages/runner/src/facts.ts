@@ -1,6 +1,6 @@
 import path from "node:path";
-import type { Selection } from "@variance/core";
-import type { CodeSpan, ScreenFacts } from "@variance/fingerprint";
+import type { Selection } from "@codual/variants-core";
+import type { CodeSpan, ScreenFacts } from "@codual/variants-fingerprint";
 import type { ScreenFile } from "designlane/read";
 import type { FileChanges } from "./worktree-changes.js";
 
@@ -46,7 +46,7 @@ export interface AppFacts {
   readonly skipped: { readonly truncated: boolean; readonly unreadable: readonly string[] };
 }
 
-/** Says, without blaming the code, that Variance can't read the screen's layout at `span` yet. */
+/** Says, without blaming the code, that Codual can't read the screen's layout at `span` yet. */
 export const unreadableLayoutMessage = (span: CodeSpan): string =>
   `Codual can't read this screen's layout yet (${path.basename(span.file)} line ${span.line})`;
 

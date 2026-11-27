@@ -1,4 +1,4 @@
-# @variance/render
+# @codual/variants-render
 
 Renders variants of a screen from their real code and returns a PNG of each. Codual never builds or runs
 your app: it copies the screen and the design-system files it needs into its own small harness project, stubs
@@ -9,7 +9,7 @@ the JVM, with no emulator.
 
 ## How React Native rendering works
 
-- **A warm host.** `start()` creates (or reuses) a simulator named "Variance iPhone 16", boots it, installs
+- **A warm host.** `start()` creates (or reuses) a simulator named "Codual iPhone 16", boots it, installs
   Expo Go there, starts Metro for the harness, and opens the harness in Expo Go. Codual only ever targets
   that simulator by its UDID; it never uses or changes other simulators.
 - **One variant at a time.** For each variant, its changed files are written over the screen's files and
@@ -38,7 +38,7 @@ the JVM, with no emulator.
 ## Use it
 
 ```ts
-import { createReactNativeRenderer } from "@variance/render";
+import { createReactNativeRenderer } from "@codual/variants-render";
 
 const renderer = createReactNativeRenderer();
 await renderer.start();
@@ -59,8 +59,8 @@ await renderer.stop();
 Or from the command line, with a folder of files and one subfolder per variant:
 
 ```sh
-variance-render rn --entry screens/Paywall.tsx --files ./screen --variants ./variants --out ./renders --alias @/=
-variance-render swiftui --entry Screens/Paywall.swift --files ./screen --variants ./variants --out ./renders
+variants-render rn --entry screens/Paywall.tsx --files ./screen --variants ./variants --out ./renders --alias @/=
+variants-render swiftui --entry Screens/Paywall.swift --files ./screen --variants ./variants --out ./renders
 ```
 
 `createSwiftUIRenderer()` takes the same jobs. Its `component` is the view type to render, built with no
@@ -89,7 +89,7 @@ arguments; by default it is the type named after the entry file (`Paywall` for `
   variant with the end of the JVM's log.
 
 ```sh
-variance-render compose --entry ui/PaywallScreen.kt --files ./screen --variants ./variants --out ./renders
+variants-render compose --entry ui/PaywallScreen.kt --files ./screen --variants ./variants --out ./renders
 ```
 
 ## Known limits
@@ -109,10 +109,10 @@ variance-render compose --entry ui/PaywallScreen.kt --files ./screen --variants 
 - macOS with Xcode and an iOS simulator runtime, Node 22.12 or later, and npm.
 - One iOS render host runs per cache at a time, since React Native and SwiftUI share Codual's simulators.
 - The first `start()` downloads Expo Go (about 450 MB) and installs the harness's packages (about 550 MB)
-  with install scripts turned off. Both are kept in `~/Library/Caches/variance` (or `VARIANTS_CACHE_DIR`),
+  with install scripts turned off. Both are kept in `~/Library/Caches/codual-variants` (or `VARIANTS_CACHE_DIR`),
   along with the list of simulators Codual created. The SwiftUI harness keeps its build there too.
 - `stop()` shuts the simulator down but keeps it, so the next start is quick.
-  `variance-render clean` deletes Codual's simulators and everything it keeps in the cache.
+  `variants-render clean` deletes Codual's simulators and everything it keeps in the cache.
 - Compose needs JDK 17 or later (`JAVA_HOME` or `java` on the path) and the Android SDK with the android-36
   platform (`ANDROID_HOME`, or Android Studio's default place); Codual never changes the SDK. The first
   `start()` downloads Gradle (about 130 MB) and the libraries and Robolectric jar (about 1.5 GB) into

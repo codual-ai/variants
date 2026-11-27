@@ -12,7 +12,7 @@ const COMMITTER = ["-c", "user.name=Codual Variants", "-c", "user.email=variants
 export const SAFE_OPEN = constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK;
 const MAX_DOT_GIT_BYTES = 4096;
 
-/** A variant's worktree, with its git folder as Variance recorded it, never as the worktree now claims. */
+/** A variant's worktree, with its git folder as Codual recorded it, never as the worktree now claims. */
 export interface Worktree {
   dir: string;
   gitDir: string;
@@ -67,7 +67,7 @@ export async function tamperedReason(worktree: Worktree): Promise<string | undef
   return undefined;
 }
 
-/** Runs git on the worktree through the git folder Variance recorded, so nothing in the worktree can redirect it. */
+/** Runs git on the worktree through the git folder Codual recorded, so nothing in the worktree can redirect it. */
 export function worktreeGit(worktree: Worktree, args: readonly string[], input = ""): Promise<string> {
   return git(worktree.dir, [`--git-dir=${worktree.gitDir}`, `--work-tree=${worktree.dir}`, ...args], input);
 }

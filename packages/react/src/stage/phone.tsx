@@ -1,4 +1,4 @@
-import type { Platform } from "@variance/core/browser";
+import type { Platform } from "@codual/variants-core/browser";
 import type { CSSProperties, ReactNode } from "react";
 import type { ScreenImage } from "../types.js";
 import { cn } from "../ui/cn.js";
@@ -24,7 +24,7 @@ export function Phone({ platform, image, height, alt, className, children }: Pho
     <div
       style={{ "--phone-h": height } as CSSProperties}
       className={cn(
-        "relative box-border aspect-[390/844] h-(--phone-h) shrink-0 bg-variance-device inset-ring inset-ring-variance-device-edge",
+        "relative box-border aspect-[390/844] h-(--phone-h) shrink-0 bg-variants-device inset-ring inset-ring-variants-device-edge",
         isAndroid
           ? "rounded-[calc(var(--phone-h)*42/844)] p-[calc(var(--phone-h)*10/844)]"
           : "rounded-[calc(var(--phone-h)*60/844)] p-[calc(var(--phone-h)*11/844)]",

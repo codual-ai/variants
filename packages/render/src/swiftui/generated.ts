@@ -1,18 +1,18 @@
 import path from "node:path";
 
-// The host app links the `VarianceScreens` product of the local package in `Variants/`. Each variant compiles
+// The host app links the `VariantsScreens` product of the local package in `Variants/`. Each variant compiles
 // as its own module, so variants can declare the same types and one build covers them all.
 export const PACKAGE_FOLDER = "Variants";
-export const SCREENS_MODULE = "VarianceScreens";
-const ENTRY_FILE = "VarianceEntry.swift";
-const STUBS_FILE = "VarianceStubs.swift";
+export const SCREENS_MODULE = "VariantsScreens";
+const ENTRY_FILE = "VariantsEntry.swift";
+const STUBS_FILE = "VariantsStubs.swift";
 /** The files the harness writes into each variant module, lowercased, which a job can't carry. */
 export const GENERATED_FILES: ReadonlySet<string> = new Set(
   [ENTRY_FILE, STUBS_FILE].map((name) => name.toLowerCase()),
 );
 const SWIFT_IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
-export const variantModule = (index: number) => `VarianceVariant${index}`;
+export const variantModule = (index: number) => `VariantsVariant${index}`;
 export const variantFolder = (index: number) => path.posix.join("Sources", variantModule(index));
 
 /** What one variant module compiles: the screen's Swift files with the variant's on top, plus stubs. */
@@ -89,7 +89,7 @@ const swiftArray = (names: readonly string[]) => `[${names.map((name) => `"${nam
 function screensFile(modules: readonly ModulePlan[]): string {
   const imports = modules.map((_, index) => `import ${variantModule(index)}`);
   const cases = modules.map(
-    (module, index) => `    case ${JSON.stringify(module.id)}: ${variantModule(index)}.varianceScreen()`,
+    (module, index) => `    case ${JSON.stringify(module.id)}: ${variantModule(index)}.variantsScreen()`,
   );
   return [
     "import SwiftUI",
@@ -106,7 +106,7 @@ function screensFile(modules: readonly ModulePlan[]): string {
 }
 
 function entryFile(view: string): string {
-  return `import SwiftUI\n\npublic func varianceScreen() -> AnyView { AnyView(${view}()) }\n`;
+  return `import SwiftUI\n\npublic func variantsScreen() -> AnyView { AnyView(${view}()) }\n`;
 }
 
 /**
@@ -122,14 +122,14 @@ function stubsFile(types: ReadonlySet<string>): string {
         "    private let content: AnyView?",
         "    init() { content = nil }",
         "    init<Content: View>(@ViewBuilder content: () -> Content) { self.content = AnyView(content()) }",
-        `    var body: some View { content ?? AnyView(VariancePlaceholder(name: ${JSON.stringify(name)})) }`,
+        `    var body: some View { content ?? AnyView(VariantsPlaceholder(name: ${JSON.stringify(name)})) }`,
         "}",
       ].join("\n"),
     );
   return [
     "import SwiftUI",
     "",
-    "private struct VariancePlaceholder: View {",
+    "private struct VariantsPlaceholder: View {",
     "    let name: String",
     "    var body: some View {",
     "        RoundedRectangle(cornerRadius: 8)",

@@ -1,4 +1,4 @@
-import type { Selection } from "@variance/core/browser";
+import type { Selection } from "@codual/variants-core/browser";
 import { X } from "lucide-react";
 import type { CSSProperties } from "react";
 import type { PreviewScreen, Rect, Region } from "../types.js";
@@ -12,7 +12,7 @@ interface RegionsProps {
   readonly onSelect: (selection: Selection | null) => void;
 }
 
-const SELECTED_OUTLINE = "bg-variance-selection/10 ring-2 ring-variance-selection";
+const SELECTED_OUTLINE = "bg-variants-selection/10 ring-2 ring-variants-selection";
 
 const placed = ({ x, y, width, height }: Rect): CSSProperties => ({
   left: `${x * 100}%`,
@@ -42,7 +42,7 @@ export function Regions({ screen, isSelecting, selection, onSelect }: RegionsPro
           aria-label={`Deselect ${region.label}`}
           onClick={() => onSelect(null)}
           className={cn(
-            "absolute -top-3 left-2 inline-flex h-6 cursor-pointer items-center gap-1 rounded-md bg-variance-selection px-2 text-xs font-medium text-variance-selection-foreground shadow-variance-sm",
+            "absolute -top-3 left-2 inline-flex h-6 cursor-pointer items-center gap-1 rounded-md bg-variants-selection px-2 text-xs font-medium text-variants-selection-foreground shadow-variants-sm",
             region.rect === null && "top-0",
             FOCUS_RING,
           )}
@@ -57,7 +57,7 @@ export function Regions({ screen, isSelecting, selection, onSelect }: RegionsPro
     return (
       <p
         role="status"
-        className="absolute inset-x-3 top-10 rounded-lg bg-popover px-3 py-2 text-xs leading-normal text-popover-foreground shadow-variance-lg"
+        className="absolute inset-x-3 top-10 rounded-lg bg-popover px-3 py-2 text-xs leading-normal text-popover-foreground shadow-variants-lg"
       >
         {screen.layoutNote}
       </p>
@@ -76,7 +76,7 @@ export function Regions({ screen, isSelecting, selection, onSelect }: RegionsPro
               aria-pressed={region.id === selected}
               onClick={() => choose(region)}
               className={cn(
-                "absolute cursor-pointer rounded-lg outline-none ring-variance-selection hover:ring-2 focus-visible:ring-2",
+                "absolute cursor-pointer rounded-lg outline-none ring-variants-selection hover:ring-2 focus-visible:ring-2",
                 region.id === selected && SELECTED_OUTLINE,
               )}
               style={placed(region.rect)}
@@ -86,7 +86,7 @@ export function Regions({ screen, isSelecting, selection, onSelect }: RegionsPro
       {listed.length > 0 && (
         <ul
           aria-label="Sections"
-          className="absolute inset-x-3 top-10 flex flex-col gap-1 rounded-lg bg-popover p-1 text-popover-foreground shadow-variance-lg"
+          className="absolute inset-x-3 top-10 flex flex-col gap-1 rounded-lg bg-popover p-1 text-popover-foreground shadow-variants-lg"
         >
           {listed.map((region) => (
             <li key={region.id}>
@@ -96,7 +96,7 @@ export function Regions({ screen, isSelecting, selection, onSelect }: RegionsPro
                 aria-pressed={region.id === selected}
                 onClick={() => choose(region)}
                 className={cn(
-                  "flex h-8 w-full cursor-pointer items-center rounded-md px-2 text-left text-xs font-medium hover:bg-accent aria-pressed:bg-variance-selection/10",
+                  "flex h-8 w-full cursor-pointer items-center rounded-md px-2 text-left text-xs font-medium hover:bg-accent aria-pressed:bg-variants-selection/10",
                   FOCUS_RING,
                 )}
               >

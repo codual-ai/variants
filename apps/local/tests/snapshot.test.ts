@@ -1,4 +1,4 @@
-import type { Tree } from "@variance/core";
+import type { Tree } from "@codual/variants-core";
 import { describe, expect, it } from "vitest";
 import { snapshotOf } from "../src/server/snapshot.js";
 import type { ScreenState } from "../src/server/store.js";

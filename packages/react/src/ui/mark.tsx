@@ -1,4 +1,4 @@
-/** The Variance mark: one point branching three ways. */
+/** The Codual Variants mark: one point branching three ways. */
 export function Mark({ size }: { readonly size: number }) {
   return (
     <svg

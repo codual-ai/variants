@@ -1,4 +1,4 @@
-# @variance/runner
+# @codual/variants-runner
 
 Answers one ask with its variants: one to refine the variant being viewed, or one to five to explore. A run
 gives each variant its own branch and git worktree from the base commit, starts your coding agent (Claude
@@ -34,8 +34,8 @@ its state types or its theme, which other screens share.
 
 ## Runs on disk
 
-Runs live in your cache folder (`~/Library/Caches/variance/runs` on macOS, `$XDG_CACHE_HOME/variance/runs` or
-`~/.cache/variance/runs` elsewhere), one folder per repository, named by a hash of its path. `close()` removes a
+Runs live in your cache folder (`~/Library/Caches/codual-variants/runs` on macOS, `$XDG_CACHE_HOME/codual-variants/runs` or
+`~/.cache/codual-variants/runs` elsewhere), one folder per repository, named by a hash of its path. `close()` removes a
 run's worktrees and config files and keeps its log; accepted variants keep their branches. `pruneRuns()` removes
 run folders older than 14 days, prunes git's worktree records and deletes the branches of variants never
 accepted.

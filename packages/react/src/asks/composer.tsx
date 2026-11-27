@@ -1,4 +1,4 @@
-import type { Keep, Selection } from "@variance/core/browser";
+import type { Keep, Selection } from "@codual/variants-core/browser";
 import { ArrowUp, ChevronDown, MousePointer2, Pin, X } from "lucide-react";
 import { ToggleGroup } from "radix-ui";
 import { type FormEvent, type KeyboardEvent, type ReactNode, type RefObject, useState } from "react";
@@ -80,7 +80,7 @@ export function Composer(props: ComposerProps) {
     <form
       aria-label="Ask for variants"
       onSubmit={send}
-      className="overflow-hidden rounded-xl border border-border bg-background shadow-variance-sm focus-within:ring-2 focus-within:ring-ring"
+      className="overflow-hidden rounded-xl border border-border bg-background shadow-variants-sm focus-within:ring-2 focus-within:ring-ring"
     >
       {props.children}
       <textarea
@@ -91,14 +91,14 @@ export function Composer(props: ComposerProps) {
         value={text}
         onChange={(event) => setText(event.target.value)}
         onKeyDown={sendOnEnter}
-        className="block h-11 w-full resize-none bg-transparent px-3 pt-3 pb-1 text-sm leading-normal outline-none placeholder:truncate placeholder:text-variance-subtle"
+        className="block h-11 w-full resize-none bg-transparent px-3 pt-3 pb-1 text-sm leading-normal outline-none placeholder:truncate placeholder:text-variants-subtle"
       />
       <div className="flex items-center gap-1 px-2 pb-2">
         <span
           className={cn(
             "inline-flex h-8 min-w-0 items-center gap-1.5 rounded-md border px-2 text-xs font-medium whitespace-nowrap",
             isSelecting
-              ? "border-dashed border-variance-selection text-variance-selection"
+              ? "border-dashed border-variants-selection text-variants-selection"
               : "border-border bg-muted",
           )}
         >
@@ -136,7 +136,7 @@ export function Composer(props: ComposerProps) {
               key={option.value}
               value={option.value}
               className={cn(
-                "h-7 cursor-pointer rounded-sm px-2 text-xs font-medium text-muted-foreground hover:text-foreground data-[state=on]:bg-variance-raised data-[state=on]:text-foreground data-[state=on]:shadow-variance-sm",
+                "h-7 cursor-pointer rounded-sm px-2 text-xs font-medium text-muted-foreground hover:text-foreground data-[state=on]:bg-variants-raised data-[state=on]:text-foreground data-[state=on]:shadow-variants-sm",
                 FOCUS_RING,
               )}
             >

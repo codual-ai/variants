@@ -1,4 +1,4 @@
-import type { ScreenFacts } from "@variance/fingerprint";
+import type { ScreenFacts } from "@codual/variants-fingerprint";
 import { describe, expect, it } from "vitest";
 import { suggestionsFor } from "../src/server/suggestions.js";
 

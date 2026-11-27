@@ -1,7 +1,7 @@
 /*
  * Import this from a Tailwind CSS v4 stylesheet. The components use the host's theme variables (--background,
  * --foreground, --card, --muted, --muted-foreground, --accent, --border, --input, --ring, --primary,
- * --primary-foreground, --popover, --popover-foreground) plus the Variance tokens below. Each token has a light
+ * --primary-foreground, --popover, --popover-foreground) plus the Codual Variants tokens below. Each token has a light
  * value and a dark value; dark applies under a `.dark` class or `data-theme="dark"`, or with the system setting
  * unless the host opts out with `.light` or `data-theme="light"` (on the root or any wrapper). A host overrides
  * any token by setting it.
@@ -10,89 +10,89 @@
 
 @layer base {
   :root {
-    --variance-canvas: #fafafa;
-    --variance-dot: #e2e2e2;
-    --variance-line: #cfcfcf;
-    --variance-subtle: #737373;
-    --variance-success: #127235;
-    --variance-selection: #2563eb;
-    --variance-selection-foreground: #ffffff;
-    --variance-raised: #ffffff;
-    --variance-device: #0c0c0d;
-    --variance-device-edge: #3a3a3c;
-    --variance-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.05);
-    --variance-shadow-lg: 0 2px 4px rgb(0 0 0 / 0.04), 0 12px 32px rgb(0 0 0 / 0.08);
-    --variance-shadow-phone: 0 40px 80px -30px rgb(0 0 0 / 0.35), 0 12px 24px -12px rgb(0 0 0 / 0.18);
+    --variants-canvas: #fafafa;
+    --variants-dot: #e2e2e2;
+    --variants-line: #cfcfcf;
+    --variants-subtle: #737373;
+    --variants-success: #127235;
+    --variants-selection: #2563eb;
+    --variants-selection-foreground: #ffffff;
+    --variants-raised: #ffffff;
+    --variants-device: #0c0c0d;
+    --variants-device-edge: #3a3a3c;
+    --variants-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.05);
+    --variants-shadow-lg: 0 2px 4px rgb(0 0 0 / 0.04), 0 12px 32px rgb(0 0 0 / 0.08);
+    --variants-shadow-phone: 0 40px 80px -30px rgb(0 0 0 / 0.35), 0 12px 24px -12px rgb(0 0 0 / 0.18);
   }
 
   @media (prefers-color-scheme: dark) {
     :root:not(.light, [data-theme="light"]) {
-      --variance-canvas: #050505;
-      --variance-dot: #202020;
-      --variance-line: #3d3d3d;
-      --variance-subtle: #8c8c8c;
-      --variance-success: #4ade80;
-      --variance-selection: #60a5fa;
-      --variance-selection-foreground: #0a0a0a;
-      --variance-raised: #2a2a2a;
-      --variance-device-edge: #4a4a4c;
-      --variance-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.6);
-      --variance-shadow-lg: 0 2px 4px rgb(0 0 0 / 0.5), 0 12px 32px rgb(0 0 0 / 0.6);
-      --variance-shadow-phone: 0 40px 80px -30px rgb(0 0 0 / 0.9), 0 12px 24px -12px rgb(0 0 0 / 0.6);
+      --variants-canvas: #050505;
+      --variants-dot: #202020;
+      --variants-line: #3d3d3d;
+      --variants-subtle: #8c8c8c;
+      --variants-success: #4ade80;
+      --variants-selection: #60a5fa;
+      --variants-selection-foreground: #0a0a0a;
+      --variants-raised: #2a2a2a;
+      --variants-device-edge: #4a4a4c;
+      --variants-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.6);
+      --variants-shadow-lg: 0 2px 4px rgb(0 0 0 / 0.5), 0 12px 32px rgb(0 0 0 / 0.6);
+      --variants-shadow-phone: 0 40px 80px -30px rgb(0 0 0 / 0.9), 0 12px 24px -12px rgb(0 0 0 / 0.6);
     }
   }
 
   .dark,
   [data-theme="dark"] {
-    --variance-canvas: #050505;
-    --variance-dot: #202020;
-    --variance-line: #3d3d3d;
-    --variance-subtle: #8c8c8c;
-    --variance-success: #4ade80;
-    --variance-selection: #60a5fa;
-    --variance-selection-foreground: #0a0a0a;
-    --variance-raised: #2a2a2a;
-    --variance-device-edge: #4a4a4c;
-    --variance-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.6);
-    --variance-shadow-lg: 0 2px 4px rgb(0 0 0 / 0.5), 0 12px 32px rgb(0 0 0 / 0.6);
-    --variance-shadow-phone: 0 40px 80px -30px rgb(0 0 0 / 0.9), 0 12px 24px -12px rgb(0 0 0 / 0.6);
+    --variants-canvas: #050505;
+    --variants-dot: #202020;
+    --variants-line: #3d3d3d;
+    --variants-subtle: #8c8c8c;
+    --variants-success: #4ade80;
+    --variants-selection: #60a5fa;
+    --variants-selection-foreground: #0a0a0a;
+    --variants-raised: #2a2a2a;
+    --variants-device-edge: #4a4a4c;
+    --variants-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.6);
+    --variants-shadow-lg: 0 2px 4px rgb(0 0 0 / 0.5), 0 12px 32px rgb(0 0 0 / 0.6);
+    --variants-shadow-phone: 0 40px 80px -30px rgb(0 0 0 / 0.9), 0 12px 24px -12px rgb(0 0 0 / 0.6);
   }
 
   .light,
   [data-theme="light"] {
-    --variance-canvas: #fafafa;
-    --variance-dot: #e2e2e2;
-    --variance-line: #cfcfcf;
-    --variance-subtle: #737373;
-    --variance-success: #127235;
-    --variance-selection: #2563eb;
-    --variance-selection-foreground: #ffffff;
-    --variance-raised: #ffffff;
-    --variance-device: #0c0c0d;
-    --variance-device-edge: #3a3a3c;
-    --variance-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.05);
-    --variance-shadow-lg: 0 2px 4px rgb(0 0 0 / 0.04), 0 12px 32px rgb(0 0 0 / 0.08);
-    --variance-shadow-phone: 0 40px 80px -30px rgb(0 0 0 / 0.35), 0 12px 24px -12px rgb(0 0 0 / 0.18);
+    --variants-canvas: #fafafa;
+    --variants-dot: #e2e2e2;
+    --variants-line: #cfcfcf;
+    --variants-subtle: #737373;
+    --variants-success: #127235;
+    --variants-selection: #2563eb;
+    --variants-selection-foreground: #ffffff;
+    --variants-raised: #ffffff;
+    --variants-device: #0c0c0d;
+    --variants-device-edge: #3a3a3c;
+    --variants-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.05);
+    --variants-shadow-lg: 0 2px 4px rgb(0 0 0 / 0.04), 0 12px 32px rgb(0 0 0 / 0.08);
+    --variants-shadow-phone: 0 40px 80px -30px rgb(0 0 0 / 0.35), 0 12px 24px -12px rgb(0 0 0 / 0.18);
   }
 }
 
 @theme inline {
-  --color-variance-canvas: var(--variance-canvas);
-  --color-variance-dot: var(--variance-dot);
-  --color-variance-line: var(--variance-line);
-  --color-variance-subtle: var(--variance-subtle);
-  --color-variance-success: var(--variance-success);
-  --color-variance-selection: var(--variance-selection);
-  --color-variance-selection-foreground: var(--variance-selection-foreground);
-  --color-variance-raised: var(--variance-raised);
-  --color-variance-device: var(--variance-device);
-  --color-variance-device-edge: var(--variance-device-edge);
-  --shadow-variance-sm: var(--variance-shadow-sm);
-  --shadow-variance-lg: var(--variance-shadow-lg);
-  --shadow-variance-phone: var(--variance-shadow-phone);
+  --color-variants-canvas: var(--variants-canvas);
+  --color-variants-dot: var(--variants-dot);
+  --color-variants-line: var(--variants-line);
+  --color-variants-subtle: var(--variants-subtle);
+  --color-variants-success: var(--variants-success);
+  --color-variants-selection: var(--variants-selection);
+  --color-variants-selection-foreground: var(--variants-selection-foreground);
+  --color-variants-raised: var(--variants-raised);
+  --color-variants-device: var(--variants-device);
+  --color-variants-device-edge: var(--variants-device-edge);
+  --shadow-variants-sm: var(--variants-shadow-sm);
+  --shadow-variants-lg: var(--variants-shadow-lg);
+  --shadow-variants-phone: var(--variants-shadow-phone);
 }
 
-@utility variance-dots {
-  background-image: radial-gradient(var(--variance-dot) 1px, transparent 1px);
+@utility variants-dots {
+  background-image: radial-gradient(var(--variants-dot) 1px, transparent 1px);
   background-size: 18px 18px;
 }

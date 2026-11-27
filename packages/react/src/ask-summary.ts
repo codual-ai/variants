@@ -1,4 +1,4 @@
-import type { Keep, Selection } from "@variance/core/browser";
+import type { Keep, Selection } from "@codual/variants-core/browser";
 import { ASPECTS, fixedAspects, freeAspects } from "./fixed.js";
 import type { Region } from "./types.js";
 

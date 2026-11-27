@@ -10,20 +10,20 @@ const DAY_S = 24 * 60 * 60;
 describe("where runs are kept", () => {
   it("uses the user's cache folder on each platform", () => {
     expect(runsRoot({ platform: "darwin", env: {}, home: "/Users/me" })).toBe(
-      "/Users/me/Library/Caches/variance/runs",
+      "/Users/me/Library/Caches/codual-variants/runs",
     );
     expect(runsRoot({ platform: "linux", env: { XDG_CACHE_HOME: "/cache" }, home: "/home/me" })).toBe(
-      "/cache/variance/runs",
+      "/cache/codual-variants/runs",
     );
     expect(runsRoot({ platform: "linux", env: { XDG_CACHE_HOME: "relative" }, home: "/home/me" })).toBe(
-      "/home/me/.cache/variance/runs",
+      "/home/me/.cache/codual-variants/runs",
     );
   });
 
   it("names each repository's folder by a short hash of its real path", () => {
     const host = { platform: "linux", env: {}, home: "/home/me" } as const;
     const folder = runsFolderFor("/work/app", host);
-    expect(path.dirname(folder)).toBe("/home/me/.cache/variance/runs");
+    expect(path.dirname(folder)).toBe("/home/me/.cache/codual-variants/runs");
     expect(path.basename(folder)).toMatch(/^[0-9a-f]{12}$/);
     expect(runsFolderFor("/work/other", host)).not.toBe(folder);
   });

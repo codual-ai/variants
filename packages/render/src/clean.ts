@@ -8,7 +8,7 @@ import { lockSimulators } from "./simulator-host.js";
 import { harnessRoot as swiftUIHarness } from "./swiftui/harness-project.js";
 
 /**
- * Removes what the iOS renderers keep in the cache: the simulators Variance created, the React Native and
+ * Removes what the iOS renderers keep in the cache: the simulators Codual created, the React Native and
  * SwiftUI harnesses with their packages and builds, and Expo Go. Refuses while a render host is running.
  */
 export async function cleanIos(cacheDir: string): Promise<{ simulators: number }> {

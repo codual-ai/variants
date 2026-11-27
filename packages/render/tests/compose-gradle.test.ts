@@ -17,7 +17,7 @@ describe("the harness's Gradle", () => {
     const gradle = await fakeGradle();
     const harness = createGradle(gradle.executable, await tempDir());
     await harness.stop();
-    await expect(harness.run([":variant0:varianceClasses"], 5_000)).rejects.toThrow(/stopped/);
+    await expect(harness.run([":variant0:variantsClasses"], 5_000)).rejects.toThrow(/stopped/);
     expect((await gradle.calls()).map((call) => call.args)).toEqual([["--stop"]]);
   });
 });

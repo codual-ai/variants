@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { hierarchySchema } from "@variance/core";
+import { hierarchySchema } from "@codual/variants-core";
 import { describe, expect, it } from "vitest";
 import {
   type AgentAdapter,
@@ -37,7 +37,7 @@ describe("agent command lines", () => {
   );
 });
 
-describe("the Variance skill", () => {
+describe("the Codual Variants skill", () => {
   const steps = [...SKILL.matchAll(/^\d+\. \*\*(.+?)\*\*/gm)].map((match) => match[1]);
 
   it.each([claudeCode, codex, cursor])("reaches $name in its starting instruction", async (adapter) => {
@@ -96,7 +96,7 @@ describe("the Variance skill", () => {
 });
 
 describe("agent sandboxes", () => {
-  it("gives Claude Code only the file tools and Variance's, kept to the worktrees by a settings file", async () => {
+  it("gives Claude Code only the file tools and Codual's, kept to the worktrees by a settings file", async () => {
     const { run } = await startRun();
     const worktrees = [path.join(run.dir, "variant 1"), path.join(run.dir, "variant-2")];
     const command = claudeCode.command({
@@ -215,7 +215,7 @@ describe("running the agent in the background", () => {
       name: "missing-agent",
       sandboxed: true,
       passEnv: [],
-      command: () => ({ file: "variance-no-such-agent", args: [], env: {}, files: [] }),
+      command: () => ({ file: "variants-no-such-agent", args: [], env: {}, files: [] }),
     };
     expect(await run.startAgent(missing, SERVER, { skill: SKILL }).done).toMatchObject({
       outcome: "failed-to-start",

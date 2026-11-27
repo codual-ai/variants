@@ -5,7 +5,7 @@ import {
   leavesRoom,
   NO_ROOM,
   type Selection,
-} from "@variance/core/browser";
+} from "@codual/variants-core/browser";
 import {
   ChevronDown,
   LayoutTemplate,
@@ -42,7 +42,7 @@ const ICONS: Readonly<Record<Aspect, LucideIcon>> = {
 
 const labelsOf = (fixed: Keep) => fixedAspects(fixed).map((aspect) => ASPECTS[aspect].label);
 
-/** What every ask must leave alone, whatever is selected; Variance sets aside variants that change it. */
+/** What every ask must leave alone, whatever is selected; Codual sets aside variants that change it. */
 export function FixedControl({ fixed, scope, onFixedChange, isOpen, onOpenChange }: FixedControlProps) {
   const kept = labelsOf(fixed);
   const keptText = kept.length > 0 ? kept.join(", ") : "nothing";
@@ -55,7 +55,7 @@ export function FixedControl({ fixed, scope, onFixedChange, isOpen, onOpenChange
         aria-label={`Fixed: ${keptText}`}
         title={`Fixed: ${keptText}`}
         className={cn(
-          "inline-flex h-8 cursor-pointer items-center gap-2 rounded-md border border-border bg-background px-3 text-sm whitespace-nowrap shadow-variance-sm hover:bg-accent",
+          "inline-flex h-8 cursor-pointer items-center gap-2 rounded-md border border-border bg-background px-3 text-sm whitespace-nowrap shadow-variants-sm hover:bg-accent",
           FOCUS_RING,
         )}
       >
@@ -95,7 +95,7 @@ export function FixedControl({ fixed, scope, onFixedChange, isOpen, onOpenChange
               </span>
               <span
                 aria-hidden
-                className="relative ml-auto h-5 w-8 shrink-0 rounded-full bg-input transition-colors group-aria-checked:bg-primary after:absolute after:top-0.5 after:left-0.5 after:size-3.5 after:rounded-full after:bg-background after:shadow-variance-sm after:transition-[left] group-aria-checked:after:left-4 group-aria-checked:after:bg-primary-foreground"
+                className="relative ml-auto h-5 w-8 shrink-0 rounded-full bg-input transition-colors group-aria-checked:bg-primary after:absolute after:top-0.5 after:left-0.5 after:size-3.5 after:rounded-full after:bg-background after:shadow-variants-sm after:transition-[left] group-aria-checked:after:left-4 group-aria-checked:after:bg-primary-foreground"
               />
             </button>
           );

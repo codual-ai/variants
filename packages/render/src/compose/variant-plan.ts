@@ -90,14 +90,14 @@ const call = (packageName: string, component: string) =>
 export const entrySources = (screenCall: string) =>
   new Map([
     [
-      "main/kotlin/variance/Entry.kt",
+      "main/kotlin/variants/Entry.kt",
       [
         "import androidx.compose.foundation.layout.Box",
         "import androidx.compose.foundation.layout.fillMaxSize",
         "import androidx.compose.runtime.Composable",
         "import androidx.compose.ui.Modifier",
         "",
-        "object VarianceEntry {",
+        "object VariantsEntry {",
         `    val content: @Composable () -> Unit = { Box(Modifier.fillMaxSize()) {${screenCall === "" ? "" : ` ${screenCall}() `}} }`,
         "}",
         "",

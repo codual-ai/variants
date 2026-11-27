@@ -1,6 +1,6 @@
-import type { Keep } from "@variance/core";
-import type { ScreenFacts } from "@variance/fingerprint";
-import type { AppFacts, ScreenSummary } from "@variance/runner";
+import type { Keep } from "@codual/variants-core";
+import type { ScreenFacts } from "@codual/variants-fingerprint";
+import type { AppFacts, ScreenSummary } from "@codual/variants-runner";
 import type { SuggestionRecord } from "../api.js";
 
 const MAX_SUGGESTIONS = 4;

@@ -1,7 +1,12 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import type { Tree } from "@variance/core";
-import { type LayoutKind, type LayoutNode, type ScreenFacts, screenFactsSchema } from "@variance/fingerprint";
+import type { Tree } from "@codual/variants-core";
+import {
+  type LayoutKind,
+  type LayoutNode,
+  type ScreenFacts,
+  screenFactsSchema,
+} from "@codual/variants-fingerprint";
 import type { AppFacts, FactsProvider, FileChanges } from "../../src/index.js";
 
 export const SCREEN_FILE = "src/screen.tsx";

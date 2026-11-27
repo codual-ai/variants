@@ -17,7 +17,7 @@ export function EmptyTree({ width, count }: EmptyTreeProps) {
     <>
       <svg aria-hidden width={width} height={FIRST_ROW} className="absolute inset-0 fill-none">
         <path
-          className="stroke-variance-line stroke-[1.25] [stroke-dasharray:3_4]"
+          className="stroke-variants-line stroke-[1.25] [stroke-dasharray:3_4]"
           d={`M${width / 2} ${ROOT_HEIGHT + 8} V${FIRST_ROW - 20} M${centers[0]} ${FIRST_ROW} V${FIRST_ROW - 20} H${centers.at(-1)} V${FIRST_ROW}`}
         />
       </svg>

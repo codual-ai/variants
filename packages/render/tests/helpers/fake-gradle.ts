@@ -13,8 +13,8 @@ const screenText = (folder) => {
 `;
 
 /**
- * A stand-in for Gradle that logs each call. `:variantN:varianceClasses` writes the variant's classes list,
- * or prints a Kotlin error if its screen says `FAILS_TO_COMPILE`; `:server:varianceServer` points the
+ * A stand-in for Gradle that logs each call. `:variantN:variantsClasses` writes the variant's classes list,
+ * or prints a Kotlin error if its screen says `FAILS_TO_COMPILE`; `:server:variantsServer` points the
  * server at the fake JVM.
  */
 const GRADLE = `#!/usr/bin/env node
@@ -29,7 +29,7 @@ let failed = false;
 for (const task of args.filter((arg) => arg.startsWith(":"))) {
   const [, module, name] = task.split(":");
   const folder = path.join(root, module);
-  if (name === "varianceServer") {
+  if (name === "variantsServer") {
     fs.writeFileSync(path.join(folder, "server.txt"), process.env.FAKE_JAVA_HOME + "\\n-Dfake=1\\n\\n/fake/classpath\\n");
     continue;
   }

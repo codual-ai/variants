@@ -40,7 +40,7 @@ export function TreeLines({ asks, layout, path }: TreeLinesProps) {
         <path
           key={line.key}
           d={line.d}
-          className={line.isOnPath ? "stroke-foreground stroke-[1.5]" : "stroke-variance-line stroke-[1.25]"}
+          className={line.isOnPath ? "stroke-foreground stroke-[1.5]" : "stroke-variants-line stroke-[1.25]"}
         />
       ))}
     </svg>

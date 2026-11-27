@@ -1,4 +1,4 @@
-import type { VarianceSnapshot, VarianceSource } from "@variance/react";
+import type { VariantsSnapshot, VariantsSource } from "@codual/variants-react";
 import { API, PAGE_STREAM, REFUSED, snapshotSchema } from "../api.js";
 
 const LOST = "Lost the connection to Codual. Start it again in your terminal, then reload this page.";
@@ -6,9 +6,9 @@ const NOT_SIGNED_IN = "Open the link Codual printed in your terminal to see your
 
 /**
  * The workspace's source over the local server: snapshots arrive on an event stream, and actions are posted.
- * Resolves with the first snapshot; rejects when the page isn't signed in to a running Variance.
+ * Resolves with the first snapshot; rejects when the page isn't signed in to a running Codual.
  */
-export function connectSource(): Promise<VarianceSource> {
+export function connectSource(): Promise<VariantsSource> {
   return new Promise((resolve, reject) => {
     const page = crypto.randomUUID();
     const events = new EventSource(`${API.events}?${PAGE_STREAM}=${page}`);
@@ -29,10 +29,10 @@ export function connectSource(): Promise<VarianceSource> {
   });
 }
 
-function sourceFrom(first: VarianceSnapshot, page: string) {
+function sourceFrom(first: VariantsSnapshot, page: string) {
   let current = first;
   const listeners = new Set<() => void>();
-  const publish = (next: VarianceSnapshot) => {
+  const publish = (next: VariantsSnapshot) => {
     current = next;
     for (const listener of listeners) listener();
   };
@@ -50,7 +50,7 @@ function sourceFrom(first: VarianceSnapshot, page: string) {
       })
       .catch(() => fail(LOST));
   };
-  const source: VarianceSource = {
+  const source: VariantsSource = {
     subscribe: (onChange) => {
       listeners.add(onChange);
       return () => listeners.delete(onChange);

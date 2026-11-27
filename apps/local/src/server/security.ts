@@ -2,7 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import type { IncomingMessage } from "node:http";
 
 export const HOST = "127.0.0.1";
-/** Where the link Variance prints signs the browser in: `/session/<token>`. */
+/** Where the link Codual prints signs the browser in: `/session/<token>`. */
 export const SESSION_PATH = "/session/";
 const SAFE_METHODS: ReadonlySet<string> = new Set(["GET", "HEAD"]);
 
@@ -11,8 +11,8 @@ export interface Session {
   token: string;
 }
 
-/** The cookie holding the session token; named by port, so two Variance windows don't sign each other out. */
-export const cookieName = (port: number) => `variance-${port}`;
+/** The cookie holding the session token; named by port, so two Codual windows don't sign each other out. */
+export const cookieName = (port: number) => `variants-${port}`;
 
 export const origin = (port: number) => `http://${HOST}:${port}`;
 

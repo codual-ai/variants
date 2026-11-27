@@ -1,5 +1,5 @@
-import { type Aspect, ancestors, leavesRoom, NO_ROOM, pick } from "@variance/core";
-import type { AppFacts, FactsProvider, ScreenSummary } from "@variance/runner";
+import { type Aspect, ancestors, leavesRoom, NO_ROOM, pick } from "@codual/variants-core";
+import type { AppFacts, FactsProvider, ScreenSummary } from "@codual/variants-runner";
 import type { AskRequestBody, Snapshot, StartedAsk, SuggestionRecord } from "../api.js";
 import { applyVariant } from "./apply-variant.js";
 import type { StartRun } from "./ask-run.js";
@@ -16,7 +16,7 @@ export interface WorkspaceOptions {
   repo: string;
   /** Where the project's runs go, outside it. */
   workDir: string;
-  /** The project as Variance read it at start. */
+  /** The project as Codual read it at start. */
   facts: AppFacts;
   /** Reads each run's worktree. */
   factsProvider: FactsProvider;

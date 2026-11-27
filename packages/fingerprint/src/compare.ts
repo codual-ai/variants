@@ -1,4 +1,4 @@
-import { DESIGN_ASPECTS, type DesignAspect } from "@variance/core";
+import { DESIGN_ASPECTS, type DesignAspect } from "@codual/variants-core";
 import { type Comparison, comparisonOf } from "./changes.js";
 import { comparedUsesOf } from "./compared-uses.js";
 import type { ScreenFacts } from "./facts.js";

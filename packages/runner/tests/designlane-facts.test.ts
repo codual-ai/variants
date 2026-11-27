@@ -1,4 +1,4 @@
-import { checkKeep, screenFactsSchema } from "@variance/fingerprint";
+import { checkKeep, screenFactsSchema } from "@codual/variants-fingerprint";
 import { describe, expect, it } from "vitest";
 import { screenCode } from "../src/facts.js";
 import { designlaneFacts } from "../src/index.js";

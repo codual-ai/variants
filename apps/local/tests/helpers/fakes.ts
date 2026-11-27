@@ -1,7 +1,7 @@
 import path from "node:path";
-import type { Variant } from "@variance/core";
-import type { Renderer, RenderJobInput, RenderResult } from "@variance/render";
-import type { AppFacts, RunEvent, RunRequest, VariantNumber } from "@variance/runner";
+import type { Variant } from "@codual/variants-core";
+import type { Renderer, RenderJobInput, RenderResult } from "@codual/variants-render";
+import type { AppFacts, RunEvent, RunRequest, VariantNumber } from "@codual/variants-runner";
 import { vi } from "vitest";
 import { gitIn, tempDir, writeFiles } from "../../../../packages/runner/tests/helpers/repo.js";
 import type { AskRun, StartRun } from "../../src/server/ask-run.js";

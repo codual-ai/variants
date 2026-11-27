@@ -1,4 +1,4 @@
-import type { Platform } from "@variance/core";
+import type { Platform } from "@codual/variants-core";
 import { parseJob, type RenderJob, type RenderJobInput, type RenderResult } from "./job.js";
 import { createQueue } from "./queue.js";
 import type { Renderer } from "./renderer.js";

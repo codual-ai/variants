@@ -44,7 +44,7 @@ async function chatTools(sessionFile: string, waitMs?: number) {
   };
 }
 
-/** A served workspace with its session file written, as the `variance` command writes it. */
+/** A served workspace with its session file written, as the `variants` command writes it. */
 async function runningWorkspace(facts = fakeFacts()) {
   const served = await servedWorkspace(facts);
   const sessionFile = path.join(await tempDir(), "session.json");
@@ -91,7 +91,7 @@ describe("the chat tools", () => {
     expect(runs).toHaveLength(0);
   });
 
-  it("ask as the page does, from the variant open in Variance, holding what the user says is fixed", async () => {
+  it("ask as the page does, from the variant open in Codual, holding what the user says is fixed", async () => {
     const { tools, runs, snapshots } = await runningWorkspace();
     const fixed = ["concept", "look", "text", "journey"];
     const asked = await tools.call("variants_ask", { ...TRY_LAYOUTS, fixed });
@@ -211,7 +211,7 @@ describe("the chat tools", () => {
     let isRefusing = false;
     const filesFor = facts.filesFor;
     facts.filesFor = (selection) => {
-      if (isRefusing) throw new Error("Variance can't read the screen's files.");
+      if (isRefusing) throw new Error("Codual can't read the screen's files.");
       return filesFor(selection);
     };
     const { tools } = await runningWorkspace(facts);
@@ -219,7 +219,7 @@ describe("the chat tools", () => {
     for (const _ of [1, 2]) {
       expect(await tools.call("variants_ask", { ...TRY_LAYOUTS })).toEqual({
         isError: true,
-        text: "Variance can't read the screen's files.",
+        text: "Codual can't read the screen's files.",
       });
     }
   });
@@ -271,12 +271,12 @@ describe("the chat tools", () => {
     }
   });
 
-  it("say to start Variance when no workspace wrote a session", async () => {
+  it("say to start Codual when no workspace wrote a session", async () => {
     const tools = await chatTools(path.join(await tempDir(), "session.json"));
     expect(await tools.call("variants_status")).toEqual({ isError: true, text: NOT_RUNNING });
   });
 
-  it("say to start Variance when the session's workspace has stopped", async () => {
+  it("say to start Codual when the session's workspace has stopped", async () => {
     const { tools, server } = await runningWorkspace();
     await server.close();
     expect(await tools.call("variants_ask", { ...TRY_LAYOUTS })).toEqual({
@@ -285,7 +285,7 @@ describe("the chat tools", () => {
     });
   });
 
-  it("say to start Variance when the session's token isn't the workspace's", async () => {
+  it("say to start Codual when the session's token isn't the workspace's", async () => {
     const { server } = await servedWorkspace();
     const sessionFile = path.join(await tempDir(), "session.json");
     await writeSessionFile(sessionFile, { ...server.session, token: "not-the-token" });

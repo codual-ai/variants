@@ -5,7 +5,7 @@ import { renderWorkspace } from "./helpers/render.js";
 
 const NOTE = "Codual can't read this screen's layout yet (FeedView.swift line 120).";
 
-describe("what Variance couldn't read", () => {
+describe("what Codual couldn't read", () => {
   it("says where it stopped reading the layout when the Selector has no parts", async () => {
     const snapshot = acmeSnapshot();
     const original = snapshot.details.original!;

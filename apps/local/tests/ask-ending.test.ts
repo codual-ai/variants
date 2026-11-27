@@ -1,4 +1,4 @@
-import type { Variant } from "@variance/core";
+import type { Variant } from "@codual/variants-core";
 import { describe, expect, it } from "vitest";
 import { endingOf } from "../src/server/store.js";
 

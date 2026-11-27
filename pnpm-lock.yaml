@@ -23,21 +23,21 @@ importers:
 
   apps/local:
     dependencies:
+      '@codual/variants-core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@codual/variants-mcp':
+        specifier: workspace:*
+        version: link:../../packages/mcp
+      '@codual/variants-render':
+        specifier: workspace:*
+        version: link:../../packages/render
+      '@codual/variants-runner':
+        specifier: workspace:*
+        version: link:../../packages/runner
       '@modelcontextprotocol/sdk':
         specifier: 1.32.2
         version: 1.32.2(zod@4.6.7)
-      '@variance/core':
-        specifier: workspace:*
-        version: link:../../packages/core
-      '@variance/mcp':
-        specifier: workspace:*
-        version: link:../../packages/mcp
-      '@variance/render':
-        specifier: workspace:*
-        version: link:../../packages/render
-      '@variance/runner':
-        specifier: workspace:*
-        version: link:../../packages/runner
       smol-toml:
         specifier: 1.9.1
         version: 1.9.1
@@ -45,6 +45,12 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
     devDependencies:
+      '@codual/variants-fingerprint':
+        specifier: workspace:*
+        version: link:../../packages/fingerprint
+      '@codual/variants-react':
+        specifier: workspace:*
+        version: link:../../packages/react
       '@fontsource-variable/geist':
         specifier: 5.3.0
         version: 5.3.0
@@ -60,12 +66,6 @@ importers:
       '@types/react-dom':
         specifier: 19.3.0
         version: 19.3.0(@types/react@19.3.0)
-      '@variance/fingerprint':
-        specifier: workspace:*
-        version: link:../../packages/fingerprint
-      '@variance/react':
-        specifier: workspace:*
-        version: link:../../packages/react
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -87,7 +87,7 @@ importers:
 
   packages/fingerprint:
     dependencies:
-      '@variance/core':
+      '@codual/variants-core':
         specifier: workspace:*
         version: link:../core
       zod:
@@ -96,22 +96,22 @@ importers:
 
   packages/mcp:
     dependencies:
+      '@codual/variants-core':
+        specifier: workspace:*
+        version: link:../core
+      '@codual/variants-runner':
+        specifier: workspace:*
+        version: link:../runner
       '@modelcontextprotocol/sdk':
         specifier: 1.32.2
         version: 1.32.2(zod@4.6.7)
-      '@variance/core':
-        specifier: workspace:*
-        version: link:../core
-      '@variance/runner':
-        specifier: workspace:*
-        version: link:../runner
       zod:
         specifier: 4.6.7
         version: 4.6.7
 
   packages/react:
     dependencies:
-      '@variance/core':
+      '@codual/variants-core':
         specifier: workspace:*
         version: link:../core
       class-variance-authority:
@@ -169,7 +169,7 @@ importers:
 
   packages/render:
     dependencies:
-      '@variance/core':
+      '@codual/variants-core':
         specifier: workspace:*
         version: link:../core
       zod:
@@ -178,10 +178,10 @@ importers:
 
   packages/runner:
     dependencies:
-      '@variance/core':
+      '@codual/variants-core':
         specifier: workspace:*
         version: link:../core
-      '@variance/fingerprint':
+      '@codual/variants-fingerprint':
         specifier: workspace:*
         version: link:../fingerprint
       designlane:

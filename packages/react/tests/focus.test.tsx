@@ -5,7 +5,7 @@ import { card, renderWorkspace } from "./helpers/render.js";
 
 const askBox = () => screen.getByRole("textbox", { name: "Your ask" });
 
-describe("VarianceWorkspace focus", () => {
+describe("VariantsWorkspace focus", () => {
   it("moves focus to the ask box after choosing or clearing a part", async () => {
     const { user } = renderWorkspace();
     await user.click(screen.getByRole("button", { name: /^Selector/ }));
@@ -32,7 +32,7 @@ describe("VarianceWorkspace focus", () => {
   });
 });
 
-describe("VarianceWorkspace long names", () => {
+describe("VariantsWorkspace long names", () => {
   it("cuts long names short and shows them in full on hover", () => {
     const long = "A very long name that keeps going well past any sensible width";
     const base = acmeSnapshot();

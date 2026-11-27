@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { resolveInside } from "@variance/core";
+import { resolveInside } from "@codual/variants-core";
 import type { AgentAdapter, AgentJob } from "./adapters.js";
 import { type AgentExit, type AgentProcess, startAgentProcess } from "./agent-process.js";
 

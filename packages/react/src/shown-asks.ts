@@ -1,4 +1,4 @@
-import type { Tree } from "@variance/core/browser";
+import type { Tree } from "@codual/variants-core/browser";
 import type { Ask } from "./types.js";
 
 /** An ask as the workspace shows it: only the variants still in it, and how many it set out to make. */

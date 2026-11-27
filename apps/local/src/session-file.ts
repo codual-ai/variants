@@ -1,7 +1,7 @@
 import { constants } from "node:fs";
 import { type FileHandle, mkdir, open, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { runsFolderFor } from "@variance/runner";
+import { runsFolderFor } from "@codual/variants-runner";
 import { z } from "zod";
 
 const SESSION_FILE = "session.json";

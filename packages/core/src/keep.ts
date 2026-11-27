@@ -2,7 +2,7 @@ import type { Keep } from "./schema.js";
 
 export type Aspect = keyof Keep;
 
-/** The aspects Variance reads from code; the concept is held by the plan instead. */
+/** The aspects Codual reads from code; the concept is held by the plan instead. */
 export const DESIGN_ASPECTS = ["layout", "look", "text", "journey"] as const satisfies readonly Aspect[];
 
 export type DesignAspect = (typeof DESIGN_ASPECTS)[number];

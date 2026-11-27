@@ -12,7 +12,7 @@ afterEach(async () => {
 
 /** A temporary folder, removed after each test. */
 export async function tempDir(): Promise<string> {
-  const dir = await mkdtemp(path.join(tmpdir(), "variance-runner-"));
+  const dir = await mkdtemp(path.join(tmpdir(), "variants-runner-"));
   created.push(dir);
   return dir;
 }

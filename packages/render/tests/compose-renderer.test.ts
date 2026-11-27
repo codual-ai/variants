@@ -78,8 +78,8 @@ describe("the Compose renderer", () => {
       ]);
       const builds = (await gradle.calls()).map((call) => call.args.filter((arg) => arg.startsWith(":")));
       expect(builds).toEqual([
-        [":variant0:varianceClasses", ":server:varianceServer"],
-        [":variant0:varianceClasses", ":variant1:varianceClasses", ":server:varianceServer"],
+        [":variant0:variantsClasses", ":server:variantsServer"],
+        [":variant0:variantsClasses", ":variant1:variantsClasses", ":server:variantsServer"],
       ]);
       expect((await gradle.calls())[0]?.home).toBe(path.join(root, "gradle-home"));
       // The job's R class changes the server's resources, so the JVM restarts once with them.
@@ -91,7 +91,7 @@ describe("the Compose renderer", () => {
       expect(
         await readFile(path.join(root, "resources0/src/main/res/values/placeholders.xml"), "utf8"),
       ).toContain('<string name="start_trial">Start trial</string>');
-      const entry = await readFile(path.join(root, "variant0/src/main/kotlin/variance/Entry.kt"), "utf8");
+      const entry = await readFile(path.join(root, "variant0/src/main/kotlin/variants/Entry.kt"), "utf8");
       expect(entry).toContain("`com`.`example`.`ui`.`PaywallPreview`()");
       const screen = await readFile(path.join(root, "variant0/src/main/kotlin/screen/ui/Paywall.kt"), "utf8");
       expect(screen).toContain("internal fun PaywallPreview()");
@@ -214,7 +214,7 @@ describe("the Compose renderer", () => {
         error: expect.stringContaining("com.example.track"),
       });
       expect(results[1]).toMatchObject({ variantId: "fine", png: expect.any(Uint8Array) });
-      expect((await gradle.calls()).at(-1)?.args).not.toContain(":variant0:varianceClasses");
+      expect((await gradle.calls()).at(-1)?.args).not.toContain(":variant0:variantsClasses");
     } finally {
       await renderer.stop();
     }

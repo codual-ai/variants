@@ -1,5 +1,5 @@
-import { leavesRoom, NO_ROOM, type Tree } from "@variance/core";
-import type { AppFacts, FactsProvider, RunEvent, ScreenSummary } from "@variance/runner";
+import { leavesRoom, NO_ROOM, type Tree } from "@codual/variants-core";
+import type { AppFacts, FactsProvider, RunEvent, ScreenSummary } from "@codual/variants-runner";
 import type { AskRequestBody, StartedAsk } from "../api.js";
 import type { AskRun, StartRun } from "./ask-run.js";
 import type { Previews } from "./previews.js";
@@ -34,7 +34,7 @@ interface LiveAsk {
   screen: ScreenSummary;
   run: AskRun;
   started: number;
-  /** Its variants Variance has turned a draft of down, by id; while still drafting, the agent is fixing them. */
+  /** Its variants Codual has turned a draft of down, by id; while still drafting, the agent is fixing them. */
   rejected: Set<string>;
 }
 
@@ -49,7 +49,7 @@ export class Asking {
 
   constructor(private readonly options: AskingOptions) {}
 
-  /** The variants of the screen's live asks that Variance has turned a draft of down. */
+  /** The variants of the screen's live asks that Codual has turned a draft of down. */
   rejectedOn(screenId: string): ReadonlySet<string> {
     return new Set(
       this.#live.filter((ask) => ask.screen.id === screenId).flatMap((ask) => [...ask.rejected]),

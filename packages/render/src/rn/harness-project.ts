@@ -4,7 +4,7 @@ import { copyFile, mkdir, readFile, realpath, rm, writeFile } from "node:fs/prom
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { resolveInside } from "@variance/core";
+import { resolveInside } from "@codual/variants-core";
 import { z } from "zod";
 import { isMissingFile } from "../missing-file.js";
 
@@ -32,7 +32,7 @@ async function providedPackages(): Promise<ReadonlySet<string>> {
 }
 
 /**
- * Variance's own React Native project in the cache: the template copied in and its packages installed with
+ * Codual's own React Native project in the cache: the template copied in and its packages installed with
  * install scripts off. The user's app is never built or run; only the screen's files are copied in later.
  */
 export async function prepareHarness(cacheDir: string): Promise<HarnessProject> {

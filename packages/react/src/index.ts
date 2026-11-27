@@ -15,9 +15,9 @@ export type {
   Region,
   ScreenImage,
   Suggestion,
-  VarianceSnapshot,
-  VarianceSource,
   VariantDetails,
+  VariantsSnapshot,
+  VariantsSource,
 } from "./types.js";
-export { useVarianceSnapshot } from "./use-variance.js";
-export { VarianceWorkspace, type VarianceWorkspaceProps } from "./workspace/variance-workspace.js";
+export { useVariantsSnapshot } from "./use-variants.js";
+export { VariantsWorkspace, type VariantsWorkspaceProps } from "./workspace/variants-workspace.js";

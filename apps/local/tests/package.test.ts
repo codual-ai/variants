@@ -10,7 +10,9 @@ const APP = fileURLToPath(new URL("../", import.meta.url));
 const packedSchema = z.array(z.object({ files: z.array(z.object({ path: z.string() })) })).length(1);
 
 describe("the published package", () => {
-  it("ships the Variance skill beside the CLI, which reads it from there", { timeout: 180_000 }, async () => {
+  it("ships the Codual Variants skill beside the CLI, which reads it from there", {
+    timeout: 180_000,
+  }, async () => {
     await run("pnpm", ["--filter", "@codual/variants...", "run", "build"], { cwd: APP });
     const { stdout } = await run("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], { cwd: APP });
     const files = packedSchema.parse(JSON.parse(stdout))[0]?.files.map((file) => file.path);

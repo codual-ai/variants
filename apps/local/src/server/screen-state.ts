@@ -1,5 +1,5 @@
-import { createTree, DEFAULT_FIXED, type Tree, type Variant } from "@variance/core";
-import type { AppFacts, ScreenSummary } from "@variance/runner";
+import { createTree, DEFAULT_FIXED, type Tree, type Variant } from "@codual/variants-core";
+import type { AppFacts, ScreenSummary } from "@codual/variants-runner";
 import { headCommit } from "./repo.js";
 import { platformOf, ROOT_ID, regionsOf } from "./snapshot.js";
 import type { ScreenState, VariantView, WorkspaceState } from "./store.js";

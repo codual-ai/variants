@@ -1,4 +1,4 @@
-import type { Platform, Variant } from "@variance/core/browser";
+import type { Platform, Variant } from "@codual/variants-core/browser";
 import { Check, ChevronDown, LoaderCircle, Smartphone } from "lucide-react";
 import { DropdownMenu as MenuPrimitive } from "radix-ui";
 import type { VariantDetails } from "../types.js";
@@ -34,7 +34,7 @@ export function PlatformMenu({ variant, details, platform, onPlatformChange }: P
       <DropdownMenuTrigger
         aria-label={`Platform: ${PLATFORM_LABELS[platform]}, ${STATE_LABELS[current]}`}
         className={cn(
-          "inline-flex h-8 cursor-pointer items-center gap-2 rounded-md border border-border bg-background px-3 text-sm font-medium shadow-variance-sm hover:bg-accent",
+          "inline-flex h-8 cursor-pointer items-center gap-2 rounded-md border border-border bg-background px-3 text-sm font-medium shadow-variants-sm hover:bg-accent",
           FOCUS_RING,
         )}
       >
@@ -79,8 +79,8 @@ function StateDot({ state }: { readonly state: PlatformState }) {
       aria-hidden
       className={cn(
         "inline-block size-2 shrink-0 rounded-full",
-        state === "ready" && "bg-variance-success",
-        state === "rendering" && "border-2 border-variance-subtle",
+        state === "ready" && "bg-variants-success",
+        state === "rendering" && "border-2 border-variants-subtle",
       )}
     />
   );
@@ -91,7 +91,7 @@ function StateLabel({ state }: { readonly state: PlatformState }) {
     <span
       className={cn(
         "ml-auto inline-flex items-center gap-1 text-xs text-muted-foreground",
-        state === "ready" && "text-variance-success",
+        state === "ready" && "text-variants-success",
       )}
     >
       {state === "rendering" && <LoaderCircle aria-hidden className="size-3.5 animate-spin" />}

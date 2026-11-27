@@ -21,6 +21,6 @@ export function isNewer(version: string, than: string): boolean {
   return false;
 }
 
-/** What to say when setup leaves a newer Variance in `file` as it is. */
+/** What to say when setup leaves a newer Codual in `file` as it is. */
 export const newerAlready = (file: string, existing: string) =>
   `${file} already has a newer version of Codual Variants (${versionOf(existing)}), so setup left it as is.`;

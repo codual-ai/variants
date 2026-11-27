@@ -1,13 +1,13 @@
-import type { Platform, Variant } from "@variance/core/browser";
+import type { Platform, Variant } from "@codual/variants-core/browser";
 import { roundLabel } from "../ask-rounds.js";
 import { fixedReceipt } from "../ask-summary.js";
 import { SelectedVariant, UsedVariant } from "../asks/selected-variant.js";
 import type { QuickAsk } from "../fixed.js";
-import type { VarianceSnapshot } from "../types.js";
+import type { VariantsSnapshot } from "../types.js";
 
 interface SelectedRowProps {
   readonly variant: Variant;
-  readonly snapshot: VarianceSnapshot;
+  readonly snapshot: VariantsSnapshot;
   readonly platform: Platform;
   readonly onUse: () => void;
   readonly onQuickAsk: (quickAsk: QuickAsk) => void;

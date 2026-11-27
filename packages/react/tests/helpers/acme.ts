@@ -1,12 +1,12 @@
-import type { Tree, Variant, VariantStatus } from "@variance/core/browser";
+import type { Tree, Variant, VariantStatus } from "@codual/variants-core/browser";
 import { vi } from "vitest";
 import type {
   Ask,
   PreviewScreen,
   Suggestion,
-  VarianceSnapshot,
-  VarianceSource,
   VariantDetails,
+  VariantsSnapshot,
+  VariantsSource,
 } from "../../src/types.js";
 
 const PLATFORMS = ["ios", "android", "react-native"] as const;
@@ -58,7 +58,7 @@ const SUGGESTIONS: readonly Suggestion[] = [
 ];
 
 /** The paywall one round in, saved before replacements: two new looks, one still rendering on Android, one failed. */
-export function acmeSnapshot(): VarianceSnapshot {
+export function acmeSnapshot(): VariantsSnapshot {
   const tree: Tree = {
     current: "original",
     variants: [
@@ -111,7 +111,7 @@ export function acmeSnapshot(): VarianceSnapshot {
 }
 
 /** A source over a fixed snapshot whose actions are spies; `publish` swaps in a new snapshot. */
-export function fakeSource(first: VarianceSnapshot = acmeSnapshot()) {
+export function fakeSource(first: VariantsSnapshot = acmeSnapshot()) {
   let current = first;
   const listeners = new Set<() => void>();
   const source = {
@@ -120,16 +120,16 @@ export function fakeSource(first: VarianceSnapshot = acmeSnapshot()) {
       return () => listeners.delete(onChange);
     },
     snapshot: () => current,
-    open: vi.fn<VarianceSource["open"]>(),
-    ask: vi.fn<VarianceSource["ask"]>(),
-    pick: vi.fn<VarianceSource["pick"]>(),
-    use: vi.fn<VarianceSource["use"]>(),
-    view: vi.fn<VarianceSource["view"]>(),
-    fix: vi.fn<VarianceSource["fix"]>((aspect, isFixed) =>
+    open: vi.fn<VariantsSource["open"]>(),
+    ask: vi.fn<VariantsSource["ask"]>(),
+    pick: vi.fn<VariantsSource["pick"]>(),
+    use: vi.fn<VariantsSource["use"]>(),
+    view: vi.fn<VariantsSource["view"]>(),
+    fix: vi.fn<VariantsSource["fix"]>((aspect, isFixed) =>
       publish({ ...current, fixed: { ...current.fixed, [aspect]: isFixed } }),
     ),
-  } satisfies VarianceSource;
-  function publish(next: VarianceSnapshot) {
+  } satisfies VariantsSource;
+  function publish(next: VariantsSnapshot) {
     current = next;
     for (const listener of listeners) listener();
   }

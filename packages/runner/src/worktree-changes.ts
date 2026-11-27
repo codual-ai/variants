@@ -1,6 +1,6 @@
 import { open } from "node:fs/promises";
 import path from "node:path";
-import { type Platform, resolveInside } from "@variance/core";
+import { type Platform, resolveInside } from "@codual/variants-core";
 import { forbiddenReason, outsideSelectionReason } from "./allowed-paths.js";
 import { SAFE_OPEN, tamperedReason, type Worktree, worktreeGit } from "./worktrees.js";
 

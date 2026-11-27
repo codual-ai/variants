@@ -1,5 +1,5 @@
 import path from "node:path";
-import type { Keep } from "@variance/core";
+import type { Keep } from "@codual/variants-core";
 import { afterEach } from "vitest";
 import {
   type Plan,

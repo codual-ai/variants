@@ -1,6 +1,6 @@
 import { realpath } from "node:fs/promises";
 import path from "node:path";
-import type { AppFacts } from "@variance/runner";
+import type { AppFacts } from "@codual/variants-runner";
 import { afterEach } from "vitest";
 import { tempDir, tempRepo, writeFiles } from "../../../../packages/runner/tests/helpers/repo.js";
 import { type Snapshot, snapshotSchema } from "../../src/api.js";

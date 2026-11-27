@@ -1,6 +1,6 @@
 import { rm } from "node:fs/promises";
-import { resolveInside } from "@variance/core";
-import type { ScreenFacts } from "@variance/fingerprint";
+import { resolveInside } from "@codual/variants-core";
+import type { ScreenFacts } from "@codual/variants-fingerprint";
 import type { Direction } from "./plan.js";
 import type { VariantNumber } from "./run-schema.js";
 import { addWorktree, deleteBranch, removeWorktree, type Worktree } from "./worktrees.js";

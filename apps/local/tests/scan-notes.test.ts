@@ -6,7 +6,7 @@ import { appRepo, openWorkspace, snapshotWhere } from "./helpers/served.js";
 
 const shownOriginal = (snapshot: Snapshot) => snapshot.details.original?.screens["react-native"]?.[0];
 
-describe("what Variance couldn't read", () => {
+describe("what Codual couldn't read", () => {
   it("says where it stopped reading a screen's layout, in place of its parts", async () => {
     const facts = {
       ...fakeFacts(),

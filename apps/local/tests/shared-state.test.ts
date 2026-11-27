@@ -110,7 +110,7 @@ describe("what stays fixed and what the page shows", () => {
   });
 });
 
-describe("reopening Variance", () => {
+describe("reopening Codual", () => {
   it("shows earlier rounds, leaving out variants that were still drafting when it stopped", async () => {
     const app = await appRepo();
     const workDir = await tempDir();

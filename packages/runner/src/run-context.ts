@@ -1,5 +1,5 @@
 import path from "node:path";
-import type { Tree, Variant } from "@variance/core";
+import type { Tree, Variant } from "@codual/variants-core";
 import type { DraftState } from "./drafts.js";
 import { type AppFacts, screenCode } from "./facts.js";
 import { MAX_RETRIES, type RunRequest, type VariantNumber } from "./run-schema.js";

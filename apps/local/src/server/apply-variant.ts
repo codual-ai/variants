@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { lstat } from "node:fs/promises";
 import path from "node:path";
-import { git } from "@variance/runner";
+import { git } from "@codual/variants-runner";
 import { changedFiles, LITERAL } from "./repo.js";
 
 export type ApplyResult = { ok: true; files: readonly string[] } | { ok: false; reason: string };

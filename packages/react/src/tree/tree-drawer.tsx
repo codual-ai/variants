@@ -26,7 +26,7 @@ export function TreeDrawer({ isOpen, onOpenChange, children }: TreeDrawerProps) 
       <Dialog.Portal>
         <Dialog.Content
           aria-describedby={undefined}
-          className="fixed inset-y-0 right-0 z-40 flex w-90 max-w-full text-foreground shadow-variance-lg outline-none"
+          className="fixed inset-y-0 right-0 z-40 flex w-90 max-w-full text-foreground shadow-variants-lg outline-none"
         >
           <Dialog.Title className="sr-only">Variants</Dialog.Title>
           {children}

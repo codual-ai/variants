@@ -2,7 +2,7 @@ import { defaultClientConditions } from "vite";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
-  resolve: { conditions: ["@variance/source", ...defaultClientConditions] },
+  resolve: { conditions: ["@codual/variants-source", ...defaultClientConditions] },
   test: {
     name: "react",
     environment: "jsdom",

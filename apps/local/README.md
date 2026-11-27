@@ -34,7 +34,7 @@ Options: `--agent claude-code|codex` (Cursor only with `--allow-unsandboxed-agen
   your branch in a way the variants didn't, and during a merge, rebase or cherry-pick; it never touches any other
   file. Committing a used variant and refining it again works. "See changes" shows the change.
 - **Saved.** The variants tree and asks are kept in one file beside the runs in your cache folder
-  (`~/Library/Caches/variance/runs` on macOS), never in your project, so reopening Codual Variants shows earlier rounds.
+  (`~/Library/Caches/codual-variants/runs` on macOS), never in your project, so reopening Codual Variants shows earlier rounds.
 
 ## Safety
 
