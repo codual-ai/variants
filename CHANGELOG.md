@@ -47,6 +47,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - `@variance/react`: the Variance workspace (`VarianceWorkspace`): asks with their progress and a composer, the
   variant on a phone with its platform and render state, and the variants tree, themed by the host app's CSS
   variables, fed by `VarianceSource`.
+- Fixed always leaves one of Layout, Colors & type and Text free, so an ask has room to explore: the menu won't
+  fix the last one, and the workspace refuses a Fixed or an ask without room, from the page or from chat.
 - `@variance/runner`: `designlaneFacts`, which reads the app's screens, parts, token uses, layout, strings and links
   with Designlane's `designlane/read`; a variant may change only the screen's own file and the views it places.
 - `@codual/variance`: the `variance` command, which reads your app, serves the workspace on 127.0.0.1 behind a

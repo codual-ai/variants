@@ -218,6 +218,13 @@ describe("the local API", () => {
     expect(fresh.tree.variants.map((variant) => variant.id)).toEqual(["original", "run3/1", "run3/2"]);
   });
 
+  it("won't fix the last free one of Layout, Colors & type and Text", async () => {
+    const { post } = await servedWorkspace();
+    const refused = await post("/api/fixed", { aspect: "layout", fixed: true });
+    expect(refused.status).toBe(409);
+    expect(await refused.text()).toContain("room to explore");
+  });
+
   it("refuses a request body over the limit", async () => {
     const { post } = await servedWorkspace();
     expect((await post("/api/open", { screen: "x".repeat(70 * 1024) })).status).toBe(413);

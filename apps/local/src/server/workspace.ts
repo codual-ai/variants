@@ -1,4 +1,4 @@
-import { type Aspect, ancestors, pick } from "@variance/core";
+import { type Aspect, ancestors, leavesRoom, NO_ROOM, pick } from "@variance/core";
 import type { AppFacts, FactsProvider, ScreenSummary } from "@variance/runner";
 import type { AskRequestBody, Snapshot, StartedAsk, SuggestionRecord } from "../api.js";
 import { applyVariant } from "./apply-variant.js";
@@ -130,7 +130,9 @@ export class Workspace {
   fix(aspect: Aspect, isFixed: boolean): Promise<void> {
     return this.#act(async () => {
       const { state } = this.#open();
-      state.fixed = { ...state.fixed, [aspect]: isFixed };
+      const fixed = { ...state.fixed, [aspect]: isFixed };
+      if (!leavesRoom(fixed)) throw new Error(NO_ROOM);
+      state.fixed = fixed;
     });
   }
 

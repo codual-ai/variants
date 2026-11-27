@@ -2,7 +2,7 @@ import type { Keep, Selection } from "@variance/core/browser";
 import { ArrowUp, ChevronDown, MousePointer2, Pin, X } from "lucide-react";
 import { ToggleGroup } from "radix-ui";
 import { type FormEvent, type KeyboardEvent, type ReactNode, type RefObject, useState } from "react";
-import { summarizeAsk } from "../ask-summary.js";
+import { changingOf } from "../ask-summary.js";
 import type { AskMode } from "../types.js";
 import { Button, FOCUS_RING } from "../ui/button.js";
 import { cn } from "../ui/cn.js";
@@ -62,9 +62,9 @@ export function Composer(props: ComposerProps) {
     onOpenFixed,
   } = props;
   const [text, setText] = useState("");
-  const summary = summarizeAsk(selection, scope, fixed);
+  const changing = changingOf(selection, scope, fixed);
   const typed = text.trim();
-  const canSend = props.unavailable === null && summary.kind === "ready" && typed !== "";
+  const canSend = props.unavailable === null && typed !== "";
   const send = (event?: FormEvent) => {
     event?.preventDefault();
     if (!canSend) return;
@@ -160,11 +160,9 @@ export function Composer(props: ComposerProps) {
         <Pin aria-hidden className="size-3.5 shrink-0" />
         {props.unavailable !== null ? (
           <span>{props.unavailable}</span>
-        ) : summary.kind === "blocked" ? (
-          <span>Everything is fixed. Turn something off in Fixed to get variants.</span>
         ) : (
           <span>
-            Changing: <span className="text-foreground">{summary.changing}</span>
+            Changing: <span className="text-foreground">{changing}</span>
           </span>
         )}
         <span className="sr-only">{". Change what’s fixed"}</span>

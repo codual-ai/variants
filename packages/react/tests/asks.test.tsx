@@ -1,4 +1,5 @@
 import { act, screen, within } from "@testing-library/react";
+import { NO_ROOM } from "@variance/core/browser";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { VarianceSnapshot } from "../src/types.js";
 import { acmeSnapshot, fakeSource, variant } from "./helpers/acme.js";
@@ -37,16 +38,14 @@ describe("VarianceWorkspace asks", () => {
     expect(screen.getByText("Started from").parentElement).toHaveTextContent("Started from Dark premium");
   });
 
-  it("can't ask about the whole screen while every aspect is fixed", async () => {
-    const { user } = renderWorkspace();
+  it("won't fix the last free one of Layout, Colors & type and Text, and says why", async () => {
+    const { source, user } = renderWorkspace();
     await user.click(screen.getByRole("button", { name: /^Fixed:/ }));
-    await user.click(screen.getByRole("switch", { name: /^Colors & type/ }));
-    await user.keyboard("{Escape}");
-    await user.type(askBox(), "Anything");
-    expect(screen.getByRole("button", { name: /Everything is fixed/ })).toHaveTextContent(
-      "Everything is fixed. Turn something off in Fixed to get variants.",
-    );
-    expect(screen.getByRole("button", { name: "Ask" })).toBeDisabled();
+    const look = screen.getByRole("switch", { name: /^Colors & type/ });
+    expect(look).toBeDisabled();
+    expect(look).toHaveAccessibleDescription(NO_ROOM);
+    await user.click(look);
+    expect(source.fix).not.toHaveBeenCalled();
   });
 
   it("explains that a flow with no screens drawn has nothing to ask about yet", async () => {

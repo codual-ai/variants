@@ -1,9 +1,6 @@
-import { DESIGN_ASPECTS, type Keep, type Selection } from "@variance/core/browser";
+import type { Keep, Selection } from "@variance/core/browser";
 import { ASPECTS, fixedAspects, freeAspects } from "./fixed.js";
 import type { Region } from "./types.js";
-
-/** "blocked" when a whole screen or flow is asked about but every aspect of its design is fixed. */
-type AskSummary = { readonly kind: "blocked" } | { readonly kind: "ready"; readonly changing: string };
 
 /** What an ask is about, in words: "Whole screen", "Whole flow", or the part's name from the screen's regions. */
 export function scopeLabel(selection: Selection, regions: readonly Region[]): string {
@@ -13,12 +10,11 @@ export function scopeLabel(selection: Selection, regions: readonly Region[]): st
 }
 
 /** What an ask may change: the selected part, or the whole screen's free aspects. */
-export function summarizeAsk(selection: Selection, scope: string, fixed: Keep): AskSummary {
-  if (selection.kind === "part") return { kind: "ready", changing: scope };
-  // A concept shows only through the design, so it can't change while all of the design is fixed.
-  if (DESIGN_ASPECTS.every((aspect) => fixed[aspect])) return { kind: "blocked" };
-  const free = freeAspects(fixed).map((aspect) => ASPECTS[aspect].label);
-  return { kind: "ready", changing: free.join(", ") };
+export function changingOf(selection: Selection, scope: string, fixed: Keep): string {
+  if (selection.kind === "part") return scope;
+  return freeAspects(fixed)
+    .map((aspect) => ASPECTS[aspect].label)
+    .join(", ");
 }
 
 /** The plain-words promise for a finished ask, such as "Kept your colors and type, text and journey". */
