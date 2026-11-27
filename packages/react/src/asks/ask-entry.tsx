@@ -1,4 +1,4 @@
-import type { Variant } from "@variance/core/browser";
+import type { Variant } from "@codual/variants-core/browser";
 import { Check, ChevronRight, LoaderCircle } from "lucide-react";
 import { useId } from "react";
 import { fixedReceipt, scopeLabel } from "../ask-summary.js";
@@ -54,7 +54,7 @@ export function AskEntry({ ask, variants, details, previewing, onPreview, isOpen
   return (
     <section
       aria-label={ask.text}
-      className="rounded-lg border border-border bg-background shadow-variance-sm"
+      className="rounded-lg border border-border bg-background shadow-variants-sm"
     >
       <button
         type="button"
@@ -104,7 +104,7 @@ export function AskEntry({ ask, variants, details, previewing, onPreview, isOpen
           )}
           {receipt !== null && (
             <p className="mt-3 flex items-center gap-2 border-t border-border pt-3 text-xs text-muted-foreground">
-              <Check aria-hidden className="size-3.5 shrink-0 text-variance-success" />
+              <Check aria-hidden className="size-3.5 shrink-0 text-variants-success" />
               {receipt}
             </p>
           )}

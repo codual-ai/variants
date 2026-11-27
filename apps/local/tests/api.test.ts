@@ -111,10 +111,10 @@ describe("the local API", () => {
     const png = await call(image?.src ?? "");
     expect(png.headers.get("content-type")).toBe("image/png");
     expect((await call(`/api/previews/${"0".repeat(24)}.png`)).status).toBe(404);
-    expect(jobs.at(-1)).toMatchObject({ entry: "variance-screen.tsx", component: "default" });
+    expect(jobs.at(-1)).toMatchObject({ entry: "variants-screen.tsx", component: "default" });
     expect(jobs.at(-1)?.files).toEqual({
       [SCREEN_FILE]: "export default function PaywallScreen() { return 2; }\n",
-      "variance-screen.tsx": entryFor(fakeFacts().screens()[0]!),
+      "variants-screen.tsx": entryFor(fakeFacts().screens()[0]!),
     });
   });
 

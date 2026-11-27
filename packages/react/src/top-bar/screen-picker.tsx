@@ -111,7 +111,7 @@ function ScreenList({ screens, unscanned, current, onOpen }: ScreenListProps) {
             setActive(0);
           }}
           onKeyDown={move}
-          className="flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-variance-subtle"
+          className="flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-variants-subtle"
         />
         <Kbd>esc</Kbd>
       </div>

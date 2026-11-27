@@ -1,6 +1,6 @@
 import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { resolveInside } from "@variance/core";
+import { resolveInside } from "@codual/variants-core";
 import { isMissingFile } from "./missing-file.js";
 
 export type HarnessFiles = ReadonlyMap<string, string | Uint8Array>;

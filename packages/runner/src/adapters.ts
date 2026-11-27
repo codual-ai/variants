@@ -1,4 +1,4 @@
-/** Where the agent reaches Variance's tools: a local MCP endpoint and the run's bearer token. */
+/** Where the agent reaches Codual's tools: a local MCP endpoint and the run's bearer token. */
 export interface ToolServer {
   url: string;
   token: string;
@@ -29,21 +29,22 @@ export interface AgentAdapter {
   readonly sandboxed: boolean;
   /**
    * The inherited environment variables the agent needs, such as its login: exact names, or prefixes ending in
-   * `_`. Nothing else from Variance's environment reaches it.
+   * `_`. Nothing else from Codual's environment reaches it.
    */
   readonly passEnv: readonly string[];
   command(job: AgentJob): AgentCommand;
 }
 
-const SERVER_NAME = "variance";
-/** The tools Variance's MCP server offers, by the names agents are allowed to call. */
+// Distinct from the user's installed `variants` server, so a run's config never merges into it.
+const SERVER_NAME = "variants-run";
+/** The tools Codual's MCP server offers, by the names agents are allowed to call. */
 export const TOOL_NAMES = ["get_context", "plan_variants", "submit_variant", "list_tree"] as const;
 const TOKEN_VARIABLE = "VARIANTS_MCP_TOKEN";
-const CLAUDE_MCP_CONFIG = "variance-mcp.json";
-const CLAUDE_SETTINGS = "variance-claude-settings.json";
+const CLAUDE_MCP_CONFIG = "variants-mcp.json";
+const CLAUDE_SETTINGS = "variants-claude-settings.json";
 const CURSOR_CONFIG = ".cursor/mcp.json";
 const CLAUDE_FILE_TOOLS = ["Read", "Edit", "Write"] as const;
-// ToolSearch only finds tools the session already has; without it, Claude Code may defer Variance's MCP tools.
+// ToolSearch only finds tools the session already has; without it, Claude Code may defer Codual's MCP tools.
 const CLAUDE_TOOLS = [...CLAUDE_FILE_TOOLS, "ToolSearch"] as const;
 // A second layer: denied in the settings too, should a Claude Code version not honor `--tools`.
 const CLAUDE_DENIED_TOOLS = ["Bash", "WebFetch", "WebSearch", "NotebookEdit"] as const;
@@ -57,7 +58,7 @@ const mcpServers = (server: ToolServer, transport: Record<string, string>) =>
 
 /**
  * Claude Code permission rules: file tools only inside the worktrees, by absolute path (`//` starts an absolute
- * path in a rule), Variance's tools, and nothing else. They go in a settings file rather than `--allowedTools`,
+ * path in a rule), Codual's tools, and nothing else. They go in a settings file rather than `--allowedTools`,
  * which splits its values on spaces and commas, so a path with either couldn't be written there.
  */
 function claudeSettings(worktrees: readonly string[]): string {
@@ -67,7 +68,7 @@ function claudeSettings(worktrees: readonly string[]): string {
 }
 
 /**
- * Claude Code in print mode with only the file tools and Variance's tools in the session (`--tools` drops every
+ * Claude Code in print mode with only the file tools and Codual's tools in the session (`--tools` drops every
  * other built-in, so scheduling, subagents and the web aren't even offered). `dontAsk` denies whatever the settings
  * don't allow: it reads and edits only inside the worktrees, and has no shell.
  */
@@ -138,7 +139,7 @@ export const codex: AgentAdapter = {
 };
 
 /**
- * Experimental and unsandboxed: Cursor's agent CLI in print mode, reading Variance's server from the run folder's
+ * Experimental and unsandboxed: Cursor's agent CLI in print mode, reading Codual's server from the run folder's
  * Cursor config. `--force` lets it run any command anywhere as you, so it only starts when the caller passes
  * `allowUnsandboxedAgent`. Its flags are unverified against a real run.
  */

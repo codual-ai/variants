@@ -18,7 +18,7 @@ const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
 const RESOLVE_SUFFIXES = [".ios", ".native", ""].flatMap((platform) =>
   [".tsx", ".ts", ".jsx", ".js", ".mjs", ".cjs"].map((extension) => platform + extension),
 );
-const FAKE_MODULE = "variance-harness/fake";
+const FAKE_MODULE = "variants-harness/fake";
 // The smallest valid PNG: one transparent pixel.
 const PLACEHOLDER_PNG = Uint8Array.from(
   Buffer.from(

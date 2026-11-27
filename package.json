@@ -1,5 +1,5 @@
 {
-  "name": "variance-monorepo",
+  "name": "variants-monorepo",
   "private": true,
   "type": "module",
   "engines": {

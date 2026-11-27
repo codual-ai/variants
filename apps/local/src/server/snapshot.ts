@@ -1,10 +1,10 @@
-import type { Platform, Tree, Variant } from "@variance/core";
+import type { Platform, Tree, Variant } from "@codual/variants-core";
 import {
   type AppFacts,
   type ScreenPartFacts,
   type ScreenSummary,
   unreadableLayoutMessage,
-} from "@variance/runner";
+} from "@codual/variants-runner";
 import { API, type RegionRecord, type Snapshot, type SuggestionRecord } from "../api.js";
 import type { ScreenState, WorkspaceState } from "./store.js";
 
@@ -25,7 +25,7 @@ export function regionsOf(parts: readonly ScreenPartFacts[]): RegionRecord[] {
   return parts.map(({ id, label }) => ({ id, label, rect: null }));
 }
 
-/** Why the Selector has no parts for the screen, when Variance can't read its layout. */
+/** Why the Selector has no parts for the screen, when Codual can't read its layout. */
 export function layoutNoteOf(facts: AppFacts, screen: string): string | undefined {
   const unread = facts.unreadableLayout(screen);
   return unread === undefined ? undefined : `${unreadableLayoutMessage(unread)}.`;
@@ -51,7 +51,7 @@ export interface SnapshotInput {
   tree: Tree;
   /** The variant asks from outside the page grow from: the one the page shows, or the picked one. */
   viewing: string;
-  /** Its variants Variance has turned a draft of down in an ask still being answered. */
+  /** Its variants Codual has turned a draft of down in an ask still being answered. */
   rejected: ReadonlySet<string>;
   suggestions: SuggestionRecord[];
   /** Why the open screen's parts can't be picked, when its layout can't be read. */

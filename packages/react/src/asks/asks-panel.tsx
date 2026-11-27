@@ -1,4 +1,4 @@
-import type { Tree } from "@variance/core/browser";
+import type { Tree } from "@codual/variants-core/browser";
 import { Sparkles } from "lucide-react";
 import { Fragment, type ReactNode, useState } from "react";
 import type { ShownAsk } from "../shown-asks.js";

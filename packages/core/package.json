@@ -1,5 +1,5 @@
 {
-  "name": "@variance/core",
+  "name": "@codual/variants-core",
   "version": "0.0.0",
   "description": "The variants tree, the Keep check and the safe-write guard that every Codual Variants package shares.",
   "repository": {
@@ -13,12 +13,12 @@
   "types": "dist/index.d.ts",
   "exports": {
     ".": {
-      "@variance/source": "./src/index.ts",
+      "@codual/variants-source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
     "./browser": {
-      "@variance/source": "./src/browser.ts",
+      "@codual/variants-source": "./src/browser.ts",
       "types": "./dist/browser.d.ts",
       "default": "./dist/browser.js"
     }

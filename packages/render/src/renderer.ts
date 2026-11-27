@@ -1,4 +1,4 @@
-import type { Platform } from "@variance/core";
+import type { Platform } from "@codual/variants-core";
 import type { RenderJobInput, RenderResult } from "./job.js";
 
 /** Renders variants of one screen from their code, on one platform. */

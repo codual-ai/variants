@@ -1,5 +1,5 @@
 import path from "node:path";
-import type { Platform } from "@variance/core";
+import type { Platform } from "@codual/variants-core";
 
 /** The source files a variant may change for each platform: screen code only. */
 const SCREEN_EXTENSIONS: Readonly<Record<Platform, readonly string[]>> = {

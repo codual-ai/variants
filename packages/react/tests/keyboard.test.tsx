@@ -1,13 +1,13 @@
 import { act, render, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { VarianceWorkspace } from "../src/workspace/variance-workspace.js";
+import { VariantsWorkspace } from "../src/workspace/variants-workspace.js";
 import { acmeSnapshot, fakeSource } from "./helpers/acme.js";
 import { card, renderWorkspace } from "./helpers/render.js";
 
 const selector = () => screen.getByRole("button", { name: /^Selector/ });
 
-describe("VarianceWorkspace keyboard", () => {
+describe("VariantsWorkspace keyboard", () => {
   it("moves the preview and the focus together with the arrow keys in the tree", async () => {
     const { user } = renderWorkspace();
     await user.click(card("Dark premium"));
@@ -26,7 +26,7 @@ describe("VarianceWorkspace keyboard", () => {
     render(
       <>
         <button type="button">Outside</button>
-        <VarianceWorkspace source={fakeSource().source} theme="light" onThemeChange={vi.fn()} />
+        <VariantsWorkspace source={fakeSource().source} theme="light" onThemeChange={vi.fn()} />
       </>,
     );
     await user.click(screen.getByRole("button", { name: "Outside" }));

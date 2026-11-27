@@ -1,4 +1,4 @@
-import { treeSchema } from "@variance/core";
+import { treeSchema } from "@codual/variants-core";
 import { describe, expect, it } from "vitest";
 import { appRepo, direction, LAYOUT_PLAN, startRun } from "./helpers/runs.js";
 import { rootTree } from "./helpers/screen.js";

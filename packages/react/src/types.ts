@@ -1,4 +1,4 @@
-import type { Aspect, Keep, Platform, Selection, Tree } from "@variance/core/browser";
+import type { Aspect, Keep, Platform, Selection, Tree } from "@codual/variants-core/browser";
 import type { QuickAsk } from "./fixed.js";
 
 /** Whether asks change one screen or a whole flow. */
@@ -31,7 +31,7 @@ export interface PreviewScreen {
   /** `null` until a sketch or real render exists. */
   readonly image: ScreenImage | null;
   readonly regions: readonly Region[];
-  /** Why the Selector has no parts here, when Variance can't read the screen's layout. */
+  /** Why the Selector has no parts here, when Codual can't read the screen's layout. */
   readonly layoutNote?: string;
 }
 
@@ -42,7 +42,7 @@ export interface VariantDetails {
   readonly name: string;
   /** What the variant bets on, in the agent's one sentence; empty when it gave none. */
   readonly summary: string;
-  /** Whether the agent is fixing it after Variance's checks turned a draft down. */
+  /** Whether the agent is fixing it after Codual's checks turned a draft down. */
   readonly isFixing: boolean;
   readonly screens: PlatformScreens;
   /** Seconds from the ask until the variant was ready; `null` before that. */
@@ -108,7 +108,7 @@ export type AskRequest =
   | (AskRequestBase & { readonly mode: "explore"; readonly count: number })
   | (AskRequestBase & { readonly mode: "refine" });
 
-export interface VarianceSnapshot {
+export interface VariantsSnapshot {
   readonly project: Project;
   /** The id of the open screen or flow. */
   readonly screen: string;
@@ -132,9 +132,9 @@ export interface VarianceSnapshot {
  * renderer. `snapshot()` returns the same object until something changes, then `subscribe` listeners run.
  * Actions report their progress and failures through later snapshots.
  */
-export interface VarianceSource {
+export interface VariantsSource {
   subscribe(onChange: () => void): () => void;
-  snapshot(): VarianceSnapshot;
+  snapshot(): VariantsSnapshot;
   open(screenId: string): void;
   ask(request: AskRequest): void;
   pick(variantId: string): void;

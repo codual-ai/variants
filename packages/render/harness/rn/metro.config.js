@@ -29,7 +29,7 @@ function currentRoutes() {
 const isScreenCode = (file) => file.startsWith(SCREEN + path.sep) || file.startsWith(STUBS + path.sep);
 
 config.resolver.resolveRequest = (context, name, platform) => {
-  if (name === "variance-harness/fake") return { type: "sourceFile", filePath: FAKE };
+  if (name === "variants-harness/fake") return { type: "sourceFile", filePath: FAKE };
   if (isScreenCode(context.originModulePath)) {
     const { aliases, packages } = currentRoutes();
     if (packages[name]) return { type: "sourceFile", filePath: path.join(STUBS, packages[name]) };

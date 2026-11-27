@@ -1,4 +1,4 @@
-import { keepSchema, platformSchema, selectionSchema, type Tree } from "@variance/core";
+import { keepSchema, platformSchema, selectionSchema, type Tree } from "@codual/variants-core";
 import { z } from "zod";
 import type { FactsProvider, ScreenSummary } from "./facts.js";
 import { MAX_VARIANTS, VARIANT_NUMBERS } from "./plan.js";
@@ -13,8 +13,8 @@ const MAX_ASK_LENGTH = 2_000;
 const FRONTMATTER = /^---\n[\s\S]*?\n---\n/;
 
 /**
- * The fixed instruction an agent starts with: the count and whether the concept is fixed, then the Variance skill's
- * body, Variance's own workflow guide. The ask reaches the agent only through the tools.
+ * The fixed instruction an agent starts with: the count and whether the concept is fixed, then the Codual Variants skill's
+ * body, Codual's own workflow guide. The ask reaches the agent only through the tools.
  */
 export function agentInstruction(count: number, skill: string, conceptFixed = false): string {
   const guide = skill.replace(FRONTMATTER, "").trim();
@@ -93,7 +93,7 @@ export type RunEvent =
   | { type: "replacing"; variant: VariantNumber; replaces: VariantNumber };
 
 export type SubmitResult =
-  | { accepted: true /** What Variance couldn't check, said plainly. */; note?: string }
+  | { accepted: true /** What Codual couldn't check, said plainly. */; note?: string }
   | {
       accepted: false;
       reasons: readonly string[];

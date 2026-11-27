@@ -1,4 +1,4 @@
-import { DESIGN_ASPECTS, type DesignAspect, type Keep } from "@variance/core";
+import { DESIGN_ASPECTS, type DesignAspect, type Keep } from "@codual/variants-core";
 import {
   type CodeSpan,
   changedAspects,
@@ -10,7 +10,7 @@ import {
   outsideSelectionChanged,
   type ScreenFacts,
   sectionsOf,
-} from "@variance/fingerprint";
+} from "@codual/variants-fingerprint";
 import { ASPECT_NAMES } from "./aspect-names.js";
 
 export interface VariantCheck {

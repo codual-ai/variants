@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "variance.server"
+    namespace = "variants.server"
     compileSdk = 36
     defaultConfig { minSdk = 26 }
     buildFeatures { compose = true }
@@ -33,7 +33,7 @@ dependencies {
 // Lists what the render server runs with: the JDK Gradle uses, the JVM options Android's test task would
 // give Robolectric (one per line, up to a blank line), then the classpath of the module's tests, which holds
 // the server, Robolectric, Compose, and the R classes with their resources.
-tasks.register("varianceServer") {
+tasks.register("variantsServer") {
     // The test task's classpath, not the task itself: the server runs the render test, Gradle never does.
     val test = tasks.named<Test>("testDebugUnitTest").get()
     val classpath = test.classpath

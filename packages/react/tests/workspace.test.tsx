@@ -5,7 +5,7 @@ import { card, renderWorkspace } from "./helpers/render.js";
 
 const keepLine = () => screen.getByRole("button", { name: /^Changing:/ });
 
-describe("VarianceWorkspace", () => {
+describe("VariantsWorkspace", () => {
   it("tells the workspace which variant it shows, and what Fixed holds", async () => {
     const { source, user, publish } = renderWorkspace();
     expect(source.view).toHaveBeenLastCalledWith("paywall", "original");

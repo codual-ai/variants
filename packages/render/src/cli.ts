@@ -18,10 +18,10 @@ const HELP = `Renders variants of a screen: React Native and SwiftUI on Codual's
 the JVM.
 
 Usage:
-  variance-render rn --entry <file> --files <dir> --variants <dir> --out <dir> [options]
-  variance-render swiftui --entry <file> --files <dir> --variants <dir> --out <dir> [options]
-  variance-render compose --entry <file> --files <dir> --variants <dir> --out <dir> [options]
-  variance-render clean
+  variants-render rn --entry <file> --files <dir> --variants <dir> --out <dir> [options]
+  variants-render swiftui --entry <file> --files <dir> --variants <dir> --out <dir> [options]
+  variants-render compose --entry <file> --files <dir> --variants <dir> --out <dir> [options]
+  variants-render clean
 
 Options:
   --entry <file>        The screen's file, relative to --files.
@@ -39,9 +39,9 @@ Options:
 clean deletes Codual's simulators, render harnesses, host app and Gradle from ${defaultCacheDir()}.
 
 Examples:
-  variance-render rn --entry screens/Paywall.tsx --files ./screen --variants ./variants --out ./renders
-  variance-render swiftui --entry Screens/Paywall.swift --files ./screen --variants ./variants --out ./renders
-  variance-render compose --entry ui/PaywallScreen.kt --files ./screen --variants ./variants --out ./renders`;
+  variants-render rn --entry screens/Paywall.tsx --files ./screen --variants ./variants --out ./renders
+  variants-render swiftui --entry Screens/Paywall.swift --files ./screen --variants ./variants --out ./renders
+  variants-render compose --entry ui/PaywallScreen.kt --files ./screen --variants ./variants --out ./renders`;
 
 const RENDERERS = {
   rn: {
@@ -92,7 +92,7 @@ async function main(argv: string[]): Promise<number> {
     return 0;
   }
   if (command !== "rn" && command !== "swiftui" && command !== "compose") {
-    throw new Error(`Unknown command "${command}". Run variance-render --help.`);
+    throw new Error(`Unknown command "${command}". Run variants-render --help.`);
   }
   return renderCommand(RENDERERS[command], rest);
 }

@@ -1,6 +1,6 @@
+import { type Aspect, type Keep, keepSchema } from "@codual/variants-core/browser";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import { type Aspect, type Keep, keepSchema } from "@variance/core/browser";
 import { z } from "zod";
 import { API, type AskRequestBody, askRequestSchema, type Snapshot, startedAskSchema } from "../api.js";
 import { readSessionFile } from "../session-file.js";

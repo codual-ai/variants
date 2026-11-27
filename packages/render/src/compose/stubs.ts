@@ -80,7 +80,7 @@ function namedOnlyAsType(kotlin: KotlinFile, local: string): boolean {
 }
 
 const interfaceStub = (packageName: string, name: string) =>
-  `${packageName === "" ? "" : `package ${packageName}\n\n`}// A stand-in Variance made: the screen names this type but the job doesn't carry it.\ninterface ${name}\n`;
+  `${packageName === "" ? "" : `package ${packageName}\n\n`}// A stand-in Codual made: the screen names this type but the job doesn't carry it.\ninterface ${name}\n`;
 
 function collectResources(
   file: string,

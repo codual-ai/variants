@@ -1,4 +1,4 @@
-import { checkKeep } from "@variance/fingerprint";
+import { checkKeep } from "@codual/variants-fingerprint";
 import type { AppView } from "designlane/read";
 import { describe, expect, it, vi } from "vitest";
 import { designlaneFacts, unreadableLayoutMessage } from "../src/index.js";

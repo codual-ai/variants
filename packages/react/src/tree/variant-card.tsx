@@ -1,4 +1,4 @@
-import type { Platform, Variant } from "@variance/core/browser";
+import type { Platform, Variant } from "@codual/variants-core/browser";
 import { LoaderCircle } from "lucide-react";
 import { Phone } from "../stage/phone.js";
 import type { VariantDetails } from "../types.js";
@@ -18,7 +18,7 @@ interface VariantCardProps {
   readonly onPreview: (variantId: string) => void;
 }
 
-const CARD = `absolute cursor-pointer border border-border bg-card shadow-variance-sm transition-[border-color,box-shadow,translate] hover:-translate-y-px hover:border-input hover:shadow-variance-sm ${FOCUS_RING}`;
+const CARD = `absolute cursor-pointer border border-border bg-card shadow-variants-sm transition-[border-color,box-shadow,translate] hover:-translate-y-px hover:border-input hover:shadow-variants-sm ${FOCUS_RING}`;
 
 /** One variant in the tree: its first screen, name and summary, and a flag while it is still on the way. */
 export function VariantCard({
@@ -48,7 +48,7 @@ export function VariantCard({
         isPreviewing && "ring-1 ring-foreground",
       )}
     >
-      <span className="grid place-items-center rounded-md bg-variance-canvas py-1.5">
+      <span className="grid place-items-center rounded-md bg-variants-canvas py-1.5">
         <Phone platform={platform} image={screen?.image ?? null} height={`${THUMB_HEIGHT}px`} alt="" />
       </span>
       <span className="block px-1 pt-1.5 pb-2">

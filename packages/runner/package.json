@@ -1,5 +1,5 @@
 {
-  "name": "@variance/runner",
+  "name": "@codual/variants-runner",
   "version": "0.0.0",
   "description": "Starts your coding agent in the background on an ask, gives each variant its own git worktree, and checks every variant it submits.",
   "repository": {
@@ -13,7 +13,7 @@
   "types": "dist/index.d.ts",
   "exports": {
     ".": {
-      "@variance/source": "./src/index.ts",
+      "@codual/variants-source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     }
@@ -32,8 +32,8 @@
     "prepack": "pnpm build && node -e \"for (const f of ['LICENSE','NOTICE']) fs.copyFileSync('../../' + f, f)\""
   },
   "dependencies": {
-    "@variance/core": "workspace:*",
-    "@variance/fingerprint": "workspace:*",
+    "@codual/variants-core": "workspace:*",
+    "@codual/variants-fingerprint": "workspace:*",
     "designlane": "0.5.0",
     "zod": "4.6.7"
   }

@@ -12,7 +12,7 @@ import {
   designlaneFacts,
   pruneRuns,
   runsFolderFor,
-} from "@variance/runner";
+} from "@codual/variants-runner";
 import { z } from "zod";
 import { serveChatTools } from "./chat/serve-chat-tools.js";
 import { agentRuns } from "./server/ask-run.js";

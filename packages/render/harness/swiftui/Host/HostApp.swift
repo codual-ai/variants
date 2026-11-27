@@ -1,13 +1,13 @@
 import SwiftUI
 import UIKit
-import VarianceScreens
+import VariantsScreens
 
-// Variance's render host, launched with `-VarianceRequestURL <url> -VarianceSignalURL <url>`. It polls the first
+// Codual's render host, launched with `-VariantsRequestURL <url> -VariantsSignalURL <url>`. It polls the first
 // for the variant to show, shows it, and posts "rendered" to the second once that render has been drawn.
 @main
-struct VarianceHostApp: App {
-    @StateObject private var requests = RequestPoller(source: launchURL("VarianceRequestURL"))
-    private let signal = launchURL("VarianceSignalURL")
+struct VariantsHostApp: App {
+    @StateObject private var requests = RequestPoller(source: launchURL("VariantsRequestURL"))
+    private let signal = launchURL("VariantsSignalURL")
 
     var body: some Scene {
         WindowGroup {
@@ -61,7 +61,7 @@ struct HostScreen: View {
     let signal: URL?
 
     var body: some View {
-        if let screen = VarianceScreens.screen(request.variant) {
+        if let screen = VariantsScreens.screen(request.variant) {
             screen.onAppear { FrameWaiter.afterFrames(2) { report(["status": "rendered"]) } }
         } else {
             Color.clear.onAppear {

@@ -33,7 +33,7 @@ export function pickEnv(names: readonly string[]): Record<string, string> {
 
 /**
  * Runs git with an argument array (never a shell), feeding it `input`, and returns its standard output. `cwd` must be
- * a folder Variance trusts; for a variant's worktree, use `worktreeGit`.
+ * a folder Codual trusts; for a variant's worktree, use `worktreeGit`.
  */
 export function git(cwd: string, args: readonly string[], input = ""): Promise<string> {
   return new Promise((resolve, reject) => {

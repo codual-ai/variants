@@ -1,17 +1,17 @@
-import { COMPOSE_DEFAULT_DEVICE, DEFAULT_DEVICE } from "@variance/render";
-import type { AppFacts, ScreenSummary } from "@variance/runner";
+import { COMPOSE_DEFAULT_DEVICE, DEFAULT_DEVICE } from "@codual/variants-render";
+import type { AppFacts, ScreenSummary } from "@codual/variants-runner";
 import type { PreviewJob } from "./previews.js";
 import { changedFiles, fileAt } from "./repo.js";
 import { platformOf, regionsOf } from "./snapshot.js";
 import type { VariantView } from "./store.js";
 
 /** The React Native module the renderer starts from: it imports the screen's file and hands on its component. */
-const ENTRY = "variance-screen.tsx";
+const ENTRY = "variants-screen.tsx";
 const EXTENSION = /\.[jt]sx?$/;
 
 export interface VariantCode {
   repo: string;
-  /** The user's project as Variance read it. */
+  /** The user's project as Codual read it. */
   facts: AppFacts;
   screen: ScreenSummary;
   /** The commit `facts` were read at; any other commit's view is read as the changes since. */

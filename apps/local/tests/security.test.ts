@@ -30,7 +30,7 @@ describe("the local server's security", () => {
     const { signedIn, server, origin, cookie } = await servedWorkspace();
     expect(signedIn.status).toBe(303);
     expect(signedIn.headers.get("set-cookie")).toMatch(/HttpOnly; SameSite=Strict; Path=\//);
-    expect(cookie).toMatch(/^variance-\d+=/);
+    expect(cookie).toMatch(/^variants-\d+=/);
     const forged = `${origin}/session/${"x".repeat(new URL(server.url).pathname.length - "/session/".length)}`;
     expect((await fetch(forged, { redirect: "manual" })).status).toBe(401);
   });

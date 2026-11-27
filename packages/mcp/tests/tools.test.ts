@@ -1,9 +1,9 @@
 import { readFile } from "node:fs/promises";
 import { request } from "node:http";
 import path from "node:path";
+import { TOOL_NAMES } from "@codual/variants-runner";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import { TOOL_NAMES } from "@variance/runner";
 import { afterEach, describe, expect, it } from "vitest";
 import { SKILL } from "../../runner/tests/helpers/agent.js";
 import { direction, LAYOUT_PLAN, LAYOUTS, startRun, statusOf } from "../../runner/tests/helpers/runs.js";
@@ -36,7 +36,7 @@ async function connect({ url, token }: { url: string; token: string }) {
 const textOf = (result: Awaited<ReturnType<Client["callTool"]>>) =>
   (result.content as { type: string; text: string }[])[0]?.text ?? "";
 
-describe("Variance's MCP tools", () => {
+describe("Codual's MCP tools", () => {
   it("offers exactly the four tools, each with a strict input schema", async () => {
     const { tools } = await servedRun();
     const client = await connect(tools.server);
@@ -96,7 +96,7 @@ describe("Variance's MCP tools", () => {
     await client.close();
   });
 
-  it("hands over the ask as user data, apart from Variance's rules and the reference examples", async () => {
+  it("hands over the ask as user data, apart from Codual's rules and the reference examples", async () => {
     const { tools } = await servedRun();
     const client = await connect(tools.server);
     const context = JSON.parse(textOf(await client.callTool({ name: "get_context", arguments: {} })));

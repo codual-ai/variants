@@ -1,4 +1,4 @@
-import type { DesignAspect, Keep } from "@variance/core";
+import type { DesignAspect, Keep } from "@codual/variants-core";
 import { type ComparedUse, type ComparedUses, comparedUsesOf } from "./compared-uses.js";
 import type { ScreenFacts } from "./facts.js";
 import { hashDistance } from "./image-hash.js";

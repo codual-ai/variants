@@ -1,5 +1,5 @@
 {
-  "name": "variance-render-harness",
+  "name": "variants-render-harness",
   "private": true,
   "main": "index.js",
   "dependencies": {

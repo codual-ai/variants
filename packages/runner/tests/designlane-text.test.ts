@@ -1,4 +1,4 @@
-import { checkKeep, sectionsOf } from "@variance/fingerprint";
+import { checkKeep, sectionsOf } from "@codual/variants-fingerprint";
 import { describe, expect, it } from "vitest";
 import { designlaneFacts } from "../src/index.js";
 import { tempDir, writeFiles } from "./helpers/repo.js";

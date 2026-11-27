@@ -1,4 +1,4 @@
-# @variance/fingerprint
+# @codual/variants-fingerprint
 
 Compares facts about a screen before and after a change: which aspects a variant changed and why, whether
 anything outside a selected part changed, and whether two variants are too alike to offer side by side. Layout

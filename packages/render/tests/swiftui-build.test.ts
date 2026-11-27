@@ -28,16 +28,16 @@ describe("the SwiftUI package", () => {
       "Paywall",
     );
     expect(files.get("Package.swift")).toContain(
-      '.target(name: "VarianceScreens", dependencies: ["VarianceVariant0", "VarianceVariant1"])',
+      '.target(name: "VariantsScreens", dependencies: ["VariantsVariant0", "VariantsVariant1"])',
     );
     expect(files.get("Package.swift")).toContain('.target(name: "PaymentsKit", path: "Stubs/PaymentsKit")');
-    expect(files.get("Sources/VarianceScreens/Screens.swift")).toContain(
-      'case "midnight": VarianceVariant1.varianceScreen()',
+    expect(files.get("Sources/VariantsScreens/Screens.swift")).toContain(
+      'case "midnight": VariantsVariant1.variantsScreen()',
     );
-    expect(files.get("Sources/VarianceVariant0/Screens/Paywall.swift")).toBe("struct Paywall {}");
-    expect(files.get("Sources/VarianceVariant0/VarianceEntry.swift")).toContain("AnyView(Paywall())");
-    expect(files.has("Sources/VarianceVariant0/VarianceStubs.swift")).toBe(false);
-    expect(files.get("Sources/VarianceVariant1/VarianceStubs.swift")).toContain("struct StreakBadge: View");
+    expect(files.get("Sources/VariantsVariant0/Screens/Paywall.swift")).toBe("struct Paywall {}");
+    expect(files.get("Sources/VariantsVariant0/VariantsEntry.swift")).toContain("AnyView(Paywall())");
+    expect(files.has("Sources/VariantsVariant0/VariantsStubs.swift")).toBe(false);
+    expect(files.get("Sources/VariantsVariant1/VariantsStubs.swift")).toContain("struct StreakBadge: View");
   });
 
   it("renders the view named after the entry file unless a component is given", () => {
@@ -50,7 +50,7 @@ describe("the SwiftUI package", () => {
 describe("compile errors", () => {
   it("are grouped by variant module, with the job's paths, once each", () => {
     const line =
-      "/cache/harness/swiftui/Variants/Sources/VarianceVariant1/Screens/Paywall.swift:12:5: error: oops";
+      "/cache/harness/swiftui/Variants/Sources/VariantsVariant1/Screens/Paywall.swift:12:5: error: oops";
     const errors = parseBuildErrors(
       [
         line,
@@ -75,7 +75,7 @@ describe("buildJob", () => {
     expect(failures).toEqual(new Map());
     expect(await xcode.builds()).toHaveLength(2);
     for (const index of [0, 1, 2]) {
-      expect(await read(root, `Sources/VarianceVariant${index}/VarianceStubs.swift`)).toContain(
+      expect(await read(root, `Sources/VariantsVariant${index}/VariantsStubs.swift`)).toContain(
         "struct StreakBadge: View",
       );
     }
@@ -100,8 +100,8 @@ describe("buildJob", () => {
     expect(await buildJob(root, parseJob(own), stubs, signal)).toEqual(new Map());
     // The first job stubs and builds again; the second builds once.
     expect(await xcode.builds()).toHaveLength(3);
-    await expect(read(root, "Sources/VarianceVariant0/VarianceStubs.swift")).rejects.toThrow(/ENOENT/);
-    expect(await read(root, "Sources/VarianceVariant1/VarianceStubs.swift")).toContain("struct StreakBadge");
+    await expect(read(root, "Sources/VariantsVariant0/VariantsStubs.swift")).rejects.toThrow(/ENOENT/);
+    expect(await read(root, "Sources/VariantsVariant1/VariantsStubs.swift")).toContain("struct StreakBadge");
   });
 
   it("stubs a type a variant only mentions in a comment, but not in the variant that declares it", async () => {
@@ -121,8 +121,8 @@ describe("buildJob", () => {
       ],
     };
     expect(await buildJob(root, parseJob(mixed), noStubs(), signal)).toEqual(new Map());
-    await expect(read(root, "Sources/VarianceVariant0/VarianceStubs.swift")).rejects.toThrow(/ENOENT/);
-    expect(await read(root, "Sources/VarianceVariant1/VarianceStubs.swift")).toContain("struct StreakBadge");
+    await expect(read(root, "Sources/VariantsVariant0/VariantsStubs.swift")).rejects.toThrow(/ENOENT/);
+    expect(await read(root, "Sources/VariantsVariant1/VariantsStubs.swift")).toContain("struct StreakBadge");
   });
 
   it("never stubs the view being rendered, so a misnamed component is reported", async () => {
@@ -130,16 +130,16 @@ describe("buildJob", () => {
     const job = parseJob({ ...(await acmeHabitsSwiftUIJob()), component: "PaywallScreen" });
     const failures = await buildJob(await tempDir(), job, noStubs(), signal);
     expect([...failures.values()][0]).toMatch(
-      /VarianceEntry\.swift:\d+:5: cannot find 'PaywallScreen' in scope/,
+      /VariantsEntry\.swift:\d+:5: cannot find 'PaywallScreen' in scope/,
     );
   });
 
   it("refuses a job that carries a file the harness writes itself", async () => {
     await fakeXcodebuild();
     const job = await acmeHabitsSwiftUIJob();
-    const clash = parseJob({ ...job, files: { ...job.files, "Support/varianceentry.swift": "" } });
+    const clash = parseJob({ ...job, files: { ...job.files, "Support/variantsentry.swift": "" } });
     await expect(buildJob(await tempDir(), clash, noStubs(), signal)).rejects.toThrow(
-      "Support/varianceentry.swift is a name the SwiftUI harness uses",
+      "Support/variantsentry.swift is a name the SwiftUI harness uses",
     );
   });
 
@@ -171,7 +171,7 @@ describe("buildJob", () => {
       signal,
     );
     expect(failures).toEqual(new Map([["broken", "Theme/Tokens.swift:1:5: expected expression"]]));
-    const screens = await read(root, "Sources/VarianceScreens/Screens.swift");
+    const screens = await read(root, "Sources/VariantsScreens/Screens.swift");
     expect(screens).toContain('case "wording"');
     expect(screens).not.toContain('case "broken"');
     // Stub, then drop the broken variant, then the build that succeeds.
@@ -197,6 +197,6 @@ describe("buildJob", () => {
         "DerivedData",
       ]),
     );
-    expect(await read(root, "Sources/VarianceScreens/Screens.swift")).toContain("default: nil");
+    expect(await read(root, "Sources/VariantsScreens/Screens.swift")).toContain("default: nil");
   });
 });

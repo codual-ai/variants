@@ -26,7 +26,7 @@ const sources = path.join(process.cwd(), "Variants", "Sources");
 const errors = [];
 const walk = (folder) => fs.readdirSync(folder, { withFileTypes: true }).flatMap((entry) =>
   entry.isDirectory() ? walk(path.join(folder, entry.name)) : [path.join(folder, entry.name)]);
-for (const module of fs.readdirSync(sources).filter((name) => name.startsWith("VarianceVariant"))) {
+for (const module of fs.readdirSync(sources).filter((name) => name.startsWith("VariantsVariant"))) {
   const files = walk(path.join(sources, module)).map((file) => [file, fs.readFileSync(file, "utf8")]);
   const declared = new Set(files.flatMap(([, text]) => [...text.matchAll(/^\\s*struct (\\w+)/gm)].map((m) => m[1])));
   for (const [file, text] of files) {

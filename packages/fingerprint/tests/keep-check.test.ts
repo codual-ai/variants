@@ -1,4 +1,4 @@
-import type { Keep } from "@variance/core";
+import type { Keep } from "@codual/variants-core";
 import { describe, expect, it } from "vitest";
 import { changedAspects, checkKeep } from "../src/index.js";
 import { editPart, factsFor, PLATFORM_NAMES, PLATFORMS, THEME } from "./helpers/paywall.js";

@@ -1,4 +1,4 @@
-import type { Selection } from "@variance/core";
+import type { Selection } from "@codual/variants-core";
 import type {
   CodeSpan,
   FileTokens,
@@ -6,7 +6,7 @@ import type {
   LayoutNode,
   ScreenFacts,
   StringUse,
-} from "@variance/fingerprint";
+} from "@codual/variants-fingerprint";
 import { type AppView, type StringUse as DesignlaneString, readApp } from "designlane/read";
 import { fileTokensFromDesignlane } from "./designlane-tokens.js";
 import { type AppFacts, type FactsProvider, screenCode } from "./facts.js";

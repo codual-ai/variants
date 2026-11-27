@@ -1,6 +1,6 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { DEFAULT_FIXED, keepSchema, leavesRoom, treeSchema, type Variant } from "@variance/core";
+import { DEFAULT_FIXED, keepSchema, leavesRoom, treeSchema, type Variant } from "@codual/variants-core";
 import { z } from "zod";
 import { askSchema, regionSchema } from "../api.js";
 import { PREVIEW_FILE } from "./previews.js";
@@ -50,7 +50,7 @@ export class Store {
   constructor(readonly dir: string) {}
 
   /**
-   * The saved state, or an empty one the first time. Variants still drafting when Variance stopped are failed, and
+   * The saved state, or an empty one the first time. Variants still drafting when Codual stopped are failed, and
    * their asks end when the last variant that finished did.
    */
   async load(): Promise<WorkspaceState> {

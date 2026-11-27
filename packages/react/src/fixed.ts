@@ -1,4 +1,4 @@
-import type { Aspect, Keep, Selection } from "@variance/core/browser";
+import type { Aspect, Keep, Selection } from "@codual/variants-core/browser";
 
 interface AspectWords {
   /** Its name in the Fixed control, such as "Colors & type". */

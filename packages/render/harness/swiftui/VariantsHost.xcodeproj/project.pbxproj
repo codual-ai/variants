@@ -8,13 +8,13 @@
 
 /* Begin PBXBuildFile section */
 		A1000000000000000000B001 /* HostApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000F001 /* HostApp.swift */; };
-		A1000000000000000000B002 /* VarianceScreens in Frameworks */ = {isa = PBXBuildFile; productRef = A1000000000000000000D001 /* VarianceScreens */; };
+		A1000000000000000000B002 /* VariantsScreens in Frameworks */ = {isa = PBXBuildFile; productRef = A1000000000000000000D001 /* VariantsScreens */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		A1000000000000000000F001 /* HostApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HostApp.swift; sourceTree = "<group>"; };
 		A1000000000000000000F002 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
-		A1000000000000000000F003 /* VarianceHost.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = VarianceHost.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A1000000000000000000F003 /* VariantsHost.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = VariantsHost.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -22,7 +22,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				A1000000000000000000B002 /* VarianceScreens in Frameworks */,
+				A1000000000000000000B002 /* VariantsScreens in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -49,7 +49,7 @@
 		A1000000000000000000E203 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				A1000000000000000000F003 /* VarianceHost.app */,
+				A1000000000000000000F003 /* VariantsHost.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -57,9 +57,9 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		A1000000000000000000E301 /* VarianceHost */ = {
+		A1000000000000000000E301 /* VariantsHost */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = A1000000000000000000E602 /* Build configuration list for PBXNativeTarget "VarianceHost" */;
+			buildConfigurationList = A1000000000000000000E602 /* Build configuration list for PBXNativeTarget "VariantsHost" */;
 			buildPhases = (
 				A1000000000000000000E101 /* Sources */,
 				A1000000000000000000E102 /* Frameworks */,
@@ -68,12 +68,12 @@
 			);
 			dependencies = (
 			);
-			name = VarianceHost;
+			name = VariantsHost;
 			packageProductDependencies = (
-				A1000000000000000000D001 /* VarianceScreens */,
+				A1000000000000000000D001 /* VariantsScreens */,
 			);
-			productName = VarianceHost;
-			productReference = A1000000000000000000F003 /* VarianceHost.app */;
+			productName = VariantsHost;
+			productReference = A1000000000000000000F003 /* VariantsHost.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -86,7 +86,7 @@
 				LastSwiftUpdateCheck = 1640;
 				LastUpgradeCheck = 1640;
 			};
-			buildConfigurationList = A1000000000000000000E601 /* Build configuration list for PBXProject "VarianceHost" */;
+			buildConfigurationList = A1000000000000000000E601 /* Build configuration list for PBXProject "VariantsHost" */;
 			compatibilityVersion = "Xcode 15.0";
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
@@ -102,7 +102,7 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				A1000000000000000000E301 /* VarianceHost */,
+				A1000000000000000000E301 /* VariantsHost */,
 			);
 		};
 /* End PBXProject section */
@@ -144,7 +144,7 @@
 				CODE_SIGN_STYLE = Manual;
 				INFOPLIST_FILE = Host/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				PRODUCT_BUNDLE_IDENTIFIER = dev.variance.host;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.variants.host;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -154,7 +154,7 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		A1000000000000000000E601 /* Build configuration list for PBXProject "VarianceHost" */ = {
+		A1000000000000000000E601 /* Build configuration list for PBXProject "VariantsHost" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				A1000000000000000000C001 /* Debug */,
@@ -162,7 +162,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
 		};
-		A1000000000000000000E602 /* Build configuration list for PBXNativeTarget "VarianceHost" */ = {
+		A1000000000000000000E602 /* Build configuration list for PBXNativeTarget "VariantsHost" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				A1000000000000000000C002 /* Debug */,
@@ -180,10 +180,10 @@
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
-		A1000000000000000000D001 /* VarianceScreens */ = {
+		A1000000000000000000D001 /* VariantsScreens */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = A1000000000000000000E501 /* XCLocalSwiftPackageReference "Variants" */;
-			productName = VarianceScreens;
+			productName = VariantsScreens;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

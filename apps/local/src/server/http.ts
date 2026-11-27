@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
-import { resolveInside } from "@variance/core";
+import { resolveInside } from "@codual/variants-core";
 import { z } from "zod";
 import {
   API,

@@ -1,4 +1,4 @@
-import type { Aspect } from "@variance/core";
+import type { Aspect } from "@codual/variants-core";
 
 /** Each Keep aspect as the toolbar names it. */
 export const ASPECT_NAMES: Readonly<Record<Aspect, string>> = {

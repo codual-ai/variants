@@ -1,5 +1,5 @@
 // A stand-in for a coding agent: it follows the steps in FAKE_AGENT_STEPS, writing files in the run folder and
-// calling Variance's tools over MCP, and prints each tool result as one JSON line.
+// calling Codual's tools over MCP, and prints each tool result as one JSON line.
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";

@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import type { AgentAdapter, VariantNumber } from "@variance/runner";
+import type { AgentAdapter, VariantNumber } from "@codual/variants-runner";
 
 const SCRIPT = fileURLToPath(new URL("fake-agent.mjs", import.meta.url));
 

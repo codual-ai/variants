@@ -18,7 +18,7 @@ function cardsBelowTheFold() {
   });
 }
 
-describe("VarianceWorkspace variants drawer", () => {
+describe("VariantsWorkspace variants drawer", () => {
   beforeEach(() => setWidth(NARROW));
   afterEach(() => {
     setWidth(WIDE);
@@ -52,7 +52,7 @@ describe("VarianceWorkspace variants drawer", () => {
   });
 });
 
-describe("VarianceWorkspace variants drawer across widths", () => {
+describe("VariantsWorkspace variants drawer across widths", () => {
   afterEach(() => setWidth(WIDE));
 
   it("doesn't reopen the drawer after the window widens and narrows again", async () => {
@@ -68,7 +68,7 @@ describe("VarianceWorkspace variants drawer across widths", () => {
   });
 });
 
-describe("VarianceWorkspace variants column", () => {
+describe("VariantsWorkspace variants column", () => {
   afterEach(() => vi.restoreAllMocks());
 
   it("shows the tree as a column when wide, with the previewed card scrolled into view", () => {

@@ -1,4 +1,4 @@
-import type { Platform, Variant } from "@variance/core/browser";
+import type { Platform, Variant } from "@codual/variants-core/browser";
 import type { VariantDetails } from "./types.js";
 
 /** Where a variant is: drafted, checked, rendered on every platform, or set aside with a reason. */

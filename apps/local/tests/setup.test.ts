@@ -109,7 +109,7 @@ describe.each(CASES)("setting up $tool", (toolCase) => {
     await expectMissing(root, SKILL_FILE);
   });
 
-  it.each(["@codual/variants@1.0.0", "/home/dev/variance/apps/local"])(
+  it.each(["@codual/variants@1.0.0", "/home/dev/variants/apps/local"])(
     "upgrades the server an earlier setup wrote for %s in place",
     async (spec) => {
       const root = await tempDir();
@@ -134,7 +134,7 @@ describe.each(CASES)("setting up $tool", (toolCase) => {
     expect(await read(root, file)).toBe(earlier("@codual/variants@1.10.0"));
   });
 
-  it("refuses a Variance server setup didn't write instead of replacing it", async () => {
+  it("refuses a Codual Variants server setup didn't write instead of replacing it", async () => {
     const root = await tempDir();
     await writeFiles(root, { [file]: different });
     await expect(setUp(root, tool)).rejects.toThrow(

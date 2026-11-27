@@ -1,4 +1,4 @@
-import type { Platform, Variant } from "@variance/core/browser";
+import type { Platform, Variant } from "@codual/variants-core/browser";
 import { Check, CircleCheck, Ellipsis } from "lucide-react";
 import { useEffect, useState } from "react";
 import { QUICK_ASKS, type QuickAsk } from "../fixed.js";
@@ -58,7 +58,7 @@ export function SelectedVariant(props: SelectedVariantProps) {
         <p className="mt-1 flex items-center gap-1.5 truncate text-xs text-muted-foreground">
           {receipt !== null && (
             <>
-              <Check aria-hidden className="size-3.5 shrink-0 text-variance-success" />
+              <Check aria-hidden className="size-3.5 shrink-0 text-variants-success" />
               {receipt}
             </>
           )}
@@ -134,7 +134,7 @@ function BranchMenu({ branch }: { readonly branch: string }) {
 export function UsedVariant({ name, diffUrl }: { readonly name: string; readonly diffUrl: string }) {
   return (
     <div role="status" className="flex items-center gap-2 border-b border-border bg-muted/50 p-3">
-      <CircleCheck aria-hidden className="size-4 text-variance-success" />
+      <CircleCheck aria-hidden className="size-4 text-variants-success" />
       <span className="min-w-0 truncate text-sm font-medium">{name} is now in your code</span>
       <a
         href={diffUrl}

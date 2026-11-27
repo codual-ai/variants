@@ -52,7 +52,7 @@ describe.skipIf(!ENABLED)("the SwiftUI renderer on the iOS simulator", () => {
       const keepCache = process.env.VARIANTS_CACHE_DIR !== undefined;
       const cacheDir = keepCache
         ? defaultCacheDir()
-        : await mkdtemp(path.join(tmpdir(), "variance-swiftui-"));
+        : await mkdtemp(path.join(tmpdir(), "variants-swiftui-"));
       const renderer = createSwiftUIRenderer({ cacheDir });
       try {
         const started = performance.now();

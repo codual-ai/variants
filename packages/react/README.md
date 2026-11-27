@@ -1,11 +1,11 @@
-# @variance/react
+# @codual/variants-react
 
 The Codual Variants workspace as a React component: asks and their progress on the left, the variant on a phone in the
 middle, and the tree of variants on the right. It holds only interface state; the project, the variants and every
-action go through a `VarianceSource`. The entry is marked `"use client"` for React Server Component hosts.
+action go through a `VariantsSource`. The entry is marked `"use client"` for React Server Component hosts.
 
 ```tsx
-<VarianceWorkspace source={source} theme={theme} onThemeChange={setTheme} />;
+<VariantsWorkspace source={source} theme={theme} onThemeChange={setTheme} />;
 ```
 
 ## Styles
@@ -14,22 +14,22 @@ The components use Tailwind CSS v4 classes. Import the package's stylesheet from
 
 ```css
 @import "tailwindcss";
-@import "@variance/react/styles.css";
+@import "@codual/variants-react/styles.css";
 ```
 
 Colors come from the host's CSS variables (`--background`, `--foreground`, `--card`, `--muted`,
 `--muted-foreground`, `--accent`, `--border`, `--input`, `--ring`, `--primary`, `--primary-foreground`,
-`--popover`, `--popover-foreground`), so the workspace takes on your app's look. The Variance tokens (`--variance-canvas`,
-`--variance-dot`, `--variance-line`, `--variance-subtle`, `--variance-success`, `--variance-selection`,
-`--variance-selection-foreground`, `--variance-raised`, `--variance-device`, `--variance-device-edge`, and the
-shadows `--variance-shadow-sm`, `--variance-shadow-lg`, `--variance-shadow-phone`) have
+`--popover`, `--popover-foreground`), so the workspace takes on your app's look. The Codual Variants tokens (`--variants-canvas`,
+`--variants-dot`, `--variants-line`, `--variants-subtle`, `--variants-success`, `--variants-selection`,
+`--variants-selection-foreground`, `--variants-raised`, `--variants-device`, `--variants-device-edge`, and the
+shadows `--variants-shadow-sm`, `--variants-shadow-lg`, `--variants-shadow-phone`) have
 light and dark values: dark applies under a `.dark` class or `data-theme="dark"`, or with the system setting
 unless the host opts out with `.light` or `data-theme="light"`; a host sets any of them to override it. Menus render at the end of `body`, so set theme
 variables on `:root` or `body` rather than on a wrapper.
 
 ## Data
 
-`VarianceSource` is what an app implements to connect the workspace to the runner and the renderer: a snapshot of
+`VariantsSource` is what an app implements to connect the workspace to the runner and the renderer: a snapshot of
 the project and its screens, the open screen's variants tree, each variant's name and pictures per platform, and
 the asks so far, the suggestions to start from and why the last action failed, plus `open`, `ask`, `pick` and
 `use`. A section the source can't place on the screen (`rect: null`) is listed in the Selector instead.

@@ -6,10 +6,10 @@ import org.junit.runner.Request
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Variance's render server: one JVM for the session, whose Android runtime Robolectric sets up once. Each
+ * Codual's render server: one JVM for the session, whose Android runtime Robolectric sets up once. Each
  * stdin line, `<renderId>\t<folder>\t<qualifiers>`, renders the variant whose class folders
  * `<folder>/classes.txt` lists, and answers `done <renderId>` on stdout once its status is written.
- * Everything else the JVM prints goes to `server.log`, with the time each render took inside the JVM. It exits when stdin closes, so it never outlives Variance.
+ * Everything else the JVM prints goes to `server.log`, with the time each render took inside the JVM. It exits when stdin closes, so it never outlives Codual.
  */
 object RenderServer {
     @JvmStatic
@@ -22,9 +22,9 @@ object RenderServer {
         protocol.println("ready")
         generateSequence(::readLine).forEach { line ->
             val (renderId, folder, qualifiers) = line.split('\t')
-            System.setProperty("variance.renderId", renderId)
-            System.setProperty("variance.folder", folder)
-            System.setProperty("variance.qualifiers", qualifiers)
+            System.setProperty("variants.renderId", renderId)
+            System.setProperty("variants.folder", folder)
+            System.setProperty("variants.qualifiers", qualifiers)
             val status = File(folder, "status.txt")
             // Nothing from an earlier attempt at this render may count for this one.
             status.delete()

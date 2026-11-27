@@ -28,7 +28,7 @@ async function plantGitDir(dir: string, marker: string) {
   return evil;
 }
 
-describe("an agent attacking Variance's git", () => {
+describe("an agent attacking Codual's git", () => {
   it("can't make git run a program by pointing the worktree's .git at its own config", async () => {
     const { run } = await startRun();
     run.plan(LAYOUT_PLAN);
@@ -57,7 +57,7 @@ describe("an agent attacking Variance's git", () => {
     });
   });
 
-  it("ignores git variables in Variance's own environment", async () => {
+  it("ignores git variables in Codual's own environment", async () => {
     const other = await tempDir();
     gitIn(other, "init", "--quiet");
     const app = await appRepo();

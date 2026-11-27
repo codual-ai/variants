@@ -1,6 +1,6 @@
 import { rm } from "node:fs/promises";
-import { addChild, resolveInside, type Tree, type Variant, type VariantStatus } from "@variance/core";
-import type { CodeSpan, ScreenFacts } from "@variance/fingerprint";
+import { addChild, resolveInside, type Tree, type Variant, type VariantStatus } from "@codual/variants-core";
+import type { CodeSpan, ScreenFacts } from "@codual/variants-fingerprint";
 import type { AgentAdapter, ToolServer } from "./adapters.js";
 import { type AgentProcess, exitReason } from "./agent-process.js";
 import { addDraft, type DraftState, removeDrafts, replacementOf, worktreeFolder } from "./drafts.js";

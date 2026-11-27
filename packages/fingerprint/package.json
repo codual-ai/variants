@@ -1,5 +1,5 @@
 {
-  "name": "@variance/fingerprint",
+  "name": "@codual/variants-fingerprint",
   "version": "0.0.0",
   "description": "Compares facts about a screen before and after a change, to say which aspects a variant changed.",
   "repository": {
@@ -13,7 +13,7 @@
   "types": "dist/index.d.ts",
   "exports": {
     ".": {
-      "@variance/source": "./src/index.ts",
+      "@codual/variants-source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     }
@@ -32,7 +32,7 @@
     "prepack": "pnpm build && node -e \"for (const f of ['LICENSE','NOTICE']) fs.copyFileSync('../../' + f, f)\""
   },
   "dependencies": {
-    "@variance/core": "workspace:*",
+    "@codual/variants-core": "workspace:*",
     "zod": "4.6.7"
   }
 }

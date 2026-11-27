@@ -1,4 +1,4 @@
-import { type DesignAspect, type Keep, keepViolations } from "@variance/core";
+import { type DesignAspect, type Keep, keepViolations } from "@codual/variants-core";
 import { changedIn, compare } from "./compare.js";
 import type { ScreenFacts } from "./facts.js";
 

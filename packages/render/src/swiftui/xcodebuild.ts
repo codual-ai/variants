@@ -4,15 +4,15 @@ import { promisify } from "node:util";
 import { PACKAGE_FOLDER } from "./generated.js";
 
 const run = promisify(execFile);
-export const PROJECT = "VarianceHost.xcodeproj";
-const SCHEME = "VarianceHost";
+export const PROJECT = "VariantsHost.xcodeproj";
+const SCHEME = "VariantsHost";
 const DERIVED_DATA = "DerivedData";
 // The first build compiles SwiftUI's module cache from scratch.
 const BUILD_TIMEOUT_MS = 10 * 60_000;
 const MAX_MESSAGE_CHARS = 2_000;
 
 export const appPath = (root: string) =>
-  path.join(root, DERIVED_DATA, "Build", "Products", "Debug-iphonesimulator", "VarianceHost.app");
+  path.join(root, DERIVED_DATA, "Build", "Products", "Debug-iphonesimulator", "VariantsHost.app");
 
 export type BuildOutcome = { ok: true } | { ok: false; output: string };
 
@@ -57,7 +57,7 @@ export interface BuildErrors {
 
 const DIAGNOSTIC = /^(.+?):(\d+):(\d+): error: (.+)$/;
 const OTHER_ERROR = /^(?:xcodebuild: )?error: (.+)$/;
-const IN_VARIANT = new RegExp(`/${PACKAGE_FOLDER}/Sources/VarianceVariant(\\d+)/(.+)$`);
+const IN_VARIANT = new RegExp(`/${PACKAGE_FOLDER}/Sources/VariantsVariant(\\d+)/(.+)$`);
 
 export function parseBuildErrors(output: string): BuildErrors {
   const errors: BuildErrors = { byModule: new Map(), other: [] };

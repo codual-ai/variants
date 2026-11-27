@@ -1,4 +1,4 @@
-import type { Keep, Platform, Selection } from "@variance/core/browser";
+import type { Keep, Platform, Selection } from "@codual/variants-core/browser";
 import { useEffect, useRef, useState } from "react";
 import { scopeLabel } from "../ask-summary.js";
 import { AsksPanel } from "../asks/asks-panel.js";
@@ -13,9 +13,9 @@ import { ScreenPicker } from "../top-bar/screen-picker.js";
 import { type Theme, TopBar } from "../top-bar/top-bar.js";
 import { TreeDrawer } from "../tree/tree-drawer.js";
 import { VariantsPanel } from "../tree/variants-panel.js";
-import type { AppScreen, AskMode, Mode, Suggestion, VarianceSource } from "../types.js";
+import type { AppScreen, AskMode, Mode, Suggestion, VariantsSource } from "../types.js";
 import { cn } from "../ui/cn.js";
-import { useVarianceSnapshot } from "../use-variance.js";
+import { useVariantsSnapshot } from "../use-variants.js";
 import { isSkipped } from "../variant-state.js";
 import { NarrowNotice } from "./narrow-notice.js";
 import { SelectedRow } from "./selected-row.js";
@@ -36,16 +36,16 @@ interface AskOptions {
   readonly quickAsk: QuickAsk | null;
 }
 
-export interface VarianceWorkspaceProps {
-  readonly source: VarianceSource;
+export interface VariantsWorkspaceProps {
+  readonly source: VariantsSource;
   readonly theme: Theme;
   readonly onThemeChange: (theme: Theme) => void;
   readonly className?: string;
 }
 
-/** The whole Variance window: asks on the left, the phone in the middle, the variants tree on the right. */
-export function VarianceWorkspace({ source, theme, onThemeChange, className }: VarianceWorkspaceProps) {
-  const snapshot = useVarianceSnapshot(source);
+/** The whole Codual Variants window: asks on the left, the phone in the middle, the variants tree on the right. */
+export function VariantsWorkspace({ source, theme, onThemeChange, className }: VariantsWorkspaceProps) {
+  const snapshot = useVariantsSnapshot(source);
   const { tree, details, project, fixed } = snapshot;
   const [mode, setMode] = useState<Mode>(() =>
     project.screens.find((each) => each.id === snapshot.screen)?.kind === "flow" ? "flow" : "screen",

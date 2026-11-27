@@ -1,5 +1,5 @@
 import { realpath } from "node:fs/promises";
-import { git } from "@variance/runner";
+import { git } from "@codual/variants-runner";
 
 /** Pathspecs read as plain paths, never as patterns or magic, so a file name can't widen what git touches. */
 export const LITERAL = "--literal-pathspecs";

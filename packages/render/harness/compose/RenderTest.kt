@@ -12,7 +12,7 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * Renders one variant: its classes load in a fresh class loader on top of the warm Android runtime, so no
- * variant sees another's code. Writes the PNG, then the render id: Variance's "rendered" signal.
+ * variant sees another's code. Writes the PNG, then the render id: Codual's "rendered" signal.
  */
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class RenderTest {
@@ -21,7 +21,7 @@ class RenderTest {
     // The device is set before the compose rule starts its activity, so the activity is created with it. The
     // variant's class loader closes only after the compose rule has disposed of the screen.
     @get:Rule(order = 0) val device = object : ExternalResource() {
-        override fun before() = RuntimeEnvironment.setQualifiers(System.getProperty("variance.qualifiers"))
+        override fun before() = RuntimeEnvironment.setQualifiers(System.getProperty("variants.qualifiers"))
         override fun after() {
             loader?.close()
         }
@@ -30,12 +30,12 @@ class RenderTest {
     @get:Rule(order = 1) val compose = createComposeRule()
 
     @Test fun render() {
-        val renderId = System.getProperty("variance.renderId")
-        val folder = File(System.getProperty("variance.folder"))
+        val renderId = System.getProperty("variants.renderId")
+        val folder = File(System.getProperty("variants.folder"))
         val status = File(folder, "status.txt")
         try {
             val urls = File(folder, "classes.txt").readLines().filter { it.isNotBlank() }.map { File(it).toURI().toURL() }
-            val entry = URLClassLoader(urls.toTypedArray(), javaClass.classLoader).also { loader = it }.loadClass("VarianceEntry")
+            val entry = URLClassLoader(urls.toTypedArray(), javaClass.classLoader).also { loader = it }.loadClass("VariantsEntry")
             @Suppress("UNCHECKED_CAST")
             val content = entry.getMethod("getContent").invoke(entry.getField("INSTANCE").get(null)) as @Composable () -> Unit
             compose.setContent(content)

@@ -17,7 +17,7 @@ import { tempDir } from "./helpers/temp.js";
 const SOMEONE_ELSES: FakeDevice = { udid: "OTHER-1", name: "iPhone 16 Pro", state: "Booted" };
 const touches = (calls: string[][], udid: string) => calls.some((call) => call.includes(udid));
 
-describe("Variance's own simulator", () => {
+describe("Codual's own simulator", () => {
   it("creates a dedicated device on the newest available runtime and never touches another one", async () => {
     const xcrun = await fakeXcrun([SOMEONE_ELSES]);
     const cacheDir = await tempDir();
@@ -25,7 +25,7 @@ describe("Variance's own simulator", () => {
     expect(await xcrun.calls()).toContainEqual([
       "simctl",
       "create",
-      "Variance iPhone 16",
+      "Codual iPhone 16",
       "type.iPhone-16",
       "com.apple.CoreSimulator.SimRuntime.iOS-26-0",
     ]);
@@ -36,7 +36,7 @@ describe("Variance's own simulator", () => {
   });
 
   it("reuses the device it created before", async () => {
-    const xcrun = await fakeXcrun([{ udid: "MINE-1", name: "Variance iPhone 16", state: "Shutdown" }]);
+    const xcrun = await fakeXcrun([{ udid: "MINE-1", name: "Codual iPhone 16", state: "Shutdown" }]);
     const cacheDir = await tempDir({ "devices.json": JSON.stringify({ "iPhone 16": "MINE-1" }) });
     expect(await ownSimulator(cacheDir, "iPhone 16")).toBe("MINE-1");
     expect((await xcrun.calls()).some((call) => call[1] === "create")).toBe(false);
@@ -55,7 +55,7 @@ describe("Variance's own simulator", () => {
     );
   });
 
-  it("only shuts down or deletes simulators with Variance's name", async () => {
+  it("only shuts down or deletes simulators with Codual's name", async () => {
     const xcrun = await fakeXcrun([SOMEONE_ELSES]);
     await shutdown(SOMEONE_ELSES.udid);
     await deleteSimulator(SOMEONE_ELSES.udid);
@@ -66,8 +66,8 @@ describe("Variance's own simulator", () => {
 });
 
 describe("cleanIos", () => {
-  it("deletes Variance's simulators, both harnesses, the host app and device list, and nothing else", async () => {
-    const mine: FakeDevice = { udid: "MINE-1", name: "Variance iPhone 16", state: "Booted" };
+  it("deletes Codual's simulators, both harnesses, the host app and device list, and nothing else", async () => {
+    const mine: FakeDevice = { udid: "MINE-1", name: "Codual iPhone 16", state: "Booted" };
     const renamed: FakeDevice = { udid: "MINE-2", name: "Demo phone", state: "Booted" };
     const xcrun = await fakeXcrun([mine, SOMEONE_ELSES, renamed]);
     const cacheDir = await tempDir({

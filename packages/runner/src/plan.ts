@@ -1,5 +1,5 @@
-import { DESIGN_ASPECTS, hierarchySchema, type Keep } from "@variance/core";
-import { MIN_DIFFERING_CHOICES } from "@variance/fingerprint";
+import { DESIGN_ASPECTS, hierarchySchema, type Keep } from "@codual/variants-core";
+import { MIN_DIFFERING_CHOICES } from "@codual/variants-fingerprint";
 import { z } from "zod";
 import { ASPECT_NAMES } from "./aspect-names.js";
 

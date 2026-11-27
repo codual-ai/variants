@@ -1,5 +1,5 @@
 {
-  "name": "@variance/render",
+  "name": "@codual/variants-render",
   "version": "0.0.0",
   "description": "Renders variants of a screen from their real code, in Codual's own harness on its own simulator.",
   "repository": {
@@ -12,11 +12,11 @@
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "bin": {
-    "variance-render": "dist/cli.js"
+    "variants-render": "dist/cli.js"
   },
   "exports": {
     ".": {
-      "@variance/source": "./src/index.ts",
+      "@codual/variants-source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     }
@@ -36,7 +36,7 @@
     "prepack": "pnpm build && node -e \"for (const f of ['LICENSE','NOTICE']) fs.copyFileSync('../../' + f, f)\""
   },
   "dependencies": {
-    "@variance/core": "workspace:*",
+    "@codual/variants-core": "workspace:*",
     "zod": "4.6.7"
   }
 }

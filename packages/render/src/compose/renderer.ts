@@ -38,7 +38,7 @@ const OUTPUT_TAIL_CHARS = 2_000;
 export interface ComposeRendererOptions {
   /** Where the harness, its Gradle and its downloads live. */
   cacheDir?: string;
-  /** A Gradle executable to use instead of the pinned one Variance downloads. */
+  /** A Gradle executable to use instead of the pinned one Codual downloads. */
   gradle?: string;
   /** How long one job's compile may take. */
   buildTimeoutMs?: number;
@@ -59,7 +59,7 @@ interface Host {
 
 /**
  * Renders Jetpack Compose screens on the JVM, with no emulator. Each variant is compiled as its own module
- * of Variance's Gradle project on one warm Gradle daemon, then rendered by one warm render JVM, whose
+ * of Codual's Gradle project on one warm Gradle daemon, then rendered by one warm render JVM, whose
  * Android runtime (Robolectric's native graphics) is set up once; each variant's classes load in a fresh
  * class loader, so variants never see each other's code.
  */
@@ -153,8 +153,8 @@ async function compile(host: Host, modules: VariantModule[], resources: Resource
   await rm(path.join(host.root, SERVER_FOLDER, "server.txt"), { force: true });
   await writeModules(host.root, modules, resources);
   const tasks = [
-    ...modules.map((module) => `:${variantFolder(module.index)}:varianceClasses`),
-    `:${SERVER_FOLDER}:varianceServer`,
+    ...modules.map((module) => `:${variantFolder(module.index)}:variantsClasses`),
+    `:${SERVER_FOLDER}:variantsServer`,
   ];
   const output = await host.gradle.run(["--continue", "--quiet", ...tasks], timeoutMs);
   const launch = await readIfThere(path.join(host.root, SERVER_FOLDER, "server.txt"));
@@ -210,7 +210,7 @@ function kotlinErrors(output: string, sources: string): string[] {
     if (rel.startsWith("..") || errors.length >= MAX_ERRORS) continue;
     const where = rel.startsWith("main/kotlin/screen/") ? rel.slice("main/kotlin/screen/".length) : rel;
     errors.push(
-      where.startsWith("main/kotlin/variance/")
+      where.startsWith("main/kotlin/variants/")
         ? `Calling the composable: ${message}`
         : `${where}:${line}:${column} ${message}`,
     );

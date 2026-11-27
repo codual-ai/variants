@@ -1,6 +1,6 @@
 import { mkdir, readFile, rm } from "node:fs/promises";
 import path from "node:path";
-import type { Platform } from "@variance/core";
+import type { Platform } from "@codual/variants-core";
 import { type LockWait, lockHarness } from "./host-lock.js";
 import type { Appearance, RenderJob } from "./job.js";
 import { renderEach, type VariantHost } from "./render-loop.js";
@@ -11,7 +11,7 @@ import { warmRenderer } from "./warm-renderer.js";
 
 export const DEFAULT_DEVICE = "iPhone 16";
 
-/** A warm host app on one of Variance's own simulators. */
+/** A warm host app on one of Codual's own simulators. */
 export interface SimulatorHost {
   teardown: Teardown;
   device: { type: string; udid: string; appearance?: Appearance };
@@ -20,9 +20,9 @@ export interface SimulatorHost {
 /** What one platform adds to the shared simulator lifecycle. */
 export interface SimulatorEngine<H extends SimulatorHost> {
   platform: Platform;
-  /** Starts the host and opens it on Variance's simulator for `deviceType`, recording every stop on `teardown`. */
+  /** Starts the host and opens it on Codual's simulator for `deviceType`, recording every stop on `teardown`. */
   start(deviceType: string, teardown: Teardown): Promise<H>;
-  /** Opens the host on Variance's simulator for `deviceType`, after the previous device was closed. */
+  /** Opens the host on Codual's simulator for `deviceType`, after the previous device was closed. */
   openDevice(host: H, deviceType: string): Promise<string>;
   /** The host app's bundle id, closed along with its simulator. */
   bundleId: string;
@@ -31,8 +31,8 @@ export interface SimulatorEngine<H extends SimulatorHost> {
 }
 
 /**
- * A renderer whose host app runs on Variance's own iOS simulator. Starting takes the cache's host lock, since
- * every iOS host shares Variance's simulators; jobs render one at a time, switching the device and appearance
+ * A renderer whose host app runs on Codual's own iOS simulator. Starting takes the cache's host lock, since
+ * every iOS host shares Codual's simulators; jobs render one at a time, switching the device and appearance
  * when a job asks for others.
  */
 export function createSimulatorRenderer<H extends SimulatorHost>(
@@ -67,7 +67,7 @@ export async function lockSimulators(cacheDir: string, wait?: LockWait): Promise
   return lockHarness(cacheDir, wait);
 }
 
-/** Boots Variance's simulator for the device type with a fixed status bar, and records how to close it. */
+/** Boots Codual's simulator for the device type with a fixed status bar, and records how to close it. */
 export async function bootDevice(
   cacheDir: string,
   deviceType: string,

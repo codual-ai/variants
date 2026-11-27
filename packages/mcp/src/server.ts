@@ -2,9 +2,9 @@ import { randomBytes, timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { createRequire } from "node:module";
 import type { AddressInfo } from "node:net";
+import type { Run, ToolServer } from "@codual/variants-runner";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import type { Run, ToolServer } from "@variance/runner";
 import { z } from "zod";
 import { registerTools } from "./tools.js";
 
@@ -12,7 +12,7 @@ const HOST = "127.0.0.1";
 const MCP_PATH = "/mcp";
 const TOKEN_BYTES = 32;
 const SERVER_INFO = {
-  name: "variance",
+  name: "variants-run",
   version: z.object({ version: z.string() }).parse(createRequire(import.meta.url)("../package.json")).version,
 };
 

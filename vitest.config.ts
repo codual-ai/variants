@@ -1,7 +1,7 @@
 import { defineConfig } from "vitest/config";
 
 // Workspace packages resolve to their sources, so tests run without building them first.
-const SOURCE_CONDITION = "@variance/source";
+const SOURCE_CONDITION = "@codual/variants-source";
 
 export default defineConfig({
   ssr: { resolve: { conditions: [SOURCE_CONDITION] } },

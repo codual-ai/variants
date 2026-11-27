@@ -58,7 +58,7 @@ interface Host extends SimulatorHost {
 }
 
 /**
- * Renders React Native screens on iOS: Expo Go on Variance's own simulator, fed by Metro from Variance's
+ * Renders React Native screens on iOS: Expo Go on Codual's own simulator, fed by Metro from Codual's
  * own harness project. Each variant's files are swapped in with Fast Refresh, and the app reports when that
  * exact render has been drawn before the screenshot is taken. Jobs render one at a time.
  */
@@ -100,7 +100,7 @@ async function clearScreen(root: string) {
   await writeInside(root, path.join("generated", ENTRY_MODULE), EMPTY_ENTRY);
 }
 
-/** Boots Variance's simulator for the device type and opens the harness in Expo Go on it. */
+/** Boots Codual's simulator for the device type and opens the harness in Expo Go on it. */
 async function openDevice(
   cacheDir: string,
   host: Omit<Host, "device">,

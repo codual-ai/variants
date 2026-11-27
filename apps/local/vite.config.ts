@@ -4,7 +4,7 @@ import { defaultClientConditions, defineConfig } from "vite";
 export default defineConfig({
   root: "src/client",
   plugins: [tailwindcss()],
-  resolve: { conditions: ["@variance/source", ...defaultClientConditions] },
+  resolve: { conditions: ["@codual/variants-source", ...defaultClientConditions] },
   build: {
     outDir: "../../dist/client",
     emptyOutDir: true,

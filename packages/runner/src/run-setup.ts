@@ -1,8 +1,8 @@
 import { randomBytes } from "node:crypto";
 import { mkdir, realpath, rm } from "node:fs/promises";
 import path from "node:path";
-import { addChild, resolveInside, type Selection, type Tree, type Variant } from "@variance/core";
-import type { CodeSpan, ScreenFacts } from "@variance/fingerprint";
+import { addChild, resolveInside, type Selection, type Tree, type Variant } from "@codual/variants-core";
+import type { CodeSpan, ScreenFacts } from "@codual/variants-fingerprint";
 import { addDraft, type DraftState, removeDrafts, worktreeFolder } from "./drafts.js";
 import { type AppFacts, partSpan } from "./facts.js";
 import { VARIANT_NUMBERS } from "./plan.js";

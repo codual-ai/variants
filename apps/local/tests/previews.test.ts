@@ -1,6 +1,6 @@
 import path from "node:path";
-import type { Platform } from "@variance/core";
-import type { ScreenSummary } from "@variance/runner";
+import type { Platform } from "@codual/variants-core";
+import type { ScreenSummary } from "@codual/variants-runner";
 import { describe, expect, it, vi } from "vitest";
 import { tempDir, tempRepo } from "../../../packages/runner/tests/helpers/repo.js";
 import { type PreviewJob, Previews, rendererFor } from "../src/server/previews.js";
@@ -83,10 +83,10 @@ describe("previews by framework", () => {
     const job = await jobOf(SCREENS["react-native"]);
     expect(job).toMatchObject({
       platform: "react-native",
-      entry: "variance-screen.tsx",
+      entry: "variants-screen.tsx",
       device: "iPhone 16",
     });
-    expect(Object.keys(job.files)).toEqual(["src/Home.tsx", "variance-screen.tsx"]);
+    expect(Object.keys(job.files)).toEqual(["src/Home.tsx", "variants-screen.tsx"]);
   });
 
   it("starts a platform's renderer on its first preview only, and stops every one it started", async () => {

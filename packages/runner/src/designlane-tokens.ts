@@ -4,7 +4,7 @@ import {
   fileTokensSchema,
   tokenRefSchema,
   typeValueSchema,
-} from "@variance/fingerprint";
+} from "@codual/variants-fingerprint";
 import { z } from "zod";
 
 // Designlane reports a library-theme use it can't resolve as `value: null, unresolved: true`, and an app-theme use

@@ -14,7 +14,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "variance-compose-harness"
+rootProject.name = "variants-compose-harness"
 
-// Variance lists the modules each job needs: one per variant, and one per R class it stubs.
+// Codual lists the modules each job needs: one per variant, and one per R class it stubs.
 file("modules.txt").readLines().filter { it.isNotBlank() }.forEach { include(":$it") }

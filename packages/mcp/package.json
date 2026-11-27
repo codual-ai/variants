@@ -1,5 +1,5 @@
 {
-  "name": "@variance/mcp",
+  "name": "@codual/variants-mcp",
   "version": "0.0.0",
   "description": "The tools your coding agent calls to read an ask, plan variants and submit each one for checking.",
   "repository": {
@@ -13,7 +13,7 @@
   "types": "dist/index.d.ts",
   "exports": {
     ".": {
-      "@variance/source": "./src/index.ts",
+      "@codual/variants-source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     }
@@ -33,8 +33,8 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",
-    "@variance/core": "workspace:*",
-    "@variance/runner": "workspace:*",
+    "@codual/variants-core": "workspace:*",
+    "@codual/variants-runner": "workspace:*",
     "zod": "4.6.7"
   }
 }

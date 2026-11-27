@@ -33,7 +33,7 @@ export function ModeToggle({
           key={value}
           value={value}
           className={cn(
-            "inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-sm px-2.5 text-sm font-medium whitespace-nowrap text-muted-foreground hover:text-foreground data-[state=on]:bg-variance-raised data-[state=on]:text-foreground data-[state=on]:shadow-variance-sm",
+            "inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-sm px-2.5 text-sm font-medium whitespace-nowrap text-muted-foreground hover:text-foreground data-[state=on]:bg-variants-raised data-[state=on]:text-foreground data-[state=on]:shadow-variants-sm",
             FOCUS_RING,
           )}
         >

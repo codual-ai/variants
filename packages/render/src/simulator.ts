@@ -7,7 +7,7 @@ import type { Appearance } from "./job.js";
 import { isMissingFile } from "./missing-file.js";
 
 const run = promisify(execFile);
-const DEVICE_PREFIX = "Variance ";
+const DEVICE_PREFIX = "Codual ";
 export const REGISTRY_FILE = "devices.json";
 
 const devicesSchema = z.object({
@@ -24,7 +24,7 @@ const runtimesSchema = z.object({
     }),
   ),
 });
-// Which simulators Variance created, by device type. Only these are ever booted, changed or deleted.
+// Which simulators Codual created, by device type. Only these are ever booted, changed or deleted.
 const registrySchema = z.record(z.string(), z.string());
 
 const DEFAULT_TIMEOUT_MS = 30_000;
@@ -61,7 +61,7 @@ export async function runSimctl(args: readonly string[], timeoutMs: number): Pro
 
 const simctl = (...args: string[]) => runSimctl(args, simctlTimeout(args[0] ?? ""));
 
-/** Variance's own simulator for a device type: the one it created before, or a new one. */
+/** Codual's own simulator for a device type: the one it created before, or a new one. */
 export async function ownSimulator(cacheDir: string, deviceType: string): Promise<string> {
   const registry = await readRegistry(cacheDir);
   const known = registry[deviceType];
@@ -71,7 +71,7 @@ export async function ownSimulator(cacheDir: string, deviceType: string): Promis
   return udid;
 }
 
-/** Every simulator Variance created with this cache, by UDID. */
+/** Every simulator Codual created with this cache, by UDID. */
 export async function ownedSimulators(cacheDir: string): Promise<string[]> {
   return Object.values(await readRegistry(cacheDir));
 }
@@ -206,7 +206,7 @@ export async function screenshot(udid: string, file: string): Promise<void> {
   await simctl("io", udid, "screenshot", "--type=png", file);
 }
 
-// Shutting down and deleting check the name too: a simulator renamed since Variance made it is left alone.
+// Shutting down and deleting check the name too: a simulator renamed since Codual made it is left alone.
 export async function shutdown(udid: string): Promise<void> {
   const simulator = await findSimulator(udid);
   if (simulator?.name.startsWith(DEVICE_PREFIX) && simulator.state === "Booted")
