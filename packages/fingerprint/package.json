@@ -4,7 +4,7 @@
   "description": "Compares facts about a screen before and after a change, to say which aspects a variant changed.",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/codual-ai/variance.git",
+    "url": "git+https://github.com/codual-ai/variants.git",
     "directory": "packages/fingerprint"
   },
   "license": "Apache-2.0",

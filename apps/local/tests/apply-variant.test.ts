@@ -29,7 +29,7 @@ async function variantOf(
 /** The app, with a variant that changes the screen and adds a file beside it. */
 async function withVariant() {
   const app = await appRepo();
-  const commit = await variantOf(app, "variance/run1/1", {
+  const commit = await variantOf(app, "variants/run1/1", {
     [SCREEN_FILE]: VARIANT_TEXT,
     [NEW_FILE]: "export const PlanCard = () => null;\n",
   });
@@ -95,7 +95,7 @@ describe("using a variant", () => {
   it("refuses a second variant while the first one's files are still uncommitted", async () => {
     const app = await withVariant();
     expect(await applyVariant(app.request)).toMatchObject({ ok: true });
-    const second = await variantOf(app, "variance/run1/2", { "src/Other.tsx": "export const Other = 1;\n" });
+    const second = await variantOf(app, "variants/run1/2", { "src/Other.tsx": "export const Other = 1;\n" });
     const result = await applyVariant({ ...app.request, commit: second, earlier: app.request.commit });
     expect(result).toMatchObject({ ok: false, reason: expect.stringContaining("uncommitted changes") });
     expect(existsSync(path.join(app.repo, "src/Other.tsx"))).toBe(false);
@@ -121,7 +121,7 @@ describe("using a variant", () => {
     gitIn(app.repo, "commit", "--quiet", "-m", "Use the variant");
     const refined = VARIANT_TEXT.replace("'variant'", "'refined'");
     const worktree = path.join(await tempDir(), "refine");
-    gitIn(app.repo, "worktree", "add", "--quiet", "-b", "variance/run2/1", worktree, app.request.commit);
+    gitIn(app.repo, "worktree", "add", "--quiet", "-b", "variants/run2/1", worktree, app.request.commit);
     await writeFiles(worktree, { [SCREEN_FILE]: refined });
     gitIn(worktree, "commit", "--quiet", "--all", "-m", "Refine");
     const refine = gitIn(worktree, "rev-parse", "HEAD");
@@ -140,7 +140,7 @@ describe("using a variant", () => {
   it("uses a refine that takes out a file its unused parent added", async () => {
     const app = await withVariant();
     const worktree = path.join(await tempDir(), "refine");
-    gitIn(app.repo, "worktree", "add", "--quiet", "-b", "variance/run2/1", worktree, app.request.commit);
+    gitIn(app.repo, "worktree", "add", "--quiet", "-b", "variants/run2/1", worktree, app.request.commit);
     gitIn(worktree, "rm", "--quiet", NEW_FILE);
     gitIn(worktree, "commit", "--quiet", "-m", "Refine without the card");
     const refine = gitIn(worktree, "rev-parse", "HEAD");
@@ -157,7 +157,7 @@ describe("using a variant", () => {
   it("still deletes a file the variant takes out of the working tree", async () => {
     const app = await appRepo();
     const worktree = path.join(await tempDir(), "deleting");
-    gitIn(app.repo, "worktree", "add", "--quiet", "-b", "variance/run1/1", worktree, app.baseCommit);
+    gitIn(app.repo, "worktree", "add", "--quiet", "-b", "variants/run1/1", worktree, app.baseCommit);
     gitIn(worktree, "rm", "--quiet", "README.md");
     gitIn(worktree, "commit", "--quiet", "-m", "Delete the readme");
     const commit = gitIn(worktree, "rev-parse", "HEAD");

@@ -102,7 +102,7 @@ describe("a screen whose layout couldn't be read", () => {
     });
     expect(await run.submit(1)).toEqual({
       accepted: true,
-      note: "Variance can't read this screen's layout yet (screen.tsx line 120), so its layout wasn't checked.",
+      note: "Codual can't read this screen's layout yet (screen.tsx line 120), so its layout wasn't checked.",
     });
   });
 

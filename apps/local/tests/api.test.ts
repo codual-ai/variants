@@ -134,7 +134,7 @@ describe("the local API", () => {
     });
     const refined = await stream.until((snapshot) => snapshot.asks.length === 2);
     expect(runs[1]?.request.count).toBe(1);
-    expect(runs[1]?.request.baseCommit).toBe(gitIn(app.repo, "rev-parse", "variance/run1/1"));
+    expect(runs[1]?.request.baseCommit).toBe(gitIn(app.repo, "rev-parse", "variants/run1/1"));
     expect(refined.tree.variants.at(-1)).toMatchObject({ id: "run2/1", parent: "run1/1" });
   });
 

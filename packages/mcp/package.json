@@ -4,7 +4,7 @@
   "description": "The tools your coding agent calls to read an ask, plan variants and submit each one for checking.",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/codual-ai/variance.git",
+    "url": "git+https://github.com/codual-ai/variants.git",
     "directory": "packages/mcp"
   },
   "license": "Apache-2.0",

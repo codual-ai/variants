@@ -14,7 +14,7 @@ export interface SetupOptions {
   readonly dryRun: boolean;
   /** The text of the plugin's skills/open/SKILL.md. */
   readonly openSkill: string;
-  /** What the chat server runs: `@codual/variance@<version>`, or a local build's folder. */
+  /** What the chat server runs: `@codual/variants@<version>`, or a local build's folder. */
   readonly spec: string;
 }
 
@@ -26,26 +26,26 @@ interface FileChange {
   readonly done: string;
 }
 
-const SKILL_NAME = "variance-open";
+const SKILL_NAME = "variants-open";
 // Both tools read project skills from here.
 const SKILL_FILE = `.agents/skills/${SKILL_NAME}/SKILL.md`;
 const FRONTMATTER = /^---\n([\s\S]*?)\n---\n/;
 const NAME_LINE = /^name: .*$/m;
 const PERMISSIONS = 0o777;
-const MARKER_START = "<!-- Written by `variance setup` ";
+const MARKER_START = "<!-- Written by `variants setup` ";
 const MARKER_END = ", which replaces this file when run again. Remove this line to keep your edits. -->";
-const MARKER = /^<!-- Written by `variance setup` (.+?), which replaces this file when run again\./m;
+const MARKER = /^<!-- Written by `variants setup` (.+?), which replaces this file when run again\./m;
 
 const TOOLS = {
   codex: {
     file: ".codex/config.toml",
     merge: withCodexServer,
-    next: `Codex only reads .codex/config.toml in trusted projects. Then say "open Variance", or use $${SKILL_NAME}.`,
+    next: `Codex only reads .codex/config.toml in trusted projects. Then say "open Codual Variants", or use $${SKILL_NAME}.`,
   },
   cursor: {
     file: ".cursor/mcp.json",
     merge: withCursorServer,
-    next: `Turn on the variance server in Cursor's MCP settings if it's off. Then say "open Variance", or use /${SKILL_NAME}.`,
+    next: `Turn on the variants server in Cursor's MCP settings if it's off. Then say "open Codual Variants", or use /${SKILL_NAME}.`,
   },
 } as const satisfies Record<SetupTool, unknown>;
 
@@ -107,7 +107,7 @@ function configChange(
   if (change.upgradedFrom === undefined) return written;
   return {
     ...written,
-    done: `Updated Variance from ${versionOf(change.upgradedFrom)} to ${versionOf(spec)} in ${file}.`,
+    done: `Updated Codual Variants from ${versionOf(change.upgradedFrom)} to ${versionOf(spec)} in ${file}.`,
   };
 }
 

@@ -59,7 +59,7 @@ describe("a screen whose layout Designlane can't read", () => {
     const base = app.screenFacts(selection);
     expect(base.layoutUnavailable).toEqual(STOPPED_AT);
     expect(unreadableLayoutMessage(STOPPED_AT)).toBe(
-      "Variance can't read this screen's layout yet (FeedScreen.tsx line 5)",
+      "Codual can't read this screen's layout yet (FeedScreen.tsx line 5)",
     );
     const reworded = await app.withChanges(
       new Map([

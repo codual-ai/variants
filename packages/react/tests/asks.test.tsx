@@ -149,9 +149,9 @@ describe("VarianceWorkspace asks", () => {
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
     await user.click(card("Dark premium"));
     await user.click(screen.getByRole("button", { name: "More" }));
-    const item = screen.getByRole("menuitem", { name: /variance\/dark/ });
+    const item = screen.getByRole("menuitem", { name: /variants\/dark/ });
     await user.click(item);
-    expect(writeText).toHaveBeenCalledWith("variance/dark");
+    expect(writeText).toHaveBeenCalledWith("variants/dark");
     expect(await within(item).findByText("Copied")).toBeVisible();
     await user.click(item);
     expect(await within(item).findByText("Can’t copy")).toBeVisible();

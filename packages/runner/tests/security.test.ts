@@ -39,7 +39,7 @@ describe("an agent attacking Variance's git", () => {
     await writeFile(path.join(worktreeOf(run, 1), ".git"), `gitdir: ${evil}\n`);
     expect(await run.submit(1)).toMatchObject({
       accepted: false,
-      reasons: ["the variant's .git file was changed; leave git to Variance"],
+      reasons: ["the variant's .git file was changed; leave git to Codual"],
     });
     expect(existsSync(marker)).toBe(false);
   });
@@ -65,7 +65,7 @@ describe("an agent attacking Variance's git", () => {
     try {
       const { run, repo } = await startRun({}, app);
       delete process.env.GIT_DIR;
-      expect(gitIn(repo, "branch", "--list", `variance/${run.id}/1`)).toContain(run.id);
+      expect(gitIn(repo, "branch", "--list", `variants/${run.id}/1`)).toContain(run.id);
     } finally {
       delete process.env.GIT_DIR;
     }
@@ -90,7 +90,7 @@ describe("cleaning up", () => {
     await writeVariant(run, 1, { ".git": "gitdir: /nowhere\n" });
     await run.close();
     expect(gitIn(repo, "worktree", "list").split("\n")).toHaveLength(1);
-    expect(gitIn(repo, "branch", "--list", "variance/*")).toBe("");
+    expect(gitIn(repo, "branch", "--list", "variants/*")).toBe("");
   });
 
   it("prunes old runs: their folders, git's worktree records and the branches never accepted", async () => {
@@ -107,8 +107,8 @@ describe("cleaning up", () => {
     expect(await pruneRuns({ root })).toBe(1);
     expect(existsSync(run.dir)).toBe(false);
     expect(gitIn(repo, "worktree", "list").split("\n")).toHaveLength(1);
-    expect(gitIn(repo, "branch", "--list", "variance/*", "--format=%(refname:short)")).toBe(
-      `variance/${run.id}/2`,
+    expect(gitIn(repo, "branch", "--list", "variants/*", "--format=%(refname:short)")).toBe(
+      `variants/${run.id}/2`,
     );
   });
 });

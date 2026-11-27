@@ -7,7 +7,7 @@ export function NarrowNotice() {
       <span className="grid size-9 place-items-center rounded-lg bg-primary text-primary-foreground">
         <Mark size={20} />
       </span>
-      <p className="text-sm font-medium">Variance needs a wider window (at least 1024px)</p>
+      <p className="text-sm font-medium">Codual needs a wider window (at least 1024px)</p>
     </div>
   );
 }

@@ -14,7 +14,7 @@ import { saveResult } from "./save-result.js";
 import { DEFAULT_DEVICE } from "./simulator-host.js";
 import { createSwiftUIRenderer } from "./swiftui/renderer.js";
 
-const HELP = `Renders variants of a screen: React Native and SwiftUI on Variance's own iOS simulator, Jetpack Compose on
+const HELP = `Renders variants of a screen: React Native and SwiftUI on Codual's own iOS simulator, Jetpack Compose on
 the JVM.
 
 Usage:
@@ -36,7 +36,7 @@ Options:
   --alias <prefix=dir>  rn: an import alias, such as @/=src/. Repeatable.
   --json                Print the results as JSON.
 
-clean deletes Variance's simulators, render harnesses, host app and Gradle from ${defaultCacheDir()}.
+clean deletes Codual's simulators, render harnesses, host app and Gradle from ${defaultCacheDir()}.
 
 Examples:
   variance-render rn --entry screens/Paywall.tsx --files ./screen --variants ./variants --out ./renders

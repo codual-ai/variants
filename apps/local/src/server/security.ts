@@ -18,7 +18,7 @@ export const origin = (port: number) => `http://${HOST}:${port}`;
 
 export type Refusal = { status: number; message: string };
 
-export const BAD_URL: Refusal = { status: 400, message: "That address isn't one Variance serves." };
+export const BAD_URL: Refusal = { status: 400, message: "That address isn't one Codual serves." };
 
 /**
  * Why a request can't be served, or undefined when it can. Only this server's own address is accepted as the Host
@@ -28,16 +28,16 @@ export const BAD_URL: Refusal = { status: 400, message: "That address isn't one 
 export function refusalOf(request: IncomingMessage, url: URL, session: Session): Refusal | undefined {
   const expected = origin(session.port);
   if (request.headers.host !== `${HOST}:${session.port}`)
-    return { status: 403, message: "Open Variance from the link in your terminal." };
+    return { status: 403, message: "Open Codual Variants from the link in your terminal." };
   const from = request.headers.origin;
   if (from !== undefined && from !== expected)
-    return { status: 403, message: "Other sites can't use Variance." };
+    return { status: 403, message: "Other sites can't use Codual Variants." };
   if (!SAFE_METHODS.has(request.method ?? "") && from !== expected) {
-    return { status: 403, message: "Changes must come from the Variance page." };
+    return { status: 403, message: "Changes must come from the Codual Variants page." };
   }
   if (url.pathname.startsWith(SESSION_PATH)) return undefined;
   if (!sameSecret(cookieOf(request, cookieName(session.port)) ?? "", session.token)) {
-    return { status: 401, message: "Open the link Variance printed in your terminal." };
+    return { status: 401, message: "Open the link Codual printed in your terminal." };
   }
   return undefined;
 }

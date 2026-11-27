@@ -8,11 +8,11 @@ import { projectOpenSkill, runSetup, type SetupTool } from "../src/setup/setup.j
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 const OPEN_SKILL = await readFile(path.join(ROOT, "skills/open/SKILL.md"), "utf8");
-const SKILL_FILE = ".agents/skills/variance-open/SKILL.md";
-const SPEC = "@codual/variance@1.2.3";
+const SKILL_FILE = ".agents/skills/variants-open/SKILL.md";
+const SPEC = "@codual/variants@1.2.3";
 const SERVER = { command: "npx", args: ["-y", SPEC, "mcp"] };
 const FRONTMATTER_END = "\n---\n";
-const MARKER = "<!-- Written by `variance setup` 1.2.3,";
+const MARKER = "<!-- Written by `variants setup` 1.2.3,";
 const isPosix = process.platform !== "win32";
 const CRLF = "\r\n";
 const BARE_LF = /(?<!\r)\n/;
@@ -36,9 +36,9 @@ const CASES: readonly ToolCase[] = [
     entry: { ...SERVER, startup_timeout_sec: 60 },
     withOther: '# my settings\nmodel = "o3"\n\n[mcp_servers.docs]\ncommand = "docs-mcp"\n',
     unparseable: "[mcp_servers\n",
-    different: '[mcp_servers.variance]\ncommand = "variance"\nargs = ["mcp"]\n',
+    different: '[mcp_servers.variants]\ncommand = "variants"\nargs = ["mcp"]\n',
     earlier: (spec) =>
-      `# mine\n[mcp_servers.variance]\ncommand = "npx"\nargs = ["-y", "${spec}", "mcp"]\n\n# docs\n[mcp_servers.docs]\ncommand = "docs-mcp"\n`,
+      `# mine\n[mcp_servers.variants]\ncommand = "npx"\nargs = ["-y", "${spec}", "mcp"]\n\n# docs\n[mcp_servers.docs]\ncommand = "docs-mcp"\n`,
     servers: (text) => JSON.parse(JSON.stringify(parseToml(text))).mcp_servers,
   },
   {
@@ -47,11 +47,11 @@ const CASES: readonly ToolCase[] = [
     entry: { type: "stdio", ...SERVER },
     withOther: '{ "theme": "dark", "mcpServers": { "docs": { "command": "docs-mcp" } } }\n',
     unparseable: '{ "mcpServers": ',
-    different: '{ "mcpServers": { "variance": { "command": "variance", "args": ["mcp"] } } }\n',
+    different: '{ "mcpServers": { "variants": { "command": "variants", "args": ["mcp"] } } }\n',
     earlier: (spec) =>
       JSON.stringify({
         mcpServers: {
-          variance: { type: "stdio", command: "npx", args: ["-y", spec, "mcp"] },
+          variants: { type: "stdio", command: "npx", args: ["-y", spec, "mcp"] },
           docs: { command: "docs-mcp" },
         },
       }),
@@ -75,7 +75,7 @@ describe.each(CASES)("setting up $tool", (toolCase) => {
   it("registers the chat server and installs the open skill in a fresh project", async () => {
     const root = await tempDir();
     const output = await setUp(root, tool);
-    expect(servers(await read(root, file))).toEqual({ variance: entry });
+    expect(servers(await read(root, file))).toEqual({ variants: entry });
     expect(await read(root, SKILL_FILE)).toBe(projectOpenSkill(OPEN_SKILL, SPEC));
     expect(output).toContain(`Created ${file}.`);
   });
@@ -85,7 +85,7 @@ describe.each(CASES)("setting up $tool", (toolCase) => {
     await writeFiles(root, { [file]: withOther });
     await setUp(root, tool);
     const text = await read(root, file);
-    expect(servers(text)).toEqual({ ...servers(withOther), variance: entry });
+    expect(servers(text)).toEqual({ ...servers(withOther), variants: entry });
     if (tool === "codex") expect(text.startsWith(withOther)).toBe(true);
     else expect(JSON.parse(text).theme).toBe("dark");
   });
@@ -109,34 +109,36 @@ describe.each(CASES)("setting up $tool", (toolCase) => {
     await expectMissing(root, SKILL_FILE);
   });
 
-  it.each(["@codual/variance@1.0.0", "/home/dev/variance/apps/local"])(
+  it.each(["@codual/variants@1.0.0", "/home/dev/variance/apps/local"])(
     "upgrades the server an earlier setup wrote for %s in place",
     async (spec) => {
       const root = await tempDir();
       await writeFiles(root, { [file]: earlier(spec) });
       const output = await setUp(root, tool);
-      const from = spec.replace("@codual/variance@", "");
-      expect(output).toContain(`Updated Variance from ${from} to 1.2.3 in ${file}.`);
+      const from = spec.replace("@codual/variants@", "");
+      expect(output).toContain(`Updated Codual Variants from ${from} to 1.2.3 in ${file}.`);
       const text = await read(root, file);
-      expect(servers(text)).toEqual({ docs: { command: "docs-mcp" }, variance: entry });
+      expect(servers(text)).toEqual({ docs: { command: "docs-mcp" }, variants: entry });
       if (tool === "codex")
-        expect(text).toMatch(/^# mine\n\[mcp_servers\.variance\]\n[^#]*\n\n# docs\n\[mcp_servers\.docs\]/);
+        expect(text).toMatch(/^# mine\n\[mcp_servers\.variants\]\n[^#]*\n\n# docs\n\[mcp_servers\.docs\]/);
     },
   );
 
-  it("leaves a newer Variance an earlier setup wrote as it is", async () => {
+  it("leaves a newer version an earlier setup wrote as it is", async () => {
     const root = await tempDir();
-    await writeFiles(root, { [file]: earlier("@codual/variance@1.10.0") });
+    await writeFiles(root, { [file]: earlier("@codual/variants@1.10.0") });
     const output = await setUp(root, tool);
-    expect(output).toContain(`${file} already has a newer Variance (1.10.0), so setup left it as is.`);
-    expect(await read(root, file)).toBe(earlier("@codual/variance@1.10.0"));
+    expect(output).toContain(
+      `${file} already has a newer version of Codual Variants (1.10.0), so setup left it as is.`,
+    );
+    expect(await read(root, file)).toBe(earlier("@codual/variants@1.10.0"));
   });
 
   it("refuses a Variance server setup didn't write instead of replacing it", async () => {
     const root = await tempDir();
     await writeFiles(root, { [file]: different });
     await expect(setUp(root, tool)).rejects.toThrow(
-      `${file} already has a “variance” server that setup didn't add`,
+      `${file} already has a “variants” server that setup didn't add`,
     );
     expect(await read(root, file)).toBe(different);
   });
@@ -158,7 +160,7 @@ describe("the Cursor config", () => {
     const docs = { docs: { command: "docs-mcp" } };
     await writeFiles(root, { ".cursor/mcp.json": JSON.stringify({ mcpServers: docs }, null, 4) });
     await setUp(root, "cursor");
-    const expected = { mcpServers: { ...docs, variance: { type: "stdio", ...SERVER } } };
+    const expected = { mcpServers: { ...docs, variants: { type: "stdio", ...SERVER } } };
     expect(await read(root, ".cursor/mcp.json")).toBe(`${JSON.stringify(expected, null, 4)}\n`);
   });
 
@@ -188,7 +190,7 @@ describe("writing a config", () => {
     await writeFiles(root, { ".cursor/.keep": "" });
     await symlink(path.join(root, "shared/mcp.json"), path.join(root, ".cursor/mcp.json"));
     await setUp(root, "cursor");
-    expect(JSON.parse(await read(root, "shared/mcp.json")).mcpServers.variance.command).toBe("npx");
+    expect(JSON.parse(await read(root, "shared/mcp.json")).mcpServers.variants.command).toBe("npx");
     expect((await lstat(path.join(root, ".cursor/mcp.json"))).isSymbolicLink()).toBe(true);
   });
 });
@@ -205,9 +207,9 @@ describe("the Codex config", () => {
   it("upgrades a CRLF file in place, keeping its line endings", async () => {
     const root = await tempDir();
     const earlier =
-      '# mine\n[mcp_servers.variance]\ncommand = "npx"\nargs = ["-y", "@codual/variance@1.0.0", "mcp"]\n\n# docs\n[mcp_servers.docs]\ncommand = "docs-mcp"\n';
+      '# mine\n[mcp_servers.variants]\ncommand = "npx"\nargs = ["-y", "@codual/variants@1.0.0", "mcp"]\n\n# docs\n[mcp_servers.docs]\ncommand = "docs-mcp"\n';
     await writeFiles(root, { ".codex/config.toml": earlier.replaceAll("\n", CRLF) });
-    expect(await setUp(root, "codex")).toContain("Updated Variance from 1.0.0 to 1.2.3");
+    expect(await setUp(root, "codex")).toContain("Updated Codual Variants from 1.0.0 to 1.2.3");
     const text = await read(root, ".codex/config.toml");
     expect(text).not.toMatch(BARE_LF);
     expect(text).toContain(`${CRLF}${CRLF}# docs${CRLF}[mcp_servers.docs]`);
@@ -218,9 +220,9 @@ describe("the open skill for Codex and Cursor", () => {
   const installed = projectOpenSkill(OPEN_SKILL, SPEC);
 
   it("is the plugin's skill, named for the project's skills folder, without the plugin's command", () => {
-    expect(installed).toMatch(/^---\nname: variance-open\n/);
-    expect(installed).not.toContain("/variance:open");
-    expect(installed).toMatch(/^description: .*"open Variance"/m);
+    expect(installed).toMatch(/^---\nname: variants-open\n/);
+    expect(installed).not.toContain("/variants:open");
+    expect(installed).toMatch(/^description: .*"open Codual Variants"/m);
     const bodyOf = (text: string) => text.slice(text.indexOf(FRONTMATTER_END) + FRONTMATTER_END.length);
     expect(bodyOf(installed).startsWith(MARKER)).toBe(true);
     expect(bodyOf(installed).slice(bodyOf(installed).indexOf("\n") + 1)).toBe(bodyOf(OPEN_SKILL));
@@ -228,17 +230,19 @@ describe("the open skill for Codex and Cursor", () => {
 
   it("replaces a copy an earlier setup wrote", async () => {
     const root = await tempDir();
-    await writeFiles(root, { [SKILL_FILE]: projectOpenSkill(OPEN_SKILL, "@codual/variance@1.0.0") });
+    await writeFiles(root, { [SKILL_FILE]: projectOpenSkill(OPEN_SKILL, "@codual/variants@1.0.0") });
     expect(await setUp(root, "cursor")).toContain(`Updated ${SKILL_FILE}.`);
     expect(await read(root, SKILL_FILE)).toBe(installed);
   });
 
   it("leaves a copy a newer setup wrote as it is", async () => {
     const root = await tempDir();
-    const newer = projectOpenSkill(OPEN_SKILL, "@codual/variance@2.0.0");
+    const newer = projectOpenSkill(OPEN_SKILL, "@codual/variants@2.0.0");
     await writeFiles(root, { [SKILL_FILE]: newer });
     const output = await setUp(root, "cursor");
-    expect(output).toContain(`${SKILL_FILE} already has a newer Variance (2.0.0), so setup left it as is.`);
+    expect(output).toContain(
+      `${SKILL_FILE} already has a newer version of Codual Variants (2.0.0), so setup left it as is.`,
+    );
     expect(await read(root, SKILL_FILE)).toBe(newer);
   });
 

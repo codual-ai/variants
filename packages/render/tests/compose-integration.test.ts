@@ -9,7 +9,7 @@ import type { RenderJobInput, RenderResult } from "../src/job.js";
 import { acmeHabitsComposeJob } from "./helpers/acme-habits-compose.js";
 
 // Runs Gradle, Robolectric and a JDK for real, and downloads about 1.5 GB the first time, so only when asked.
-const ENABLED = process.env.VARIANCE_COMPOSE_INTEGRATION === "1";
+const ENABLED = process.env.VARIANTS_COMPOSE_INTEGRATION === "1";
 const WARM_THREE_BUDGET_MS = 20_000;
 const TEST_TIMEOUT_MS = 40 * 60_000;
 const PNG_SIGNATURE = "89504e470d0a1a0a";
@@ -68,8 +68,8 @@ describe.skipIf(!ENABLED)("the Compose renderer on the JVM", () => {
   it(
     "renders three variants twice in the warm render JVM, each in its own class loader",
     async () => {
-      // With VARIANCE_CACHE_DIR set, the harness and its downloads there are reused and kept.
-      const keepCache = process.env.VARIANCE_CACHE_DIR !== undefined;
+      // With VARIANTS_CACHE_DIR set, the harness and its downloads there are reused and kept.
+      const keepCache = process.env.VARIANTS_CACHE_DIR !== undefined;
       const cacheDir = keepCache
         ? defaultCacheDir()
         : await mkdtemp(path.join(tmpdir(), "variance-compose-"));

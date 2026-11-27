@@ -58,7 +58,7 @@ export async function applyVariant({ repo, chain, commit, earlier }: ApplyReques
   if (moved.length > 0) {
     return {
       ok: false,
-      reason: `${listed(moved)} changed in your branch since these variants were made, so Variance won't overwrite it.`,
+      reason: `${listed(moved)} changed in your branch since these variants were made, so Codual won't overwrite it.`,
     };
   }
   const earlierFiles = earlier === undefined ? [] : await changedFiles(repo, chain[0], earlier);

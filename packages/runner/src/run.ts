@@ -195,7 +195,7 @@ export class Run {
     await commitChanges(
       draft.worktree,
       review.files,
-      `Variance variant ${draft.number}: ${draft.direction.label}`,
+      `Codual variant ${draft.number}: ${draft.direction.label}`,
     );
     draft.state = "accepted";
     draft.facts = review.facts;

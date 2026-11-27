@@ -77,7 +77,7 @@ export async function serveWorkspace(options: ServeOptions): Promise<LocalServer
       if (error instanceof BodyTooLarge) return send(response, 413, "text/plain", error.message);
       if (error instanceof Refused) return send(response, REFUSED, "text/plain", error.message);
       if (error instanceof z.ZodError)
-        return send(response, 400, "text/plain", "Variance can't read that request.");
+        return send(response, 400, "text/plain", "Codual can't read that request.");
       if (!response.headersSent) response.writeHead(500, { "content-type": "text/plain" });
       response.end(error instanceof Error ? error.message : String(error));
     });

@@ -84,7 +84,7 @@ function snapshotReader(reader: ReadableStreamDefaultReader<string>) {
         continue;
       }
       const { value, done } = await reader.read();
-      if (done) throw new Error("Variance stopped.");
+      if (done) throw new Error("Codual stopped.");
       buffered += value;
     }
   };

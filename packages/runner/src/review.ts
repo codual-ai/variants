@@ -45,7 +45,7 @@ export async function reviewDraft({
     return reasons.length > 0 ? { ok: false, reasons } : { ok: true, files: changes.files, facts: candidate };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    return { ok: false, reasons: [`Variance couldn't read the variant's screen: ${message}`] };
+    return { ok: false, reasons: [`Codual couldn't read the variant's screen: ${message}`] };
   }
 }
 

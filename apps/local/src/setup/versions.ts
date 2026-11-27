@@ -1,4 +1,4 @@
-export const PACKAGE = "@codual/variance";
+export const PACKAGE = "@codual/variants";
 
 const PACKAGE_PREFIX = `${PACKAGE}@`;
 const PACKAGE_SPEC = new RegExp(`^${PACKAGE_PREFIX}\\S+$`);
@@ -23,4 +23,4 @@ export function isNewer(version: string, than: string): boolean {
 
 /** What to say when setup leaves a newer Variance in `file` as it is. */
 export const newerAlready = (file: string, existing: string) =>
-  `${file} already has a newer Variance (${versionOf(existing)}), so setup left it as is.`;
+  `${file} already has a newer version of Codual Variants (${versionOf(existing)}), so setup left it as is.`;

@@ -1,8 +1,8 @@
 # Contributing
 
-Thanks for helping with Variance.
+Thanks for helping with Codual Variants.
 
-- **Bugs and ideas:** open an [issue](https://github.com/codual-ai/variance/issues).
+- **Bugs and ideas:** open an [issue](https://github.com/codual-ai/variants/issues).
 - **Security:** follow [SECURITY.md](SECURITY.md), never a public issue.
 
 By taking part, you agree to the [Code of Conduct](CODE_OF_CONDUCT.md).

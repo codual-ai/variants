@@ -1,8 +1,8 @@
 import type { VarianceSnapshot, VarianceSource } from "@variance/react";
 import { API, PAGE_STREAM, REFUSED, snapshotSchema } from "../api.js";
 
-const LOST = "Lost the connection to Variance. Start it again in your terminal, then reload this page.";
-const NOT_SIGNED_IN = "Open the link Variance printed in your terminal to see your app here.";
+const LOST = "Lost the connection to Codual. Start it again in your terminal, then reload this page.";
+const NOT_SIGNED_IN = "Open the link Codual printed in your terminal to see your app here.";
 
 /**
  * The workspace's source over the local server: snapshots arrive on an event stream, and actions are posted.

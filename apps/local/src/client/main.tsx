@@ -15,7 +15,7 @@ function App({ source }: { readonly source: VarianceSource }) {
   }, [theme]);
   return (
     <main className="h-dvh font-sans antialiased">
-      <h1 className="sr-only">Variance</h1>
+      <h1 className="sr-only">Codual Variants</h1>
       <VarianceWorkspace source={source} theme={theme} onThemeChange={setTheme} />
     </main>
   );

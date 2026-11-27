@@ -15,7 +15,7 @@ describe("what Variance couldn't read", () => {
     };
     const { workspace } = await openWorkspace(await appRepo(), await tempDir(), facts);
     expect(shownOriginal(workspace.snapshot())?.layoutNote).toBe(
-      "Variance can't read this screen's layout yet (PaywallScreen.tsx line 120).",
+      "Codual can't read this screen's layout yet (PaywallScreen.tsx line 120).",
     );
   });
 
@@ -24,7 +24,7 @@ describe("what Variance couldn't read", () => {
     const app = await appRepo();
     const large = await openWorkspace(app, await tempDir(), { ...fakeFacts(), skipped });
     expect(large.workspace.snapshot().project.unscanned).toBe(
-      "Some screens are missing: the project is too large to read in full; Variance couldn't open vendor/locked",
+      "Some screens are missing: the project is too large to read in full; Codual couldn't open vendor/locked",
     );
     const whole = await openWorkspace(app, await tempDir());
     expect(whole.workspace.snapshot().project).not.toHaveProperty("unscanned");

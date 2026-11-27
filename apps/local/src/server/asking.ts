@@ -173,7 +173,7 @@ export class Asking {
       view.regions = code.regions;
       this.options.changed();
       const preview = await previews.render(code.job);
-      if (!preview.ok) throw new Error(`Variance couldn't make a preview: ${preview.error}`);
+      if (!preview.ok) throw new Error(`Codual couldn't make a preview: ${preview.error}`);
       view.image = { file: preview.file, seconds: preview.seconds };
       this.options.changed();
     })().catch(this.options.fail);

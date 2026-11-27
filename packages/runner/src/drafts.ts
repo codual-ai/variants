@@ -20,7 +20,7 @@ export interface DraftState {
 
 export const worktreeFolder = (number: VariantNumber) => `variant-${number}`;
 
-export const branchOf = (runId: string, number: VariantNumber) => `variance/${runId}/${number}`;
+export const branchOf = (runId: string, number: VariantNumber) => `variants/${runId}/${number}`;
 
 /** Variant `number` of run `runId`, in its worktree. */
 export function draftState(runId: string, number: VariantNumber, worktree: Worktree): DraftState {
@@ -41,7 +41,7 @@ export function replacementOf(rejected: VariantNumber, number: VariantNumber, is
     ? "one direction that keeps the concept in a new design"
     : "one direction unlike every direction so far";
   const next =
-    `Variant ${rejected} is set aside. Variance added variant ${number} in its place: call plan_variants with ` +
+    `Variant ${rejected} is set aside. Codual added variant ${number} in its place: call plan_variants with ` +
     `variant ${number} and ${direction}, write it in ${folder}, then submit it.`;
   return { variant: number, folder, next };
 }

@@ -15,11 +15,11 @@ and versions follow [Semantic Versioning](https://semver.org/).
   with an optional render hash, `differenceHash`). Spacing counts as part of layout; corner radii as part of colors
   and type.
 - `@variance/render`: the `Renderer` interface (`start`, `render`, `stop`) with a zod-checked render job, and
-  the React Native renderer (`createReactNativeRenderer`): Variance's own harness project with generated stubs,
-  Expo Go on Variance's own iOS simulator, Fast Refresh per variant, and an explicit "rendered" signal before
+  the React Native renderer (`createReactNativeRenderer`): Codual's own harness project with generated stubs,
+  Expo Go on Codual's own iOS simulator, Fast Refresh per variant, and an explicit "rendered" signal before
   each screenshot. The `variance-render` command renders a folder of variants, and `variance-render clean` removes what the renderer keeps.
 - `@variance/render`: the Jetpack Compose renderer (`createComposeRenderer`): each variant compiles as a module of
-  Variance's own Gradle project on one warm Gradle daemon, then renders in one warm render JVM (Robolectric and
+  Codual's own Gradle project on one warm Gradle daemon, then renders in one warm render JVM (Robolectric and
   Roborazzi, no emulator) in its own class loader. The entry's `@Preview` renders by default, and placeholder
   resources and type stubs stand in for what the job doesn't carry.
   `variance-render compose` renders a folder of variants, and `variance-render clean` also removes the harness.
@@ -32,7 +32,7 @@ and versions follow [Semantic Versioning](https://semver.org/).
   in the user's cache, with `pruneRuns`.
 - `@variance/mcp`: `serveRun`, a local MCP server with `get_context`, `plan_variants`, `submit_variant` and
   `list_tree`, behind a per-run bearer token.
-- The Variance skill (`skills/variance/SKILL.md`), which teaches agents the workflow: each explored variant is a
+- The Codual Variants skill (`skills/variants/SKILL.md`), which teaches agents the workflow: each explored variant is a
   different concept (a bet on the user's question), with its own hierarchy.
 - `@variance/runner`: each planned direction names its `concept`, its `bet` (shown as the variant's summary) and
   its `hierarchy`, saved with the variant; no two may share a concept or a hierarchy, and an explore can't repeat
@@ -42,7 +42,7 @@ and versions follow [Semantic Versioning](https://semver.org/).
   run, within its first 10 minutes), which the agent plans with `plan_variants` by its `variant` number and
   submits, so an ask still makes the count asked for. The workspace never shows a failed variant: it shows progress
   toward the count and, when an ask runs out of replacements or time, that its variants are the ones that fit
-  what's fixed. One whose agent crashed or that Variance stopped says it stopped early.
+  what's fixed. One whose agent crashed or that Codual stopped says it stopped early.
 - `@variance/core/browser`: everything in `@variance/core` except `resolveInside`, for code that runs in a browser.
 - `@variance/react`: the Variance workspace (`VarianceWorkspace`): asks with their progress and a composer, the
   variant on a phone with its platform and render state, and the variants tree, themed by the host app's CSS
@@ -51,6 +51,6 @@ and versions follow [Semantic Versioning](https://semver.org/).
   fix the last one, and the workspace refuses a Fixed or an ask without room, from the page or from chat.
 - `@variance/runner`: `designlaneFacts`, which reads the app's screens, parts, token uses, layout, strings and links
   with Designlane's `designlane/read`; a variant may change only the screen's own file and the views it places.
-- `@codual/variance`: the `variance` command, which reads your app, serves the workspace on 127.0.0.1 behind a
+- `@codual/variants`: the `variants` command, which reads your app, serves the workspace on 127.0.0.1 behind a
   session link, starts your coding agent for each ask, renders previews, and writes a chosen variant into your
   working tree.

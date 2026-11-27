@@ -37,7 +37,7 @@ export async function readChanges(worktree: Worktree, rules: ChangeRules): Promi
   const tampered = await tamperedReason(worktree);
   if (tampered !== undefined) return refused([tampered]);
   const head = (await worktreeGit(worktree, ["rev-parse", "HEAD"])).trim();
-  if (head !== baseCommit) return refused(["the worktree has new commits; leave committing to Variance"]);
+  if (head !== baseCommit) return refused(["the worktree has new commits; leave committing to Codual"]);
   const status = await worktreeGit(worktree, [
     "status",
     "--porcelain=v1",

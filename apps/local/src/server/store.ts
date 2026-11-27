@@ -6,7 +6,7 @@ import { askSchema, regionSchema } from "../api.js";
 import { PREVIEW_FILE } from "./previews.js";
 
 const STATE_FILE = "workspace.json";
-const STOPPED = "Variance stopped before this variant was finished.";
+const STOPPED = "Codual stopped before this variant was finished.";
 
 const viewSchema = z.strictObject({
   /** The preview's file name in the previews folder, once rendered. */

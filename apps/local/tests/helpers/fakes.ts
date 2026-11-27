@@ -79,7 +79,7 @@ export function fakeRuns(repo: string) {
     const id = `run${runs.length + 1}`;
     let variants: Variant[] = [];
     const add = (number: number) => {
-      const branch = `variance/${id}/${number}`;
+      const branch = `variants/${id}/${number}`;
       gitIn(repo, "branch", branch, request.baseCommit);
       const status = { state: "drafting" } as const;
       variants.push({
@@ -119,7 +119,7 @@ export function fakeRuns(repo: string) {
         run.closed = true;
       },
       accept: async (number, files) => {
-        await commitTo(repo, `variance/${id}/${number}`, files);
+        await commitTo(repo, `variants/${id}/${number}`, files);
         settle(
           number,
           {

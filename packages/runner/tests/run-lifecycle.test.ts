@@ -50,8 +50,8 @@ describe("closing a run", () => {
       false,
       false,
     ]);
-    expect(gitIn(repo, "branch", "--list", "variance/*", "--format=%(refname:short)")).toBe(
-      `variance/${run.id}/1`,
+    expect(gitIn(repo, "branch", "--list", "variants/*", "--format=%(refname:short)")).toBe(
+      `variants/${run.id}/1`,
     );
   });
 });

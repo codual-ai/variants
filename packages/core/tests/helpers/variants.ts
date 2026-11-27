@@ -2,7 +2,7 @@ import { addChild, createTree, type NewVariant, type Tree, type VariantStatus } 
 
 /** A built variant for every platform, on a branch named after its id. */
 export function variant(id: string, status: VariantStatus = { state: "built" }): NewVariant {
-  return { id, branch: `variance/${id}`, platforms: ["ios", "android", "react-native"], status };
+  return { id, branch: `variants/${id}`, platforms: ["ios", "android", "react-native"], status };
 }
 
 /** The app, with `a` under it and `a1` under `a`. */

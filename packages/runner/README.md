@@ -21,12 +21,12 @@ its state types or its theme, which other screens share.
 - Agents start without a shell string, with a timeout, a log and only the environment they need (the basics
   plus their own login variables). The ask reaches them only through the tools, as data.
 - Claude Code runs with `--permission-mode dontAsk` and a settings file allowing `Read`, `Edit` and `Write` only
-  under each worktree (`Edit(//<worktree>/**)`) plus Variance's tools, and denying `Bash` and web access.
-- Variance runs git on a worktree through the git folder it recorded (`--git-dir`, `--work-tree`), with
+  under each worktree (`Edit(//<worktree>/**)`) plus Codual's tools, and denying `Bash` and web access.
+- Codual runs git on a worktree through the git folder it recorded (`--git-dir`, `--work-tree`), with
   fsmonitor, hooks, external diffs and pagers off and no inherited `GIT_*` variables, and rejects a variant
   whose `.git` file or folder was changed.
 - The check on submit is the guard: only the selection's screen files (plus new ones beside them) may change, never
-  dotfiles, build scripts, config, dependencies or symlinks, and Variance commits exactly what it checked. Codex
+  dotfiles, build scripts, config, dependencies or symlinks, and Codual commits exactly what it checked. Codex
   keeps a shell inside its sandbox, and that is accepted for this reason.
 - **The Cursor adapter is experimental and unsandboxed.** With `--force` it can run any command anywhere as you,
   so it starts only when you pass `allowUnsandboxedAgent: true`, and it isn't in `DEFAULT_AGENTS`. Its flags are

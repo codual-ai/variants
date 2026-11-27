@@ -9,7 +9,7 @@ import { createSwiftUIRenderer } from "../src/swiftui/renderer.js";
 import { acmeHabitsSwiftUIJob } from "./helpers/acme-habits.js";
 
 // Builds with Xcode and boots a real simulator, so it runs only on a Mac with Xcode, when asked for.
-const ENABLED = process.env.VARIANCE_SWIFTUI_INTEGRATION === "1";
+const ENABLED = process.env.VARIANTS_SWIFTUI_INTEGRATION === "1";
 const WARM_ONE_BUDGET_MS = 15_000;
 const WARM_THREE_BUDGET_MS = 30_000;
 const TEST_TIMEOUT_MS = 20 * 60_000;
@@ -48,8 +48,8 @@ describe.skipIf(!ENABLED)("the SwiftUI renderer on the iOS simulator", () => {
   it(
     "renders the sample paywall's variants in the warm host, and reports a broken variant as its error",
     async () => {
-      // With VARIANCE_CACHE_DIR set, the warm harness and device there are reused and kept.
-      const keepCache = process.env.VARIANCE_CACHE_DIR !== undefined;
+      // With VARIANTS_CACHE_DIR set, the warm harness and device there are reused and kept.
+      const keepCache = process.env.VARIANTS_CACHE_DIR !== undefined;
       const cacheDir = keepCache
         ? defaultCacheDir()
         : await mkdtemp(path.join(tmpdir(), "variance-swiftui-"));

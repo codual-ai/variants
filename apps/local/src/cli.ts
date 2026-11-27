@@ -28,12 +28,12 @@ import { PACKAGE } from "./setup/versions.js";
 const HELP = `Explore real-code variants of your app's screens in your browser.
 
 Usage:
-  npx @codual/variance [options]
-  variance [options]            (once installed)
-  variance mcp                  Run the chat tools for your coding agent (MCP over stdio).
-  variance setup codex|cursor   Let Codex or Cursor ask Variance from chat, in this project.
+  npx @codual/variants [options]
+  variants [options]            (once installed)
+  variants mcp                  Run the chat tools for your coding agent (MCP over stdio).
+  variants setup codex|cursor   Let Codex or Cursor ask Codual from chat, in this project.
 
-Run it in your app's git repository. Variance reads the app, starts a local page and opens it.
+Run it in your app's git repository. Codual reads the app, starts a local page and opens it.
 
 Options:
   --agent <name>              The coding agent that makes variants: claude-code (default) or codex.
@@ -44,7 +44,7 @@ Options:
   --help                      Show this help.
 
 Example:
-  npx @codual/variance --agent codex`;
+  npx @codual/variants --agent codex`;
 
 const AGENT_NAMES = ["claude-code", "codex", "cursor"] as const;
 const AGENTS: Readonly<Record<(typeof AGENT_NAMES)[number], { adapter: AgentAdapter; label: string }>> = {
@@ -68,7 +68,7 @@ const flagsSchema = z
     error: "Cursor has no sandbox and can run any command as you; add --allow-unsandboxed-agent to use it.",
   });
 
-const setupToolSchema = z.enum(SETUP_TOOLS, { error: "Use variance setup codex or variance setup cursor." });
+const setupToolSchema = z.enum(SETUP_TOOLS, { error: "Use variants setup codex or variants setup cursor." });
 const packageSchema = z.object({ version: z.string() });
 
 const EXIT_CODES = { SIGINT: 130, SIGTERM: 143 } as const;
@@ -102,14 +102,14 @@ async function main() {
   const [command, ...extra] = positionals;
   if (command === "mcp" && extra.length === 0) return serveChatTools();
   if (command === "setup" && extra.length <= 1) return setup(extra[0], values["dry-run"]);
-  if (values["dry-run"]) throw new Error("--dry-run only works with variance setup.");
+  if (values["dry-run"]) throw new Error("--dry-run only works with variants setup.");
   if (command !== undefined)
-    throw new Error(`Unknown command: ${positionals.join(" ")}. Run variance --help to see the commands.`);
+    throw new Error(`Unknown command: ${positionals.join(" ")}. Run variants --help to see the commands.`);
   const parsed = flagsSchema.safeParse(values);
   if (!parsed.success) throw new Error(parsed.error.issues.map((issue) => issue.message).join(" "));
   const flags = parsed.data;
   const agent = AGENTS[flags.agent];
-  const skill = await readOwn("./variance-skill.md");
+  const skill = await readOwn("./variants-skill.md");
 
   const repo = await gitRoot(process.cwd());
   await pruneRuns();
@@ -143,11 +143,11 @@ async function main() {
     await Promise.allSettled([workspace.close(), server.close()]);
     throw error;
   });
-  console.log(`Variance is running at ${server.url}\nPress Ctrl+C to stop.`);
+  console.log(`Codual is running at ${server.url}\nPress Ctrl+C to stop.`);
   if (flags.open) openBrowser(server.url);
   for (const signal of ["SIGINT", "SIGTERM"] as const) {
     process.once(signal, () => {
-      console.log("Stopping Variance…");
+      console.log("Stopping Codual…");
       const stopping = [workspace.close(), server.close(), removeSessionFile(sessionFile, server.session)];
       void Promise.allSettled(stopping)
         .then((results) => {
@@ -163,7 +163,7 @@ async function setup(tool: string | undefined, dryRun: boolean) {
   const parsedTool = setupToolSchema.safeParse(tool);
   if (!parsedTool.success) throw new Error(parsedTool.error.issues.map((issue) => issue.message).join(" "));
   const cli = packageSchema.parse(JSON.parse(await readOwn("../package.json")));
-  const spec = process.env.VARIANCE_CLI || `${PACKAGE}@${cli.version}`;
+  const spec = process.env.VARIANTS_CLI || `${PACKAGE}@${cli.version}`;
   const root = await gitRoot(process.cwd());
   console.log(
     await runSetup({

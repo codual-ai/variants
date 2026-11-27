@@ -1,10 +1,10 @@
 {
   "name": "@variance/render",
   "version": "0.0.0",
-  "description": "Renders variants of a screen from their real code, in Variance's own harness on its own simulator.",
+  "description": "Renders variants of a screen from their real code, in Codual's own harness on its own simulator.",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/codual-ai/variance.git",
+    "url": "git+https://github.com/codual-ai/variants.git",
     "directory": "packages/render"
   },
   "license": "Apache-2.0",

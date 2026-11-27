@@ -89,7 +89,7 @@ describe("cleanIos", () => {
   it("refuses while a render host holds the simulators", async () => {
     await fakeXcrun([]);
     const cacheDir = await tempDir({ "host.lock": String(process.pid) });
-    await expect(cleanIos(cacheDir)).rejects.toThrow(/Another Variance preview host/);
+    await expect(cleanIos(cacheDir)).rejects.toThrow(/Another Codual preview host/);
     await writeFile(path.join(cacheDir, "host.lock"), "999999999");
     await expect(cleanIos(cacheDir)).resolves.toEqual({ simulators: 0 });
   });

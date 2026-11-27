@@ -1,10 +1,10 @@
 {
   "name": "@variance/react",
   "version": "0.0.0",
-  "description": "The Variance workspace as a React component: asks, the phone preview and the variants tree.",
+  "description": "The Codual Variants workspace as a React component: asks, the phone preview and the variants tree.",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/codual-ai/variance.git",
+    "url": "git+https://github.com/codual-ai/variants.git",
     "directory": "packages/react"
   },
   "license": "Apache-2.0",

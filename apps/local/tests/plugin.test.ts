@@ -8,7 +8,7 @@ const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 const KEBAB_CASE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 // Names Claude Code keeps for its maker's own plugins and marketplaces.
 const RESERVED = /^(claude|anthropic|anthropics|cc-plugin)(-|$)/;
-const SKILL = "skills/variance/SKILL.md";
+const SKILL = "skills/variants/SKILL.md";
 const OPEN_SKILL = "skills/open/SKILL.md";
 const FRONTMATTER = /^---\n([\s\S]*?)\n---\n/;
 
@@ -57,15 +57,15 @@ describe("the plugin for Claude Code", () => {
   it("has a manifest with the documented fields, at the published command's version", async () => {
     const plugin = pluginSchema.parse(await readJson(".claude-plugin/plugin.json"));
     const cli = z.object({ version: z.string() }).parse(await readJson("apps/local/package.json"));
-    expect(plugin.name).toBe("variance");
+    expect(plugin.name).toBe("variants");
     expect(plugin.version).toBe(cli.version);
   });
 
-  it("starts the workspace and the chat tools from the command at the plugin's version, or VARIANCE_CLI", async () => {
+  it("starts the workspace and the chat tools from the command at the plugin's version, or VARIANTS_CLI", async () => {
     const plugin = pluginSchema.parse(await readJson(".claude-plugin/plugin.json"));
     const cli = z.object({ name: z.string() }).parse(await readJson("apps/local/package.json"));
-    const pinned = `\${VARIANCE_CLI:-${cli.name}@${plugin.version}}`;
-    expect(plugin.mcpServers).toEqual({ variance: { command: "npx", args: ["-y", pinned, "mcp"] } });
+    const pinned = `\${VARIANTS_CLI:-${cli.name}@${plugin.version}}`;
+    expect(plugin.mcpServers).toEqual({ variants: { command: "npx", args: ["-y", pinned, "mcp"] } });
     expect(await readFile(path.join(ROOT, OPEN_SKILL), "utf8")).toContain(`npx -y "${pinned}"`);
   });
 
@@ -77,14 +77,14 @@ describe("the plugin for Claude Code", () => {
     expect(entry!.name).toBe(plugin.name);
   });
 
-  it("opens with /variance:open, and keeps the run workflow skill out of the user's commands", async () => {
+  it("opens with /variants:open, and keeps the run workflow skill out of the user's commands", async () => {
     const open = await frontmatterOf(OPEN_SKILL);
     expect(open).toMatch(/^name: open$/m);
-    expect(open).toMatch(/^description: .*"open Variance"/m);
+    expect(open).toMatch(/^description: .*"open Codual Variants"/m);
     const run = await frontmatterOf(SKILL);
-    expect(run).toMatch(/^name: variance$/m);
+    expect(run).toMatch(/^name: variants$/m);
     expect(run).toMatch(/^user-invocable: false$/m);
-    expect(await readFile(path.join(ROOT, SKILL), "utf8")).not.toContain("variance_status");
+    expect(await readFile(path.join(ROOT, SKILL), "utf8")).not.toContain("variants_status");
     await expect(stat(path.join(ROOT, "commands"))).rejects.toThrow();
   });
 });

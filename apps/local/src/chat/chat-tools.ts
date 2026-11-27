@@ -9,15 +9,16 @@ import { connectWorkspace, type WorkspaceConnection } from "./workspace-client.j
 const WAIT_MS = 60_000;
 const DEFAULT_COUNT = 3;
 const ASPECTS = keepSchema.keyof().options;
-const NOT_RUNNING = "No Variance workspace is running for this project. Say “open Variance” first.";
+const NOT_RUNNING =
+  "No Codual Variants workspace is running for this project. Say “open Codual Variants” first.";
 const ASK_TIMED_OUT =
-  "Variance didn't say in time whether the ask started. Call variance_status to see whether it did before asking again.";
+  "Codual didn't say in time whether the ask started. Call variants_status to see whether it did before asking again.";
 const NOT_PRIVATE =
-  "Variance's session file isn't private to you, so it wasn't used. Stop Variance and say “open Variance” again.";
+  "Codual's session file isn't private to you, so it wasn't used. Stop Codual and say “open Codual Variants” again.";
 
 const askInputSchema = z
   .strictObject({
-    screen: z.string().min(1).describe("The screen's id, from variance_status."),
+    screen: z.string().min(1).describe("The screen's id, from variants_status."),
     text: z.string().trim().min(1).describe("What to try, in the user's words."),
     mode: z
       .enum(["explore", "refine"])
@@ -32,13 +33,13 @@ const askInputSchema = z
       .string()
       .min(1)
       .optional()
-      .describe("A part's id from variance_status, to change only that part."),
+      .describe("A part's id from variants_status, to change only that part."),
     from: z
       .string()
       .min(1)
       .optional()
       .describe(
-        "The variant to start from, by id or name, when the user names one; else the one open in Variance.",
+        "The variant to start from, by id or name, when the user names one; else the one open in Codual Variants.",
       ),
     fixed: z
       .array(z.enum(ASPECTS))
@@ -72,22 +73,22 @@ export function registerChatTools(server: McpServer, sessionFile: SessionFileFin
       }
     });
   server.registerTool(
-    "variance_status",
+    "variants_status",
     {
       description:
-        "Whether a Variance workspace is running for this project, and what it shows: the project's screens, the " +
-        "open screen with the variant open in Variance (asks grow from it), its parts and what's fixed, and every " +
+        "Whether a Codual Variants workspace is running for this project, and what it shows: the project's screens, the " +
+        "open screen with the variant open in Codual Variants (asks grow from it), its parts and what's fixed, and every " +
         "variant's state.",
       inputSchema: z.strictObject({}),
     },
     () => withWorkspace(async (workspace) => statusOf(await workspace.next(() => true), workspace.page)),
   );
   server.registerTool(
-    "variance_ask",
+    "variants_ask",
     {
       description:
-        "Asks the running Variance workspace for variants of a screen or one of its parts, as the user would in " +
-        "the workspace; they appear there as they're drafted. Variance's checks decide what's accepted.",
+        "Asks the running Codual Variants workspace for variants of a screen or one of its parts, as the user would in " +
+        "the workspace; they appear there as they're drafted. Codual's checks decide what's accepted.",
       inputSchema: askInputSchema,
     },
     (input) => withWorkspace((workspace) => ask(workspace, input)),
@@ -142,7 +143,7 @@ async function ask(workspace: WorkspaceConnection, input: AskInput) {
     throw new Error(ASK_TIMED_OUT);
   });
   const started = startedAskSchema.parse(answered);
-  const which = `"${nameOf(opened, from)}"${input.from === undefined ? ", the one on the phone in Variance" : ""}`;
+  const which = `"${nameOf(opened, from)}"${input.from === undefined ? ", the one on the phone in Codual Variants" : ""}`;
   const asked =
     request.mode === "refine"
       ? `Asked to refine ${which}.`
@@ -151,7 +152,7 @@ async function ask(workspace: WorkspaceConnection, input: AskInput) {
     ask: started.id,
     from,
     variants: started.variants,
-    note: `${asked} They appear in the workspace as they're drafted; variance_status shows their progress.`,
+    note: `${asked} They appear in the workspace as they're drafted; variants_status shows their progress.`,
   };
 }
 
@@ -163,8 +164,8 @@ function variantNamed(snapshot: Snapshot, idOrName: string): string {
   if (only !== undefined && others.length === 0) return only.id;
   throw new Error(
     only === undefined
-      ? "No variant has that id or name; see variance_status."
-      : "Several variants have that name; give its id from variance_status.",
+      ? "No variant has that id or name; see variants_status."
+      : "Several variants have that name; give its id from variants_status.",
   );
 }
 
@@ -173,7 +174,7 @@ async function openScreen(workspace: WorkspaceConnection, screen: string): Promi
   const first = await workspace.next(() => true);
   const known = first.project.screens.find((each) => each.id === screen);
   if (known?.kind !== "screen")
-    throw new Error("That isn't one of the project's screens; see variance_status.");
+    throw new Error("That isn't one of the project's screens; see variants_status.");
   if (first.screen === screen) return first;
   await workspace.post(API.open, { screen });
   return workspace.next((next) => next.screen === screen);
@@ -214,6 +215,6 @@ async function answer(call: () => Promise<unknown>): Promise<CallToolResult> {
 const isTimeout = (error: unknown) => error instanceof Error && error.name === "TimeoutError";
 
 function messageOf(error: unknown): string {
-  if (isTimeout(error)) return "Variance didn't answer in time.";
+  if (isTimeout(error)) return "Codual didn't answer in time.";
   return error instanceof Error ? error.message : String(error);
 }

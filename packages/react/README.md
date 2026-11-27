@@ -1,6 +1,6 @@
 # @variance/react
 
-The Variance workspace as a React component: asks and their progress on the left, the variant on a phone in the
+The Codual Variants workspace as a React component: asks and their progress on the left, the variant on a phone in the
 middle, and the tree of variants on the right. It holds only interface state; the project, the variants and every
 action go through a `VarianceSource`. The entry is marked `"use client"` for React Server Component hosts.
 
