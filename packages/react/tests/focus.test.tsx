@@ -43,7 +43,7 @@ describe("VarianceWorkspace long names", () => {
         project: {
           ...base.project,
           name: long,
-          branch: `variance/${long}`,
+          branch: `variants/${long}`,
           screens: base.project.screens.map((each) =>
             each.id === "paywall" ? { ...each, name: long } : each,
           ),
@@ -52,7 +52,7 @@ describe("VarianceWorkspace long names", () => {
       }),
     );
     expect(screen.getAllByTitle(long).length).toBeGreaterThanOrEqual(2);
-    expect(screen.getByTitle(`variance/${long}`)).toBeVisible();
+    expect(screen.getByTitle(`variants/${long}`)).toBeVisible();
     expect(screen.getByTitle(`Round 1 “${long}”`)).toBeVisible();
   });
 

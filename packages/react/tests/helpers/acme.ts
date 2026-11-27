@@ -16,7 +16,7 @@ export function variant(
   parent: string | null,
   status: VariantStatus = { state: "built" },
 ): Variant {
-  return { id, parent, branch: `variance/${id}`, platforms: [...PLATFORMS], status };
+  return { id, parent, branch: `variants/${id}`, platforms: [...PLATFORMS], status };
 }
 
 function screen(name: string, kind: "sketch" | "real"): PreviewScreen {

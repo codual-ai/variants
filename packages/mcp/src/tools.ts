@@ -50,7 +50,7 @@ export function registerTools(server: McpServer, run: Run) {
     "submit_variant",
     {
       description:
-        "Call after writing a variant's files in its folder. Variance checks only that folder: allowed screen files, " +
+        "Call after writing a variant's files in its folder. Codual checks only that folder: allowed screen files, " +
         "what is Fixed, the selection, and that it isn't a near copy. Returns accepted (with a note on anything it " +
         "couldn't check), or the reasons and how many retries are left. A variant rejected for good may come " +
         "with a replacement: a new variant to plan, write and submit in its place.",

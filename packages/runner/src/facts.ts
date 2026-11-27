@@ -48,7 +48,7 @@ export interface AppFacts {
 
 /** Says, without blaming the code, that Variance can't read the screen's layout at `span` yet. */
 export const unreadableLayoutMessage = (span: CodeSpan): string =>
-  `Variance can't read this screen's layout yet (${path.basename(span.file)} line ${span.line})`;
+  `Codual can't read this screen's layout yet (${path.basename(span.file)} line ${span.line})`;
 
 // The screen's own code and the views it places; the files it imports, its state types and its theme serve other
 // screens too, so a variant can't change them.

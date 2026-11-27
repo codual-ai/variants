@@ -9,7 +9,7 @@ import { registerChatTools } from "./chat-tools.js";
 const packageJson = z
   .object({ version: z.string() })
   .parse(createRequire(import.meta.url)("../../package.json"));
-const SERVER_INFO = { name: "variance", version: packageJson.version };
+const SERVER_INFO = { name: "variants", version: packageJson.version };
 
 /**
  * Serves the chat tools over stdio for the project Claude Code is working in. Claude Code names the project in

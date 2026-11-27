@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { acmeSnapshot, fakeSource } from "./helpers/acme.js";
 import { renderWorkspace } from "./helpers/render.js";
 
-const NOTE = "Variance can't read this screen's layout yet (FeedView.swift line 120).";
+const NOTE = "Codual can't read this screen's layout yet (FeedView.swift line 120).";
 
 describe("what Variance couldn't read", () => {
   it("says where it stopped reading the layout when the Selector has no parts", async () => {

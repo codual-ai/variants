@@ -5,7 +5,7 @@ import { endingOf } from "../src/server/store.js";
 const variant = (id: string, state: "drafting" | "accepted" | "rejected" | "failed"): Variant => ({
   id,
   parent: "original",
-  branch: `variance/${id}`,
+  branch: `variants/${id}`,
   platforms: ["react-native"],
   status: state === "rejected" || state === "failed" ? { state, reason: "Why." } : { state },
 });

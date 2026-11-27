@@ -12,7 +12,7 @@ describe("lockHarness", () => {
     const release = await lockHarness(root);
     expect(await readFile(path.join(root, "host.lock"), "utf8")).toBe(String(process.pid));
     await expect(lockHarness(root, NO_WAIT)).rejects.toThrow(
-      `Another Variance preview host (process ${process.pid}) is still using`,
+      `Another Codual preview host (process ${process.pid}) is still using`,
     );
     await release();
     await expect(stat(path.join(root, "host.lock"))).rejects.toThrow(/ENOENT/);

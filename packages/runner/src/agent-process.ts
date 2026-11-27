@@ -18,7 +18,7 @@ function allowedEnv(passEnv: readonly string[]): Record<string, string> {
 }
 
 const GROUP_GONE: ReadonlySet<string> = new Set(["ESRCH", "EPERM"]);
-const TRUNCATED_NOTE = "\n[Variance: the log reached its size limit; later output was dropped.]\n";
+const TRUNCATED_NOTE = "\n[Codual: the log reached its size limit; later output was dropped.]\n";
 
 export type AgentExit =
   | { outcome: "exited"; code: number | null }

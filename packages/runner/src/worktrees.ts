@@ -7,7 +7,7 @@ import type { FileChanges } from "./worktree-changes.js";
 const FULL_COMMIT = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
 const COMMIT_PREFIX = /^[0-9a-f]{4,64}$/;
 const REGULAR_FILE_MODE = "100644";
-const COMMITTER = ["-c", "user.name=Variance", "-c", "user.email=variance@localhost"];
+const COMMITTER = ["-c", "user.name=Codual Variants", "-c", "user.email=variants@localhost"];
 // Never follow a symlink, and never block on a FIFO an agent left in place of a file.
 export const SAFE_OPEN = constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK;
 const MAX_DOT_GIT_BYTES = 4096;
@@ -63,7 +63,7 @@ export async function tamperedReason(worktree: Worktree): Promise<string | undef
   const stats = await lstat(worktree.dir).catch(() => undefined);
   if (stats === undefined || !stats.isDirectory()) return "the variant's folder was replaced";
   const dotGit = await readDotGit(worktree.dir).catch(() => undefined);
-  if (dotGit !== worktree.dotGit) return "the variant's .git file was changed; leave git to Variance";
+  if (dotGit !== worktree.dotGit) return "the variant's .git file was changed; leave git to Codual";
   return undefined;
 }
 

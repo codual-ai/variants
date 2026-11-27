@@ -23,7 +23,7 @@ export interface LockWait {
 export const NO_WAIT: LockWait = { waitMs: 0 };
 
 const sayWaiting = (owner: string) =>
-  console.error(`Waiting for another Variance preview host (process ${owner}) to finish…`);
+  console.error(`Waiting for another Codual preview host (process ${owner}) to finish…`);
 
 const hasCode = (error: unknown, code: string) =>
   error instanceof Error && "code" in error && error.code === code;
@@ -51,7 +51,7 @@ export async function lockHarness(
     }
     if (Date.now() >= giveUpAt) {
       throw new Error(
-        `Another Variance preview host (process ${owner}) is still using this cache's simulators or harness. Stop it, then try again.`,
+        `Another Codual preview host (process ${owner}) is still using this cache's simulators or harness. Stop it, then try again.`,
       );
     }
     if (!waited) onWait(owner);

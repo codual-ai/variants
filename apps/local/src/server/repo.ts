@@ -43,7 +43,9 @@ export function patch(repo: string, from: string, to: string): Promise<string> {
 /** The real path of the git repository `dir` is in. */
 export async function gitRoot(dir: string): Promise<string> {
   const root = await git(dir, ["rev-parse", "--show-toplevel"]).catch(() => {
-    throw new Error("Run Variance in your app's git repository: it keeps each variant on its own branch.");
+    throw new Error(
+      "Run Codual Variants in your app's git repository: it keeps each variant on its own branch.",
+    );
   });
   return realpath(root.trim());
 }

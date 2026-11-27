@@ -73,7 +73,7 @@ describe("the Variance skill", () => {
 
   it("tells the agent about replacements and lets it write in their folders before they exist", async () => {
     const instruction = agentInstruction(3, SKILL);
-    expect(instruction).toMatch(/rejected for good, Variance may add a replacement variant: plan it/);
+    expect(instruction).toMatch(/rejected for good, Codual may add a replacement variant: plan it/);
     expect(instruction).toContain("**Draft any replacement.**");
     const { run } = await startRun();
     let worktrees: readonly string[] = [];
@@ -91,7 +91,7 @@ describe("the Variance skill", () => {
   });
 
   it("refuses an empty skill", () => {
-    expect(() => agentInstruction(3, "---\nname: variance\n---\n")).toThrow("empty");
+    expect(() => agentInstruction(3, "---\nname: variants\n---\n")).toThrow("empty");
   });
 });
 
@@ -150,15 +150,15 @@ describe("agent sandboxes", () => {
   });
 
   it("passes the agent only the basic environment and its own variables", async () => {
-    process.env.VARIANCE_TEST_SECRET = "leaked";
+    process.env.VARIANTS_TEST_SECRET = "leaked";
     process.env.FAKE_PASSED_LOGIN = "login";
     try {
       const { run } = await startRun();
-      const script = "console.log(process.env.VARIANCE_TEST_SECRET ?? 'none', process.env.FAKE_PASSED_LOGIN)";
+      const script = "console.log(process.env.VARIANTS_TEST_SECRET ?? 'none', process.env.FAKE_PASSED_LOGIN)";
       await run.startAgent(nodeAgent(script), SERVER, { skill: SKILL }).done;
       expect(await readFile(path.join(run.dir, "agent.log"), "utf8")).toBe("none login\n");
     } finally {
-      delete process.env.VARIANCE_TEST_SECRET;
+      delete process.env.VARIANTS_TEST_SECRET;
       delete process.env.FAKE_PASSED_LOGIN;
     }
   });

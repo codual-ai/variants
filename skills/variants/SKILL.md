@@ -1,16 +1,16 @@
 ---
-name: variance
-description: Draft real-code design variants of a screen, part or flow with Variance's MCP tools. Use when Variance starts you on an ask, or when the user asks for variants through Variance.
+name: variants
+description: Draft real-code design variants of a screen, part or flow with Codual's MCP tools. Use when Codual starts you on an ask, or when the user asks for variants through Codual Variants.
 user-invocable: false
 ---
 
-# Drafting variants with Variance: the design direction method
+# Drafting variants with Codual Variants: the design direction method
 
-Variance asks for a number of variants of one selection: one to refine the variant the user is viewing, or one to
+Codual asks for a number of variants of one selection: one to refine the variant the user is viewing, or one to
 five to explore (`mode` in the context says which). Every variant you explore is a different **design direction**
 (the `concept` field): one idea of how to answer the user's question on this screen, the kind of idea a real team
 would A/B test against the others.
-Three layout tweaks of one idea are a failure, even if they pass Variance's checks. Only the Variance tools decide
+Three layout tweaks of one idea are a failure, even if they pass Codual's checks. Only the Codual tools decide
 what counts as done.
 
 ## What a design direction is
@@ -58,10 +58,10 @@ Invent design directions for *this* screen from the app's real context; these ex
 6. **Write each variant in its folder.** Variant 1 goes in `variant-1`, and so on. Change only the `files` from
    `get_context`, or add new screen files beside them (`.swift`, `.kt`, or `.tsx`/`.ts`/`.jsx`/`.js`). Never
    touch dotfiles, `.git`, `.github`, build scripts, configs, dependencies or native project files, and don't
-   add symlinks. For a part selection, leave the rest of the screen exactly as it is. Don't run git; Variance
+   add symlinks. For a part selection, leave the rest of the screen exactly as it is. Don't run git; Codual
    commits what it accepts. Build the hierarchy faithfully: the first element must really come first and be
    the largest.
-7. **Submit.** Call `submit_variant` with the variant's number once its files are written. Variance checks it:
+7. **Submit.** Call `submit_variant` with the variant's number once its files are written. Codual checks it:
    when exploring, each must differ from the variant it started from, and from the ones accepted before it, in at
    least 2 choices; a refine only has to change something.
 8. **On rejection, fix the stated reason** in the same folder and submit again, keeping the direction. Each

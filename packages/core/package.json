@@ -1,10 +1,10 @@
 {
   "name": "@variance/core",
   "version": "0.0.0",
-  "description": "The variants tree, the Keep check and the safe-write guard that every Variance package shares.",
+  "description": "The variants tree, the Keep check and the safe-write guard that every Codual Variants package shares.",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/codual-ai/variance.git",
+    "url": "git+https://github.com/codual-ai/variants.git",
     "directory": "packages/core"
   },
   "license": "Apache-2.0",

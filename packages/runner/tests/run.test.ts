@@ -20,7 +20,7 @@ describe("creating a run", () => {
     const { run, repo, baseCommit } = await startRun();
     for (const number of [1, 2, 3] as const) {
       expect(gitIn(worktreeOf(run, number), "rev-parse", "HEAD")).toBe(baseCommit);
-      expect(gitIn(repo, "rev-parse", `variance/${run.id}/${number}`)).toBe(baseCommit);
+      expect(gitIn(repo, "rev-parse", `variants/${run.id}/${number}`)).toBe(baseCommit);
     }
     expect(run.variants.map((variant) => variant.id)).toEqual(
       [1, 2, 3].map((number) => `${run.id}/${number}`),
@@ -53,7 +53,7 @@ describe("creating a run", () => {
   it("removes what it made when the facts can't be read", async () => {
     const app = await tempRepo({ [SCREEN_FILE]: "export default {};\n", "package.json": "{}\n" });
     await expect(startRun({}, app)).rejects.toThrow();
-    expect(gitIn(app.repo, "branch", "--list", "variance/*")).toBe("");
+    expect(gitIn(app.repo, "branch", "--list", "variants/*")).toBe("");
     expect(gitIn(app.repo, "worktree", "list").split("\n")).toHaveLength(1);
   });
 
@@ -71,7 +71,7 @@ describe("submitting variants", () => {
       await writeScreen(run, number, LAYOUTS[number]);
       expect(await run.submit(number)).toEqual({ accepted: true });
       expect(statusOf(run, number)).toEqual({ state: "accepted" });
-      expect(gitIn(repo, "show", `variance/${run.id}/${number}:${SCREEN_FILE}`)).toBe(
+      expect(gitIn(repo, "show", `variants/${run.id}/${number}:${SCREEN_FILE}`)).toBe(
         screenSource(LAYOUTS[number]).trim(),
       );
     }

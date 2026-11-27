@@ -1,16 +1,16 @@
 # @variance/render
 
-Renders variants of a screen from their real code and returns a PNG of each. Variance never builds or runs
+Renders variants of a screen from their real code and returns a PNG of each. Codual never builds or runs
 your app: it copies the screen and the design-system files it needs into its own small harness project, stubs
 what only the app has (navigation, state, native modules, network), and renders there.
 
-React Native and SwiftUI render on iOS, on a simulator Variance creates for itself. Jetpack Compose renders on
+React Native and SwiftUI render on iOS, on a simulator Codual creates for itself. Jetpack Compose renders on
 the JVM, with no emulator.
 
 ## How React Native rendering works
 
 - **A warm host.** `start()` creates (or reuses) a simulator named "Variance iPhone 16", boots it, installs
-  Expo Go there, starts Metro for the harness, and opens the harness in Expo Go. Variance only ever targets
+  Expo Go there, starts Metro for the harness, and opens the harness in Expo Go. Codual only ever targets
   that simulator by its UDID; it never uses or changes other simulators.
 - **One variant at a time.** For each variant, its changed files are written over the screen's files and
   Fast Refresh applies them. The harness app reports when that exact render has been drawn, and only then is
@@ -23,8 +23,8 @@ the JVM, with no emulator.
 
 ## How SwiftUI rendering works
 
-- **A warm host.** `start()` builds Variance's own small Xcode project (a host app linking a local Swift
-  package) with no variants, boots Variance's simulator, and launches the host there.
+- **A warm host.** `start()` builds Codual's own small Xcode project (a host app linking a local Swift
+  package) with no variants, boots Codual's simulator, and launches the host there.
 - **One build per job.** Each variant's Swift files (the screen's files with the variant's on top) become
   their own module in the package, so variants can declare the same types and one incremental build compiles
   them all. The host then shows each variant in turn, reports when it has been drawn, and only then is the
@@ -96,7 +96,7 @@ variance-render compose --entry ui/PaywallScreen.kt --files ./screen --variants 
 
 - Compose: after a render times out, its JVM is stopped, and the next render's start of a fresh JVM counts
   against that render's time limit.
-- Compose: `clean` stops only daemons of the Gradle Variance downloads; a daemon started through a custom
+- Compose: `clean` stops only daemons of the Gradle Codual downloads; a daemon started through a custom
   `gradle` option is left to its idle timeout.
 - SwiftUI: stubbed types carry across the jobs of one session, so a later job that imports a real framework
   type with the same name as an earlier stub can get the placeholder instead.
@@ -107,14 +107,14 @@ variance-render compose --entry ui/PaywallScreen.kt --files ./screen --variants 
 ## What it needs and keeps
 
 - macOS with Xcode and an iOS simulator runtime, Node 22.12 or later, and npm.
-- One iOS render host runs per cache at a time, since React Native and SwiftUI share Variance's simulators.
+- One iOS render host runs per cache at a time, since React Native and SwiftUI share Codual's simulators.
 - The first `start()` downloads Expo Go (about 450 MB) and installs the harness's packages (about 550 MB)
-  with install scripts turned off. Both are kept in `~/Library/Caches/variance` (or `VARIANCE_CACHE_DIR`),
-  along with the list of simulators Variance created. The SwiftUI harness keeps its build there too.
+  with install scripts turned off. Both are kept in `~/Library/Caches/variance` (or `VARIANTS_CACHE_DIR`),
+  along with the list of simulators Codual created. The SwiftUI harness keeps its build there too.
 - `stop()` shuts the simulator down but keeps it, so the next start is quick.
-  `variance-render clean` deletes Variance's simulators and everything it keeps in the cache.
+  `variance-render clean` deletes Codual's simulators and everything it keeps in the cache.
 - Compose needs JDK 17 or later (`JAVA_HOME` or `java` on the path) and the Android SDK with the android-36
-  platform (`ANDROID_HOME`, or Android Studio's default place); Variance never changes the SDK. The first
+  platform (`ANDROID_HOME`, or Android Studio's default place); Codual never changes the SDK. The first
   `start()` downloads Gradle (about 130 MB) and the libraries and Robolectric jar (about 1.5 GB) into
   `harness/compose` in the same cache. `stop()` stops the render JVM and the Gradle daemon. After a crash,
   the render JVM exits when its input closes, and the daemon after 30 idle minutes.

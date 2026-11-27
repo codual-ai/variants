@@ -34,8 +34,7 @@ function factsOf(app: AppView): AppFacts {
 }
 
 function screenOf(selection: Selection): string {
-  if (selection.kind === "flow")
-    throw new Error("Variance reads one screen at a time; flows aren't read yet.");
+  if (selection.kind === "flow") throw new Error("Codual reads one screen at a time; flows aren't read yet.");
   return selection.screen;
 }
 
@@ -57,7 +56,7 @@ function tokensOf(app: AppView, files: readonly string[]): FileTokens {
     return tokens === undefined ? [] : [fileTokensFromDesignlane(tokens)];
   });
   const [first] = each;
-  if (first === undefined) throw new Error("Variance can't read this screen's code yet.");
+  if (first === undefined) throw new Error("Codual can't read this screen's code yet.");
   return {
     framework: first.framework,
     colors: each.flatMap((tokens) => tokens.colors),

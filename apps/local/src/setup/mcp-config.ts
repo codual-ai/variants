@@ -9,8 +9,8 @@ export type ServerChange =
   | { readonly state: "newer"; readonly spec: string }
   | { readonly state: "written"; readonly text: string; readonly upgradedFrom: string | undefined };
 
-const SERVER_NAME = "variance";
-// VARIANCE_CLI names a local build's apps/local folder.
+const SERVER_NAME = "variants";
+// VARIANTS_CLI names a local build's apps/local folder.
 const LOCAL_BUILD = /[/\\]apps[/\\]local[/\\]?$/;
 const SERVER_TABLE = new RegExp(`^\\[mcp_servers\\.${SERVER_NAME}\\][ \\t]*\\n`, "m");
 const NEXT_TABLE = /^[ \t]*\[/m;
@@ -36,7 +36,7 @@ type Existing =
   | { readonly state: "newer"; readonly spec: string };
 type CodexConfig = z.infer<typeof codexSchema>;
 
-/** How the agent starts `variance mcp` from `spec`: a package at a version, or a local build. */
+/** How the agent starts `variants mcp` from `spec`: a package at a version, or a local build. */
 const serverArgs = (spec: string) => ["-y", spec, "mcp"];
 
 /**

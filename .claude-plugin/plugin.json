@@ -1,13 +1,13 @@
 {
-  "name": "variance",
-  "displayName": "Variance",
+  "name": "variants",
+  "displayName": "Codual Variants",
   "version": "0.0.0",
-  "description": "Explore real-code variants of your app's screens. Open Variance on your project and ask for variants from chat.",
+  "description": "Explore real-code variants of your app's screens. Open Codual Variants on your project and ask for variants from chat.",
   "author": {
     "name": "Hyperion Arc Inc."
   },
-  "homepage": "https://github.com/codual-ai/variance",
-  "repository": "https://github.com/codual-ai/variance",
+  "homepage": "https://github.com/codual-ai/variants",
+  "repository": "https://github.com/codual-ai/variants",
   "license": "Apache-2.0",
   "keywords": [
     "design",
@@ -18,11 +18,11 @@
     "compose"
   ],
   "mcpServers": {
-    "variance": {
+    "variants": {
       "command": "npx",
       "args": [
         "-y",
-        "${VARIANCE_CLI:-@codual/variance@0.0.0}",
+        "${VARIANTS_CLI:-@codual/variants@0.0.0}",
         "mcp"
       ]
     }

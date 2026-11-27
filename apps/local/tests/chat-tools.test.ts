@@ -13,7 +13,8 @@ import { fakeFacts, SCREEN_FILE, SCREEN_ID } from "./helpers/fakes.js";
 import { servedWorkspace } from "./helpers/served.js";
 
 const SETTINGS_ID = "react-native:src/SettingsScreen.tsx#SettingsScreen";
-const NOT_RUNNING = "No Variance workspace is running for this project. Say “open Variance” first.";
+const NOT_RUNNING =
+  "No Codual Variants workspace is running for this project. Say “open Codual Variants” first.";
 const TRY_LAYOUTS = { screen: SCREEN_ID, text: "Try 3 paywall layouts", mode: "explore", count: 3 };
 
 const resultSchema = z.object({
@@ -28,7 +29,7 @@ afterEach(async () => {
 
 /** The chat tools reading `sessionFile`, with a client connected to them in memory. */
 async function chatTools(sessionFile: string, waitMs?: number) {
-  const server = new McpServer({ name: "variance", version: "0.0.0" });
+  const server = new McpServer({ name: "variants", version: "0.0.0" });
   registerChatTools(server, async () => sessionFile, waitMs);
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   await server.connect(serverSide);
@@ -61,7 +62,7 @@ function twoScreens() {
 describe("the chat tools", () => {
   it("say what the running workspace shows: its screens, the open one and its parts", async () => {
     const { tools, origin, server } = await runningWorkspace();
-    const status = await tools.call("variance_status");
+    const status = await tools.call("variants_status");
     expect(status.isError).toBe(false);
     expect(JSON.parse(status.text)).toMatchObject({
       page: origin,
@@ -84,7 +85,7 @@ describe("the chat tools", () => {
 
   it("refuse an ask that leaves no room to explore, starting no run", async () => {
     const { tools, runs } = await runningWorkspace();
-    const asked = await tools.call("variance_ask", { ...TRY_LAYOUTS, fixed: ["layout", "look", "text"] });
+    const asked = await tools.call("variants_ask", { ...TRY_LAYOUTS, fixed: ["layout", "look", "text"] });
     expect(asked.isError).toBe(true);
     expect(asked.text).toContain("room to explore");
     expect(runs).toHaveLength(0);
@@ -93,13 +94,15 @@ describe("the chat tools", () => {
   it("ask as the page does, from the variant open in Variance, holding what the user says is fixed", async () => {
     const { tools, runs, snapshots } = await runningWorkspace();
     const fixed = ["concept", "look", "text", "journey"];
-    const asked = await tools.call("variance_ask", { ...TRY_LAYOUTS, fixed });
+    const asked = await tools.call("variants_ask", { ...TRY_LAYOUTS, fixed });
     expect(asked.isError).toBe(false);
     expect(JSON.parse(asked.text)).toMatchObject({
       ask: "run1",
       from: "original",
       variants: ["run1/1", "run1/2", "run1/3"],
-      note: expect.stringMatching(/^Asked for 3 variants of "Current", the one on the phone in Variance\./),
+      note: expect.stringMatching(
+        /^Asked for 3 variants of "Current", the one on the phone in Codual Variants\./,
+      ),
     });
     expect(runs[0]?.request).toMatchObject({
       mode: "explore",
@@ -114,13 +117,13 @@ describe("the chat tools", () => {
 
   it("ask about one part, or refine one variant", async () => {
     const { tools, runs } = await runningWorkspace();
-    await tools.call("variance_ask", { ...TRY_LAYOUTS, part: "stack-v/lazy-list" });
+    await tools.call("variants_ask", { ...TRY_LAYOUTS, part: "stack-v/lazy-list" });
     expect(runs[0]?.request.selection).toEqual({
       kind: "part",
       screen: SCREEN_ID,
       part: "stack-v/lazy-list",
     });
-    const refined = await tools.call("variance_ask", {
+    const refined = await tools.call("variants_ask", {
       screen: SCREEN_ID,
       text: "Bigger headline",
       mode: "refine",
@@ -131,27 +134,27 @@ describe("the chat tools", () => {
 
   it("open another screen first, as the page does", async () => {
     const { tools, runs } = await runningWorkspace(twoScreens());
-    const asked = await tools.call("variance_ask", { ...TRY_LAYOUTS, screen: SETTINGS_ID });
+    const asked = await tools.call("variants_ask", { ...TRY_LAYOUTS, screen: SETTINGS_ID });
     expect(asked.isError).toBe(false);
     expect(runs[0]?.request.selection).toEqual({ kind: "screen", screen: SETTINGS_ID });
-    expect(JSON.parse((await tools.call("variance_status")).text).open.screen).toBe(SETTINGS_ID);
+    expect(JSON.parse((await tools.call("variants_status")).text).open.screen).toBe(SETTINGS_ID);
   });
 
   it("pass on the workspace's refusal, and refuse what it would never accept", async () => {
     const { tools, runs } = await runningWorkspace();
-    const unknown = await tools.call("variance_ask", { ...TRY_LAYOUTS, screen: "nowhere" });
+    const unknown = await tools.call("variants_ask", { ...TRY_LAYOUTS, screen: "nowhere" });
     expect(unknown).toMatchObject({
       isError: true,
       text: expect.stringContaining("isn't one of the project's"),
     });
-    const tooMany = await tools.call("variance_ask", { ...TRY_LAYOUTS, count: 6 });
+    const tooMany = await tools.call("variants_ask", { ...TRY_LAYOUTS, count: 6 });
     expect(tooMany.isError).toBe(true);
-    const refineMany = await tools.call("variance_ask", { ...TRY_LAYOUTS, mode: "refine" });
+    const refineMany = await tools.call("variants_ask", { ...TRY_LAYOUTS, mode: "refine" });
     expect(refineMany).toMatchObject({
       isError: true,
       text: expect.stringContaining("count is for explore"),
     });
-    const nameless = await tools.call("variance_ask", { ...TRY_LAYOUTS, from: "Nowhere" });
+    const nameless = await tools.call("variants_ask", { ...TRY_LAYOUTS, from: "Nowhere" });
     expect(nameless).toMatchObject({ isError: true, text: expect.stringContaining("No variant has that") });
     expect(runs).toHaveLength(0);
   });
@@ -162,39 +165,41 @@ describe("the chat tools", () => {
     expect((await post("/api/fixed", { aspect: "layout", fixed: true })).status).toBe(202);
     expect((await post("/api/fixed", { aspect: "concept", fixed: true })).status).toBe(202);
     const fixed = { concept: true, layout: true, look: false, text: true, journey: true };
-    expect(JSON.parse((await tools.call("variance_status")).text).open.fixed).toEqual([
+    expect(JSON.parse((await tools.call("variants_status")).text).open.fixed).toEqual([
       "concept",
       "layout",
       "text",
       "journey",
     ]);
-    await tools.call("variance_ask", TRY_LAYOUTS);
+    await tools.call("variants_ask", TRY_LAYOUTS);
     expect(runs[0]?.request.keep).toEqual(fixed);
   });
 
   it("start from the variant the page shows, picking it as the page would, and name it", async () => {
     const { tools, runs, page, app } = await runningWorkspace();
-    await tools.call("variance_ask", { ...TRY_LAYOUTS, count: 1 });
+    await tools.call("variants_ask", { ...TRY_LAYOUTS, count: 1 });
     await runs[0]!.accept(1, { [SCREEN_FILE]: "export default function PaywallScreen() { return 7; }\n" });
     expect((await (await page("tab")).view("run1/1")).status).toBe(202);
-    const status = JSON.parse((await tools.call("variance_status")).text);
+    const status = JSON.parse((await tools.call("variants_status")).text);
     expect(status.open.viewing).toEqual({ id: "run1/1", name: "Direction 1" });
 
     const refine = { screen: SCREEN_ID, text: "Bolder", mode: "refine" };
-    const asked = await tools.call("variance_ask", refine);
+    const asked = await tools.call("variants_ask", refine);
     expect(JSON.parse(asked.text)).toMatchObject({
       from: "run1/1",
-      note: expect.stringMatching(/^Asked to refine "Direction 1", the one on the phone in Variance\./),
+      note: expect.stringMatching(
+        /^Asked to refine "Direction 1", the one on the phone in Codual Variants\./,
+      ),
     });
-    expect(runs[1]?.request.baseCommit).toBe(gitIn(app.repo, "rev-parse", "variance/run1/1"));
+    expect(runs[1]?.request.baseCommit).toBe(gitIn(app.repo, "rev-parse", "variants/run1/1"));
   });
 
   it("start from a variant the user names", async () => {
     const { tools, runs, page } = await runningWorkspace();
-    await tools.call("variance_ask", { ...TRY_LAYOUTS, count: 1 });
+    await tools.call("variants_ask", { ...TRY_LAYOUTS, count: 1 });
     await runs[0]!.accept(1, { [SCREEN_FILE]: "export default function PaywallScreen() { return 8; }\n" });
     await (await page("tab")).view("run1/1");
-    const asked = await tools.call("variance_ask", { ...TRY_LAYOUTS, from: "Current" });
+    const asked = await tools.call("variants_ask", { ...TRY_LAYOUTS, from: "Current" });
     expect(JSON.parse(asked.text)).toMatchObject({
       from: "original",
       note: expect.stringMatching(/^Asked for 3 variants of "Current"\./),
@@ -212,14 +217,14 @@ describe("the chat tools", () => {
     const { tools } = await runningWorkspace(facts);
     isRefusing = true;
     for (const _ of [1, 2]) {
-      expect(await tools.call("variance_ask", { ...TRY_LAYOUTS })).toEqual({
+      expect(await tools.call("variants_ask", { ...TRY_LAYOUTS })).toEqual({
         isError: true,
         text: "Variance can't read the screen's files.",
       });
     }
   });
 
-  it("say to check variance_status when an ask doesn't answer in time, instead of failing it", async () => {
+  it("say to check variants_status when an ask doesn't answer in time, instead of failing it", async () => {
     const { snapshots } = await servedWorkspace();
     const snapshot = await (await snapshots()).until(() => true);
     const slow = createServer((request, response) => {
@@ -232,8 +237,8 @@ describe("the chat tools", () => {
       await new Promise((resolve) => slow.once("listening", resolve));
       const sessionFile = path.join(await tempDir(), "session.json");
       await writeSessionFile(sessionFile, { port: (slow.address() as AddressInfo).port, token: "a-token" });
-      const asked = await (await chatTools(sessionFile, 300)).call("variance_ask", TRY_LAYOUTS);
-      expect(asked).toMatchObject({ isError: true, text: expect.stringContaining("Call variance_status") });
+      const asked = await (await chatTools(sessionFile, 300)).call("variants_ask", TRY_LAYOUTS);
+      expect(asked).toMatchObject({ isError: true, text: expect.stringContaining("Call variants_status") });
     } finally {
       slow.closeAllConnections();
       slow.close();
@@ -255,7 +260,7 @@ describe("the chat tools", () => {
       const sessionFile = path.join(await tempDir(), "session.json");
       const { port } = redirecting.address() as AddressInfo;
       await writeSessionFile(sessionFile, { port, token: "a-token" });
-      expect(await (await chatTools(sessionFile)).call("variance_status")).toEqual({
+      expect(await (await chatTools(sessionFile)).call("variants_status")).toEqual({
         isError: true,
         text: NOT_RUNNING,
       });
@@ -268,13 +273,13 @@ describe("the chat tools", () => {
 
   it("say to start Variance when no workspace wrote a session", async () => {
     const tools = await chatTools(path.join(await tempDir(), "session.json"));
-    expect(await tools.call("variance_status")).toEqual({ isError: true, text: NOT_RUNNING });
+    expect(await tools.call("variants_status")).toEqual({ isError: true, text: NOT_RUNNING });
   });
 
   it("say to start Variance when the session's workspace has stopped", async () => {
     const { tools, server } = await runningWorkspace();
     await server.close();
-    expect(await tools.call("variance_ask", { ...TRY_LAYOUTS })).toEqual({
+    expect(await tools.call("variants_ask", { ...TRY_LAYOUTS })).toEqual({
       isError: true,
       text: NOT_RUNNING,
     });
@@ -285,6 +290,6 @@ describe("the chat tools", () => {
     const sessionFile = path.join(await tempDir(), "session.json");
     await writeSessionFile(sessionFile, { ...server.session, token: "not-the-token" });
     const tools = await chatTools(sessionFile);
-    expect(await tools.call("variance_status")).toEqual({ isError: true, text: NOT_RUNNING });
+    expect(await tools.call("variants_status")).toEqual({ isError: true, text: NOT_RUNNING });
   });
 });

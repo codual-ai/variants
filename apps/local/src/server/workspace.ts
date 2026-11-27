@@ -57,7 +57,7 @@ export class Workspace {
   /** Loads the saved state and opens the last screen, or the best one. */
   static async create(options: WorkspaceOptions): Promise<Workspace> {
     const [first] = options.facts.screens();
-    if (first === undefined) throw new Error("Variance found no screens here. Run it in your app's folder.");
+    if (first === undefined) throw new Error("Codual found no screens here. Run it in your app's folder.");
     const state = await options.store.load();
     const [branch, factsCommit] = await Promise.all([currentBranch(options.repo), headCommit(options.repo)]);
     const screen = screenIn(options.facts, state.screen ?? "") ?? first;
@@ -216,7 +216,7 @@ export class Workspace {
 
   #changed() {
     void this.options.store.save(this.#saved()).catch((error: unknown) => {
-      console.error(`Variance couldn't save the variants tree: ${messageOf(error)}`);
+      console.error(`Codual couldn't save the variants tree: ${messageOf(error)}`);
     });
     this.#publish();
   }

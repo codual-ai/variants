@@ -11,16 +11,16 @@ const packedSchema = z.array(z.object({ files: z.array(z.object({ path: z.string
 
 describe("the published package", () => {
   it("ships the Variance skill beside the CLI, which reads it from there", { timeout: 180_000 }, async () => {
-    await run("pnpm", ["--filter", "@codual/variance...", "run", "build"], { cwd: APP });
+    await run("pnpm", ["--filter", "@codual/variants...", "run", "build"], { cwd: APP });
     const { stdout } = await run("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], { cwd: APP });
     const files = packedSchema.parse(JSON.parse(stdout))[0]?.files.map((file) => file.path);
-    expect(files).toEqual(expect.arrayContaining(["dist/cli.js", "dist/variance-skill.md"]));
-    const shipped = await readFile(new URL("../dist/variance-skill.md", import.meta.url), "utf8");
+    expect(files).toEqual(expect.arrayContaining(["dist/cli.js", "dist/variants-skill.md"]));
+    const shipped = await readFile(new URL("../dist/variants-skill.md", import.meta.url), "utf8");
     expect(shipped).toBe(
-      await readFile(new URL("../../../skills/variance/SKILL.md", import.meta.url), "utf8"),
+      await readFile(new URL("../../../skills/variants/SKILL.md", import.meta.url), "utf8"),
     );
     expect(await readFile(new URL("../dist/cli.js", import.meta.url), "utf8")).toContain(
-      '"./variance-skill.md"',
+      '"./variants-skill.md"',
     );
   });
 });

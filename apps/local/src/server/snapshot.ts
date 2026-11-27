@@ -35,8 +35,8 @@ export function layoutNoteOf(facts: AppFacts, screen: string): string | undefine
 export function unscannedNote({ truncated, unreadable }: AppFacts["skipped"]): string | undefined {
   const why = [
     truncated && "the project is too large to read in full",
-    unreadable.length === 1 && `Variance couldn't open ${unreadable[0]}`,
-    unreadable.length > 1 && `Variance couldn't open ${unreadable.length} folders`,
+    unreadable.length === 1 && `Codual couldn't open ${unreadable[0]}`,
+    unreadable.length > 1 && `Codual couldn't open ${unreadable.length} folders`,
   ].filter((each) => each !== false);
   return why.length === 0 ? undefined : `Some screens are missing: ${why.join("; ")}`;
 }

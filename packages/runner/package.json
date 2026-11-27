@@ -4,7 +4,7 @@
   "description": "Starts your coding agent in the background on an ask, gives each variant its own git worktree, and checks every variant it submits.",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/codual-ai/variance.git",
+    "url": "git+https://github.com/codual-ai/variants.git",
     "directory": "packages/runner"
   },
   "license": "Apache-2.0",

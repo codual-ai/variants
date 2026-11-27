@@ -40,7 +40,7 @@ export function variantProblems(check: VariantCheck): string[] {
       ? {
           changed: true,
           reasons: [
-            "Variance can't read this variant's layout yet, so it couldn't check the rest of the screen",
+            "Codual can't read this variant's layout yet, so it couldn't check the rest of the screen",
           ],
         }
       : outsideSelectionChanged(base, candidate, check.part);

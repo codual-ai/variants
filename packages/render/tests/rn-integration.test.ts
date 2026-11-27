@@ -9,7 +9,7 @@ import { createReactNativeRenderer } from "../src/rn/renderer.js";
 import { acmeHabitsJob } from "./helpers/acme-habits.js";
 
 // Boots a real simulator, so it runs only on a Mac with Xcode, when asked for.
-const ENABLED = process.env.VARIANCE_RN_INTEGRATION === "1";
+const ENABLED = process.env.VARIANTS_RN_INTEGRATION === "1";
 const WARM_MEDIAN_BUDGET_MS = 3_000;
 const WARM_SLOWEST_BUDGET_MS = 5_000;
 const TEST_TIMEOUT_MS = 15 * 60_000;
@@ -27,8 +27,8 @@ describe.skipIf(!ENABLED)("the React Native renderer on the iOS simulator", () =
   it(
     "renders three variants of the sample paywall in the warm host within budget",
     async () => {
-      // With VARIANCE_CACHE_DIR set, the warm harness and device there are reused and kept.
-      const keepCache = process.env.VARIANCE_CACHE_DIR !== undefined;
+      // With VARIANTS_CACHE_DIR set, the warm harness and device there are reused and kept.
+      const keepCache = process.env.VARIANTS_CACHE_DIR !== undefined;
       const cacheDir = keepCache ? defaultCacheDir() : await mkdtemp(path.join(tmpdir(), "variance-rn-"));
       const renderer = createReactNativeRenderer({ cacheDir, variantTimeoutMs: 15_000 });
       try {

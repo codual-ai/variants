@@ -38,7 +38,7 @@ export interface AgentAdapter {
 const SERVER_NAME = "variance";
 /** The tools Variance's MCP server offers, by the names agents are allowed to call. */
 export const TOOL_NAMES = ["get_context", "plan_variants", "submit_variant", "list_tree"] as const;
-const TOKEN_VARIABLE = "VARIANCE_MCP_TOKEN";
+const TOKEN_VARIABLE = "VARIANTS_MCP_TOKEN";
 const CLAUDE_MCP_CONFIG = "variance-mcp.json";
 const CLAUDE_SETTINGS = "variance-claude-settings.json";
 const CURSOR_CONFIG = ".cursor/mcp.json";

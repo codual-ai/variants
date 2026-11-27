@@ -1,40 +1,40 @@
-# @codual/variance
+# @codual/variants
 
-The `variance` command: run it in your app's git repository and explore real-code variants of its screens in
-your browser. It reads the app, serves the Variance workspace on your machine and opens it.
+The `variants` command: run it in your app's git repository and explore real-code variants of its screens in
+your browser. It reads the app, serves the Codual Variants workspace on your machine and opens it.
 
 ```sh
-npx @codual/variance            # Claude Code makes the variants
-npx @codual/variance --agent codex
-npx @codual/variance --no-open  # print the link instead of opening a browser
+npx @codual/variants            # Claude Code makes the variants
+npx @codual/variants --agent codex
+npx @codual/variants --no-open  # print the link instead of opening a browser
 ```
 
-Installed (`npm install -g @codual/variance`), the command is `variance`.
+Installed (`npm install -g @codual/variants`), the command is `variants`.
 
-`variance mcp` serves the chat tools over stdio, for Variance's Claude Code plugin and for Codex and Cursor once
-`variance setup codex` or `variance setup cursor` has set them up in the project: `variance_status` reads what the
-running workspace shows, and `variance_ask` asks it for variants through the same local API as the page, from the
+`variants mcp` serves the chat tools over stdio, for the Codual Variants Claude Code plugin and for Codex and Cursor once
+`variants setup codex` or `variants setup cursor` has set them up in the project: `variants_status` reads what the
+running workspace shows, and `variants_ask` asks it for variants through the same local API as the page, from the
 variant on the phone, keeping what's Fixed.
 
 Options: `--agent claude-code|codex` (Cursor only with `--allow-unsandboxed-agent`, since it has no sandbox),
-`--port <number>` (any free port by default) and `--no-open`. `variance --help` lists them.
+`--port <number>` (any free port by default) and `--no-open`. `variants --help` lists them.
 
 ## What happens
 
-- **Reading.** Variance reads the app: its screens, each screen's sections for the Selector, and
+- **Reading.** Codual reads the app: its screens, each screen's sections for the Selector, and
   what the screen shows, which picks the suggestions to start from.
 - **Asking.** Each ask starts a run from the commit you're on: one branch and worktree per variant (one to five to
-  explore, one to refine), Variance's tools for your agent on a local port, and your agent in the background.
+  explore, one to refine), Codual's tools for your agent on a local port, and your agent in the background.
   Progress toward the count appears as it happens; a variant the agent can't get right is quietly replaced.
-- **Previews.** Each screen renders with its app's framework: SwiftUI and React Native on Variance's own iOS
+- **Previews.** Each screen renders with its app's framework: SwiftUI and React Native on Codual's own iOS
   simulator, taking turns there, and Jetpack Compose on Android with no emulator. Each starts with its first
   preview; until it's ready the phone shows “Preview on the way…”.
 - **Using a variant.** "Use this one" writes the files the variant changed into your working tree, uncommitted,
-  for you to review and commit. Variance refuses when any of those files has uncommitted changes or changed in
+  for you to review and commit. Codual refuses when any of those files has uncommitted changes or changed in
   your branch in a way the variants didn't, and during a merge, rebase or cherry-pick; it never touches any other
   file. Committing a used variant and refining it again works. "See changes" shows the change.
 - **Saved.** The variants tree and asks are kept in one file beside the runs in your cache folder
-  (`~/Library/Caches/variance/runs` on macOS), never in your project, so reopening Variance shows earlier rounds.
+  (`~/Library/Caches/variance/runs` on macOS), never in your project, so reopening Codual Variants shows earlier rounds.
 
 ## Safety
 
@@ -42,8 +42,8 @@ Options: `--agent claude-code|codex` (Cursor only with `--allow-unsandboxed-agen
   browser in with a session cookie; every other request needs it. Browsers send that cookie to every port of
   127.0.0.1 (see Known limits).
 - Requests for any other host name are refused, so a web page can't reach the server through a rebound domain;
-  requests from another page's origin are refused, and changes must come from the Variance page.
-- While it runs, Variance keeps its port and token in `session.json` beside the runs in your cache folder, readable
+  requests from another page's origin are refused, and changes must come from the Codual Variants page.
+- While it runs, Codual keeps its port and token in `session.json` beside the runs in your cache folder, readable
   by you only, and removes it when it stops. The chat tools read it, refuse a file others can read, and talk only
   to 127.0.0.1 with that token and the page's origin, so the server's checks apply to them unchanged.
 - The page loads nothing from the internet: its fonts are bundled, and its content policy allows only its own
@@ -51,7 +51,7 @@ Options: `--agent claude-code|codex` (Cursor only with `--allow-unsandboxed-agen
 
 ## Known limits
 
-- `variance setup codex` refuses, rather than guesses at, a `.codex/config.toml` whose `variance` table has a quoted
+- `variants setup codex` refuses, rather than guesses at, a `.codex/config.toml` whose `variants` table has a quoted
   name or a comment after its header; set the server by hand there.
 - SwiftUI and React Native previews need macOS with Xcode. Elsewhere those variants still appear, without pictures,
   and the workspace says why.
@@ -61,22 +61,22 @@ Options: `--agent claude-code|codex` (Cursor only with `--allow-unsandboxed-agen
 - Previews don't show where each section is yet, so the Selector lists them instead.
 - After you commit a used variant, the next ask from Current, once no ask on that screen is still going, starts the
   screen's tree again from your branch; the earlier rounds aren't shown any more.
-- When another Variance preview host holds the simulators, previews wait up to 60 s for it; the wait is logged in the
+- When another Codual preview host holds the simulators, previews wait up to 60 s for it; the wait is logged in the
   terminal only, not shown on the page.
 - An ask replaces at most 6 variants, none after its first 10 minutes, and once it has replaced one its agent
   stops when those 10 minutes are up. An ask that
   runs out of replacements or time shows the variants it has and says they are the design directions that fit
-  what's fixed; one whose agent crashed or timed out, or that Variance stopped, says it stopped early.
+  what's fixed; one whose agent crashed or timed out, or that Codual stopped, says it stopped early.
 - Flows aren't read yet: an ask covers one screen or one of its sections.
-- Variance reads the whole repository, from its top folder, and doesn't read import aliases such as `@/` for
+- Codual reads the whole repository, from its top folder, and doesn't read import aliases such as `@/` for
   previews yet.
 - A variant may change only the screen's own file and the views it places; to change a shared theme or a file
   the screen imports, ask your agent directly.
-- Variants still drafting when Variance stops are left out when it starts again, and a preview still rendering
-  then isn't rendered again. Runs older than 14 days are cleaned up when Variance starts.
-- The Selector's sections are read from your files as they are when Variance starts; a section that only
+- Variants still drafting when Codual stops are left out when it starts again, and a preview still rendering
+  then isn't rendered again. Runs older than 14 days are cleaned up when Codual starts.
+- The Selector's sections are read from your files as they are when Codual starts; a section that only
   uncommitted edits have can't be asked about.
-- Two Variance windows on the same repository share one session file, so stopping one can remove the other's, or
+- Two Codual Variants windows on the same repository share one session file, so stopping one can remove the other's, or
   the second replaces the first's; the chat tools then talk to the newer one or say none is running. Restart the one
   you use.
 - Browsers send a cookie to every port of 127.0.0.1, so other servers running on your machine could see the session

@@ -32,7 +32,7 @@ export function TopBar({ project, picker, children, treeToggle, theme, onThemeCh
         <span className="grid size-6 place-items-center rounded-md bg-primary text-primary-foreground">
           <Mark size={14} />
         </span>
-        <span className="@max-[1279px]/workspace:sr-only">Variance</span>
+        <span className="@max-[1279px]/workspace:sr-only">Codual Variants</span>
       </span>
       <Slash />
       <span title={project.name} className="inline-flex h-8 min-w-0 items-center gap-2 px-2 font-medium">
