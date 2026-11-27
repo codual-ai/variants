@@ -44,7 +44,8 @@ const askInputSchema = z
       .array(z.enum(ASPECTS))
       .optional()
       .describe(
-        "The aspects that must stay as they are, when the user says so; otherwise the workspace's Fixed applies.",
+        "The aspects that must stay as they are, when the user says so; otherwise the workspace's Fixed applies. " +
+          "Leave one of layout, look and text free.",
       ),
   })
   .refine((input) => input.mode === "explore" || input.count === undefined, {

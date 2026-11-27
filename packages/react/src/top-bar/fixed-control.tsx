@@ -1,4 +1,11 @@
-import { type Aspect, DEFAULT_FIXED, type Keep, type Selection } from "@variance/core/browser";
+import {
+  type Aspect,
+  DEFAULT_FIXED,
+  type Keep,
+  leavesRoom,
+  NO_ROOM,
+  type Selection,
+} from "@variance/core/browser";
 import {
   ChevronDown,
   LayoutTemplate,
@@ -10,6 +17,7 @@ import {
   Sparkles,
   Type,
 } from "lucide-react";
+import { useId } from "react";
 import { ASPECT_ORDER, ASPECTS, fixedAspects } from "../fixed.js";
 import { FOCUS_RING } from "../ui/button.js";
 import { cn } from "../ui/cn.js";
@@ -38,6 +46,9 @@ const labelsOf = (fixed: Keep) => fixedAspects(fixed).map((aspect) => ASPECTS[as
 export function FixedControl({ fixed, scope, onFixedChange, isOpen, onOpenChange }: FixedControlProps) {
   const kept = labelsOf(fixed);
   const keptText = kept.length > 0 ? kept.join(", ") : "nothing";
+  const hintId = useId();
+  const isLocked = (aspect: Aspect) => !fixed[aspect] && !leavesRoom({ ...fixed, [aspect]: true });
+  const anyLocked = ASPECT_ORDER.some(isLocked);
   return (
     <Popover open={isOpen} onOpenChange={onOpenChange}>
       <PopoverTrigger
@@ -62,15 +73,18 @@ export function FixedControl({ fixed, scope, onFixedChange, isOpen, onOpenChange
         </p>
         {ASPECT_ORDER.map((aspect) => {
           const Icon = ICONS[aspect];
+          const locked = isLocked(aspect);
           return (
             <button
               key={aspect}
               type="button"
               role="switch"
               aria-checked={fixed[aspect]}
+              disabled={locked}
+              aria-describedby={locked ? hintId : undefined}
               onClick={() => onFixedChange(aspect, !fixed[aspect])}
               className={cn(
-                "group flex w-full cursor-pointer items-center gap-3 rounded-md px-2 py-2 text-left hover:bg-accent",
+                "group flex w-full cursor-pointer items-center gap-3 rounded-md px-2 py-2 text-left hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent",
                 FOCUS_RING,
               )}
             >
@@ -86,6 +100,11 @@ export function FixedControl({ fixed, scope, onFixedChange, isOpen, onOpenChange
             </button>
           );
         })}
+        {anyLocked && (
+          <p id={hintId} className="px-2 pt-1 text-xs text-muted-foreground">
+            {NO_ROOM}
+          </p>
+        )}
         <p className="mt-1 flex gap-2 border-t border-border px-2 pt-2 pb-1 text-xs text-muted-foreground">
           <Sparkles aria-hidden className="mt-0.5 size-3.5 shrink-0" />
           Fixed by default, to stay on brand: {labelsOf(DEFAULT_FIXED).join(", ")}.

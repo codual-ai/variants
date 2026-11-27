@@ -1,4 +1,4 @@
-import type { Tree } from "@variance/core";
+import { leavesRoom, NO_ROOM, type Tree } from "@variance/core";
 import type { AppFacts, FactsProvider, RunEvent, ScreenSummary } from "@variance/runner";
 import type { AskRequestBody, StartedAsk } from "../api.js";
 import type { AskRun, StartRun } from "./ask-run.js";
@@ -66,6 +66,7 @@ export class Asking {
   async ask(screen: ScreenSummary, body: AskRequestBody): Promise<StartedAsk> {
     const screens = body.selection.kind === "flow" ? body.selection.screens : [body.selection.screen];
     if (screens.some((id) => id !== screen.id)) throw new Error("Ask about the screen that's open.");
+    if (!leavesRoom(body.keep)) throw new Error(NO_ROOM);
     const screenState = await this.#current(screen, body.from);
     const tree = this.treeOf(screen.id);
     const from = tree.variants.find((variant) => variant.id === body.from);

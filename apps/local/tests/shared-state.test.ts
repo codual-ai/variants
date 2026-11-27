@@ -132,6 +132,18 @@ describe("reopening Variance", () => {
     expect(reopened.fixed).toEqual(KEEP_TEXT);
   });
 
+  it("frees the layout of a Fixed saved with no room to explore", async () => {
+    const dir = await tempDir();
+    const fixed = { concept: false, layout: true, look: true, text: true, journey: true };
+    const root = { id: "root", parent: null, branch: "main", platforms: ["ios"], status: { state: "built" } };
+    const tree = { current: "root", variants: [root] };
+    const screen = { rootCommit: "abc", tree, asks: [], views: {}, used: null, fixed };
+    await writeFiles(dir, {
+      "workspace.json": JSON.stringify({ version: 1, screen: null, screens: { s: screen } }),
+    });
+    expect((await new Store(dir).load()).screens.s?.fixed).toEqual({ ...fixed, layout: false });
+  });
+
   it("reads a Fixed and an ask saved before concepts as leaving the concept free", async () => {
     const dir = await tempDir();
     const old = { layout: true, look: false, text: true, journey: true };

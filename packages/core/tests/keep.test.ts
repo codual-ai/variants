@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_FIXED, type DesignAspect, type Keep, keepSchema, keepViolations } from "../src/index.js";
+import {
+  DEFAULT_FIXED,
+  type DesignAspect,
+  type Keep,
+  keepSchema,
+  keepViolations,
+  leavesRoom,
+} from "../src/index.js";
 
 const KEEP_ALL_BUT_LAYOUT: Keep = { concept: false, layout: false, look: true, text: true, journey: true };
 
@@ -25,5 +32,12 @@ describe("keepViolations", () => {
     const saved = { layout: true, look: false, text: true, journey: true };
     expect(keepSchema.parse(saved)).toEqual({ ...saved, concept: false });
     expect(keepSchema.parse({ ...saved, concept: true }).concept).toBe(true);
+  });
+});
+
+describe("leavesRoom", () => {
+  it("needs one of Layout, Colors & type and Text free", () => {
+    expect(leavesRoom(KEEP_ALL_BUT_LAYOUT)).toBe(true);
+    expect(leavesRoom({ ...KEEP_ALL_BUT_LAYOUT, layout: true, journey: false })).toBe(false);
   });
 });

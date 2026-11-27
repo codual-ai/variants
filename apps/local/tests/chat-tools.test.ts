@@ -82,6 +82,14 @@ describe("the chat tools", () => {
     expect(status.text).not.toContain(server.session.token);
   });
 
+  it("refuse an ask that leaves no room to explore, starting no run", async () => {
+    const { tools, runs } = await runningWorkspace();
+    const asked = await tools.call("variance_ask", { ...TRY_LAYOUTS, fixed: ["layout", "look", "text"] });
+    expect(asked.isError).toBe(true);
+    expect(asked.text).toContain("room to explore");
+    expect(runs).toHaveLength(0);
+  });
+
   it("ask as the page does, from the variant open in Variance, holding what the user says is fixed", async () => {
     const { tools, runs, snapshots } = await runningWorkspace();
     const fixed = ["concept", "look", "text", "journey"];
@@ -150,8 +158,8 @@ describe("the chat tools", () => {
 
   it("hold the workspace's Fixed when the user doesn't say what to keep", async () => {
     const { tools, runs, post } = await runningWorkspace();
-    expect((await post("/api/fixed", { aspect: "layout", fixed: true })).status).toBe(202);
     expect((await post("/api/fixed", { aspect: "look", fixed: false })).status).toBe(202);
+    expect((await post("/api/fixed", { aspect: "layout", fixed: true })).status).toBe(202);
     expect((await post("/api/fixed", { aspect: "concept", fixed: true })).status).toBe(202);
     const fixed = { concept: true, layout: true, look: false, text: true, journey: true };
     expect(JSON.parse((await tools.call("variance_status")).text).open.fixed).toEqual([
