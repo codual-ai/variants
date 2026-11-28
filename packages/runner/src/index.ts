@@ -15,6 +15,7 @@ export {
   type AppFacts,
   type AppTokens,
   type FactsProvider,
+  type Palette,
   type ScreenPartFacts,
   type ScreenSummary,
   unreadableLayoutMessage,
