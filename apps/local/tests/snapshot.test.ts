@@ -22,7 +22,7 @@ describe("snapshotOf", () => {
       fixed: {},
     } as unknown as ScreenState;
     const snapshot = snapshotOf({
-      project: { name: "Acme Habits", branch: "main", agent: "Coding agent" },
+      project: { name: "Acme Habits", branch: "main", agent: "Coding agent", canFind: false },
       screens: [screen],
       state: { screens: { paywall: screenState } } as never,
       screen,

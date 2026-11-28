@@ -8,6 +8,7 @@ import { z } from "zod";
 import {
   API,
   askRequestSchema,
+  findRequestSchema,
   fixedRequestSchema,
   openRequestSchema,
   PAGE_STREAM,
@@ -126,9 +127,13 @@ async function route(
   }
   const act = request.method === "POST" ? ACTIONS.get(url.pathname) : undefined;
   if (act === undefined) return notFound(response);
+  // A page that stops waiting, as when the user cancels a search, stops the action's work.
+  const left = new AbortController();
+  response.on("close", () => left.abort());
   const result = await act(
     workspace,
     await jsonBody(request, url.pathname === API.ask ? MAX_ASK_BYTES : MAX_BODY_BYTES),
+    left.signal,
   ).catch((error: unknown) => {
     throw new Refused(error instanceof Error ? error.message : String(error));
   });
@@ -137,9 +142,13 @@ async function route(
 
 // Actions answer once they're done or refused (an ask once its run has started); progress reaches the page in
 // later snapshots.
-const ACTIONS = new Map<string, (workspace: Workspace, body: unknown) => Promise<unknown>>([
+const ACTIONS = new Map<
+  string,
+  (workspace: Workspace, body: unknown, signal: AbortSignal) => Promise<unknown>
+>([
   [API.open, (workspace, body) => workspace.open(openRequestSchema.parse(body).screen)],
   [API.ask, (workspace, body) => workspace.ask(askRequestSchema.parse(body))],
+  [API.find, (workspace, body, signal) => workspace.find(findRequestSchema.parse(body).query, signal)],
   [API.pick, (workspace, body) => workspace.pick(variantRequestSchema.parse(body).variant)],
   [API.use, (workspace, body) => workspace.use(variantRequestSchema.parse(body).variant)],
   [

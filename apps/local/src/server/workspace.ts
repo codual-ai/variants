@@ -1,4 +1,4 @@
-import { type Aspect, ancestors, leavesRoom, NO_ROOM, pick } from "@codual/variants-core";
+import { type Aspect, ancestors, type Find, leavesRoom, NO_ROOM, pick } from "@codual/variants-core";
 import type { AppFacts, FactsProvider, ScreenSummary } from "@codual/variants-runner";
 import type { AskRequestBody, Snapshot, StartedAsk, SuggestionRecord } from "../api.js";
 import { applyVariant } from "./apply-variant.js";
@@ -23,6 +23,8 @@ export interface WorkspaceOptions {
   store: Store;
   previews: Previews;
   startRun: StartRun;
+  /** Asks the user's coding agent to search the web for examples to borrow style from; absent when it can't. */
+  findInspiration?: (query: string, signal: AbortSignal) => Promise<Find[]>;
   project: { name: string; agent: string };
 }
 
@@ -37,6 +39,9 @@ export class Workspace {
   readonly #suggestions = new Map<string, SuggestionRecord[]>();
   readonly #asking: Asking;
   #using: Promise<void> = Promise.resolve();
+  #search: AbortController | undefined;
+  /** Searches still stopping their agent and removing their folder, which closing waits for. */
+  readonly #searches = new Set<Promise<void>>();
   #snapshot: Snapshot;
   #error: string | null = null;
   /** The variant a page shows, by screen, while a page is open; kept for this session only. */
@@ -84,6 +89,26 @@ export class Workspace {
 
   ask(body: AskRequestBody): Promise<StartedAsk> {
     return this.#act(() => this.#asking.ask(this.#open().screen, body));
+  }
+
+  /**
+   * Searches outside the workspace's state, so a failed search tells only its page. One at a time: a new search,
+   * or closing, stops the last.
+   */
+  find(query: string, signal: AbortSignal): Promise<Find[]> {
+    const { findInspiration } = this.options;
+    if (findInspiration === undefined) return Promise.reject(new Error("Your coding agent can't search."));
+    this.#search?.abort();
+    const search = new AbortController();
+    this.#search = search;
+    const finding = findInspiration(query, AbortSignal.any([signal, search.signal]));
+    const settled = finding.then(
+      () => undefined,
+      () => undefined,
+    );
+    this.#searches.add(settled);
+    void settled.finally(() => this.#searches.delete(settled));
+    return finding;
   }
 
   pick(variantId: string): Promise<void> {
@@ -157,7 +182,8 @@ export class Workspace {
   /** Stops every agent still drafting, removes the runs' worktrees, then stops the renderer and finishes saving. */
   async close() {
     // An ask still starting adds its run first; closed runs send no more events, so no preview starts after these.
-    await Promise.all(this.#acting);
+    this.#search?.abort();
+    await Promise.all([...this.#acting, ...this.#searches]);
     await this.#asking.close();
     await this.options.previews.stop();
     await this.options.store.idle();
@@ -244,7 +270,11 @@ export class Workspace {
     const reported = [...this.#pages.values()].findLast((page) => page.screen === screen.id)?.viewed;
     const viewed = tree.variants.find((variant) => variant.id === reported);
     return snapshotOf({
-      project: { ...this.options.project, branch: this.branch },
+      project: {
+        ...this.options.project,
+        branch: this.branch,
+        canFind: this.options.findInspiration !== undefined,
+      },
       screens: this.options.facts.screens(),
       state: this.state,
       screen,

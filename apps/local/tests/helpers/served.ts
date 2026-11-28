@@ -1,7 +1,8 @@
 import { realpath } from "node:fs/promises";
 import path from "node:path";
+import type { Find } from "@codual/variants-core";
 import type { AppFacts } from "@codual/variants-runner";
-import { afterEach } from "vitest";
+import { afterEach, vi } from "vitest";
 import { tempDir, tempRepo, writeFiles } from "../../../../packages/runner/tests/helpers/repo.js";
 import { type Snapshot, snapshotSchema } from "../../src/api.js";
 import type { StartRun } from "../../src/server/ask-run.js";
@@ -32,6 +33,7 @@ export async function openWorkspace(
 ) {
   const { renderer, jobs } = fakeRenderer();
   const runs = fakeRuns(app.repo);
+  const findInspiration = vi.fn(async (_query: string, _signal: AbortSignal): Promise<Find[]> => []);
   const workspace = await Workspace.create({
     repo: app.repo,
     workDir,
@@ -40,10 +42,11 @@ export async function openWorkspace(
     store: new Store(workDir),
     previews: new Previews(() => renderer, path.join(workDir, "previews")),
     startRun: startRun ?? runs.startRun,
+    findInspiration,
     project: { name: "sample", agent: "Coding agent" },
   });
   closing.push(() => workspace.close());
-  return { workspace, renderer, jobs, ...runs };
+  return { workspace, renderer, jobs, findInspiration, ...runs };
 }
 
 /** The workspace's first snapshot, from now on, that `matches`: waits on its changes, never on a clock. */

@@ -42,7 +42,7 @@ export function unscannedNote({ truncated, unreadable }: AppFacts["skipped"]): s
 }
 
 export interface SnapshotInput {
-  project: { name: string; branch: string; agent: string };
+  project: { name: string; branch: string; agent: string; canFind: boolean };
   screens: readonly ScreenSummary[];
   state: WorkspaceState;
   screen: ScreenSummary;

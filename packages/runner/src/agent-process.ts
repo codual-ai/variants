@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { createWriteStream } from "node:fs";
+import { createWriteStream, type WriteStream } from "node:fs";
 import type { Readable } from "node:stream";
 import type { AgentCommand } from "./adapters.js";
 import { pickEnv } from "./git.js";
@@ -36,6 +36,8 @@ export interface AgentProcessOptions {
   /** Inherited variables the agent may see beyond the basics: exact names, or prefixes ending in `_`. */
   passEnv: readonly string[];
   logFile: string;
+  /** Where the agent's standard output goes instead of the log, written in full before `done` settles. */
+  stdoutFile?: string;
   timeoutMs: number;
 }
 
@@ -45,6 +47,7 @@ export interface AgentProcessOptions {
  */
 export function startAgentProcess(command: AgentCommand, options: AgentProcessOptions): AgentProcess {
   const log = createWriteStream(options.logFile, { flags: "a", mode: 0o600 });
+  const out = options.stdoutFile === undefined ? log : createWriteStream(options.stdoutFile, { mode: 0o600 });
   const child = spawn(command.file, [...command.args], {
     cwd: options.cwd,
     env: { ...allowedEnv(options.passEnv), ...command.env },
@@ -53,17 +56,17 @@ export function startAgentProcess(command: AgentCommand, options: AgentProcessOp
     shell: false,
   });
   let logged = 0;
-  const record = (stream: Readable) =>
+  const record = (stream: Readable, to: WriteStream) =>
     stream.on("data", (chunk: Buffer) => {
       if (logged >= MAX_LOG_BYTES) return;
       const room = MAX_LOG_BYTES - logged;
       logged += chunk.length;
-      log.write(
+      to.write(
         chunk.length > room ? Buffer.concat([chunk.subarray(0, room), Buffer.from(TRUNCATED_NOTE)]) : chunk,
       );
     });
-  record(child.stdout);
-  record(child.stderr);
+  record(child.stdout, out);
+  record(child.stderr, log);
 
   let timedOut = false;
   const isRunning = () => child.exitCode === null && child.signalCode === null;
@@ -87,7 +90,11 @@ export function startAgentProcess(command: AgentCommand, options: AgentProcessOp
     stop();
   }, options.timeoutMs);
 
-  child.once("close", () => log.end());
+  child.once("close", () => {
+    log.end();
+    if (out !== log) out.end();
+  });
+  const written = new Promise<void>((resolve) => (out === log ? resolve() : out.once("close", resolve)));
   const done = new Promise<AgentExit>((resolve) => {
     child.once("error", (error) => resolve({ outcome: "failed-to-start", reason: error.message }));
     child.once("exit", (code) => {
@@ -95,7 +102,12 @@ export function startAgentProcess(command: AgentCommand, options: AgentProcessOp
       // Anything the agent left running is ours to stop, and must not keep writing after the run moves on.
       signalGroup("SIGKILL");
     });
-  }).finally(() => clearTimeout(timer));
+  })
+    .then(async (exit) => {
+      if (exit.outcome !== "failed-to-start") await written;
+      return exit;
+    })
+    .finally(() => clearTimeout(timer));
   return { done, stop };
 }
 

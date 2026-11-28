@@ -18,6 +18,7 @@ export const API = {
   pick: "/api/pick",
   use: "/api/use",
   diff: "/api/diff",
+  find: "/api/find",
   fixed: "/api/fixed",
   view: "/api/view",
   previews: "/api/previews/",
@@ -97,6 +98,8 @@ export const snapshotSchema = z.strictObject({
     name: z.string(),
     branch: z.string(),
     agent: z.string(),
+    /** Whether the user's coding agent can search the web for inspiration. */
+    canFind: z.boolean(),
     screens: z.array(appScreenSchema),
     unscanned: z.string().min(1).exactOptional(),
   }),
@@ -145,6 +148,7 @@ export const viewRequestSchema = z.strictObject({
   screen: z.string().min(1),
   variant: z.string().min(1),
 });
+export const findRequestSchema = z.strictObject({ query: z.string().trim().min(1).max(200) });
 export const fixedRequestSchema = z.strictObject({ aspect: keepSchema.keyof(), fixed: z.boolean() });
 
 export type Snapshot = z.infer<typeof snapshotSchema>;
