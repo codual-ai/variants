@@ -33,6 +33,8 @@ export interface AgentAdapter {
    */
   readonly passEnv: readonly string[];
   command(job: AgentJob): AgentCommand;
+  /** A search, run in an empty folder, with only web search and fetch; absent when the agent can't do one. */
+  search?(instruction: string): Omit<AgentCommand, "files">;
 }
 
 // Distinct from the user's installed `variants` server, so a run's config never merges into it.
@@ -48,6 +50,8 @@ const CLAUDE_FILE_TOOLS = ["Read", "Edit", "Write"] as const;
 const CLAUDE_TOOLS = [...CLAUDE_FILE_TOOLS, "ToolSearch"] as const;
 // A second layer: denied in the settings too, should a Claude Code version not honor `--tools`.
 const CLAUDE_DENIED_TOOLS = ["Bash", "WebFetch", "WebSearch", "NotebookEdit"] as const;
+const CLAUDE_WEB_TOOLS = ["WebSearch", "WebFetch"] as const;
+const CODEX_SEARCH_OFF = ["shell_tool", "unified_exec", "apps", "browser_use", "computer_use"] as const;
 
 const mcpServers = (server: ToolServer, transport: Record<string, string>) =>
   JSON.stringify({
@@ -103,6 +107,27 @@ export const claudeCode: AgentAdapter = {
       { path: CLAUDE_SETTINGS, text: claudeSettings(worktrees) },
     ],
   }),
+  search: (instruction) => ({
+    file: "claude",
+    args: [
+      "-p",
+      instruction,
+      "--strict-mcp-config",
+      "--tools",
+      CLAUDE_WEB_TOOLS.join(","),
+      "--setting-sources",
+      "project",
+      "--settings",
+      JSON.stringify({
+        permissions: { allow: CLAUDE_WEB_TOOLS, deny: [...CLAUDE_FILE_TOOLS, "Bash", "NotebookEdit"] },
+      }),
+      "--permission-mode",
+      "dontAsk",
+      "--output-format",
+      "text",
+    ],
+    env: {},
+  }),
 };
 
 /**
@@ -135,6 +160,25 @@ export const codex: AgentAdapter = {
     ],
     env: { [TOKEN_VARIABLE]: server.token },
     files: [],
+  }),
+  // Only live web search: no shell, apps, browser or the user's MCP servers, in a read-only sandbox should a
+  // Codex version keep a shell. It prints only its answer.
+  search: (instruction) => ({
+    file: "codex",
+    args: [
+      "exec",
+      "--sandbox",
+      "read-only",
+      "--skip-git-repo-check",
+      "--ephemeral",
+      ...CODEX_SEARCH_OFF.flatMap((feature) => ["--disable", feature]),
+      "-c",
+      "mcp_servers={}",
+      "-c",
+      'web_search="live"',
+      instruction,
+    ],
+    env: {},
   }),
 };
 

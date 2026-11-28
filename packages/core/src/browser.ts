@@ -1,3 +1,4 @@
+export { type Find, findSchema, findsSchema, MAX_FINDS } from "./find.js";
 export {
   type Aspect,
   DEFAULT_FIXED,

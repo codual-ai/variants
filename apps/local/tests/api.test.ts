@@ -10,7 +10,12 @@ describe("the local API", () => {
   it("sends the project, the open screen's tree, its parts and its suggestions", async () => {
     const { snapshots } = await servedWorkspace();
     const first = await (await snapshots()).until(() => true);
-    expect(first.project).toMatchObject({ name: "sample", branch: "main", agent: "Coding agent" });
+    expect(first.project).toMatchObject({
+      name: "sample",
+      branch: "main",
+      agent: "Coding agent",
+      canFind: true,
+    });
     expect(first.screen).toBe(SCREEN_ID);
     expect(first.tree.variants.map((variant) => variant.id)).toEqual(["original"]);
     expect(first.details.original?.screens["react-native"]?.[0]?.regions).toEqual([
@@ -298,5 +303,35 @@ describe("the local API", () => {
     expect((await post("/api/ask", { ...explore(2), references: [notImage] })).status).toBe(400);
     expect((await post("/api/ask", { ...explore(2), references: [image, link] })).status).toBe(202);
     expect(runs[0]?.request.references).toEqual([image, link]);
+  });
+
+  it("searches with your agent, answers with its finds, and stops it when the page stops waiting", async () => {
+    const { post, call, findInspiration, workspace } = await servedWorkspace();
+    const find = { title: "Ganjifa cards", url: "https://example.com/ganjifa", why: "Painted borders." };
+    findInspiration.mockResolvedValueOnce([find]);
+    const found = await post("/api/find", { query: "  onboarding screens " });
+    expect(found.status).toBe(202);
+    expect(await found.json()).toEqual([find]);
+    expect(findInspiration).toHaveBeenLastCalledWith("onboarding screens", expect.any(AbortSignal));
+
+    findInspiration.mockRejectedValueOnce(new Error("codex couldn't search."));
+    expect((await post("/api/find", { query: "cards" })).status).toBe(409);
+    expect(workspace.snapshot().error).toBeNull();
+    expect((await post("/api/find", { query: " " })).status).toBe(400);
+
+    findInspiration.mockImplementationOnce(
+      (_query, signal) => new Promise((_resolve, reject) => signal.addEventListener("abort", reject)),
+    );
+    const leaving = new AbortController();
+    const waiting = call("/api/find", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ query: "cards" }),
+      signal: leaving.signal,
+    }).catch(() => undefined);
+    await expect.poll(() => findInspiration.mock.calls.length).toBe(3);
+    leaving.abort();
+    await waiting;
+    await expect.poll(() => findInspiration.mock.calls[2]?.[1].aborted).toBe(true);
   });
 });

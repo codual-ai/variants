@@ -65,3 +65,5 @@ and versions follow [Semantic Versioning](https://semver.org/).
   instead; `tokens` now lists the app's components and spacing and corner scales.
 - References: add up to 4 images (png, jpg or webp) or links to an ask; your agent sees them in `get_context` and
   borrows their pattern or feel, never a brand.
+- Find inspiration, the engine: `POST /api/find` has your coding agent search the web, with only its web tools,
+  for 8 to 12 real-world examples to borrow style from; cancelling or closing Codual stops it.

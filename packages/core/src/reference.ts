@@ -6,6 +6,8 @@ export const MAX_REFERENCES = 4;
 export const MAX_REFERENCE_BYTES = 2_000_000;
 export const IMAGE_RULE = "Images must be png, jpg or webp, under 2 MB, up to 4.";
 const MAX_URL_LENGTH = 2_000;
+/** A web page's or image's address: http or https only. */
+export const webUrlSchema = z.url({ protocol: /^https?$/ }).max(MAX_URL_LENGTH);
 // 16 base64 characters decode to the 12 bytes the signatures need.
 const HEAD_LENGTH = 16;
 
@@ -47,7 +49,7 @@ export const referenceSchema = z.discriminatedUnion("kind", [
         IMAGE_RULE,
       ),
   }),
-  z.strictObject({ kind: z.literal("link"), url: z.url({ protocol: /^https?$/ }).max(MAX_URL_LENGTH) }),
+  z.strictObject({ kind: z.literal("link"), url: webUrlSchema }),
 ]);
 
 export const referencesSchema = z.array(referenceSchema).max(MAX_REFERENCES);

@@ -10,6 +10,7 @@ import {
   codex,
   cursor,
   designlaneFacts,
+  findInspiration,
   pruneRuns,
   runsFolderFor,
 } from "@codual/variants-runner";
@@ -129,6 +130,10 @@ async function main() {
       adapter: agent.adapter,
       allowUnsandboxedAgent: flags["allow-unsandboxed-agent"],
       skill,
+    }),
+    ...(agent.adapter.search !== undefined && {
+      findInspiration: (query: string, signal: AbortSignal) =>
+        findInspiration(query, { adapter: agent.adapter, workDir: path.join(workDir, "finds"), signal }),
     }),
     project: { name: path.basename(repo), agent: agent.label },
   });
