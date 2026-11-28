@@ -14,7 +14,7 @@ import {
   readApp,
 } from "designlane/read";
 import { fileTokensFromDesignlane } from "./designlane-tokens.js";
-import { type AppFacts, type AppTokens, type FactsProvider, screenCode } from "./facts.js";
+import { type AppFacts, type AppTokens, type FactsProvider, type Palette, screenCode } from "./facts.js";
 
 /** Reads the app with Designlane's `designlane/read`. */
 export const designlaneFacts: FactsProvider = {
@@ -32,6 +32,11 @@ function factsOf(app: AppView): AppFacts {
     screenFacts: (selection) => screenFactsOf(app, facts, selection),
     filesFor: (selection) => app.filesFor(screenOf(selection)),
     tokens: (selection) => namedTokens(app, screenOf(selection)),
+    palette: (selection) => paletteOf(app, screenOf(selection)),
+    fileTokens: (file) => {
+      const tokens = app.tokensIn(file);
+      return tokens === undefined ? undefined : fileTokensFromDesignlane(tokens);
+    },
     parts: (screen) => (app.screenParts(screen) ?? []).map(({ id, label, span }) => ({ id, label, span })),
     unreadableLayout: (screen) => app.layoutIssues(screen).unreadable?.span,
     skipped: app.skipped,
@@ -74,22 +79,68 @@ function tokensOf(app: AppView, files: readonly string[]): FileTokens {
 }
 
 type TypeStyle = FrameworkScan["tokens"]["typeStyles"][number];
+type ScaleStep = NonNullable<FrameworkScan["tokens"]["scales"]>["spacing"][number];
 
-// Enough colors for any real palette, without flooding the agent's context.
+// Enough colors and components for any real app, without flooding the agent's context.
 const MAX_COLORS = 40;
+const MAX_COMPONENTS = 30;
 // A font written in place ("System 12", "Inter 17 bold") isn't one of the app's styles.
 const NAMED_TYPE: ReadonlySet<TypeStyle["kind"]> = new Set(["app", "text-style"]);
 
-function namedTokens(app: AppView, screen: string): AppTokens {
+const frameworkOf = (app: AppView, screen: string) => {
   const framework = app.screen(screen)?.framework;
-  const tokens = app.frameworks.find((each) => each.framework === framework)?.tokens;
+  return app.frameworks.find((each) => each.framework === framework);
+};
+
+function namedTokens(app: AppView, screen: string): AppTokens {
+  const scan = frameworkOf(app, screen);
+  const tokens = scan?.tokens;
   const colors = (tokens?.colors ?? []).flatMap(({ reference, light, dark }) =>
     reference === undefined ? [] : [[reference, dark === undefined ? light : `${light}, dark ${dark}`]],
   );
   const type = (tokens?.typeStyles ?? []).flatMap((style) =>
     NAMED_TYPE.has(style.kind) ? [[typeKey(style), typeValue(style)]] : [],
   );
-  return { colors: Object.fromEntries(colors.slice(0, MAX_COLORS)), type: Object.fromEntries(type) };
+  const components = [
+    ...new Set(
+      app
+        .screens(scan?.framework)
+        .filter((each) => each.kind === "component")
+        .map((each) => each.name),
+    ),
+  ].slice(0, MAX_COMPONENTS);
+  return {
+    colors: Object.fromEntries(colors.slice(0, MAX_COLORS)),
+    type: Object.fromEntries(type),
+    ...scale("spacing", tokens?.scales?.spacing),
+    ...scale("radii", tokens?.scales?.radii),
+    ...(components.length === 0 ? {} : { components }),
+  };
+}
+
+const scale = (kind: "spacing" | "radii", steps: readonly ScaleStep[] = []) =>
+  steps.length === 0 ? {} : { [kind]: Object.fromEntries(steps.map((step) => [step.reference, step.value])) };
+
+function paletteOf(app: AppView, screen: string): Palette {
+  const scan = frameworkOf(app, screen);
+  const tokens = scan?.tokens;
+  const colors = [...(tokens?.colors ?? []), ...(tokens?.themes ?? []).flatMap((theme) => theme.colors)];
+  // Designlane merges colors that look alike, so each use's own value counts too.
+  const uses = [...new Set(app.screens(scan?.framework).map((each) => each.file))].flatMap((file) => {
+    const used = app.tokensIn(file);
+    return used === undefined ? [] : [used];
+  });
+  const named = (steps: readonly ScaleStep[] = [], used: readonly number[] = []) =>
+    steps.length === 0 ? [] : [...steps.map((step) => step.value), ...used];
+  return {
+    colors: [
+      ...colors.flatMap(({ light, dark }) => [light, ...(dark === undefined ? [] : [dark])]),
+      ...uses.flatMap((used) => used.colors.flatMap((use) => use.value ?? [])),
+    ],
+    typeSizes: (tokens?.typeStyles ?? []).flatMap(({ size }) => (size === undefined ? [] : [size])),
+    spacing: named(tokens?.scales?.spacing, tokens?.spacing),
+    radii: named(tokens?.scales?.radii, tokens?.radii),
+  };
 }
 
 // A style changed where it's used (`.brand.bold()`, named "brand bold") shares its declaration's reference.

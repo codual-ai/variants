@@ -1,6 +1,6 @@
 import path from "node:path";
 import type { Selection } from "@codual/variants-core";
-import type { CodeSpan, ScreenFacts } from "@codual/variants-fingerprint";
+import type { CodeSpan, FileTokens, ScreenFacts } from "@codual/variants-fingerprint";
 import type { ScreenFile } from "designlane/read";
 import type { FileChanges } from "./worktree-changes.js";
 
@@ -35,6 +35,22 @@ export interface AppTokens {
   colors: Readonly<Record<string, string>>;
   /** `type.title`: `30 heavy`, with the family first when it isn't the system font. */
   type: Readonly<Record<string, string>>;
+  /** `spacing.md`: 16, the spacing scale the code names; absent when it names none. */
+  spacing?: Readonly<Record<string, number>>;
+  /** `radius.md`: 12, the corner scale the code names; absent when it names none. */
+  radii?: Readonly<Record<string, number>>;
+  /** The app's own components a variant can place, by name; absent when it has none. */
+  components?: readonly string[];
+}
+
+/** Every value the app already uses, anywhere, which a variant's new values are checked against. */
+export interface Palette {
+  /** `#rrggbb`, light and dark, in every theme. */
+  colors: readonly string[];
+  typeSizes: readonly number[];
+  /** Empty when the app names no spacing scale, so spacing isn't checked; corners likewise. */
+  spacing: readonly number[];
+  radii: readonly number[];
 }
 
 export interface AppFacts {
@@ -48,6 +64,10 @@ export interface AppFacts {
   filesFor(selection: Selection): readonly ScreenFile[];
   /** The app's tokens in the selection's framework, for the agent to design with. */
   tokens(selection: Selection): AppTokens;
+  /** The values the selection's framework uses; without it, a variant's values aren't checked. */
+  palette?(selection: Selection): Palette;
+  /** The values one file uses; undefined for a file that isn't code of the app's frameworks. */
+  fileTokens?(file: string): FileTokens | undefined;
   /** The screen's main parts; empty when it has none to pick. */
   parts(screen: string): readonly ScreenPartFacts[];
   /** Where Designlane stopped reading the screen's layout, when it couldn't read it. */

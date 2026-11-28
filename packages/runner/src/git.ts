@@ -35,6 +35,9 @@ export function pickEnv(names: readonly string[]): Record<string, string> {
  * Runs git with an argument array (never a shell), feeding it `input`, and returns its standard output. `cwd` must be
  * a folder Codual trusts; for a variant's worktree, use `worktreeGit`.
  */
+/** Reads paths after `--` as exact names, so `app/post/[id].tsx` isn't taken for a pattern. */
+export const LITERAL = "--literal-pathspecs";
+
 export function git(cwd: string, args: readonly string[], input = ""): Promise<string> {
   return new Promise((resolve, reject) => {
     const child = execFile(

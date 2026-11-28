@@ -60,3 +60,6 @@ and versions follow [Semantic Versioning](https://semver.org/).
   design them and from platform guidance.
 - Self-review: the first time a variant passes, `submit_variant` returns a preview picture drawn from its code (or
   why one couldn't be drawn) and a checklist, so your agent can fix it once before it is accepted.
+- Design drift check: a variant that adds spacing or a corner off the app's scale, a new accessibility problem, or,
+  with Colors & type fixed, a color or text size the app doesn't use, is sent back with where it is and what to use
+  instead; `tokens` now lists the app's components and spacing and corner scales.

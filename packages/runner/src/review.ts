@@ -1,7 +1,10 @@
 import type { CodeSpan, ScreenFacts } from "@codual/variants-fingerprint";
+import { addedAccessibility } from "./accessibility.js";
 import { variantProblems } from "./checks.js";
 import type { DraftState } from "./drafts.js";
+import { variantDrift } from "./drift.js";
 import { type AppFacts, screenCode } from "./facts.js";
+import { git, LITERAL } from "./git.js";
 import { MAX_RETRIES, type RunRequest } from "./run-schema.js";
 import { type FileChanges, readChanges } from "./worktree-changes.js";
 
@@ -38,15 +41,31 @@ export async function reviewDraft({
     screenFiles: screenCode(app, selection),
   });
   if (!changes.ok) return changes;
+  const parents = await parentTexts(request.repo, baseCommit, changes.files);
   try {
-    const candidate = (await app.withChanges(changes.files)).screenFacts(selection);
+    const variant = await app.withChanges(changes.files);
+    const candidate = variant.screenFacts(selection);
     const isRefine = request.mode === "refine";
-    const reasons = variantProblems({ keep, base, candidate, earlier, part, isRefine });
+    const reasons = [
+      ...variantProblems({ keep, base, candidate, earlier, part, isRefine }),
+      ...variantDrift(app, variant, selection, changes.files, keep),
+      ...addedAccessibility(candidate.tokens.framework, parents, changes.files),
+    ];
     return reasons.length > 0 ? { ok: false, reasons } : { ok: true, files: changes.files, facts: candidate };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     return { ok: false, reasons: [`Codual couldn't read the variant's screen: ${message}`] };
   }
+}
+
+/** Each changed file's text at the base commit; empty for a file the variant adds. */
+export async function parentTexts(repo: string, baseCommit: string, changes: FileChanges) {
+  const files = [...changes.keys()];
+  const listed = await git(repo, [LITERAL, "ls-tree", "-r", "--name-only", "-z", baseCommit, "--", ...files]);
+  const inBase = new Set(listed.split("\0"));
+  const read = async (file: string) =>
+    [file, inBase.has(file) ? await git(repo, ["show", `${baseCommit}:${file}`]) : ""] as const;
+  return new Map(await Promise.all(files.map(read)));
 }
 
 /** How many more times the draft can be submitted after this rejection; at 0 it is rejected for good. */

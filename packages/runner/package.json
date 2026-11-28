@@ -34,7 +34,7 @@
   "dependencies": {
     "@codual/variants-core": "workspace:*",
     "@codual/variants-fingerprint": "workspace:*",
-    "designlane": "0.5.0",
+    "designlane": "0.6.0",
     "zod": "4.6.7"
   }
 }
