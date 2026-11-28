@@ -9,7 +9,7 @@ something). A rejected variant can be fixed twice; then it is marked rejected in
 reason. The tree updates live, with an event for each step.
 
 An optional `ConceptSource` (`examplesFor(screen)`) adds reference examples to the agent's context; there is none
-by default. `patternLibrary` is Codual's own: proven patterns for paywalls, onboarding, settings, feeds, profiles,
+by default. `patternLibrary` is Codual's own: common patterns for paywalls, onboarding, settings, feeds, profiles,
 empty states, search and checkout, found by words in the screen's name and file name.
 
 The facts it compares come from a `FactsProvider`; `designlaneFacts` reads them with Designlane's

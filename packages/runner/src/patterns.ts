@@ -1,7 +1,7 @@
 import path from "node:path";
 import type { ConceptSource } from "./run-schema.js";
 
-/** Proven patterns for a kind of screen, found by whole words (or their plurals) in the screen's name or file name. */
+/** Common patterns for a kind of screen, found by whole words (or their plurals) in the screen's name or file name. */
 interface Patterns {
   words: readonly string[];
   examples: readonly string[];
@@ -89,7 +89,7 @@ const LIBRARY: readonly Patterns[] = [
   },
 ];
 
-/** Codual's own pattern library: the proven patterns for each selected screen's kind, none for other screens. */
+/** Codual's own pattern library: the common patterns for each selected screen's kind, none for other screens. */
 export const patternLibrary: ConceptSource = {
   async examplesFor({ name, file }) {
     const words = wordsOf(`${name} ${path.parse(file).name}`);

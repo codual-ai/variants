@@ -55,5 +55,5 @@ and versions follow [Semantic Versioning](https://semver.org/).
   session link, starts your coding agent for each ask, renders previews, and writes a chosen variant into your
   working tree.
 - Better-designed variants: the Codual Variants skill gives your agent a design brief (platform rules, the app's own
-  tokens, tap targets, safe areas), and `get_context` adds the app's colors and type styles (`tokens`) and proven
+  tokens, tap targets, safe areas), and `get_context` adds the app's colors and type styles (`tokens`) and common
   patterns for the screen's kind (`patternLibrary`).
