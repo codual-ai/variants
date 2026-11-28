@@ -56,4 +56,5 @@ and versions follow [Semantic Versioning](https://semver.org/).
   working tree.
 - Better-designed variants: the Codual Variants skill gives your agent a design brief (platform rules, the app's own
   tokens, tap targets, safe areas), and `get_context` adds the app's colors and type styles (`tokens`) and common
-  patterns for the screen's kind (`patternLibrary`).
+  patterns for the screen's kind (`patternLibrary`): patterns for 12 kinds of screen, drawn from how leading apps
+  design them and from platform guidance.
