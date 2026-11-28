@@ -7,9 +7,14 @@ import type {
   ScreenFacts,
   StringUse,
 } from "@codual/variants-fingerprint";
-import { type AppView, type StringUse as DesignlaneString, readApp } from "designlane/read";
+import {
+  type AppView,
+  type StringUse as DesignlaneString,
+  type FrameworkScan,
+  readApp,
+} from "designlane/read";
 import { fileTokensFromDesignlane } from "./designlane-tokens.js";
-import { type AppFacts, type FactsProvider, screenCode } from "./facts.js";
+import { type AppFacts, type AppTokens, type FactsProvider, screenCode } from "./facts.js";
 
 /** Reads the app with Designlane's `designlane/read`. */
 export const designlaneFacts: FactsProvider = {
@@ -26,6 +31,7 @@ function factsOf(app: AppView): AppFacts {
     withChanges: async (changes) => factsOf(await app.withChanges(Object.fromEntries(changes))),
     screenFacts: (selection) => screenFactsOf(app, facts, selection),
     filesFor: (selection) => app.filesFor(screenOf(selection)),
+    tokens: (selection) => namedTokens(app, screenOf(selection)),
     parts: (screen) => (app.screenParts(screen) ?? []).map(({ id, label, span }) => ({ id, label, span })),
     unreadableLayout: (screen) => app.layoutIssues(screen).unreadable?.span,
     skipped: app.skipped,
@@ -66,6 +72,41 @@ function tokensOf(app: AppView, files: readonly string[]): FileTokens {
     radii: each.flatMap((tokens) => tokens.radii),
   };
 }
+
+type TypeStyle = FrameworkScan["tokens"]["typeStyles"][number];
+
+// Enough colors for any real palette, without flooding the agent's context.
+const MAX_COLORS = 40;
+// A font written in place ("System 12", "Inter 17 bold") isn't one of the app's styles.
+const NAMED_TYPE: ReadonlySet<TypeStyle["kind"]> = new Set(["app", "text-style"]);
+
+function namedTokens(app: AppView, screen: string): AppTokens {
+  const framework = app.screen(screen)?.framework;
+  const tokens = app.frameworks.find((each) => each.framework === framework)?.tokens;
+  const colors = (tokens?.colors ?? []).flatMap(({ reference, light, dark }) =>
+    reference === undefined ? [] : [[reference, dark === undefined ? light : `${light}, dark ${dark}`]],
+  );
+  const type = (tokens?.typeStyles ?? []).flatMap((style) =>
+    NAMED_TYPE.has(style.kind) ? [[typeKey(style), typeValue(style)]] : [],
+  );
+  return { colors: Object.fromEntries(colors.slice(0, MAX_COLORS)), type: Object.fromEntries(type) };
+}
+
+// A style changed where it's used (`.brand.bold()`, named "brand bold") shares its declaration's reference.
+const typeKey = ({ name, reference }: TypeStyle) =>
+  reference === undefined || reference === name || reference.endsWith(`.${name}`)
+    ? (reference ?? name)
+    : `${reference} (${name})`;
+
+// What a style inherits is the platform's default here, not part of the style.
+const typeValue = ({ family, size, weight, inherits = [] }: TypeStyle) =>
+  [
+    inherits.includes("family") || family === "System" ? "" : family,
+    size ?? "",
+    inherits.includes("weight") ? "" : weight,
+  ]
+    .filter((part) => part !== "")
+    .join(" ");
 
 /**
  * The layout a selection is checked against. A part's is the view its parts are ids in (the screen, or the one view

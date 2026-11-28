@@ -60,6 +60,8 @@ export const screenSource = (sections: readonly Section[]) =>
 
 const SOURCE_PREFIX = "export default ";
 
+export const APP_TOKENS = { colors: { "colors.accent": "#3366cc" }, type: { "type.title": "30 heavy" } };
+
 /** Reads facts from screen files written by `screenSource`, the way Designlane reads them from real code. */
 export const fakeFacts: FactsProvider = {
   async readApp(root) {
@@ -76,6 +78,7 @@ function view(source: string): AppFacts {
     withChanges: async (changes: FileChanges) => view(changes.get(SCREEN_FILE) ?? source),
     screenFacts: () => facts,
     filesFor: () => [{ file: SCREEN_FILE, why: "declaration" }],
+    tokens: () => APP_TOKENS,
     parts: () => facts.layout.children.map((node) => ({ id: node.id, label: node.id, span: node.span })),
     unreadableLayout: () => facts.layoutUnavailable,
     skipped: { truncated: false, unreadable: [] },

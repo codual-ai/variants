@@ -32,6 +32,7 @@ export function fakeFacts(): AppFacts {
       journey: { screens: [SCREEN_ID], actions: [] },
     }),
     filesFor: () => [{ file: SCREEN_FILE, why: "declaration" }],
+    tokens: () => ({ colors: {}, type: {} }),
     parts: () => [
       { id: "stack-v/text", label: "Build better habits", span },
       { id: "stack-v/lazy-list", label: "List", span },

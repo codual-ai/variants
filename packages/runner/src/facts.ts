@@ -29,6 +29,14 @@ export interface ScreenPartFacts {
   span: CodeSpan;
 }
 
+/** The app's named colors and type styles, each keyed by how the code refers to it. */
+export interface AppTokens {
+  /** `colors.accent`: `#3366cc`, or `#3366cc, dark #99bbff`. */
+  colors: Readonly<Record<string, string>>;
+  /** `type.title`: `30 heavy`, with the family first when it isn't the system font. */
+  type: Readonly<Record<string, string>>;
+}
+
 export interface AppFacts {
   /** The app's screens, best first; components a screen places aren't listed. */
   screens(): readonly ScreenSummary[];
@@ -38,6 +46,8 @@ export interface AppFacts {
   screenFacts(selection: Selection): ScreenFacts;
   /** The files that explain the selection, relative to the root, each with why it's related. */
   filesFor(selection: Selection): readonly ScreenFile[];
+  /** The app's tokens in the selection's framework, for the agent to design with. */
+  tokens(selection: Selection): AppTokens;
   /** The screen's main parts; empty when it has none to pick. */
   parts(screen: string): readonly ScreenPartFacts[];
   /** Where Designlane stopped reading the screen's layout, when it couldn't read it. */

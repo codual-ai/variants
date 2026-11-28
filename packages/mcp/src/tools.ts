@@ -18,9 +18,9 @@ export function registerTools(server: McpServer, run: Run) {
     {
       description:
         "Call this first. Returns the user's ask, the selected screen, part or flow with its source files, what is " +
-        "Fixed (keep), how many variants to write (count), the folder each one must be written in, the variant " +
+        "Fixed (keep), the app's colors and type styles (tokens), how many variants to write (count), the folder each one must be written in, the variant " +
         "this run starts from (startsFrom, with its concept, bet and hierarchy), the concepts earlier variants used, and " +
-        "any reference examples.",
+        "proven patterns for this kind of screen (examples).",
       inputSchema: NO_INPUT,
     },
     () =>
