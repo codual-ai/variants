@@ -35,6 +35,12 @@ export function runContext({ request, app, tree, drafts, parent, examples }: Con
     earlierConcepts: earlierOf(tree, drafts, "concept"),
     startsFrom: startsFrom(parent),
     examples,
+    // Images reach the agent as pictures after the context, by these numbers.
+    references: (request.references ?? []).map((reference, index) =>
+      reference.kind === "link"
+        ? { number: index + 1, url: reference.url }
+        : { number: index + 1, image: true },
+    ),
     variants: drafts.map((draft) => ({
       number: draft.number,
       folder: path.basename(draft.worktree.dir),

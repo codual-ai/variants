@@ -63,3 +63,5 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - Design drift check: a variant that adds spacing or a corner off the app's scale, a new accessibility problem, or,
   with Colors & type fixed, a color or text size the app doesn't use, is sent back with where it is and what to use
   instead; `tokens` now lists the app's components and spacing and corner scales.
+- References: add up to 4 images (png, jpg or webp) or links to an ask; your agent sees them in `get_context` and
+  borrows their pattern or feel, never a brand.

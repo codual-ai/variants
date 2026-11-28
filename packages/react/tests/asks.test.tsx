@@ -1,4 +1,4 @@
-import { NO_ROOM } from "@codual/variants-core/browser";
+import { IMAGE_RULE, NO_ROOM } from "@codual/variants-core/browser";
 import { act, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { VariantsSnapshot } from "../src/types.js";
@@ -155,5 +155,71 @@ describe("VariantsWorkspace asks", () => {
     expect(await within(item).findByText("Copied")).toBeVisible();
     await user.click(item);
     expect(await within(item).findByText("Can’t copy")).toBeVisible();
+  });
+});
+
+describe("references in the ask box", () => {
+  afterEach(() => vi.restoreAllMocks());
+  const PNG_START = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4];
+  const png = (name: string) => new File([new Uint8Array(PNG_START)], name, { type: "image/png" });
+  const addLink = async (user: ReturnType<typeof renderWorkspace>["user"], url: string) => {
+    await user.click(screen.getByRole("button", { name: "Add a reference" }));
+    await user.type(screen.getByRole("textbox", { name: "Link" }), `${url}{Enter}`);
+  };
+
+  it("adds images and links up to 4, removes one, and sends the rest with the ask", async () => {
+    const { source, user } = renderWorkspace();
+    await user.click(screen.getByRole("button", { name: "Add a reference" }));
+    await user.upload(screen.getByLabelText("Choose an image"), [png("a.png"), png("b.png")]);
+    await screen.findByRole("img", { name: "Reference 2" });
+    await addLink(user, "https://example.com/pricing");
+    await user.click(screen.getByRole("button", { name: "Remove reference 1" }));
+    await addLink(user, "https://example.com/a");
+    await addLink(user, "https://example.com/b");
+    const references = screen.getByRole("list", { name: "References" });
+    expect(within(references).getAllByRole("listitem")).toHaveLength(4);
+    expect(screen.getByRole("button", { name: "Add a reference" })).toBeDisabled();
+
+    await user.type(askBox(), "Like these{Enter}");
+    const sent = vi.mocked(source.ask).mock.calls[0]?.[0];
+    expect(sent?.references?.map((reference) => reference.kind)).toEqual(["image", "link", "link", "link"]);
+    expect(screen.queryByRole("list", { name: "References" })).not.toBeInTheDocument();
+  });
+
+  it("leaves out a file that isn't really an image, or one past 4, and says what it takes", async () => {
+    const { user } = renderWorkspace();
+    await user.click(screen.getByRole("button", { name: "Add a reference" }));
+    const fake = new File(["#!/bin/sh"], "x.png", { type: "image/png" });
+    await user.upload(screen.getByLabelText("Choose an image"), [fake, png("real.png")]);
+    await screen.findByRole("img", { name: "Reference 1" });
+    expect(screen.getByRole("alert")).toHaveTextContent(IMAGE_RULE);
+    const read = vi.spyOn(FileReader.prototype, "readAsDataURL");
+    await user.click(screen.getByRole("button", { name: "Add a reference" }));
+    await user.upload(screen.getByLabelText("Choose an image"), ["b", "c", "d", "e"].map(png));
+    await screen.findByRole("img", { name: "Reference 4" });
+    expect(read).toHaveBeenCalledTimes(3);
+    expect(screen.getByRole("alert")).toHaveTextContent(IMAGE_RULE);
+  });
+
+  it("waits for images still being read before it can send", async () => {
+    const { source, user } = renderWorkspace();
+    let release = () => {};
+    const reading = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const readNow = FileReader.prototype.readAsDataURL;
+    vi.spyOn(FileReader.prototype, "readAsDataURL").mockImplementation(function (this: FileReader, file) {
+      void reading.then(() => readNow.call(this, file));
+    });
+    await user.type(askBox(), "Like this");
+    await user.click(screen.getByRole("button", { name: "Add a reference" }));
+    await user.upload(screen.getByLabelText("Choose an image"), png("a.png"));
+    expect(screen.getByRole("button", { name: "Ask" })).toBeDisabled();
+    release();
+    await screen.findByRole("img", { name: "Reference 1" });
+    await user.click(screen.getByRole("button", { name: "Ask" }));
+    expect(source.ask).toHaveBeenCalledWith(
+      expect.objectContaining({ references: [expect.objectContaining({ kind: "image" })] }),
+    );
   });
 });

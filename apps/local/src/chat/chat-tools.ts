@@ -1,4 +1,15 @@
-import { type Aspect, type Keep, keepSchema } from "@codual/variants-core/browser";
+import { readFile, stat } from "node:fs/promises";
+import {
+  type Aspect,
+  IMAGE_RULE,
+  type Keep,
+  keepSchema,
+  MAX_REFERENCE_BYTES,
+  MAX_REFERENCES,
+  type Reference,
+  referenceSchema,
+  resolveInside,
+} from "@codual/variants-core";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
@@ -48,6 +59,13 @@ const askInputSchema = z
         "The aspects that must stay as they are, when the user says so; otherwise the workspace's Fixed applies. " +
           "Leave one of layout, look and text free.",
       ),
+    references: z
+      .array(z.string().min(1))
+      .max(MAX_REFERENCES)
+      .optional()
+      .describe(
+        "Images (png, jpg or webp files in the project) or links the user gave to borrow a pattern or feel from.",
+      ),
   })
   .refine((input) => input.mode === "explore" || input.count === undefined, {
     error: "count is for explore; refine drafts one variant.",
@@ -55,17 +73,20 @@ const askInputSchema = z
 
 type AskInput = z.infer<typeof askInputSchema>;
 
-/** Finds the session file of the project Claude Code is working in. */
-export type SessionFileFinder = () => Promise<string>;
+/** Finds the project Claude Code is working in: its root, and its session file. */
+export interface ProjectFinder {
+  root: () => Promise<string>;
+  sessionFile: () => Promise<string>;
+}
 
 /**
  * Registers the chat's way into a running workspace: reading what it shows, and asking as the page does. Every
  * ask goes through the workspace's own API, so its checks and the runner's apply as they do to the page's asks.
  */
-export function registerChatTools(server: McpServer, sessionFile: SessionFileFinder, waitMs = WAIT_MS) {
+export function registerChatTools(server: McpServer, project: ProjectFinder, waitMs = WAIT_MS) {
   const withWorkspace = (use: (workspace: WorkspaceConnection) => Promise<unknown>) =>
     answer(async () => {
-      const workspace = await connect(await sessionFile(), waitMs);
+      const workspace = await connect(await project.sessionFile(), waitMs);
       try {
         return await use(workspace);
       } finally {
@@ -91,7 +112,7 @@ export function registerChatTools(server: McpServer, sessionFile: SessionFileFin
         "the workspace; they appear there as they're drafted. Codual's checks decide what's accepted.",
       inputSchema: askInputSchema,
     },
-    (input) => withWorkspace((workspace) => ask(workspace, input)),
+    (input) => withWorkspace(async (workspace) => ask(workspace, input, await project.root())),
   );
 }
 
@@ -132,12 +153,15 @@ const partsOf = (snapshot: Snapshot, variant: string) =>
     .flat()
     .flatMap((screen) => screen.regions.map(({ id, label }) => ({ id, label })));
 
-async function ask(workspace: WorkspaceConnection, input: AskInput) {
+async function ask(workspace: WorkspaceConnection, input: AskInput, root: string) {
   const opened = await openScreen(workspace, input.screen);
   const from = input.from === undefined ? opened.viewing : variantNamed(opened, input.from);
   // As the page does: every ask grows from the picked variant, so the one it starts from is picked first.
   if (from !== opened.tree.current) await workspace.post(API.pick, { variant: from });
-  const request = askRequestSchema.parse(requestFor(input, opened, from));
+  const request = askRequestSchema.parse({
+    ...requestFor(input, opened, from),
+    ...(await referencesOf(input, root)),
+  });
   const answered = await workspace.post(API.ask, request).catch((error: unknown) => {
     if (!isTimeout(error)) throw error;
     throw new Error(ASK_TIMED_OUT);
@@ -191,6 +215,21 @@ function requestFor(input: AskInput, opened: Snapshot, from: string): AskRequest
   return input.mode === "refine"
     ? { ...base, mode: "refine" }
     : { ...base, mode: "explore", count: input.count ?? DEFAULT_COUNT };
+}
+
+async function referencesOf({ references }: AskInput, root: string) {
+  if (references === undefined) return {};
+  return { references: await Promise.all(references.map((source) => referenceAt(source, root))) };
+}
+
+/** A link, or an image file inside the project: a regular file, small enough, read only after both checks. */
+async function referenceAt(source: string, root: string): Promise<Reference> {
+  const link = referenceSchema.safeParse({ kind: "link", url: source });
+  if (link.success) return link.data;
+  const file = resolveInside(root, source);
+  const info = await stat(file);
+  if (!info.isFile() || info.size > MAX_REFERENCE_BYTES) throw new Error(IMAGE_RULE);
+  return { kind: "image", data: (await readFile(file)).toString("base64") };
 }
 
 function keepOf(fixed: readonly Aspect[]): Keep {

@@ -8,6 +8,15 @@ export {
   NO_ROOM,
 } from "./keep.js";
 export {
+  IMAGE_RULE,
+  imageTypeOfBase64,
+  MAX_REFERENCE_BYTES,
+  MAX_REFERENCES,
+  type Reference,
+  referenceSchema,
+  referencesSchema,
+} from "./reference.js";
+export {
   type Hierarchy,
   hierarchySchema,
   type Keep,

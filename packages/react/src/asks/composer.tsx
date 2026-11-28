@@ -1,7 +1,21 @@
-import type { Keep, Selection } from "@codual/variants-core/browser";
+import {
+  IMAGE_RULE,
+  type Keep,
+  MAX_REFERENCES,
+  type Reference,
+  type Selection,
+} from "@codual/variants-core/browser";
 import { ArrowUp, ChevronDown, MousePointer2, Pin, X } from "lucide-react";
 import { ToggleGroup } from "radix-ui";
-import { type FormEvent, type KeyboardEvent, type ReactNode, type RefObject, useState } from "react";
+import {
+  type ClipboardEvent,
+  type DragEvent,
+  type FormEvent,
+  type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
+  useState,
+} from "react";
 import { changingOf } from "../ask-summary.js";
 import type { AskMode } from "../types.js";
 import { Button, FOCUS_RING } from "../ui/button.js";
@@ -13,6 +27,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "../ui/dropdown-menu.js";
+import { AddReference, imageReferences, ReferenceChips } from "./references.js";
 
 const COUNTS = [1, 2, 3, 4, 5] as const;
 const ASK_MODES: readonly { readonly value: AskMode; readonly label: string }[] = [
@@ -40,8 +55,8 @@ interface ComposerProps {
   readonly onClearPart: () => void;
   /** What a whole ask covers here, such as "Whole screen", for going back from a part. */
   readonly wholeScope: string;
-  /** Asks with the typed text. */
-  readonly onAsk: (text: string) => void;
+  /** Asks with the typed text and the references added to it. */
+  readonly onAsk: (text: string, references: readonly Reference[]) => void;
   readonly onOpenFixed: () => void;
   /** What shows above the box: why the last action failed, and the selected variant's row. */
   readonly children?: ReactNode;
@@ -62,14 +77,40 @@ export function Composer(props: ComposerProps) {
     onOpenFixed,
   } = props;
   const [text, setText] = useState("");
+  const [references, setReferences] = useState<readonly Reference[]>([]);
+  const [reading, setReading] = useState(0);
+  const [isRefused, setRefused] = useState(false);
+  const add = (more: readonly Reference[]) =>
+    setReferences((current) => [...current, ...more].slice(0, MAX_REFERENCES));
+  const addFiles = (list: FileList) => {
+    const files = [...list].slice(0, Math.max(MAX_REFERENCES - references.length - reading, 0));
+    setRefused(files.length < list.length);
+    if (files.length === 0) return;
+    setReading((count) => count + files.length);
+    void imageReferences(files)
+      .then((read) => {
+        add(read);
+        if (read.length < files.length) setRefused(true);
+      })
+      .catch(() => setRefused(true))
+      .finally(() => setReading((count) => count - files.length));
+  };
+  const addPastedOrDropped = (event: ClipboardEvent | DragEvent) => {
+    const files = "clipboardData" in event ? event.clipboardData.files : event.dataTransfer.files;
+    if (files.length === 0) return;
+    event.preventDefault();
+    addFiles(files);
+  };
   const changing = changingOf(selection, scope, fixed);
   const typed = text.trim();
-  const canSend = props.unavailable === null && typed !== "";
+  const canSend = props.unavailable === null && typed !== "" && reading === 0;
   const send = (event?: FormEvent) => {
     event?.preventDefault();
     if (!canSend) return;
-    onAsk(typed);
+    onAsk(typed, references);
     setText("");
+    setReferences([]);
+    setRefused(false);
   };
   const sendOnEnter = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
@@ -80,9 +121,20 @@ export function Composer(props: ComposerProps) {
     <form
       aria-label="Ask for variants"
       onSubmit={send}
+      onDragOver={(event) => event.preventDefault()}
+      onDrop={addPastedOrDropped}
       className="overflow-hidden rounded-xl border border-border bg-background shadow-variants-sm focus-within:ring-2 focus-within:ring-ring"
     >
       {props.children}
+      <ReferenceChips
+        references={references}
+        onRemove={(index) => setReferences((current) => current.filter((_, at) => at !== index))}
+      />
+      {isRefused && (
+        <p role="alert" className="px-3 pt-2 text-xs text-muted-foreground">
+          {IMAGE_RULE}
+        </p>
+      )}
       <textarea
         ref={props.inputRef}
         rows={1}
@@ -91,6 +143,7 @@ export function Composer(props: ComposerProps) {
         value={text}
         onChange={(event) => setText(event.target.value)}
         onKeyDown={sendOnEnter}
+        onPaste={addPastedOrDropped}
         className="block h-11 w-full resize-none bg-transparent px-3 pt-3 pb-1 text-sm leading-normal outline-none placeholder:truncate placeholder:text-variants-subtle"
       />
       <div className="flex items-center gap-1 px-2 pb-2">
@@ -121,6 +174,11 @@ export function Composer(props: ComposerProps) {
             </button>
           )}
         </span>
+        <AddReference
+          isFull={references.length + reading >= MAX_REFERENCES}
+          onAdd={(reference) => add([reference])}
+          onFiles={addFiles}
+        />
         <ToggleGroup.Root
           type="single"
           aria-label="Explore or Refine"

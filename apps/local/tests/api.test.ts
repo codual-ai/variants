@@ -286,4 +286,17 @@ describe("the local API", () => {
     expect((await post("/api/open", { screen: "" })).status).toBe(400);
     expect((await post("/api/nothing", {})).status).toBe(404);
   });
+
+  it("takes up to 4 reference images or links with an ask and hands them to its run", async () => {
+    const { post, runs } = await servedWorkspace();
+    const image = { kind: "image", data: Buffer.from("\xff\xd8\xff\xe0jpg", "latin1").toString("base64") };
+    const link = { kind: "link", url: "https://example.com" };
+    const notImage = { kind: "image", data: Buffer.from("<svg></svg>").toString("base64") };
+    expect(
+      (await post("/api/ask", { ...explore(2), references: [image, link, link, link, link] })).status,
+    ).toBe(400);
+    expect((await post("/api/ask", { ...explore(2), references: [notImage] })).status).toBe(400);
+    expect((await post("/api/ask", { ...explore(2), references: [image, link] })).status).toBe(202);
+    expect(runs[0]?.request.references).toEqual([image, link]);
+  });
 });

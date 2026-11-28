@@ -18,6 +18,7 @@ const SERVER_INFO = { name: "variants", version: packageJson.version };
 export async function serveChatTools() {
   const projectDir = process.env.CLAUDE_PROJECT_DIR ?? process.cwd();
   const server = new McpServer(SERVER_INFO);
-  registerChatTools(server, async () => sessionFileFor(await gitRoot(projectDir)));
+  const root = () => gitRoot(projectDir);
+  registerChatTools(server, { root, sessionFile: async () => sessionFileFor(await root()) });
   await server.connect(new StdioServerTransport());
 }
