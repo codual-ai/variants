@@ -104,4 +104,10 @@ describe("reading the parent's files", () => {
     );
     await expect(parentTexts(repo, "0".repeat(40), changes)).rejects.toThrow();
   });
+
+  it("reads a file whose name has brackets as itself, not a pattern", async () => {
+    const { repo, baseCommit } = await tempRepo({ "app/post/[id].tsx": "old", "app/post/i.tsx": "other" });
+    const changes = new Map([["app/post/[id].tsx", "new"]]);
+    expect(await parentTexts(repo, baseCommit, changes)).toEqual(new Map([["app/post/[id].tsx", "old"]]));
+  });
 });

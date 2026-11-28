@@ -4,7 +4,7 @@ import { variantProblems } from "./checks.js";
 import type { DraftState } from "./drafts.js";
 import { variantDrift } from "./drift.js";
 import { type AppFacts, screenCode } from "./facts.js";
-import { git } from "./git.js";
+import { git, LITERAL } from "./git.js";
 import { MAX_RETRIES, type RunRequest } from "./run-schema.js";
 import { type FileChanges, readChanges } from "./worktree-changes.js";
 
@@ -58,15 +58,14 @@ export async function reviewDraft({
   }
 }
 
-/** The base's text of each changed file; empty for one it doesn't have, which is new. */
+/** Each changed file's text at the base commit; empty for a file the variant adds. */
 export async function parentTexts(repo: string, baseCommit: string, changes: FileChanges) {
   const files = [...changes.keys()];
-  const listed = await git(repo, ["ls-tree", "-r", "--name-only", "-z", baseCommit, "--", ...files]);
+  const listed = await git(repo, [LITERAL, "ls-tree", "-r", "--name-only", "-z", baseCommit, "--", ...files]);
   const inBase = new Set(listed.split("\0"));
-  const texts = await Promise.all(
-    files.map((file) => (inBase.has(file) ? git(repo, ["show", `${baseCommit}:${file}`]) : "")),
-  );
-  return new Map(files.map((file, index) => [file, texts[index] ?? ""]));
+  const read = async (file: string) =>
+    [file, inBase.has(file) ? await git(repo, ["show", `${baseCommit}:${file}`]) : ""] as const;
+  return new Map(await Promise.all(files.map(read)));
 }
 
 /** How many more times the draft can be submitted after this rejection; at 0 it is rejected for good. */
