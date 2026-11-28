@@ -31,4 +31,10 @@ describe("reference images", () => {
       true,
     );
   });
+
+  it("refuses a long run of padding quickly", () => {
+    const started = performance.now();
+    expect(referenceSchema.safeParse({ kind: "image", data: `${"=".repeat(40_000)}!` }).success).toBe(false);
+    expect(performance.now() - started).toBeLessThan(200);
+  });
 });

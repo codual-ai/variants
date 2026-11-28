@@ -8,7 +8,6 @@ export const IMAGE_RULE = "Images must be png, jpg or webp, under 2 MB, up to 4.
 const MAX_URL_LENGTH = 2_000;
 // 16 base64 characters decode to the 12 bytes the signatures need.
 const HEAD_LENGTH = 16;
-const PADDING = /=*$/;
 
 const SIGNATURES = [
   { type: "png", parts: [[0, "\x89PNG\r\n\x1a\n"]] },
@@ -34,7 +33,8 @@ export function imageTypeOfBase64(data: string): string | undefined {
   return signature?.type;
 }
 
-const decodedLength = (data: string) => (data.length / 4) * 3 - (PADDING.exec(data)?.[0].length ?? 0);
+const decodedLength = (data: string) =>
+  (data.length / 4) * 3 - (data.endsWith("==") ? 2 : data.endsWith("=") ? 1 : 0);
 
 /** Something the user shows the agent with an ask: an image (base64) or a link to a page. */
 export const referenceSchema = z.discriminatedUnion("kind", [
