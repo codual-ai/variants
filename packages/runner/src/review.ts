@@ -50,4 +50,4 @@ export async function reviewDraft({
 }
 
 /** How many more times the draft can be submitted after this rejection; at 0 it is rejected for good. */
-export const retriesLeft = (draft: DraftState) => MAX_RETRIES + 1 - draft.attempts;
+export const retriesLeft = (draft: DraftState) => MAX_RETRIES + 1 - draft.attempts + (draft.looks ?? 0);

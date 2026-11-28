@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { type Platform, resolveInside } from "@codual/variants-core";
 import {
   createComposeRenderer,
@@ -13,10 +13,9 @@ const NAME_LENGTH = 24;
 /** A preview's file name, as `previewName` makes it: never a path. */
 export const PREVIEW_FILE = /^[0-9a-f]{24}\.png$/;
 
-/** One screen to render at one commit, from its files as that commit has them. */
+/** One screen to render from its files. */
 export interface PreviewJob {
   screen: string;
-  commit: string;
   platform: Platform;
   /** The screen's file, which exports `component`. */
   entry: string;
@@ -27,10 +26,13 @@ export interface PreviewJob {
 
 export type Preview = { ok: true; file: string; seconds: number } | { ok: false; error: string };
 
-// A screen at a commit always looks the same, so the pair names its picture; the original of every screen is a
-// variant named "original", so the variant can't.
-const previewName = (job: PreviewJob) =>
-  createHash("sha256").update(`${job.screen}\0${job.commit}`).digest("hex").slice(0, NAME_LENGTH);
+// A screen's code always looks the same, so the job names its picture: a variant previewed before it was accepted
+// is drawn once. The original of every screen is a variant named "original", so the variant can't.
+const previewName = ({ screen, entry, component, device, files }: PreviewJob) => {
+  const sorted = Object.entries(files).sort(([left], [right]) => left.localeCompare(right));
+  const key = JSON.stringify([screen, entry, component, device, sorted]);
+  return createHash("sha256").update(key).digest("hex").slice(0, NAME_LENGTH);
+};
 
 const RENDERERS: Readonly<Record<Platform, () => Renderer>> = {
   ios: () => createSwiftUIRenderer(),
@@ -51,27 +53,42 @@ export const rendererFor = (platform: Platform): Renderer => RENDERERS[platform]
 export class Previews {
   /** Each platform's renderer, with its start; a failed start is forgotten, so the next render tries again. */
   readonly #running = new Map<Platform, { renderer: Renderer; started: Promise<void> }>();
+  /** The previews drawn or being drawn, by name; a failed one is forgotten, so the next render tries again. */
+  readonly #drawn = new Map<string, Promise<Preview>>();
 
   constructor(
     private readonly createRenderer: (platform: Platform) => Renderer,
     readonly dir: string,
   ) {}
 
-  async render(job: PreviewJob): Promise<Preview> {
+  /** Draws the job once: the same code again gets the same preview, or waits for the one being drawn. */
+  render(job: PreviewJob): Promise<Preview> {
+    const name = previewName(job);
+    const drawn = this.#drawn.get(name);
+    if (drawn !== undefined) return drawn;
+    const drawing = this.#draw(job, name);
+    this.#drawn.set(name, drawing);
+    void drawing.then((preview) => {
+      if (!preview.ok && this.#drawn.get(name) === drawing) this.#drawn.delete(name);
+    });
+    return drawing;
+  }
+
+  async #draw(job: PreviewJob, name: string): Promise<Preview> {
     try {
       const renderer = await this.#start(job.platform);
       const results = renderer.render({
         entry: job.entry,
         component: job.component,
         files: job.files,
-        variants: [{ id: previewName(job), files: {} }],
+        variants: [{ id: name, files: {} }],
         device: job.device,
         appearance: "light",
       });
       for await (const result of results) {
         if (!("png" in result)) return { ok: false, error: result.error };
         await mkdir(this.dir, { recursive: true });
-        const file = `${previewName(job)}.png`;
+        const file = `${name}.png`;
         await writeFile(resolveInside(this.dir, file), result.png);
         return { ok: true, file, seconds: Number((result.durationMs / MS_PER_SECOND).toFixed(1)) };
       }
@@ -81,9 +98,23 @@ export class Previews {
     }
   }
 
+  /** Whether the platform's renderer starts, so its previews can be drawn here at all. */
+  ready(platform: Platform): Promise<boolean> {
+    return this.#start(platform).then(
+      () => true,
+      () => false,
+    );
+  }
+
+  /** The picture of a preview `render` drew. */
+  picture(file: string): Promise<Uint8Array> {
+    return readFile(resolveInside(this.dir, file));
+  }
+
   async stop(): Promise<void> {
     const running = [...this.#running.values()];
     this.#running.clear();
+    this.#drawn.clear();
     await Promise.all(running.map(({ renderer }) => renderer.stop()));
   }
 

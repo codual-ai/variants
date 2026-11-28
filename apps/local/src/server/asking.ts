@@ -1,5 +1,12 @@
 import { leavesRoom, NO_ROOM, type Tree } from "@codual/variants-core";
-import type { AppFacts, FactsProvider, RunEvent, ScreenSummary } from "@codual/variants-runner";
+import type {
+  AppFacts,
+  FactsProvider,
+  FileChanges,
+  RunEvent,
+  ScreenSummary,
+  VariantPreview,
+} from "@codual/variants-runner";
 import type { AskRequestBody, StartedAsk } from "../api.js";
 import type { AskRun, StartRun } from "./ask-run.js";
 import type { Previews } from "./previews.js";
@@ -78,7 +85,15 @@ export class Asking {
     const count = mode === "explore" ? body.count : 1;
     const platform = platformOf(screen);
     const request = { repo, baseCommit, workDir, platform, selection, ask: text, keep, mode, count };
-    const run = await this.options.startRun(request, { tree, parent: from.id, facts: factsProvider });
+    // Started now, so the agent's first preview doesn't wait for the simulator to boot.
+    void this.options.previews.ready(platform);
+    const preview = (drafted: FileChanges) => this.#preview(screen, baseCommit, drafted);
+    const run = await this.options.startRun(request, {
+      tree,
+      parent: from.id,
+      facts: factsProvider,
+      preview,
+    });
     screenState.fixed = keep;
     const variants = run.variants.map((variant) => variant.id);
     for (const id of variants) screenState.views[id] = emptyView();
@@ -179,6 +194,19 @@ export class Asking {
     })().catch(this.options.fail);
     this.#showing.add(showing);
     void showing.finally(() => this.#showing.delete(showing));
+  }
+
+  /** A variant drawn from its files before it is accepted, for its agent to review; undefined with no renderer. */
+  async #preview(
+    screen: ScreenSummary,
+    commit: string,
+    drafted: FileChanges,
+  ): Promise<VariantPreview | undefined> {
+    const { repo, facts, factsCommit, previews } = this.options;
+    const { job } = await variantCode({ repo, facts, screen, factsCommit, commit, drafted });
+    if (!(await previews.ready(job.platform))) return undefined;
+    const preview = await previews.render(job);
+    return preview.ok ? { png: await previews.picture(preview.file) } : { error: preview.error };
   }
 
   #screenState(screenId: string): ScreenState {

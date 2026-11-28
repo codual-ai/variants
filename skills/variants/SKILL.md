@@ -81,6 +81,10 @@ Design direction fixed, or in a refine, keep the direction of `startsFrom`. A sa
 7. **Submit.** Call `submit_variant` with the variant's number once its files are written. Codual checks it:
    when exploring, each must differ from the variant it started from, and from the ones accepted before it, in at
    least 2 choices; a refine only has to change something.
+   The first time it passes, it comes back with a preview picture of the variant (or why one couldn't be drawn)
+   and a checklist. Look at the picture, fix anything wrong in the same folder, then submit again; that submit has
+   no preview. If it says the preview is still rendering, submit again in a moment, without changing anything, to
+   see it. With no preview available, the variant is accepted.
 8. **On rejection, fix the stated reason** in the same folder and submit again, keeping the direction. Each
    reason names what to change: a file outside the allowed ones, a Fixed aspect that moved, a change outside the
    selection, or a variant too close to the variant it started from or to an earlier one. After 2 retries the variant is

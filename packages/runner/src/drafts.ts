@@ -2,7 +2,8 @@ import { rm } from "node:fs/promises";
 import { resolveInside } from "@codual/variants-core";
 import type { ScreenFacts } from "@codual/variants-fingerprint";
 import type { Direction } from "./plan.js";
-import type { VariantNumber } from "./run-schema.js";
+import type { VariantNumber, VariantPreview } from "./run-schema.js";
+import type { FileChanges } from "./worktree-changes.js";
 import { addWorktree, deleteBranch, removeWorktree, type Worktree } from "./worktrees.js";
 
 /** What the run knows about one variant while the agent drafts it. */
@@ -16,6 +17,12 @@ export interface DraftState {
   /** The direction the agent planned for it, once it has. */
   direction?: Direction;
   facts?: ScreenFacts;
+  /** Set once its preview went back to the agent: its one look. */
+  reviewed?: boolean;
+  /** Submits answered with its preview or a wait for it, which aren't retries. */
+  looks?: number;
+  /** The preview being drawn of its latest checked files, and how many submits have waited on it. */
+  drawing?: { files: FileChanges; preview: Promise<VariantPreview | undefined>; waits: number };
 }
 
 export const worktreeFolder = (number: VariantNumber) => `variant-${number}`;

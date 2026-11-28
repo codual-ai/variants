@@ -1,7 +1,7 @@
 import path from "node:path";
 import type { Variant } from "@codual/variants-core";
 import type { Renderer, RenderJobInput, RenderResult } from "@codual/variants-render";
-import type { AppFacts, RunEvent, RunRequest, VariantNumber } from "@codual/variants-runner";
+import type { AppFacts, RunEvent, RunOptions, RunRequest, VariantNumber } from "@codual/variants-runner";
 import { vi } from "vitest";
 import { gitIn, tempDir, writeFiles } from "../../../../packages/runner/tests/helpers/repo.js";
 import type { AskRun, StartRun } from "../../src/server/ask-run.js";
@@ -63,6 +63,7 @@ export function fakeRenderer() {
 /** A run the test drives: it accepts or fails variants and finishes when told, as an agent would. */
 export interface FakeRun extends AskRun {
   request: RunRequest;
+  options: RunOptions;
   accept(number: VariantNumber, files: Readonly<Record<string, string>>): Promise<void>;
   /** Turns a draft down, as the checks do; with no retries left it is rejected for good. */
   reject(number: VariantNumber, reasons: readonly string[], retriesLeft: number): void;
@@ -106,6 +107,7 @@ export function fakeRuns(repo: string) {
     const run: FakeRun = {
       id,
       request,
+      options,
       selection: request.selection,
       closed: false,
       get variants() {

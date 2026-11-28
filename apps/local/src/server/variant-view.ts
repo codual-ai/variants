@@ -1,5 +1,5 @@
 import { COMPOSE_DEFAULT_DEVICE, DEFAULT_DEVICE } from "@codual/variants-render";
-import type { AppFacts, ScreenSummary } from "@codual/variants-runner";
+import type { AppFacts, FileChanges, ScreenSummary } from "@codual/variants-runner";
 import type { PreviewJob } from "./previews.js";
 import { changedFiles, fileAt } from "./repo.js";
 import { platformOf, regionsOf } from "./snapshot.js";
@@ -18,25 +18,28 @@ export interface VariantCode {
   factsCommit: string;
   /** The variant's commit, or the tree's own commit for the original. */
   commit: string;
+  /** Changes over `commit` not committed yet, as a variant has them before it is accepted. */
+  drafted?: FileChanges;
 }
 
 /** A variant's parts and the job that renders its screen, both read from its commit. */
 export async function variantCode(
   code: VariantCode,
 ): Promise<{ regions: VariantView["regions"]; job: PreviewJob }> {
-  const { repo, screen, factsCommit, commit } = code;
+  const { repo, screen, factsCommit, commit, drafted = new Map() } = code;
   const changes = new Map<string, string | null>();
   for (const rel of await changedFiles(repo, factsCommit, commit))
     changes.set(rel, (await fileAt(repo, commit, rel)) ?? null);
+  for (const [rel, text] of drafted) changes.set(rel, text);
   const facts = changes.size === 0 ? code.facts : await code.facts.withChanges(changes);
   const files: Record<string, string> = {};
   for (const { file } of facts.filesFor({ kind: "screen", screen: screen.id })) {
-    const text = await fileAt(repo, commit, file);
+    const text = drafted.has(file) ? (drafted.get(file) ?? undefined) : await fileAt(repo, commit, file);
     if (text !== undefined) files[file] = text;
   }
   return {
     regions: regionsOf(facts.parts(screen.id)),
-    job: { screen: screen.id, commit, platform: platformOf(screen), ...jobFor(screen, files) },
+    job: { screen: screen.id, platform: platformOf(screen), ...jobFor(screen, files) },
   };
 }
 

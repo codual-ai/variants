@@ -1,6 +1,6 @@
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { gitIn } from "../../../packages/runner/tests/helpers/repo.js";
 import { entryFor } from "../src/server/variant-view.js";
 import { explore, fakeFacts, SCREEN_FILE, SCREEN_ID } from "./helpers/fakes.js";
@@ -116,6 +116,43 @@ describe("the local API", () => {
       [SCREEN_FILE]: "export default function PaywallScreen() { return 2; }\n",
       "variants-screen.tsx": entryFor(fakeFacts().screens()[0]!),
     });
+  });
+
+  it("previews a variant for its agent before it is accepted, and shows that same picture after", async () => {
+    const { post, snapshots, runs, jobs } = await servedWorkspace();
+    const stream = await snapshots();
+    await post("/api/ask", explore(1));
+    await stream.until((snapshot) => snapshot.details.original?.screens["react-native"]?.[0]?.image != null);
+    const text = "export default function PaywallScreen() { return 9; }\n";
+    const preview = await runs[0]!.options.preview?.(new Map([[SCREEN_FILE, text]]));
+    expect(preview).toEqual({ png: Buffer.from([137, 80, 78, 71]) });
+    expect(jobs.at(-1)?.files[SCREEN_FILE]).toBe(text);
+    const drawn = jobs.length;
+    await runs[0]!.accept(1, { [SCREEN_FILE]: text });
+    await stream.until((snapshot) => snapshot.details["run1/1"]?.screens["react-native"]?.[0]?.image != null);
+    expect(jobs).toHaveLength(drawn);
+  });
+
+  it("tells the agent why its variant's preview couldn't be drawn", async () => {
+    const { post, snapshots, runs, renderer } = await servedWorkspace();
+    renderer.render = async function* (job) {
+      yield { variantId: job.variants[0]?.id ?? "", error: "Cannot find 'Plan' in scope" };
+    };
+    const stream = await snapshots();
+    await post("/api/ask", explore(1));
+    await stream.until((snapshot) => snapshot.asks.length === 1);
+    expect(await runs[0]!.options.preview?.(new Map([[SCREEN_FILE, "export {};\n"]]))).toEqual({
+      error: "Cannot find 'Plan' in scope",
+    });
+  });
+
+  it("has no preview for the agent when the renderer can't start", async () => {
+    const { post, snapshots, runs, renderer } = await servedWorkspace();
+    vi.mocked(renderer.start).mockRejectedValue(new Error("No simulator."));
+    const stream = await snapshots();
+    await post("/api/ask", explore(1));
+    await stream.until((snapshot) => snapshot.asks.length === 1);
+    expect(await runs[0]!.options.preview?.(new Map([[SCREEN_FILE, "export {};\n"]]))).toBeUndefined();
   });
 
   it("refines with one variant, from the variant shown", async () => {

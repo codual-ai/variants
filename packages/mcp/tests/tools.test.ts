@@ -6,7 +6,14 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { afterEach, describe, expect, it } from "vitest";
 import { SKILL } from "../../runner/tests/helpers/agent.js";
-import { direction, LAYOUT_PLAN, LAYOUTS, startRun, statusOf } from "../../runner/tests/helpers/runs.js";
+import {
+  direction,
+  LAYOUT_PLAN,
+  LAYOUTS,
+  startRun,
+  statusOf,
+  writeVariant,
+} from "../../runner/tests/helpers/runs.js";
 import { SCREEN_FILE, screenSource } from "../../runner/tests/helpers/screen.js";
 import { type ServedRun, serveRun } from "../src/index.js";
 import { fakeAgent } from "./helpers/agent.js";
@@ -16,8 +23,8 @@ afterEach(async () => {
   await Promise.all(served.splice(0).map((server) => server.close()));
 });
 
-async function servedRun() {
-  const started = await startRun();
+async function servedRun(options: Parameters<typeof startRun>[3] = {}) {
+  const started = await startRun({}, undefined, undefined, options);
   const tools = await serveRun(started.run);
   served.push(tools);
   return { ...started, tools };
@@ -111,6 +118,25 @@ describe("Codual's MCP tools", () => {
       variants: [{ number: 1, folder: "variant-1", label: null, state: "drafting" }, {}, {}],
     });
     expect(context.userData).not.toHaveProperty("examples");
+    await client.close();
+  });
+
+  it("hands the first submit that passes its preview as a picture, and the next none", async () => {
+    const png = new Uint8Array([137, 80, 78, 71]);
+    const { run, tools } = await servedRun({ preview: async () => ({ png }) });
+    run.plan(LAYOUT_PLAN);
+    await writeVariant(run, 1, { [SCREEN_FILE]: screenSource(LAYOUTS[1]) });
+    const client = await connect(tools.server);
+    const submit = () => client.callTool({ name: "submit_variant", arguments: { variant: 1 } });
+    const first = await submit();
+    expect(JSON.parse(textOf(first))).toMatchObject({
+      accepted: false,
+      review: { checklist: expect.any(Array) },
+    });
+    expect(first.content).toContainEqual({ type: "image", data: "iVBORw==", mimeType: "image/png" });
+    const second = await submit();
+    expect(JSON.parse(textOf(second))).toEqual({ accepted: true });
+    expect(second.content).toHaveLength(1);
     await client.close();
   });
 });
