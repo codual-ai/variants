@@ -94,7 +94,8 @@ async function examplesFor(app: AppFacts, selection: Selection, { concepts }: Ru
   if (concepts === undefined) return [];
   const ids = selection.kind === "flow" ? selection.screens : [selection.screen];
   const screens = app.screens().filter((screen) => ids.includes(screen.id));
-  return (await Promise.all(screens.map((screen) => concepts.examplesFor(screen)))).flat();
+  // The screens of a flow can share a kind, and so its patterns.
+  return [...new Set((await Promise.all(screens.map((screen) => concepts.examplesFor(screen)))).flat())];
 }
 
 const wholeScreen = (screen: string) => ({ kind: "screen", screen }) as const;

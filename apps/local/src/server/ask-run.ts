@@ -2,6 +2,7 @@ import type { Selection, Variant } from "@codual/variants-core";
 import { type ServedRun, serveRun } from "@codual/variants-mcp";
 import {
   type AgentAdapter,
+  patternLibrary,
   Run,
   type RunEvent,
   type RunOptions,
@@ -32,10 +33,10 @@ export interface AgentChoice {
   skill: string;
 }
 
-/** Starts runs the real way: a runner `Run`, its MCP tools on a local port, and the chosen agent in the background. */
+/** Starts runs the real way: a runner `Run` with Codual's pattern library, its MCP tools on a local port, and the chosen agent in the background. */
 export function agentRuns({ adapter, allowUnsandboxedAgent, skill }: AgentChoice): StartRun {
   return async (request, options) => {
-    const run = await Run.create(request, options);
+    const run = await Run.create(request, { concepts: patternLibrary, ...options });
     let tools: ServedRun | undefined;
     try {
       tools = await serveRun(run);

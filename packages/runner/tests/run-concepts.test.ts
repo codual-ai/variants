@@ -1,7 +1,8 @@
 import { treeSchema } from "@codual/variants-core";
 import { describe, expect, it } from "vitest";
+import { patternLibrary } from "../src/index.js";
 import { appRepo, direction, LAYOUT_PLAN, startRun } from "./helpers/runs.js";
-import { rootTree } from "./helpers/screen.js";
+import { APP_TOKENS, rootTree } from "./helpers/screen.js";
 
 /** A tree holding the root and the first variant `LAYOUT_PLAN` planned, accepted. */
 async function treeWithCards() {
@@ -100,5 +101,12 @@ describe("concepts", () => {
     expect(screens).toEqual(["Home"]);
     const { run: plain } = await startRun();
     expect(plain.context().examples).toEqual([]);
+  });
+
+  it("gives the agent the app's tokens and the patterns for its kind of screen", async () => {
+    const { run } = await startRun({}, undefined, undefined, { concepts: patternLibrary });
+    const { tokens, examples } = run.context();
+    expect(tokens).toEqual(APP_TOKENS);
+    expect(examples).toEqual([expect.stringMatching(/^Content cards\. When: a home screen/)]);
   });
 });

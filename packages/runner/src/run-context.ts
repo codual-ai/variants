@@ -14,8 +14,8 @@ interface ContextInput {
 }
 
 /**
- * What the agent needs to draft: the ask, the selection and its files, Keep, each variant's folder, the concept
- * of the variant it starts from, and any reference examples for the screen.
+ * What the agent needs to draft: the ask, the selection and its files, the app's tokens, Keep, each variant's folder,
+ * the concept of the variant it starts from, and any reference examples for the screen.
  */
 export function runContext({ request, app, tree, drafts, parent, examples }: ContextInput) {
   const { ask, selection, keep, platform, mode, count } = request;
@@ -29,6 +29,7 @@ export function runContext({ request, app, tree, drafts, parent, examples }: Con
     count,
     files,
     related: app.filesFor(selection).filter((file) => !files.includes(file.file)),
+    tokens: app.tokens(selection),
     maxRetries: MAX_RETRIES,
     earlierLabels: earlierOf(tree, drafts, "label"),
     earlierConcepts: earlierOf(tree, drafts, "concept"),

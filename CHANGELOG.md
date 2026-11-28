@@ -54,3 +54,6 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - `@codual/variants`: the `variants` command, which reads your app, serves the workspace on 127.0.0.1 behind a
   session link, starts your coding agent for each ask, renders previews, and writes a chosen variant into your
   working tree.
+- Better-designed variants: the Codual Variants skill gives your agent a design brief (platform rules, the app's own
+  tokens, tap targets, safe areas), and `get_context` adds the app's colors and type styles (`tokens`) and common
+  patterns for the screen's kind (`patternLibrary`).

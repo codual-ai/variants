@@ -23,7 +23,10 @@ async function sampleApp() {
   const root = await tempDir();
   await writeFiles(root, {
     "package.json": JSON.stringify({ dependencies: { react: "19.1.0", "react-native": "0.81.0" } }),
-    "src/theme.ts": 'export const colors = { background: "#FFFFFF", text: "#111111" };\n',
+    "src/theme.ts": [
+      'export const colors = { background: "#FFFFFF", text: "#111111" };',
+      'export const type = { title: { fontSize: 28, fontWeight: "700" }, body: { fontSize: 16 } };\n',
+    ].join("\n"),
     "src/PlansScreen.tsx": PLANS_SCREEN,
   });
   return designlaneFacts.readApp(root);
@@ -47,6 +50,32 @@ describe("reading an app with Designlane", () => {
     expect(facts.strings.map((use) => use.text)).toEqual(["Pick a plan", "Plan", "Continue"]);
     expect(facts.tokens.colors.map((use) => use.value)).toEqual(["#ffffff", "#111111"]);
     expect(facts.layout.id).toBe("");
+  });
+
+  it("gives the agent the app's named colors and type styles, not values written in place", async () => {
+    const app = await sampleApp();
+    expect(app.tokens({ kind: "screen", screen: SCREEN })).toEqual({
+      colors: { "colors.background": "#ffffff", "colors.text": "#111111" },
+      type: { "type.title": "28 bold", "type.body": "16" },
+    });
+  });
+
+  it("keeps a style changed where it's used apart from the style it changes", async () => {
+    const root = await tempDir();
+    await writeFiles(root, {
+      "Theme.swift": 'import SwiftUI\nextension Font { static let brand = Font.custom("Inter", size: 17) }\n',
+      "PlansView.swift": [
+        "import SwiftUI",
+        "struct PlansView: View {",
+        '  var body: some View { VStack { Text("A").font(.brand); Text("B").font(.brand.bold()) } }',
+        "}\n",
+      ].join("\n"),
+    });
+    const app = await designlaneFacts.readApp(root);
+    expect(app.tokens({ kind: "screen", screen: "swiftui:PlansView.swift#PlansView" }).type).toEqual({
+      "Font.brand": "Inter 17 regular",
+      "Font.brand (brand bold)": "Inter 17 bold",
+    });
   });
 
   it("reads a variant's files without changing the app", async () => {
