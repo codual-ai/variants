@@ -81,10 +81,21 @@ export class Asking {
     const { repo, workDir, factsProvider } = this.options;
     const baseCommit =
       from.parent === null ? screenState.rootCommit : await branchCommit(repo, usable(tree, from.id).branch);
-    const { text, mode, quickAsk, selection, keep } = body;
+    const { text, mode, quickAsk, selection, keep, references } = body;
     const count = mode === "explore" ? body.count : 1;
     const platform = platformOf(screen);
-    const request = { repo, baseCommit, workDir, platform, selection, ask: text, keep, mode, count };
+    const request = {
+      repo,
+      baseCommit,
+      workDir,
+      platform,
+      selection,
+      ask: text,
+      keep,
+      mode,
+      count,
+      references,
+    };
     // Started now, so the agent's first preview doesn't wait for the simulator to boot.
     void this.options.previews.ready(platform);
     const preview = (drafted: FileChanges) => this.#preview(screen, baseCommit, drafted);

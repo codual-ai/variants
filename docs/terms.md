@@ -31,6 +31,7 @@ uses the same words, so what the agent says in chat matches what the user sees.
 | **Refine** | An ask for one change to the variant on the phone. | tweak, edit, iterate, polish |
 | **Design directions** | The chip that explores new design directions, keeping your colors, type and journey. | New concepts, new ideas |
 | **More like this** | The chip that keeps the design direction and explores new designs of it. | Same concept, new designs; similar |
+| **reference** | An image or link added to an ask, to borrow a pattern or feel from: "Add a reference". | inspiration, mood board, attachment, example |
 | **round** | One Explore ask's set of variants, numbered in the tree: Round 1, Round 2. Refine asks are labeled "Refine", not numbered. | R1, generation, batch, iteration |
 | **tree** | The right panel: every variant, grown from the one it started from. Its heading is **Variants**. **Your path** is the line through the variants you started from. | graph, history, timeline, lineage |
 | **Current** | The screen as it is in your branch now: the tree's first card. | Your code (as its name), original, base, root, baseline |

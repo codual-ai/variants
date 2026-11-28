@@ -1,4 +1,4 @@
-import type { Aspect, Keep, Platform, Selection, Tree } from "@codual/variants-core/browser";
+import type { Aspect, Keep, Platform, Reference, Selection, Tree } from "@codual/variants-core/browser";
 import type { QuickAsk } from "./fixed.js";
 
 /** Whether asks change one screen or a whole flow. */
@@ -101,6 +101,8 @@ interface AskRequestBase {
   readonly from: string;
   readonly selection: Selection;
   readonly keep: Keep;
+  /** Images or links to borrow a pattern or feel from, numbered from 1. */
+  readonly references?: readonly Reference[];
 }
 
 /** An Explore ask says how many variants to make; a Refine ask always makes one. */

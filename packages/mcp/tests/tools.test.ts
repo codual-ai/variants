@@ -230,3 +230,28 @@ describe("a fake agent replacing a variant rejected for good", () => {
     expect(run.variants.filter((variant) => variant.status.state === "accepted")).toHaveLength(3);
   });
 });
+
+describe("references in get_context", () => {
+  it("shows the agent each reference image as a picture and each link by URL", async () => {
+    const png = Buffer.from("\x89PNG\r\n\x1a\npicture", "latin1").toString("base64");
+    const references = [
+      { kind: "image", data: png },
+      { kind: "link", url: "https://example.com/pricing" },
+    ] as const;
+    const { run } = await startRun({ references: [...references] });
+    const tools = await serveRun(run);
+    served.push(tools);
+    const client = await connect(tools.server);
+    const result = await client.callTool({ name: "get_context", arguments: {} });
+    const [context, ...rest] = result.content as { type: string; text?: string; data?: string }[];
+    expect(JSON.parse(context?.text ?? "").userData.references).toEqual([
+      { number: 1, image: true },
+      { number: 2, url: "https://example.com/pricing" },
+    ]);
+    expect(rest).toEqual([
+      { type: "text", text: "Reference 1:" },
+      { type: "image", data: png, mimeType: "image/png" },
+    ]);
+    await client.close();
+  });
+});

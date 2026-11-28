@@ -1,6 +1,9 @@
+import { execFileSync } from "node:child_process";
+import { mkdir, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
+import { IMAGE_RULE, MAX_REFERENCE_BYTES } from "@codual/variants-core";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -30,7 +33,8 @@ afterEach(async () => {
 /** The chat tools reading `sessionFile`, with a client connected to them in memory. */
 async function chatTools(sessionFile: string, waitMs?: number) {
   const server = new McpServer({ name: "variants", version: "0.0.0" });
-  registerChatTools(server, async () => sessionFile, waitMs);
+  const root = async () => path.dirname(sessionFile);
+  registerChatTools(server, { root, sessionFile: async () => sessionFile }, waitMs);
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   await server.connect(serverSide);
   const client = new Client({ name: "test", version: "0.0.0" });
@@ -49,7 +53,7 @@ async function runningWorkspace(facts = fakeFacts()) {
   const served = await servedWorkspace(facts);
   const sessionFile = path.join(await tempDir(), "session.json");
   await writeSessionFile(sessionFile, served.server.session);
-  return { ...served, tools: await chatTools(sessionFile) };
+  return { ...served, root: path.dirname(sessionFile), tools: await chatTools(sessionFile) };
 }
 
 function twoScreens() {
@@ -130,6 +134,28 @@ describe("the chat tools", () => {
     });
     expect(refined.isError).toBe(false);
     expect(runs[1]?.request).toMatchObject({ mode: "refine", count: 1 });
+  });
+
+  it("send references from the project's own image files and links, and refuse any other file", async () => {
+    const { tools, runs, root } = await runningWorkspace();
+    const png = Buffer.from("\x89PNG\r\n\x1a\npicture", "latin1");
+    await writeFile(path.join(root, "a.png"), png);
+    await writeFile(path.join(root, "big.png"), Buffer.alloc(MAX_REFERENCE_BYTES + 1));
+    await mkdir(path.join(root, "folder.png"));
+    execFileSync("mkfifo", [path.join(root, "pipe.png")]);
+    const outside = path.join(await tempDir(), "outside.png");
+    await writeFile(outside, png);
+    const askWith = (references: string[]) => tools.call("variants_ask", { ...TRY_LAYOUTS, references });
+    expect((await askWith([outside])).text).toMatch(/outside the project/);
+    for (const file of ["big.png", "folder.png", "pipe.png"]) {
+      expect(await askWith([file])).toEqual({ isError: true, text: IMAGE_RULE });
+    }
+    expect(runs).toHaveLength(0);
+    expect((await askWith(["a.png", "https://example.com"])).isError).toBe(false);
+    expect(runs[0]?.request.references).toEqual([
+      { kind: "image", data: png.toString("base64") },
+      { kind: "link", url: "https://example.com" },
+    ]);
   });
 
   it("open another screen first, as the page does", async () => {

@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
-import { resolveInside } from "@codual/variants-core";
+import { MAX_REFERENCE_BYTES, MAX_REFERENCES, resolveInside } from "@codual/variants-core";
 import { z } from "zod";
 import {
   API,
@@ -29,6 +29,8 @@ import type { Workspace } from "./workspace.js";
 
 const TOKEN_BYTES = 32;
 const MAX_BODY_BYTES = 64 * 1024;
+// An ask can carry its reference images.
+const MAX_ASK_BYTES = MAX_BODY_BYTES + MAX_REFERENCES * Math.ceil(MAX_REFERENCE_BYTES / 3) * 4;
 const ASSETS = "/assets/";
 const ASSET_NAME = /^[\w.-]+$/;
 const CONTENT_TYPES: Readonly<Record<string, string>> = {
@@ -124,7 +126,10 @@ async function route(
   }
   const act = request.method === "POST" ? ACTIONS.get(url.pathname) : undefined;
   if (act === undefined) return notFound(response);
-  const result = await act(workspace, await jsonBody(request)).catch((error: unknown) => {
+  const result = await act(
+    workspace,
+    await jsonBody(request, url.pathname === API.ask ? MAX_ASK_BYTES : MAX_BODY_BYTES),
+  ).catch((error: unknown) => {
     throw new Refused(error instanceof Error ? error.message : String(error));
   });
   send(response, 202, "application/json", JSON.stringify(result ?? null));
@@ -186,13 +191,13 @@ class BodyTooLarge extends Error {
   }
 }
 
-async function jsonBody(request: IncomingMessage): Promise<unknown> {
+async function jsonBody(request: IncomingMessage, maxBytes: number): Promise<unknown> {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of request) {
     const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk));
     size += buffer.length;
-    if (size > MAX_BODY_BYTES) throw new BodyTooLarge();
+    if (size > maxBytes) throw new BodyTooLarge();
     chunks.push(buffer);
   }
   try {

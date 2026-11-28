@@ -1,4 +1,4 @@
-import type { Keep, Platform, Selection } from "@codual/variants-core/browser";
+import type { Keep, Platform, Reference, Selection } from "@codual/variants-core/browser";
 import { useEffect, useRef, useState } from "react";
 import { scopeLabel } from "../ask-summary.js";
 import { AsksPanel } from "../asks/asks-panel.js";
@@ -34,6 +34,7 @@ interface AskOptions {
   readonly selection: Selection;
   readonly mode: AskMode;
   readonly quickAsk: QuickAsk | null;
+  readonly references?: readonly Reference[];
 }
 
 export interface VariantsWorkspaceProps {
@@ -115,6 +116,8 @@ export function VariantsWorkspace({ source, theme, onThemeChange, className }: V
       quickAsk: options.quickAsk,
       from: shown.id,
       selection: options.selection,
+      ...(options.references !== undefined &&
+        options.references.length > 0 && { references: options.references }),
     };
     source.ask(
       options.mode === "refine"
@@ -230,7 +233,9 @@ export function VariantsWorkspace({ source, theme, onThemeChange, className }: V
               isSelecting={isSelecting}
               onClearPart={() => setPart(null)}
               wholeScope={scopeLabel(wholeOf(mode), regions)}
-              onAsk={(text) => ask({ text, fixed, selection, mode: askMode, quickAsk: null })}
+              onAsk={(text, references) =>
+                ask({ text, fixed, selection, mode: askMode, quickAsk: null, references })
+              }
               onOpenFixed={() => setFixedOpen(true)}
             >
               {snapshot.error !== null && (

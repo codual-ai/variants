@@ -1,4 +1,10 @@
-import { keepSchema, platformSchema, selectionSchema, treeSchema } from "@codual/variants-core/browser";
+import {
+  keepSchema,
+  platformSchema,
+  referencesSchema,
+  selectionSchema,
+  treeSchema,
+} from "@codual/variants-core/browser";
 import { z } from "zod";
 
 /** The query naming a page's own event stream (`?page=<id>`): when its last stream closes, its view ends. */
@@ -111,6 +117,7 @@ const askBase = {
   from: z.string().min(1),
   selection: selectionSchema,
   keep: keepSchema,
+  references: referencesSchema.exactOptional(),
 };
 
 export const askRequestSchema = z.discriminatedUnion("mode", [

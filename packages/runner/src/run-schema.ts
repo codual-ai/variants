@@ -2,6 +2,7 @@ import {
   type Hierarchy,
   keepSchema,
   platformSchema,
+  referencesSchema,
   selectionSchema,
   type Tree,
 } from "@codual/variants-core";
@@ -63,6 +64,8 @@ export const runRequestSchema = z
     mode: z.enum(["explore", "refine"]),
     /** How many variants to make; a refine makes 1. */
     count: z.int().min(1).max(MAX_VARIANTS),
+    /** Images or links the user shows the agent, numbered from 1. */
+    references: referencesSchema.optional(),
   })
   .refine((request) => request.mode === "explore" || request.count === 1, "A refine makes 1 variant.");
 export type RunRequest = z.infer<typeof runRequestSchema>;
