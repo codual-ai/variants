@@ -1,11 +1,27 @@
 import { rm } from "node:fs/promises";
-import { addChild, resolveInside, type Tree, type Variant, type VariantStatus } from "@codual/variants-core";
+import {
+  addChild,
+  type Hierarchy,
+  resolveInside,
+  type Tree,
+  type Variant,
+  type VariantStatus,
+} from "@codual/variants-core";
 import type { CodeSpan, ScreenFacts } from "@codual/variants-fingerprint";
 import type { AgentAdapter, ToolServer } from "./adapters.js";
 import { type AgentProcess, exitReason } from "./agent-process.js";
 import { addDraft, type DraftState, removeDrafts, replacementOf, worktreeFolder } from "./drafts.js";
 import { type AppFacts, unreadableLayoutMessage } from "./facts.js";
 import { MAX_REPLACEMENTS, type Plan, planProblems, VARIANT_NUMBERS } from "./plan.js";
+import {
+  LATE,
+  MAX_PREVIEW_WAITS,
+  PREVIEW_RENDERING,
+  PREVIEW_UNAVAILABLE,
+  previewReview,
+  sameFiles,
+  within,
+} from "./preview-review.js";
 import { retriesLeft, reviewDraft } from "./review.js";
 import { launchAgent } from "./run-agent.js";
 import { draftsToPlan, earlierOf, runContext } from "./run-context.js";
@@ -22,12 +38,22 @@ import {
   type VariantNumber,
 } from "./run-schema.js";
 import { type RunSetup, setUpRun } from "./run-setup.js";
+import type { FileChanges } from "./worktree-changes.js";
 import { commitChanges } from "./worktrees.js";
+
+/** A variant's submit that passed the checks, not yet accepted. */
+interface Passed {
+  files: FileChanges;
+  facts: ScreenFacts;
+  label: string;
+  hierarchy: Hierarchy;
+}
 
 /** One ask answered by the agent: `count` variants, each on its own branch and worktree, checked as submitted. */
 export class Run {
   #tree: Tree;
   #queue: Promise<unknown> = Promise.resolve();
+  readonly #submitting = new Map<VariantNumber, Promise<unknown>>();
   #agent: AgentProcess | undefined;
   #closed = false;
   #replacements = 0;
@@ -46,7 +72,10 @@ export class Run {
   private readonly parent: Variant;
   private readonly examples: readonly string[];
 
-  private constructor(setup: RunSetup) {
+  private constructor(
+    setup: RunSetup,
+    private readonly preview: RunOptions["preview"],
+  ) {
     this.id = setup.id;
     this.dir = setup.dir;
     this.request = setup.request;
@@ -61,7 +90,7 @@ export class Run {
 
   /** Creates the run's folder, one branch and worktree per variant from the base commit, and the base facts. */
   static async create(input: RunRequest, options: RunOptions): Promise<Run> {
-    return new Run(await setUpRun(input, options));
+    return new Run(await setUpRun(input, options), options.preview);
   }
 
   get tree(): Tree {
@@ -121,9 +150,58 @@ export class Run {
     return { ok: true };
   }
 
-  /** Checks the variant's worktree; one submit is checked at a time, so each is compared with those before it. */
+  /**
+   * Checks the variant's worktree; one submit is checked at a time, so each is compared with those before it. The
+   * first time it passes, its preview goes back to the agent instead, drawn outside that queue. A preview not ready
+   * in time asks the agent to submit again; with none at all, it is checked again and accepted.
+   */
   submit(number: VariantNumber): Promise<SubmitResult> {
-    const result = this.#queue.then(() => this.#check(this.#draft(number)));
+    // A variant's submits take turns, so one waiting on its preview can't overlap the next.
+    const result = (this.#submitting.get(number) ?? Promise.resolve()).then(() => this.#submit(number));
+    this.#submitting.set(
+      number,
+      result.catch(() => undefined),
+    );
+    return result;
+  }
+
+  async #submit(number: VariantNumber): Promise<SubmitResult> {
+    const checked = await this.#queued(async () => {
+      const { preview } = this;
+      const draft = this.#draft(number);
+      const passed = await this.#check(draft);
+      if (!("files" in passed)) return passed;
+      if (preview === undefined || draft.reviewed === true) return this.#accept(draft, passed);
+      return { draft, passed, preview };
+    });
+    if (!("passed" in checked)) return checked;
+    const { draft, passed, preview } = checked;
+    if (draft.drawing === undefined || !sameFiles(draft.drawing.files, passed.files))
+      draft.drawing = {
+        files: passed.files,
+        preview: preview(passed.files).catch(() => undefined),
+        waits: 0,
+      };
+    const drawing = draft.drawing;
+    drawing.waits += 1;
+    const drawn = await within(drawing.preview);
+    if (drawn !== LATE && drawn !== undefined) {
+      draft.reviewed = true;
+      draft.looks = (draft.looks ?? 0) + 1;
+      return previewReview(drawn, passed.hierarchy);
+    }
+    if (drawn === LATE && drawing.waits < MAX_PREVIEW_WAITS) {
+      draft.looks = (draft.looks ?? 0) + 1;
+      return { accepted: false, note: PREVIEW_RENDERING };
+    }
+    return this.#queued(async () => {
+      const again = await this.#check(draft, { recheck: true });
+      return "files" in again ? this.#accept(draft, again, PREVIEW_UNAVAILABLE) : again;
+    });
+  }
+
+  #queued<T>(call: () => Promise<T>): Promise<T> {
+    const result = this.#queue.then(call);
     this.#queue = result.catch(() => undefined);
     return result;
   }
@@ -177,13 +255,16 @@ export class Run {
     await Promise.all(this.#configFiles.map((file) => rm(file, { force: true })));
   }
 
-  async #check(draft: DraftState): Promise<SubmitResult> {
+  /** The variant's checked files and facts, or its rejection; a recheck, after a preview, isn't a new try. */
+  async #check(draft: DraftState, { recheck = false } = {}): Promise<SubmitResult | Passed> {
     if (this.#closed) throw new Error("The run is closed.");
     if (draft.direction === undefined)
       throw new Error(`Plan variant ${draft.number} with plan_variants first.`);
     if (draft.state !== "drafting") throw new Error(`Variant ${draft.number} is already ${draft.state}.`);
-    draft.attempts += 1;
-    this.#emit({ type: "submitted", variant: draft.number, attempt: draft.attempts });
+    if (!recheck) {
+      draft.attempts += 1;
+      this.#emit({ type: "submitted", variant: draft.number, attempt: draft.attempts });
+    }
     const earlier = this.drafts.flatMap((other) =>
       other.facts === undefined
         ? []
@@ -192,19 +273,22 @@ export class Run {
     const { request, app, base, part } = this;
     const review = await reviewDraft({ draft, request, app, base, part, earlier });
     if (!review.ok) return await this.#reject(draft, review.reasons);
-    await commitChanges(
-      draft.worktree,
-      review.files,
-      `Codual variant ${draft.number}: ${draft.direction.label}`,
-    );
+    const { label, hierarchy } = draft.direction;
+    return { files: review.files, facts: review.facts, label, hierarchy };
+  }
+
+  async #accept(draft: DraftState, passed: Passed, note?: string): Promise<SubmitResult> {
+    await commitChanges(draft.worktree, passed.files, `Codual variant ${draft.number}: ${passed.label}`);
     draft.state = "accepted";
-    draft.facts = review.facts;
+    draft.facts = passed.facts;
     this.#setStatus(draft, { state: "accepted" });
     this.#emit({ type: "accepted", variant: draft.number });
-    const unread = base.layoutUnavailable ?? review.facts.layoutUnavailable;
-    return unread === undefined
-      ? { accepted: true }
-      : { accepted: true, note: `${unreadableLayoutMessage(unread)}, so its layout wasn't checked.` };
+    const unread = this.base.layoutUnavailable ?? passed.facts.layoutUnavailable;
+    const notes = [
+      ...(unread === undefined ? [] : [`${unreadableLayoutMessage(unread)}, so its layout wasn't checked.`]),
+      ...(note === undefined ? [] : [note]),
+    ];
+    return notes.length === 0 ? { accepted: true } : { accepted: true, note: notes.join(" ") };
   }
 
   async #reject(draft: DraftState, reasons: readonly string[]): Promise<SubmitResult> {

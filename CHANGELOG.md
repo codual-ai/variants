@@ -58,3 +58,5 @@ and versions follow [Semantic Versioning](https://semver.org/).
   tokens, tap targets, safe areas), and `get_context` adds the app's colors and type styles (`tokens`) and common
   patterns for the screen's kind (`patternLibrary`): patterns for 12 kinds of screen, drawn from how leading apps
   design them and from platform guidance.
+- Self-review: the first time a variant passes, `submit_variant` returns a preview picture drawn from its code (or
+  why one couldn't be drawn) and a checklist, so your agent can fix it once before it is accepted.

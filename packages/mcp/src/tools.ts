@@ -51,12 +51,30 @@ export function registerTools(server: McpServer, run: Run) {
     {
       description:
         "Call after writing a variant's files in its folder. Codual checks only that folder: allowed screen files, " +
-        "what is Fixed, the selection, and that it isn't a near copy. Returns accepted (with a note on anything it " +
-        "couldn't check), or the reasons and how many retries are left. A variant rejected for good may come " +
-        "with a replacement: a new variant to plan, write and submit in its place.",
+        "what is Fixed, the selection, and that it isn't a near copy. The first time it passes, it returns a preview " +
+        "picture (or why one couldn't be drawn) and a checklist: fix what's wrong, then submit again; while it " +
+        "is still rendering, it says so: submit again in a moment. Returns " +
+        "accepted (with a note on anything it couldn't check), or the reasons and how many retries are left. A " +
+        "variant rejected for good may come with a replacement: a new variant to plan, write and submit in its place.",
       inputSchema: z.strictObject({ variant: variantNumberSchema }),
     },
-    ({ variant }) => answer(() => run.submit(variant)),
+    async ({ variant }) => {
+      let png: Uint8Array | undefined;
+      const result = await answer(async () => {
+        const submitted = await run.submit(variant);
+        if (!("png" in submitted)) return submitted;
+        const { png: picture, ...rest } = submitted;
+        png = picture;
+        return rest;
+      });
+      if (png === undefined) return result;
+      const image = {
+        type: "image",
+        data: Buffer.from(png).toString("base64"),
+        mimeType: "image/png",
+      } as const;
+      return { ...result, content: [...result.content, image] };
+    },
   );
   server.registerTool(
     "list_tree",

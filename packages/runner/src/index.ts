@@ -38,6 +38,7 @@ export {
   type StartOptions,
   type SubmitResult,
   type VariantNumber,
+  type VariantPreview,
   variantNumberSchema,
 } from "./run-schema.js";
 export type { FileChanges } from "./worktree-changes.js";

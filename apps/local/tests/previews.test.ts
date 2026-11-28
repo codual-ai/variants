@@ -94,7 +94,9 @@ describe("previews by framework", () => {
     expect(made.size).toBe(0);
     const swiftui = await jobOf(SCREENS.swiftui);
     expect(await previews.render(swiftui)).toMatchObject({ ok: true });
-    expect(await previews.render({ ...swiftui, commit: "next" })).toMatchObject({ ok: true });
+    expect(await previews.render({ ...swiftui, files: { "App/Home.swift": "// next\n" } })).toMatchObject({
+      ok: true,
+    });
     expect([...made.keys()]).toEqual(["ios"]);
     expect(made.get("ios")?.renderer.start).toHaveBeenCalledTimes(1);
     expect(made.get("ios")?.jobs.map((job) => job.device)).toEqual(["iPhone 16", "iPhone 16"]);
@@ -113,7 +115,9 @@ describe("previews by framework", () => {
     const firstSwiftUI = made.get("ios");
     expect(await previews.render(await jobOf(SCREENS["react-native"]))).toMatchObject({ ok: true });
     expect(firstSwiftUI?.renderer.stop).toHaveBeenCalledTimes(1);
-    expect(await previews.render(swiftui)).toMatchObject({ ok: true });
+    expect(await previews.render({ ...swiftui, files: { "App/Home.swift": "// next\n" } })).toMatchObject({
+      ok: true,
+    });
     expect(made.get("react-native")?.renderer.stop).toHaveBeenCalledTimes(1);
     expect(created).toEqual(["ios", "react-native", "ios"]);
   });
@@ -141,6 +145,22 @@ describe("previews by framework", () => {
     expect(await first).toMatchObject({ ok: false });
     expect(await previews.render(swiftui)).toMatchObject({ ok: true });
     expect(created).toEqual(["ios", "ios"]);
+  });
+
+  it("draws the same code once, however often it is previewed", async () => {
+    const { previews, made } = await fakePreviews();
+    const swiftui = await jobOf(SCREENS.swiftui);
+    const first = await previews.render(swiftui);
+    expect(await previews.render({ ...swiftui, files: { ...swiftui.files } })).toEqual(first);
+    expect(made.get("ios")?.jobs).toHaveLength(1);
+  });
+
+  it("waits for the same code's preview while it is drawn, rather than drawing it again", async () => {
+    const { previews, made } = await fakePreviews();
+    const swiftui = await jobOf(SCREENS.swiftui);
+    const [first, second] = await Promise.all([previews.render(swiftui), previews.render(swiftui)]);
+    expect(second).toEqual(first);
+    expect(made.get("ios")?.jobs).toHaveLength(1);
   });
 
   it("stops nothing when nothing was previewed", async () => {

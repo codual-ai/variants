@@ -69,7 +69,7 @@ export async function startRun(
   request: Partial<RunRequest> = {},
   app?: AppRepo,
   tree = rootTree(),
-  options: Partial<Pick<RunOptions, "parent" | "concepts">> = {},
+  options: Partial<Pick<RunOptions, "parent" | "concepts" | "preview">> = {},
 ) {
   const { repo, workDir, baseCommit } = app ?? (await appRepo());
   const run = await Run.create(

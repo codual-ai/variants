@@ -1,7 +1,14 @@
-import { keepSchema, platformSchema, selectionSchema, type Tree } from "@codual/variants-core";
+import {
+  type Hierarchy,
+  keepSchema,
+  platformSchema,
+  selectionSchema,
+  type Tree,
+} from "@codual/variants-core";
 import { z } from "zod";
 import type { FactsProvider, ScreenSummary } from "./facts.js";
 import { MAX_VARIANTS, VARIANT_NUMBERS } from "./plan.js";
+import type { FileChanges } from "./worktree-changes.js";
 
 /** A rejected variant can be fixed and submitted this many more times before it is rejected for good. */
 export const MAX_RETRIES = 2;
@@ -67,7 +74,15 @@ export interface RunOptions {
   facts: FactsProvider;
   /** Adds reference examples for the selected screens to the agent's context; none without one. */
   concepts?: ConceptSource;
+  /**
+   * Draws a variant from its checked files over the base commit, so the agent reviews it once before it is
+   * accepted; undefined when no renderer is available. Without it, a variant that passes is accepted at once.
+   */
+  preview?: (files: FileChanges) => Promise<VariantPreview | undefined>;
 }
+
+/** A variant's preview: its picture, or why it couldn't be drawn. */
+export type VariantPreview = { png: Uint8Array } | { error: string };
 
 /** Where reference examples of concepts for a screen come from, such as a future database of real screens. */
 export interface ConceptSource {
@@ -100,6 +115,18 @@ export type SubmitResult =
       retriesLeft: number;
       /** Once rejected for good, the variant added in its place, with what to do next. */
       replacement?: { variant: VariantNumber; folder: string; next: string };
-    };
+    }
+  /** The first submit that passes: its preview to check against the checklist, then submit again. */
+  | { accepted: false; review: PreviewReview; png?: Uint8Array }
+  /** Its preview isn't ready yet: submit again in a moment to see it. */
+  | { accepted: false; note: string };
+
+interface PreviewReview {
+  checklist: readonly string[];
+  hierarchy: Hierarchy;
+  /** Why the preview couldn't be drawn, such as a build error. */
+  error?: string;
+  next: string;
+}
 
 export type PlanResult = { ok: true } | { ok: false; problems: readonly string[] };
