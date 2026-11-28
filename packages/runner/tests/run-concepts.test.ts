@@ -107,6 +107,10 @@ describe("concepts", () => {
     const { run } = await startRun({}, undefined, undefined, { concepts: patternLibrary });
     const { tokens, examples } = run.context();
     expect(tokens).toEqual(APP_TOKENS);
-    expect(examples).toEqual([expect.stringMatching(/^Content cards\. When: a home screen/)]);
+    expect(examples).toEqual([
+      expect.stringMatching(/^Post feed\. When: /),
+      expect.stringMatching(/^Shelves\./),
+      expect.stringMatching(/^Today dashboard\./),
+    ]);
   });
 });
