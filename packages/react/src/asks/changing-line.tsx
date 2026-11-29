@@ -1,12 +1,15 @@
 import type { Keep, Selection } from "@codual/variants-core/browser";
 import { MousePointer2, Pin, X } from "lucide-react";
-import { useId } from "react";
-import { changingTarget, keepingOf } from "../ask-summary.js";
+import { type ReactNode, useId } from "react";
+import { fixedLabels } from "../fixed.js";
 import { Button, FOCUS_RING } from "../ui/button.js";
 import { cn } from "../ui/cn.js";
 import { Tooltip } from "../ui/tooltip.js";
 
 const CHANGE_FIXED = "Change what’s fixed";
+const SELECT_A_SECTION = "Select a section";
+const CHANGES = "Changes";
+const STAYS = "Stays the same";
 
 interface ChangingLineProps {
   /** Why asking isn't possible right now, shown instead of what an ask changes; `null` when it is. */
@@ -22,20 +25,27 @@ interface ChangingLineProps {
   readonly onOpenFixed: () => void;
 }
 
-/** The line under the ask box, in plain words: "Changing the whole screen · Keeping layout, text". */
+/** The line under the ask box: "Changes: Whole screen · Stays the same: Colors & type, Text". */
 export function ChangingLine(props: ChangingLineProps) {
-  const keeping = keepingOf(props.fixed);
   const summaryId = useId();
-  const summary = summaryOf(props, keeping);
+  const changes = props.isSelecting ? SELECT_A_SECTION : props.scope;
+  const staying = fixedLabels(props.fixed).join(", ");
+  const summary = props.unavailable ?? summaryOf(changes, staying);
   return (
     <div className="flex items-center gap-1 border-t border-border py-0.5 pr-1 pl-3 text-xs leading-normal text-muted-foreground">
       <Tooltip content={summary}>
-        <p id={summaryId} className="flex min-w-0 flex-1 items-center gap-1 whitespace-nowrap">
-          {props.unavailable ?? <Changing {...props} />}
-          {props.unavailable === null && keeping !== null && (
-            <span className="min-w-0 truncate">
-              · Keeping <span className="text-foreground">{keeping}</span>
-            </span>
+        <p id={summaryId} className="flex min-w-0 flex-1 items-center gap-3 whitespace-nowrap">
+          {props.unavailable ?? (
+            <>
+              <SummaryItem label={CHANGES} className="max-w-1/2 shrink-0">
+                <ChangesValue {...props} changes={changes} />
+              </SummaryItem>
+              {staying !== "" && (
+                <SummaryItem label={STAYS}>
+                  <span className="truncate font-medium text-foreground">{staying}</span>
+                </SummaryItem>
+              )}
+            </>
           )}
         </p>
       </Tooltip>
@@ -54,34 +64,45 @@ export function ChangingLine(props: ChangingLineProps) {
   );
 }
 
-/** The whole line as one sentence, for the tooltips that show it uncut. */
-function summaryOf(props: ChangingLineProps, keeping: string | null): string {
-  if (props.unavailable !== null) return props.unavailable;
-  const changing = props.isSelecting
-    ? "Select a section"
-    : `Changing ${changingTarget(props.selection, props.scope)}`;
-  return keeping === null ? changing : `${changing} · Keeping ${keeping}`;
+function summaryOf(changes: string, staying: string): string {
+  const items = [`${CHANGES}: ${changes}`];
+  if (staying !== "") items.push(`${STAYS}: ${staying}`);
+  return items.join(" · ");
 }
 
-type ChangingProps = Pick<
-  ChangingLineProps,
-  "selection" | "scope" | "wholeScope" | "isSelecting" | "onClearPart"
->;
+function SummaryItem({
+  label,
+  className,
+  children,
+}: {
+  readonly label: string;
+  readonly className?: string;
+  readonly children: ReactNode;
+}) {
+  return (
+    <span className={cn("inline-flex min-w-0 items-center gap-1", className)}>
+      <span className="shrink-0">{label}:</span> {children}
+    </span>
+  );
+}
 
-function Changing({ selection, scope, wholeScope, isSelecting, onClearPart }: ChangingProps) {
+type ChangesValueProps = Pick<
+  ChangingLineProps,
+  "selection" | "wholeScope" | "isSelecting" | "onClearPart"
+> & { readonly changes: string };
+
+function ChangesValue({ selection, wholeScope, isSelecting, onClearPart, changes }: ChangesValueProps) {
   if (isSelecting) {
     return (
-      <span className="inline-flex shrink-0 items-center gap-1 font-medium text-variants-selection">
+      <span className="inline-flex items-center gap-1 font-medium text-variants-selection">
         <MousePointer2 aria-hidden className="size-3.5" />
-        Select a section
+        {changes}
       </span>
     );
   }
   return (
-    <span className="inline-flex max-w-1/2 shrink-0 items-center gap-1">
-      <span className="truncate">
-        Changing <span className="font-medium text-foreground">{changingTarget(selection, scope)}</span>
-      </span>
+    <>
+      <span className="truncate font-medium text-foreground">{changes}</span>
       {selection.kind === "part" && (
         <button
           type="button"
@@ -92,6 +113,6 @@ function Changing({ selection, scope, wholeScope, isSelecting, onClearPart }: Ch
           <X aria-hidden className="size-3.5" />
         </button>
       )}
-    </span>
+    </>
   );
 }

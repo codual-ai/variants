@@ -2,7 +2,7 @@ import type { Platform, Variant } from "@codual/variants-core/browser";
 import { Check, ChevronDown, LoaderCircle, Smartphone } from "lucide-react";
 import { DropdownMenu as MenuPrimitive } from "radix-ui";
 import type { VariantDetails } from "../types.js";
-import { FOCUS_RING } from "../ui/button.js";
+import { buttonVariants } from "../ui/button.js";
 import { cn } from "../ui/cn.js";
 import {
   DropdownMenu,
@@ -33,10 +33,7 @@ export function PlatformMenu({ variant, details, platform, onPlatformChange }: P
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label={`Platform: ${PLATFORM_LABELS[platform]}, ${STATE_LABELS[current]}`}
-        className={cn(
-          "inline-flex h-8 cursor-pointer items-center gap-2 rounded-md border border-border bg-background px-3 text-sm font-medium shadow-variants-sm hover:bg-accent",
-          FOCUS_RING,
-        )}
+        className={cn(buttonVariants({ variant: "outline", size: "sm" }), "gap-2")}
       >
         <Smartphone aria-hidden className="size-4 text-muted-foreground" />
         {PLATFORM_LABELS[platform]}

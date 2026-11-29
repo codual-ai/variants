@@ -13,6 +13,8 @@ import { layoutRounds, ROOT_WIDTH } from "./round-layout.js";
 import { TreeLines } from "./tree-lines.js";
 import { RootCard, VariantCard } from "./variant-card.js";
 
+const BROWSE_STEPS: Readonly<Record<string, number>> = { ArrowLeft: -1, ArrowRight: 1 };
+
 interface VariantsPanelProps {
   readonly tree: Tree;
   readonly details: Readonly<Record<string, VariantDetails>>;
@@ -58,9 +60,9 @@ export function VariantsPanel({
   });
   // Only the previewed card is in the tab order; arrow keys move the preview and the focus together.
   const browse = (event: KeyboardEvent<HTMLElement>) => {
-    const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
-    const next = order[order.indexOf(previewing) + step];
-    if (step === 0 || next === undefined) return;
+    const step = BROWSE_STEPS[event.key];
+    const next = step === undefined ? undefined : order[order.indexOf(previewing) + step];
+    if (next === undefined) return;
     event.preventDefault();
     onPreview(next);
     const card = [...event.currentTarget.querySelectorAll<HTMLElement>("[data-variant]")].find(

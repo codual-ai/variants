@@ -35,7 +35,7 @@ uses the same words, so what the agent says in chat matches what the user sees.
 | **Find inspiration** | The button that asks your coding agent to search the web for real examples to borrow style from. Each one is a **find**; ♥ adds it as a reference. | search results, ideas, suggestions |
 | **round** | One Explore ask's set of variants, numbered in the tree: Round 1, Round 2. Refine asks are labeled "Refine", not numbered. | R1, generation, batch, iteration |
 | **tree** | The right panel: every variant, grown from the one it started from. Its heading is **Variants**. **Your path** is the line through the variants you started from. | graph, history, timeline, lineage |
-| **Current** | The screen as it is in your branch now: the tree's first card. | Your code (as its name), original, base, root, baseline |
+| **Current** | The screen as it is in your branch now: the tree's first card. On the phone: "Your current screen". | Your code (as its name), original, base, root, baseline |
 | **section** | A part of the screen you can select to ask about, such as "Plans" or "Buy button". The Selector says **Select a section**. | part, region, element, component, area, node |
 | **Whole screen / Whole flow** | What an ask covers when no section is selected. | full screen, entire screen |
 | **Selector** | The top-bar tool (S) that lets you click a section on the phone. | picker, pointer, inspect |
@@ -45,7 +45,7 @@ uses the same words, so what the agent says in chat matches what the user sees.
 | **Drafting** | Your coding agent is still writing the variant. | generating, thinking, on the way (for this) |
 | **Preview on the way** | The variant is written; its real preview isn't ready yet. | rendering, building, on the way… (alone) |
 | **replacement** | A new variant Codual drafts, unseen, in place of one your coding agent couldn't get right, so you still get the number you asked for. The user is never told a variant failed. | skipped, rejected, failed, error, invalid, discarded |
-| **Changing** | The line under the ask box that says what this ask may change. | free aspects, unlocked |
+| **Changes / Stays the same** | The line under the ask box: "Changes: Whole screen" (or the section), then "Stays the same:" and what Fixed holds. | Changing, Keeping, free aspects, unlocked |
 | **Screen / Flow** | The top-bar mode: ask about one screen, or a few screens in a row. | page, view, journey (for Flow) |
 | **the workspace** | The Codual Variants page in your browser: asks on the left, phone in the middle, variants on the right. Say "page" only for the link and the browser tab. | app, dashboard, UI, studio, window |
 | **your coding agent** | The tool that writes the variants, such as Claude Code, Codex or Cursor, on your own plan. First mention: "your coding agent"; after that, "your agent" or its name. | the AI, the model, the bot, assistant, LLM |

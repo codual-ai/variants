@@ -1,7 +1,8 @@
 import type { Platform, Selection, Variant } from "@codual/variants-core/browser";
 import { LoaderCircle } from "lucide-react";
-import type { PreviewScreen, VariantDetails } from "../types.js";
-import { PLATFORM_LABELS, RENDERERS } from "../variant-state.js";
+import type { ReactNode } from "react";
+import type { PreviewScreen, ScreenImage, VariantDetails } from "../types.js";
+import { RENDERERS } from "../variant-state.js";
 import { Phone } from "./phone.js";
 import { PlatformMenu } from "./platform-menu.js";
 import { Regions } from "./regions.js";
@@ -37,7 +38,7 @@ export function Stage({ variant, details, platform, onPlatformChange, ...selecto
           platform={platform}
           image={screen?.image ?? null}
           height="min(760px, calc(100cqh - 66px), calc((100cqw - 48px) * 844 / 390))"
-          alt={`${details?.name ?? variant.id} on ${PLATFORM_LABELS[platform]}`}
+          alt={shownName(variant, details)}
           className="shadow-variants-phone"
         >
           {screen !== undefined && <Regions screen={screen} {...selector} />}
@@ -46,6 +47,25 @@ export function Stage({ variant, details, platform, onPlatformChange, ...selecto
       </div>
     </section>
   );
+}
+
+/** What the phone shows, in words: "Your current screen", or the variant's name. */
+function shownName(variant: Variant, details: VariantDetails | undefined): string {
+  if (variant.parent === null) return "Your current screen";
+  return details?.name ?? variant.id;
+}
+
+/** What the pill says while the real preview isn't ready. */
+function waitingLabel(image: ScreenImage | null, isDrafting: boolean): ReactNode {
+  if (image !== null) {
+    return (
+      <>
+        Sketch
+        <span className="font-normal text-muted-foreground">· real preview on the way</span>
+      </>
+    );
+  }
+  return isDrafting ? "Drafting…" : "Preview on the way…";
 }
 
 interface RenderPillProps {
@@ -70,16 +90,7 @@ function RenderPill({ screen, platform, isDrafting }: RenderPillProps) {
       ) : (
         <>
           <LoaderCircle aria-hidden className="size-3.5 animate-spin" />
-          {image !== null ? (
-            <>
-              Sketch
-              <span className="font-normal text-muted-foreground">· real preview on the way</span>
-            </>
-          ) : isDrafting ? (
-            "Drafting…"
-          ) : (
-            "Preview on the way…"
-          )}
+          {waitingLabel(image, isDrafting)}
         </>
       )}
     </span>

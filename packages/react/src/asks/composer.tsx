@@ -12,7 +12,7 @@ import {
 } from "react";
 import { variantCount } from "../ask-summary.js";
 import type { AskMode } from "../types.js";
-import { Button, FOCUS_RING } from "../ui/button.js";
+import { Button, FOCUS_RING, SEGMENT, SEGMENTS } from "../ui/button.js";
 import { cn } from "../ui/cn.js";
 import {
   DropdownMenu,
@@ -183,17 +183,10 @@ function AskModeToggle({
         const next = ASK_MODES.find((option) => option.value === value);
         if (next !== undefined) onAskModeChange(next.value);
       }}
-      className="inline-flex h-8 items-center rounded-md bg-muted p-0.5"
+      className={SEGMENTS}
     >
       {ASK_MODES.map((option) => (
-        <ToggleGroup.Item
-          key={option.value}
-          value={option.value}
-          className={cn(
-            "h-7 cursor-pointer rounded-sm px-2 text-xs font-medium text-muted-foreground hover:text-foreground data-[state=on]:bg-variants-raised data-[state=on]:text-foreground data-[state=on]:shadow-variants-sm",
-            FOCUS_RING,
-          )}
-        >
+        <ToggleGroup.Item key={option.value} value={option.value} className={cn(SEGMENT, "px-2 text-xs")}>
           {option.label}
         </ToggleGroup.Item>
       ))}

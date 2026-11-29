@@ -61,3 +61,8 @@ export const QUICK_ASKS: Readonly<Record<QuickAsk, { readonly text: string; read
 export function fixedAspects(fixed: Keep): readonly Aspect[] {
   return ASPECT_ORDER.filter((aspect) => fixed[aspect]);
 }
+
+/** What Fixed holds, by name, such as ["Colors & type", "Text"]. */
+export function fixedLabels(fixed: Keep): readonly string[] {
+  return fixedAspects(fixed).map((aspect) => ASPECTS[aspect].label);
+}

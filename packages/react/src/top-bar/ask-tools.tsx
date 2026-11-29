@@ -1,7 +1,7 @@
 import { MousePointer2, Route, Smartphone } from "lucide-react";
 import { ToggleGroup } from "radix-ui";
 import type { Mode } from "../types.js";
-import { Button, FOCUS_RING, Kbd } from "../ui/button.js";
+import { Button, Kbd, SEGMENT, SEGMENTS } from "../ui/button.js";
 import { cn } from "../ui/cn.js";
 
 const MODES = [
@@ -26,17 +26,10 @@ export function ModeToggle({
         const next = MODES.find((option) => option.value === value);
         if (next !== undefined) onModeChange(next.value);
       }}
-      className="inline-flex h-8 items-center gap-0.5 rounded-md bg-muted p-0.5"
+      className={SEGMENTS}
     >
       {MODES.map(({ value, label, icon: Icon }) => (
-        <ToggleGroup.Item
-          key={value}
-          value={value}
-          className={cn(
-            "inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-sm px-2.5 text-sm font-medium whitespace-nowrap text-muted-foreground hover:text-foreground data-[state=on]:bg-variants-raised data-[state=on]:text-foreground data-[state=on]:shadow-variants-sm",
-            FOCUS_RING,
-          )}
-        >
+        <ToggleGroup.Item key={value} value={value} className={cn(SEGMENT, "gap-1.5 px-2.5 text-sm")}>
           <Icon aria-hidden className="size-4" />
           <span className="@max-[1279px]/workspace:sr-only">{label}</span>
         </ToggleGroup.Item>

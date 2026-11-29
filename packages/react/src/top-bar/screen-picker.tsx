@@ -29,32 +29,34 @@ export function ScreenPicker({
   const open = screens.find((screen) => screen.id === current);
   const Icon = open?.kind === "flow" ? Route : Smartphone;
   return (
-    <Popover open={isOpen} onOpenChange={onOpenChange}>
-      <PopoverTrigger
-        title={open?.name ?? current}
-        aria-keyshortcuts="Meta+K Control+K"
-        className={cn(
-          "inline-flex h-8 min-w-0 cursor-pointer items-center gap-2 rounded-md px-2 font-medium hover:bg-accent",
-          FOCUS_RING,
-        )}
-      >
-        <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-        <span className="max-w-48 truncate @max-[1279px]/workspace:max-w-24">{open?.name ?? current}</span>
-        <ChevronDown aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-        <Kbd className="ml-0.5 @max-[1279px]/workspace:hidden">⌘K</Kbd>
-      </PopoverTrigger>
-      <PopoverContent sideOffset={12} aria-label="Screens and flows" className="w-80 overflow-hidden">
-        <ScreenList
-          screens={screens}
-          unscanned={unscanned}
-          current={current}
-          onOpen={(screen) => {
-            onOpen(screen);
-            onOpenChange(false);
-          }}
-        />
-      </PopoverContent>
-    </Popover>
+    <span className="inline-flex min-w-0 items-center gap-2">
+      <Popover open={isOpen} onOpenChange={onOpenChange}>
+        <PopoverTrigger
+          title={open?.name ?? current}
+          aria-keyshortcuts="Meta+K Control+K"
+          className={cn(
+            "inline-flex h-8 min-w-0 cursor-pointer items-center gap-2 rounded-md px-2 font-medium hover:bg-accent",
+            FOCUS_RING,
+          )}
+        >
+          <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+          <span className="max-w-48 truncate @max-[1279px]/workspace:max-w-24">{open?.name ?? current}</span>
+          <ChevronDown aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+        </PopoverTrigger>
+        <PopoverContent sideOffset={12} aria-label="Screens and flows" className="w-80 overflow-hidden">
+          <ScreenList
+            screens={screens}
+            unscanned={unscanned}
+            current={current}
+            onOpen={(screen) => {
+              onOpen(screen);
+              onOpenChange(false);
+            }}
+          />
+        </PopoverContent>
+      </Popover>
+      <Kbd className="@max-[1279px]/workspace:hidden">⌘K</Kbd>
+    </span>
   );
 }
 

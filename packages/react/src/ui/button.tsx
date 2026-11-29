@@ -5,7 +5,11 @@ import { cn } from "./cn.js";
 export const FOCUS_RING =
   "outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 
-const buttonVariants = cva(
+/** A row of toggle items, such as Explore / Refine; items use `SEGMENT`. */
+export const SEGMENTS = "inline-flex h-8 items-center gap-0.5 rounded-md bg-muted p-0.5";
+export const SEGMENT = `inline-flex h-7 cursor-pointer items-center rounded-sm font-medium whitespace-nowrap text-muted-foreground hover:text-foreground data-[state=on]:bg-variants-raised data-[state=on]:text-foreground data-[state=on]:shadow-variants-sm ${FOCUS_RING}`;
+
+export const buttonVariants = cva(
   `inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 font-medium whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-45 [&_svg]:shrink-0 ${FOCUS_RING}`,
   {
     variants: {

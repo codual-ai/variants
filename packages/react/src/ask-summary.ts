@@ -9,17 +9,6 @@ export function scopeLabel(selection: Selection, regions: readonly Region[]): st
   return regions.find((region) => region.id === selection.part)?.label ?? selection.part;
 }
 
-/** What an ask changes, in words: "the whole screen", "the whole flow", or the section's name. */
-export function changingTarget(selection: Selection, scope: string): string {
-  return selection.kind === "part" ? scope : `the ${scope.toLowerCase()}`;
-}
-
-/** What Fixed keeps, in words, such as "layout, user journey"; `null` when nothing is fixed. */
-export function keepingOf(fixed: Keep): string | null {
-  const labels = fixedAspects(fixed).map((aspect) => ASPECTS[aspect].label.toLowerCase());
-  return labels.length === 0 ? null : labels.join(", ");
-}
-
 /** A count of variants in words: "1 variant", "3 variants". */
 export const variantCount = (count: number) => (count === 1 ? "1 variant" : `${count} variants`);
 

@@ -5,9 +5,9 @@ import { card, renderWorkspace } from "./helpers/render.js";
 
 const changingLine = () =>
   within(screen.getByRole("form", { name: "Ask for variants" }))
-    .getByText(/^(Changing|Select a section)/)
+    .getByText("Changes:")
     .closest("p");
-const WHOLE_SCREEN = "Changing the whole screen· Keeping layout, text, user journey";
+const WHOLE_SCREEN = /^Changes: Whole screen\s*Stays the same: Layout, Text, User journey$/;
 
 describe("VariantsWorkspace", () => {
   it("tells the workspace which variant it shows, and what Fixed holds", async () => {
@@ -72,7 +72,9 @@ describe("VariantsWorkspace", () => {
     const text = screen.getByRole("switch", { name: /^Text/ });
     expect(text).toBeChecked();
     await user.click(text);
-    expect(changingLine()).toHaveTextContent("Changing the whole screen· Keeping layout, user journey");
+    expect(changingLine()).toHaveTextContent(
+      /^Changes: Whole screen\s*Stays the same: Layout, User journey$/,
+    );
 
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog", { name: "Fixed" })).not.toBeInTheDocument();
@@ -99,7 +101,7 @@ describe("VariantsWorkspace", () => {
     const { source, user } = renderWorkspace();
     await user.click(screen.getByRole("button", { name: /^Selector/ }));
     await user.click(screen.getByRole("button", { name: "Select Plans" }));
-    expect(changingLine()).toHaveTextContent("Changing Plans· Keeping layout, text, user journey");
+    expect(changingLine()).toHaveTextContent(/^Changes: Plans\s*Stays the same: Layout, Text, User journey$/);
     expect(screen.getByRole("button", { name: "Ask" })).toBeDisabled();
     await user.type(screen.getByRole("textbox", { name: "Your ask" }), "Make the plans simpler");
     await user.dblClick(screen.getByRole("button", { name: "Ask" }));
@@ -119,18 +121,18 @@ describe("VariantsWorkspace", () => {
     expect(composer).toHaveTextContent("Select a section");
     expect(within(composer).queryByRole("button", { name: /select/i })).not.toBeInTheDocument();
     expect(composer).not.toHaveTextContent("Whole screen");
-    expect(changingLine()).toHaveTextContent(/^Select a section· Keeping/);
+    expect(changingLine()).toHaveTextContent(/^Changes: Select a section\s*Stays the same:/);
   });
 
   it("says what an ask changes and what stays fixed in plain words, and opens Fixed from there", async () => {
     const nothingFixed = { concept: false, layout: false, look: false, text: false, journey: false };
     const { user } = renderWorkspace(fakeSource({ ...acmeSnapshot(), fixed: nothingFixed }));
-    expect(changingLine()).toHaveTextContent(/^Changing the whole screen$/);
+    expect(changingLine()).toHaveTextContent(/^Changes: Whole screen$/);
     const changeFixed = screen.getByRole("button", { name: "Change what’s fixed" });
-    expect(changeFixed).toHaveAccessibleDescription("Changing the whole screen");
+    expect(changeFixed).toHaveAccessibleDescription("Changes: Whole screen");
     await user.hover(changeFixed);
     expect(await screen.findByRole("tooltip")).toHaveTextContent(
-      "Changing the whole screen. Change what’s fixed.",
+      "Changes: Whole screen. Change what’s fixed.",
     );
     await user.click(changeFixed);
     expect(screen.getByRole("dialog", { name: "Fixed" })).toBeVisible();
@@ -177,7 +179,7 @@ describe("VariantsWorkspace", () => {
     const { user } = renderWorkspace();
     await user.click(card("Dark premium"));
     expect(card("Dark premium")).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("img", { name: "Dark premium on iOS" })).toBeVisible();
+    expect(screen.getByRole("img", { name: "Dark premium" })).toBeVisible();
     expect(screen.getByRole("region", { name: "Variant on the phone" })).toHaveTextContent(
       "Round 1 · from Current",
     );
@@ -366,6 +368,13 @@ describe("VariantsWorkspace", () => {
     );
   });
 
+  it("names what the phone shows without repeating the platform", async () => {
+    const { user } = renderWorkspace();
+    expect(screen.getByRole("img", { name: "Your current screen" })).toBeVisible();
+    await user.click(card("Dark premium"));
+    expect(screen.getByRole("img", { name: "Dark premium" })).toBeVisible();
+  });
+
   it("switches platform from the menu, which shows each platform's render state", async () => {
     const { user } = renderWorkspace();
     await user.click(card("Warm minimal"));
@@ -373,7 +382,7 @@ describe("VariantsWorkspace", () => {
     const android = screen.getByRole("menuitemradio", { name: /Android/ });
     expect(android).toHaveTextContent("On the way");
     await user.click(android);
-    expect(screen.getByRole("img", { name: "Warm minimal on Android" })).toBeVisible();
+    expect(screen.getByRole("img", { name: "Warm minimal" })).toBeVisible();
     expect(screen.getByText(/real preview on the way/)).toBeVisible();
   });
 });

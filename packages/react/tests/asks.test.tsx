@@ -1,6 +1,7 @@
-import { IMAGE_RULE, NO_ROOM } from "@codual/variants-core/browser";
+import { IMAGE_RULE } from "@codual/variants-core/browser";
 import { act, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { NEEDS_ROOM } from "../src/top-bar/fixed-control.js";
 import type { VariantsSnapshot } from "../src/types.js";
 import { acmeSnapshot, fakeSource, variant } from "./helpers/acme.js";
 import { card, renderWorkspace } from "./helpers/render.js";
@@ -43,7 +44,8 @@ describe("VariantsWorkspace asks", () => {
     await user.click(screen.getByRole("button", { name: /^Fixed:/ }));
     const look = screen.getByRole("switch", { name: /^Colors & type/ });
     expect(look).toBeDisabled();
-    expect(look).toHaveAccessibleDescription(NO_ROOM);
+    expect(look).toHaveAccessibleName("Colors & type");
+    expect(look).toHaveAccessibleDescription(NEEDS_ROOM);
     await user.click(look);
     expect(source.fix).not.toHaveBeenCalled();
   });
