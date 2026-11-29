@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import path from "node:path";
 import { type Platform, resolveInside } from "@codual/variants-core";
 import {
   createComposeRenderer,
@@ -10,6 +12,8 @@ import {
 
 const MS_PER_SECOND = 1000;
 const NAME_LENGTH = 24;
+/** Bumped whenever the renderers draw the same code differently, so no older picture is reused. */
+const RENDER_VERSION = 4;
 /** A preview's file name, as `previewName` makes it: never a path. */
 export const PREVIEW_FILE = /^[0-9a-f]{24}\.png$/;
 
@@ -27,10 +31,10 @@ export interface PreviewJob {
 export type Preview = { ok: true; file: string; seconds: number } | { ok: false; error: string };
 
 // A screen's code always looks the same, so the job names its picture: a variant previewed before it was accepted
-// is drawn once. The original of every screen is a variant named "original", so the variant can't.
+// is drawn once, even across restarts. The original of every screen is a variant named "original", so the variant can't.
 const previewName = ({ screen, entry, component, device, files }: PreviewJob) => {
   const sorted = Object.entries(files).sort(([left], [right]) => left.localeCompare(right));
-  const key = JSON.stringify([screen, entry, component, device, sorted]);
+  const key = JSON.stringify([RENDER_VERSION, screen, entry, component, device, sorted]);
   return createHash("sha256").update(key).digest("hex").slice(0, NAME_LENGTH);
 };
 
@@ -48,7 +52,7 @@ export const rendererFor = (platform: Platform): Renderer => RENDERERS[platform]
 
 /**
  * Renders previews with one renderer per platform, each made and started on its platform's first render, and keeps
- * each PNG in `dir`. Each renderer takes jobs one at a time; SwiftUI and React Native swap on the simulators.
+ * each PNG in `dir`, where a later run finds it again. Each renderer takes jobs one at a time; SwiftUI and React Native swap on the simulators.
  */
 export class Previews {
   /** Each platform's renderer, with its start; a failed start is forgotten, so the next render tries again. */
@@ -75,7 +79,9 @@ export class Previews {
   }
 
   async #draw(job: PreviewJob, name: string): Promise<Preview> {
+    const file = `${name}.png`;
     try {
+      if (this.#isKept(file)) return { ok: true, file, seconds: 0 };
       const renderer = await this.#start(job.platform);
       const results = renderer.render({
         entry: job.entry,
@@ -88,14 +94,28 @@ export class Previews {
       for await (const result of results) {
         if (!("png" in result)) return { ok: false, error: result.error };
         await mkdir(this.dir, { recursive: true });
-        const file = `${name}.png`;
-        await writeFile(resolveInside(this.dir, file), result.png);
+        await this.#keep(file, result.png);
         return { ok: true, file, seconds: Number((result.durationMs / MS_PER_SECOND).toFixed(1)) };
       }
       return { ok: false, error: "The preview came back empty." };
     } catch (error) {
       return { ok: false, error: error instanceof Error ? error.message : String(error) };
     }
+  }
+
+  /**
+   * Whether an earlier render left this picture, named by `previewName` so never a path. Checked synchronously,
+   * so a render registers its renderer before `stop` can run.
+   */
+  #isKept(file: string): boolean {
+    return existsSync(path.join(this.dir, file));
+  }
+
+  /** Writes the picture whole or not at all, so an interrupted write is never reused. */
+  async #keep(file: string, png: Uint8Array) {
+    const partial = resolveInside(this.dir, `${file}.part`);
+    await writeFile(partial, png);
+    await rename(partial, resolveInside(this.dir, file));
   }
 
   /** Whether the platform's renderer starts, so its previews can be drawn here at all. */

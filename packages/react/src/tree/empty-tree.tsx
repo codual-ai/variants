@@ -33,7 +33,7 @@ export function EmptyTree({ width, count }: EmptyTreeProps) {
             className="relative grid place-items-center overflow-hidden rounded-md border border-dashed border-input"
             style={{ height: THUMB_HEIGHT + 12 }}
           >
-            <ScreenSkeleton className="pointer-events-none absolute inset-0" />
+            <ScreenSkeleton look="slot" className="pointer-events-none absolute inset-0" />
             <span className="relative grid size-6 place-items-center rounded-full border border-input bg-background font-mono text-xs">
               {slot}
             </span>

@@ -9,6 +9,7 @@ import type {
 } from "@codual/variants-runner";
 import type { AskRequestBody, StartedAsk } from "../api.js";
 import type { AskRun, StartRun } from "./ask-run.js";
+import { drawOrder, PreviewQueue } from "./preview-queue.js";
 import type { Previews } from "./previews.js";
 import { branchCommit, changedFiles, headCommit } from "./repo.js";
 import { emptyView, freshScreen, usable } from "./screen-state.js";
@@ -43,6 +44,8 @@ interface LiveAsk {
   started: number;
   /** Its variants Codual has turned a draft of down, by id; while still drafting, the agent is fixing them. */
   rejected: Set<string>;
+  /** Lets the other screens' background drawing go on once this ask ends. */
+  release: () => void;
 }
 
 /**
@@ -54,7 +57,9 @@ export class Asking {
   /** Previews being read and rendered, which closing waits for. */
   readonly #showing = new Set<Promise<void>>();
   /** Screen states whose current code is being drawn; a fresh state for the same screen is drawn again. */
-  readonly #drawingCurrent = new WeakSet<ScreenState>();
+  readonly #drawingCurrent = new WeakMap<ScreenState, Promise<void>>();
+  /** The project's other screens, drawn ahead so each shows at once when it opens. */
+  readonly #ahead = new PreviewQueue((screenId) => this.#drawAhead(screenId));
 
   constructor(private readonly options: AskingOptions) {}
 
@@ -122,7 +127,13 @@ export class Asking {
       count,
       seconds: null,
     });
-    const live: LiveAsk = { screen, run, started: Date.now(), rejected: new Set() };
+    const live: LiveAsk = {
+      screen,
+      run,
+      started: Date.now(),
+      rejected: new Set(),
+      release: this.#ahead.hold(),
+    };
     this.#live.push(live);
     run.subscribe((event) => this.#onEvent(live, event));
     void run.done.then(() => this.#finish(live));
@@ -132,6 +143,7 @@ export class Asking {
 
   /** Stops every agent still drafting and removes the runs' worktrees, then waits for the previews under way. */
   async close() {
+    await this.#ahead.close();
     await Promise.all(this.#live.map(({ run }) => run.close()));
     await Promise.all(this.#showing);
   }
@@ -183,18 +195,42 @@ export class Asking {
       variants: [...screenState.tree.variants, ...live.run.variants],
     };
     this.#live.splice(this.#live.indexOf(live), 1);
+    live.release();
     this.options.changed();
     await live.run.close().catch(this.options.fail);
   }
 
-  /** Draws the screen's current code once, so the phone shows it as soon as the screen opens. */
+  /**
+   * Draws the screen's current code, so the phone shows it as soon as the screen opens, then lines up the
+   * project's other screens behind it. What waited for the screen before is dropped, so none of it goes first.
+   */
   showCurrent(screen: ScreenSummary) {
+    this.#ahead.lineUp([]);
+    void this.#drawCurrent(screen).then(() => {
+      if (this.options.state.screen === screen.id) this.#ahead.lineUp(drawOrder(this.options.facts, screen));
+    });
+  }
+
+  #drawCurrent(screen: ScreenSummary): Promise<void> {
     const screenState = this.#screenState(screen.id);
-    if ((screenState.views[ROOT_ID]?.image ?? null) !== null || this.#drawingCurrent.has(screenState)) return;
-    this.#drawingCurrent.add(screenState);
-    void this.#show(screen, ROOT_ID, async () => screenState.rootCommit).finally(() =>
+    const drawing = this.#drawingCurrent.get(screenState);
+    if (drawing !== undefined) return drawing;
+    const showing = this.#show(screen, ROOT_ID, async () => screenState.rootCommit).finally(() =>
       this.#drawingCurrent.delete(screenState),
     );
+    this.#drawingCurrent.set(screenState, showing);
+    return showing;
+  }
+
+  /** Draws a screen's current code into the previews alone; opening it then finds the picture kept. */
+  async #drawAhead(screenId: string): Promise<void> {
+    const { repo, facts, factsCommit, previews, state } = this.options;
+    const screen = facts.screens().find((each) => each.id === screenId);
+    const screenState = state.screens[screenId];
+    if (screen === undefined) return;
+    const commit = screenState?.rootCommit ?? factsCommit;
+    const { job } = await variantCode({ repo, facts, screen, factsCommit, commit });
+    await previews.render(job);
   }
 
   /** Reads the variant's parts and renders its preview in the background; a preview that fails says why. */
@@ -210,7 +246,8 @@ export class Asking {
       this.options.changed();
       const preview = await previews.render(code.job);
       if (!preview.ok) throw new Error(`Codual couldn't make a preview: ${preview.error}`);
-      view.image = { file: preview.file, seconds: preview.seconds };
+      // The same picture again keeps the time it first took to draw.
+      if (view.image?.file !== preview.file) view.image = { file: preview.file, seconds: preview.seconds };
       this.options.changed();
     })().catch(this.options.fail);
     this.#showing.add(showing);

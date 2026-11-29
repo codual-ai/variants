@@ -15,7 +15,7 @@ export interface PhoneProps {
 
 /**
  * A screen in a phone: an Android frame for Android, an iOS frame otherwise. A sketch gets a dashed outline and muted
- * colors, and a screen with nothing rendered yet shows a placeholder.
+ * colors, and a screen with nothing rendered yet shimmers while it is drawn.
  */
 export function Phone({ platform, image, height, alt, className, children }: PhoneProps) {
   const isAndroid = platform === "android";
@@ -40,7 +40,7 @@ export function Phone({ platform, image, height, alt, className, children }: Pho
         )}
       >
         {image === null ? (
-          <ScreenSkeleton className="size-full" />
+          <ScreenSkeleton look="drawing" className="size-full" />
         ) : (
           <img
             src={image.src}
@@ -57,8 +57,16 @@ export function Phone({ platform, image, height, alt, className, children }: Pho
   );
 }
 
-/** Gray bars in the rough shape of a screen, for one that isn't drawn yet. */
-export function ScreenSkeleton({ className }: { readonly className: string }) {
+/** How a skeleton's bars look: shimmering while the screen is drawn, or still where a screen will go. */
+const BAR_LOOKS = { drawing: "variants-shimmer", slot: "bg-border opacity-70" } as const;
+
+interface ScreenSkeletonProps {
+  readonly look: keyof typeof BAR_LOOKS;
+  readonly className: string;
+}
+
+/** Bars in the rough shape of a screen, for one that isn't drawn yet. */
+export function ScreenSkeleton({ look, className }: ScreenSkeletonProps) {
   return (
     <div aria-hidden className={cn("flex flex-col gap-[3.2%] px-[10%] pt-[12%] pb-[10%]", className)}>
       {[
@@ -68,7 +76,7 @@ export function ScreenSkeleton({ className }: { readonly className: string }) {
         "h-[13%] w-full",
         "mt-auto h-[7%] w-full",
       ].map((size) => (
-        <i key={size} className={cn("block rounded-md bg-border opacity-70", size)} />
+        <i key={size} className={cn("block rounded-md", BAR_LOOKS[look], size)} />
       ))}
     </div>
   );

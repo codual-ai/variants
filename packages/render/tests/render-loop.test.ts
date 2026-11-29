@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { RenderResult, VariantInput } from "../src/job.js";
 import { renderEach, type VariantHost } from "../src/render-loop.js";
+import { rgbaPng } from "./helpers/png.js";
 
 const variants: VariantInput[] = ["compact", "midnight", "wording"].map((id) => ({ id, files: {} }));
-const PNG = Uint8Array.from([137, 80, 78, 71]);
+const PNG = rgbaPng(2, 2, () => [255, 255, 255, 255]);
 
 async function collect(results: AsyncIterable<RenderResult>) {
   const all: RenderResult[] = [];
@@ -29,7 +30,7 @@ describe("renderEach", () => {
     }
   });
 
-  it("captures only after the host reports the render, and times up to the capture", async () => {
+  it("captures only after the host reports the render, until two frames match, and times up to the capture", async () => {
     const events: string[] = [];
     const host: VariantHost = {
       show: async () => {
@@ -43,7 +44,7 @@ describe("renderEach", () => {
       },
     };
     const [result] = await collect(renderEach(variants.slice(0, 1), host));
-    expect(events).toEqual(["written", "rendered", "captured"]);
+    expect(events).toEqual(["written", "rendered", "captured", "captured"]);
     expect(result && "durationMs" in result && result.durationMs).toBeGreaterThanOrEqual(25);
   });
 
