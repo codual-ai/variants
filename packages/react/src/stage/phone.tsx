@@ -40,7 +40,7 @@ export function Phone({ platform, image, height, alt, className, children }: Pho
         )}
       >
         {image === null ? (
-          <ScreenSkeleton look="drawing" className="size-full" />
+          <ScreenSkeleton />
         ) : (
           <img
             src={image.src}
@@ -57,18 +57,10 @@ export function Phone({ platform, image, height, alt, className, children }: Pho
   );
 }
 
-/** How a skeleton's bars look: shimmering while the screen is drawn, or still where a screen will go. */
-const BAR_LOOKS = { drawing: "variants-shimmer", slot: "bg-border opacity-70" } as const;
-
-interface ScreenSkeletonProps {
-  readonly look: keyof typeof BAR_LOOKS;
-  readonly className: string;
-}
-
-/** Bars in the rough shape of a screen, for one that isn't drawn yet. */
-export function ScreenSkeleton({ look, className }: ScreenSkeletonProps) {
+/** Shimmering bars in the rough shape of a screen, while it is drawn. */
+function ScreenSkeleton() {
   return (
-    <div aria-hidden className={cn("flex flex-col gap-[3.2%] px-[10%] pt-[12%] pb-[10%]", className)}>
+    <div aria-hidden className="flex size-full flex-col gap-[3.2%] px-[10%] pt-[12%] pb-[10%]">
       {[
         "mt-[22%] h-[5%] w-[38%]",
         "h-[2.4%] w-[62%]",
@@ -76,7 +68,7 @@ export function ScreenSkeleton({ look, className }: ScreenSkeletonProps) {
         "h-[13%] w-full",
         "mt-auto h-[7%] w-full",
       ].map((size) => (
-        <i key={size} className={cn("block rounded-md", BAR_LOOKS[look], size)} />
+        <i key={size} className={cn("variants-shimmer block rounded-md", size)} />
       ))}
     </div>
   );

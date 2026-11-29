@@ -1,7 +1,6 @@
-import { Sparkles } from "lucide-react";
 import type { Ask } from "../types.js";
 import { Badge } from "../ui/badge.js";
-import { ROOT_HEIGHT, type RoundsLayout } from "./round-layout.js";
+import type { RoundsLayout } from "./round-layout.js";
 
 /** How far above its row a round's label sits, clear of the line it branches on. */
 const LABEL_RISE = 60;
@@ -42,18 +41,6 @@ export function RoundLabel({ ask, label, layout, isFirst }: RoundLabelProps) {
   return (
     <div className="absolute flex" style={{ left, top, maxWidth: layout.width - left }}>
       {pill}
-    </div>
-  );
-}
-
-/** The pill on the dashed line before the first ask, centered on it and clear of where it branches. */
-export function FirstAskLabel() {
-  return (
-    <div className="absolute inset-x-0 flex justify-center" style={{ top: ROOT_HEIGHT + 14 }}>
-      <Badge className={PILL}>
-        <Sparkles aria-hidden />
-        Your first ask
-      </Badge>
     </div>
   );
 }

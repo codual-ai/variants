@@ -163,13 +163,13 @@ describe("references in the ask box", () => {
   const PNG_START = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4];
   const png = (name: string) => new File([new Uint8Array(PNG_START)], name, { type: "image/png" });
   const addLink = async (user: ReturnType<typeof renderWorkspace>["user"], url: string) => {
-    await user.click(screen.getByRole("button", { name: "Add a reference" }));
+    await user.click(screen.getByRole("button", { name: "Add image" }));
     await user.type(screen.getByRole("textbox", { name: "Link" }), `${url}{Enter}`);
   };
 
   it("adds images and links up to 4, removes one, and sends the rest with the ask", async () => {
     const { source, user } = renderWorkspace();
-    await user.click(screen.getByRole("button", { name: "Add a reference" }));
+    await user.click(screen.getByRole("button", { name: "Add image" }));
     await user.upload(screen.getByLabelText("Choose an image"), [png("a.png"), png("b.png")]);
     await screen.findByRole("img", { name: "Reference 2" });
     await addLink(user, "https://example.com/pricing");
@@ -178,7 +178,7 @@ describe("references in the ask box", () => {
     await addLink(user, "https://example.com/b");
     const references = screen.getByRole("list", { name: "References" });
     expect(within(references).getAllByRole("listitem")).toHaveLength(4);
-    expect(screen.getByRole("button", { name: "Add a reference" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Add image" })).toBeDisabled();
 
     await user.type(askBox(), "Like these{Enter}");
     const sent = vi.mocked(source.ask).mock.calls[0]?.[0];
@@ -188,13 +188,13 @@ describe("references in the ask box", () => {
 
   it("leaves out a file that isn't really an image, or one past 4, and says what it takes", async () => {
     const { user } = renderWorkspace();
-    await user.click(screen.getByRole("button", { name: "Add a reference" }));
+    await user.click(screen.getByRole("button", { name: "Add image" }));
     const fake = new File(["#!/bin/sh"], "x.png", { type: "image/png" });
     await user.upload(screen.getByLabelText("Choose an image"), [fake, png("real.png")]);
     await screen.findByRole("img", { name: "Reference 1" });
     expect(screen.getByRole("alert")).toHaveTextContent(IMAGE_RULE);
     const read = vi.spyOn(FileReader.prototype, "readAsDataURL");
-    await user.click(screen.getByRole("button", { name: "Add a reference" }));
+    await user.click(screen.getByRole("button", { name: "Add image" }));
     await user.upload(screen.getByLabelText("Choose an image"), ["b", "c", "d", "e"].map(png));
     await screen.findByRole("img", { name: "Reference 4" });
     expect(read).toHaveBeenCalledTimes(3);
@@ -212,7 +212,7 @@ describe("references in the ask box", () => {
       void reading.then(() => readNow.call(this, file));
     });
     await user.type(askBox(), "Like this");
-    await user.click(screen.getByRole("button", { name: "Add a reference" }));
+    await user.click(screen.getByRole("button", { name: "Add image" }));
     await user.upload(screen.getByLabelText("Choose an image"), png("a.png"));
     expect(screen.getByRole("button", { name: "Ask" })).toBeDisabled();
     release();

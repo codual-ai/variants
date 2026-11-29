@@ -61,7 +61,3 @@ export const QUICK_ASKS: Readonly<Record<QuickAsk, { readonly text: string; read
 export function fixedAspects(fixed: Keep): readonly Aspect[] {
   return ASPECT_ORDER.filter((aspect) => fixed[aspect]);
 }
-
-export function freeAspects(fixed: Keep): readonly Aspect[] {
-  return ASPECT_ORDER.filter((aspect) => !fixed[aspect]);
-}

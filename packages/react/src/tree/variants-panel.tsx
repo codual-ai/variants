@@ -48,7 +48,7 @@ export function VariantsPanel({
   const [root] = tree.variants;
   if (root === undefined) return null;
   const byId = new Map(tree.variants.map((variant) => [variant.id, variant]));
-  const layout = layoutRounds(root.id, asks, asks.length === 0 ? count : undefined);
+  const layout = layoutRounds(root.id, asks);
   const path = new Set(
     byId.has(previewing) ? [...ancestors(tree, previewing).map((variant) => variant.id), previewing] : [],
   );
@@ -86,11 +86,7 @@ export function VariantsPanel({
       {/* biome-ignore lint/a11y/noStaticElementInteractions: arrow keys browse the cards that have focus inside */}
       <div ref={scroller} className="min-h-0 flex-1 overflow-auto px-3 pt-4 pb-3" onKeyDown={browse}>
         <div className="relative mx-auto" style={{ width: layout.width, height: layout.height + 6 }}>
-          {asks.length === 0 ? (
-            <EmptyTree width={layout.width} count={count} />
-          ) : (
-            <TreeLines asks={asks} layout={layout} path={path} />
-          )}
+          <TreeLines asks={asks} layout={layout} path={path} />
           <RootCard
             variant={root}
             details={details[root.id]}
@@ -131,15 +127,7 @@ export function VariantsPanel({
             )}
           </ul>
         </div>
-        {asks.length === 0 && (
-          <div className="px-5 pt-1 text-center">
-            <div className="text-sm font-medium">No variants yet</div>
-            <div className="mt-1 text-xs text-muted-foreground">
-              Ask on the left, and {count} variants appear here, each on its own branch. Click one to preview
-              it.
-            </div>
-          </div>
-        )}
+        {asks.length === 0 && <EmptyTree count={count} />}
       </div>
       <footer className="flex items-center gap-4 border-t border-border px-4 py-3 text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-1.5">

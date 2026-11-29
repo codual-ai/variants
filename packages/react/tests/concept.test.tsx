@@ -35,17 +35,6 @@ describe("Concept as a Fixed aspect", () => {
     );
   });
 
-  it("offers the same two quick asks for a flow", async () => {
-    const { source, user } = renderWorkspace();
-    await user.click(card("Dark premium"));
-    await user.click(screen.getByRole("radio", { name: "Flow" }));
-    expect(screen.getByRole("button", { name: "Design directions" })).toBeVisible();
-    await user.click(screen.getByRole("button", { name: "More like this" }));
-    expect(source.ask).toHaveBeenLastCalledWith(
-      expect.objectContaining({ quickAsk: "new-designs", text: "More like this" }),
-    );
-  });
-
   it("says a fixed design direction is kept in the ask's receipt", () => {
     const snapshot = acmeSnapshot();
     const keep = { concept: true, layout: false, look: false, text: true, journey: true };

@@ -26,12 +26,12 @@ uses the same words, so what the agent says in chat matches what the user sees.
 | Fixed: **Colors & type** | Description: "Colors, fonts and corners". | look, style, theme, tokens, radii |
 | Fixed: **Text** | Description: "All the words on screen". | copy, strings, wording |
 | Fixed: **User journey** | Description: "Where buttons lead, and the steps". | flow (Flow is the mode), steps, navigation |
-| **ask** | What you type (or a chip you click) to get variants. The left panel lists them as **Asks**. | prompt, request, query, message, chat, run (user-facing) |
+| **ask** | What you type (or a chip you click) to get variants. The left panel lists them under **History**. | prompt, request, query, message, chat, run (user-facing) |
 | **Explore** | An ask for several new variants (1 to 5) of what's selected. | generate, brainstorm, branch out |
 | **Refine** | An ask for one change to the variant on the phone. | tweak, edit, iterate, polish |
 | **Design directions** | The chip that explores new design directions, keeping your colors, type and journey. | New concepts, new ideas |
 | **More like this** | The chip that keeps the design direction and explores new designs of it. | Same concept, new designs; similar |
-| **reference** | An image or link added to an ask, to borrow a pattern or feel from: "Add a reference". | inspiration, mood board, attachment, example |
+| **reference** | An image or link added to an ask, to borrow a pattern or feel from: "Add image". | inspiration, mood board, attachment, example |
 | **Find inspiration** | The button that asks your coding agent to search the web for real examples to borrow style from. Each one is a **find**; ♥ adds it as a reference. | search results, ideas, suggestions |
 | **round** | One Explore ask's set of variants, numbered in the tree: Round 1, Round 2. Refine asks are labeled "Refine", not numbered. | R1, generation, batch, iteration |
 | **tree** | The right panel: every variant, grown from the one it started from. Its heading is **Variants**. **Your path** is the line through the variants you started from. | graph, history, timeline, lineage |

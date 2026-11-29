@@ -30,6 +30,8 @@ const MIN_FLOW_SCREENS = 2;
 const DEFAULT_COUNT = 3;
 /** From this width the tree has its own column; narrower, it opens as a drawer. */
 const WIDE_WORKSPACE = 1280;
+/** Asks can't cover a flow yet: the Screen / Flow toggle stays hidden and every ask is about one screen. */
+const IS_FLOW_ASKING_READY = false;
 
 interface AskOptions {
   readonly text: string;
@@ -102,7 +104,7 @@ export function VariantsWorkspace({ source, theme, onThemeChange, className }: V
   const regions = screens[0]?.regions ?? [];
   // With fewer screens than a flow needs, a whole-flow ask is about the one screen shown.
   const wholeOf = (subject: Mode): Selection =>
-    subject === "flow" && screens.length >= MIN_FLOW_SCREENS
+    subject === "flow" && IS_FLOW_ASKING_READY && screens.length >= MIN_FLOW_SCREENS
       ? { kind: "flow", screens: screens.map((screen) => screen.id) }
       : { kind: "screen", screen: screens[0]?.id ?? snapshot.screen };
   const isPartShown =
@@ -202,7 +204,7 @@ export function VariantsWorkspace({ source, theme, onThemeChange, className }: V
             />
           }
         >
-          <ModeToggle mode={mode} onModeChange={setMode} />
+          {IS_FLOW_ASKING_READY && <ModeToggle mode={mode} onModeChange={setMode} />}
           <SelectorButton isSelecting={isSelecting} onSelectingChange={setSelecting} disabled={isFinding} />
           <FixedControl
             fixed={fixed}
@@ -215,7 +217,7 @@ export function VariantsWorkspace({ source, theme, onThemeChange, className }: V
         <div
           className={cn(
             "grid min-h-0",
-            isWide ? "grid-cols-[392px_minmax(0,1fr)_360px]" : "grid-cols-[392px_minmax(0,1fr)]",
+            isWide ? "grid-cols-[440px_minmax(0,1fr)_360px]" : "grid-cols-[440px_minmax(0,1fr)]",
           )}
         >
           <AsksPanel
@@ -224,7 +226,14 @@ export function VariantsWorkspace({ source, theme, onThemeChange, className }: V
             asks={asks}
             previewing={shown.id}
             onPreview={setPreviewing}
-            firstRun={<FirstRun count={count} suggestions={snapshot.suggestions} onSuggest={suggest} />}
+            firstRun={
+              <FirstRun
+                screenName={screenName}
+                count={count}
+                suggestions={snapshot.suggestions}
+                onSuggest={suggest}
+              />
+            }
           >
             <Composer
               inputRef={composerInput}

@@ -1,5 +1,5 @@
 import { IMAGE_RULE, type Keep, type Reference, type Selection } from "@codual/variants-core/browser";
-import { ArrowUp, ChevronDown, MousePointer2, Pin, Sparkles, X } from "lucide-react";
+import { ArrowUp, ChevronDown, Sparkles } from "lucide-react";
 import { ToggleGroup } from "radix-ui";
 import {
   type ClipboardEvent,
@@ -10,7 +10,7 @@ import {
   type RefObject,
   useState,
 } from "react";
-import { changingOf } from "../ask-summary.js";
+import { variantCount } from "../ask-summary.js";
 import type { AskMode } from "../types.js";
 import { Button, FOCUS_RING } from "../ui/button.js";
 import { cn } from "../ui/cn.js";
@@ -21,6 +21,8 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "../ui/dropdown-menu.js";
+import { Tooltip } from "../ui/tooltip.js";
+import { ChangingLine } from "./changing-line.js";
 import { AddReference, type AskReferences, imageReferences, ReferenceChips } from "./references.js";
 
 const COUNTS = [1, 2, 3, 4, 5] as const;
@@ -53,7 +55,7 @@ interface ComposerProps {
   readonly onAsk: (text: string, references: readonly Reference[]) => void;
   readonly onOpenFixed: () => void;
   readonly askReferences: AskReferences;
-  /** Opens Find inspiration; without it, the user's coding agent can't search and there's no ✨. */
+  /** Opens Find inspiration; without it, the user's coding agent can't search and the button is hidden. */
   readonly onFindInspiration?: () => void;
   /** Where focus goes back to when Find inspiration closes. */
   readonly findButtonRef: RefObject<HTMLButtonElement | null>;
@@ -63,18 +65,7 @@ interface ComposerProps {
 
 /** The one place to ask: what to explore, what it changes, and what stays fixed. */
 export function Composer(props: ComposerProps) {
-  const {
-    selection,
-    scope,
-    fixed,
-    placeholder,
-    askMode,
-    count,
-    isSelecting,
-    onClearPart,
-    onAsk,
-    onOpenFixed,
-  } = props;
+  const { placeholder, askMode, count, onAsk } = props;
   const { references, reading, room, isFull, add, addWhileReading, removeWhere, clear } = props.askReferences;
   const [text, setText] = useState("");
   const [isRefused, setRefused] = useState(false);
@@ -94,7 +85,6 @@ export function Composer(props: ComposerProps) {
     event.preventDefault();
     addFiles(files);
   };
-  const changing = changingOf(selection, scope, fixed);
   const typed = text.trim();
   const canSend = props.unavailable === null && typed !== "" && reading === 0;
   const send = (event?: FormEvent) => {
@@ -139,97 +129,75 @@ export function Composer(props: ComposerProps) {
         onPaste={addPastedOrDropped}
         className="block h-11 w-full resize-none bg-transparent px-3 pt-3 pb-1 text-sm leading-normal outline-none placeholder:truncate placeholder:text-variants-subtle"
       />
-      <div className="flex items-center gap-1 px-2 pb-2">
+      <div className="flex items-center gap-1 px-2">
         <AddReference isFull={isFull} onAdd={(reference) => add([reference])} onFiles={addFiles} />
         {props.onFindInspiration !== undefined && (
-          <Button
-            ref={props.findButtonRef}
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Find inspiration"
-            onClick={props.onFindInspiration}
-          >
-            <Sparkles aria-hidden />
-          </Button>
+          <Tooltip content="Your coding agent finds real examples on the web">
+            <Button ref={props.findButtonRef} variant="ghost" size="xs" onClick={props.onFindInspiration}>
+              <Sparkles aria-hidden />
+              Find inspiration
+            </Button>
+          </Tooltip>
         )}
-        <ToggleGroup.Root
-          type="single"
-          aria-label="Explore or Refine"
-          value={askMode}
-          onValueChange={(value) => {
-            const next = ASK_MODES.find((option) => option.value === value);
-            if (next !== undefined) props.onAskModeChange(next.value);
-          }}
-          className="ml-auto inline-flex h-8 items-center rounded-md bg-muted p-0.5"
-        >
-          {ASK_MODES.map((option) => (
-            <ToggleGroup.Item
-              key={option.value}
-              value={option.value}
-              className={cn(
-                "h-7 cursor-pointer rounded-sm px-2 text-xs font-medium text-muted-foreground hover:text-foreground data-[state=on]:bg-variants-raised data-[state=on]:text-foreground data-[state=on]:shadow-variants-sm",
-                FOCUS_RING,
-              )}
-            >
-              {option.label}
-            </ToggleGroup.Item>
-          ))}
-        </ToggleGroup.Root>
+      </div>
+      <div className="flex items-center gap-1 px-2 pt-1 pb-2">
+        <AskModeToggle askMode={askMode} onAskModeChange={props.onAskModeChange} />
         {askMode === "explore" && <CountMenu count={count} onCountChange={props.onCountChange} />}
-        <Button type="submit" size="icon-sm" aria-label="Ask" disabled={!canSend} className="rounded-full">
+        <Button
+          type="submit"
+          size="icon-sm"
+          aria-label="Ask"
+          disabled={!canSend}
+          className="ml-auto rounded-full"
+        >
           <ArrowUp aria-hidden />
         </Button>
       </div>
-      <div className="flex items-center gap-1.5 border-t border-border px-3 text-xs leading-normal text-muted-foreground">
-        <span
+      <ChangingLine
+        unavailable={props.unavailable}
+        selection={props.selection}
+        scope={props.scope}
+        wholeScope={props.wholeScope}
+        fixed={props.fixed}
+        isSelecting={props.isSelecting}
+        onClearPart={props.onClearPart}
+        onOpenFixed={props.onOpenFixed}
+      />
+    </form>
+  );
+}
+
+function AskModeToggle({
+  askMode,
+  onAskModeChange,
+}: {
+  readonly askMode: AskMode;
+  readonly onAskModeChange: (askMode: AskMode) => void;
+}) {
+  return (
+    <ToggleGroup.Root
+      type="single"
+      aria-label="Explore or Refine"
+      value={askMode}
+      onValueChange={(value) => {
+        const next = ASK_MODES.find((option) => option.value === value);
+        if (next !== undefined) onAskModeChange(next.value);
+      }}
+      className="inline-flex h-8 items-center rounded-md bg-muted p-0.5"
+    >
+      {ASK_MODES.map((option) => (
+        <ToggleGroup.Item
+          key={option.value}
+          value={option.value}
           className={cn(
-            "inline-flex max-w-1/2 min-w-0 items-center gap-1 font-medium whitespace-nowrap",
-            isSelecting ? "text-variants-selection" : "text-foreground",
-          )}
-        >
-          {isSelecting ? (
-            <>
-              <MousePointer2 aria-hidden className="size-3.5 shrink-0" />
-              <span className="truncate">Select a section</span>
-            </>
-          ) : (
-            <span className="truncate">{scope}</span>
-          )}
-          {selection.kind === "part" && !isSelecting && (
-            <button
-              type="button"
-              aria-label={`Back to the ${props.wholeScope.toLowerCase()}`}
-              onClick={onClearPart}
-              className={cn(
-                "shrink-0 cursor-pointer rounded text-muted-foreground hover:text-foreground",
-                FOCUS_RING,
-              )}
-            >
-              <X aria-hidden className="size-3.5" />
-            </button>
-          )}
-        </span>
-        <span aria-hidden>·</span>
-        <button
-          type="button"
-          onClick={onOpenFixed}
-          className={cn(
-            "-mr-3 flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 py-2 pr-3 text-left hover:text-foreground",
+            "h-7 cursor-pointer rounded-sm px-2 text-xs font-medium text-muted-foreground hover:text-foreground data-[state=on]:bg-variants-raised data-[state=on]:text-foreground data-[state=on]:shadow-variants-sm",
             FOCUS_RING,
           )}
         >
-          <Pin aria-hidden className="size-3.5 shrink-0" />
-          {props.unavailable !== null ? (
-            <span>{props.unavailable}</span>
-          ) : (
-            <span className="truncate">
-              Changing: <span className="text-foreground">{changing}</span>
-            </span>
-          )}
-          <span className="sr-only">{". Change what’s fixed"}</span>
-        </button>
-      </div>
-    </form>
+          {option.label}
+        </ToggleGroup.Item>
+      ))}
+    </ToggleGroup.Root>
   );
 }
 
@@ -249,8 +217,7 @@ function CountMenu({
           FOCUS_RING,
         )}
       >
-        <span className="text-muted-foreground">Variants:</span>
-        {count}
+        {variantCount(count)}
         <ChevronDown aria-hidden className="size-3.5 text-muted-foreground" />
       </DropdownMenuTrigger>
       <DropdownMenuContent className="w-28">
@@ -263,7 +230,7 @@ function CountMenu({
         >
           {COUNTS.map((option) => (
             <DropdownMenuRadioItem key={option} value={String(option)}>
-              {option} {option === 1 ? "variant" : "variants"}
+              {variantCount(option)}
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>

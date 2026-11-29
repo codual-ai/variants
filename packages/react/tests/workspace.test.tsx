@@ -3,7 +3,11 @@ import { describe, expect, it } from "vitest";
 import { acmeSnapshot, fakeSource, variant } from "./helpers/acme.js";
 import { card, renderWorkspace } from "./helpers/render.js";
 
-const keepLine = () => screen.getByRole("button", { name: /^Changing:/ });
+const changingLine = () =>
+  within(screen.getByRole("form", { name: "Ask for variants" }))
+    .getByText(/^(Changing|Select a section)/)
+    .closest("p");
+const WHOLE_SCREEN = "Changing the whole screen· Keeping layout, text, user journey";
 
 describe("VariantsWorkspace", () => {
   it("tells the workspace which variant it shows, and what Fixed holds", async () => {
@@ -25,7 +29,7 @@ describe("VariantsWorkspace", () => {
     await user.click(card("Dark premium"));
     const box = screen.getByRole("textbox", { name: "Your ask" });
     expect(box).toHaveAttribute("placeholder", "Ask for variants from “Dark premium”…");
-    expect(screen.getByRole("button", { name: "Variants per ask: 3" })).toHaveTextContent("Variants:3");
+    expect(screen.getByRole("button", { name: "Variants per ask: 3" })).toHaveTextContent("3 variants");
 
     await user.click(screen.getByRole("radio", { name: "Refine" }));
     expect(box).toHaveAttribute("placeholder", "Describe a change to “Dark premium”…");
@@ -62,15 +66,13 @@ describe("VariantsWorkspace", () => {
 
   it("keeps the last round's aspects, and Fixed's switches change what an ask may change", async () => {
     const { user } = renderWorkspace();
-    expect(keepLine()).toHaveAccessibleName("Changing: Design direction, Colors & type. Change what’s fixed");
+    expect(changingLine()).toHaveTextContent(WHOLE_SCREEN);
 
     await user.click(screen.getByRole("button", { name: /^Fixed:/ }));
     const text = screen.getByRole("switch", { name: /^Text/ });
     expect(text).toBeChecked();
     await user.click(text);
-    expect(keepLine()).toHaveAccessibleName(
-      "Changing: Design direction, Colors & type, Text. Change what’s fixed",
-    );
+    expect(changingLine()).toHaveTextContent("Changing the whole screen· Keeping layout, user journey");
 
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog", { name: "Fixed" })).not.toBeInTheDocument();
@@ -97,7 +99,7 @@ describe("VariantsWorkspace", () => {
     const { source, user } = renderWorkspace();
     await user.click(screen.getByRole("button", { name: /^Selector/ }));
     await user.click(screen.getByRole("button", { name: "Select Plans" }));
-    expect(keepLine()).toHaveAccessibleName("Changing: Plans. Change what’s fixed");
+    expect(changingLine()).toHaveTextContent("Changing Plans· Keeping layout, text, user journey");
     expect(screen.getByRole("button", { name: "Ask" })).toBeDisabled();
     await user.type(screen.getByRole("textbox", { name: "Your ask" }), "Make the plans simpler");
     await user.dblClick(screen.getByRole("button", { name: "Ask" }));
@@ -117,14 +119,21 @@ describe("VariantsWorkspace", () => {
     expect(composer).toHaveTextContent("Select a section");
     expect(within(composer).queryByRole("button", { name: /select/i })).not.toBeInTheDocument();
     expect(composer).not.toHaveTextContent("Whole screen");
-    expect(keepLine().parentElement).toHaveTextContent(/^Select a section·Changing:/);
+    expect(changingLine()).toHaveTextContent(/^Select a section· Keeping/);
   });
 
-  it("says what an ask covers on the line under the box, beside what it changes", () => {
-    renderWorkspace();
-    expect(keepLine().parentElement).toHaveTextContent(
-      "Whole screen·Changing: Design direction, Colors & type. Change what’s fixed",
+  it("says what an ask changes and what stays fixed in plain words, and opens Fixed from there", async () => {
+    const nothingFixed = { concept: false, layout: false, look: false, text: false, journey: false };
+    const { user } = renderWorkspace(fakeSource({ ...acmeSnapshot(), fixed: nothingFixed }));
+    expect(changingLine()).toHaveTextContent(/^Changing the whole screen$/);
+    const changeFixed = screen.getByRole("button", { name: "Change what’s fixed" });
+    expect(changeFixed).toHaveAccessibleDescription("Changing the whole screen");
+    await user.hover(changeFixed);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(
+      "Changing the whole screen. Change what’s fixed.",
     );
+    await user.click(changeFixed);
+    expect(screen.getByRole("dialog", { name: "Fixed" })).toBeVisible();
   });
 
   it("lets a long section name shrink on the line under the box, keeping its ×", async () => {
@@ -133,8 +142,8 @@ describe("VariantsWorkspace", () => {
     await user.click(screen.getByRole("button", { name: "Select Plans" }));
     const clear = screen.getByRole("button", { name: "Back to the whole screen" });
     expect(clear).toHaveClass("shrink-0");
-    expect(clear.parentElement).toHaveClass("min-w-0", "max-w-1/2");
-    expect(clear.parentElement).not.toHaveClass("shrink-0");
+    expect(clear.parentElement).toHaveClass("max-w-1/2");
+    expect(clear.previousElementSibling).toHaveClass("truncate");
   });
 
   it("cuts a long branch name short inside the Current card, with the full name on hover", () => {
@@ -147,22 +156,21 @@ describe("VariantsWorkspace", () => {
 
   it("deselects a part from its label on the phone, by clicking it again, or with the scope chip's ×", async () => {
     const { user } = renderWorkspace();
-    const whole = "Changing: Design direction, Colors & type. Change what’s fixed";
     await user.click(screen.getByRole("button", { name: /^Selector/ }));
     await user.click(screen.getByRole("button", { name: "Select Plans" }));
     await user.click(screen.getByRole("button", { name: /^Selector/ }));
     await user.click(screen.getByRole("button", { name: "Select Plans" }));
-    expect(keepLine()).toHaveAccessibleName(whole);
+    expect(changingLine()).toHaveTextContent(WHOLE_SCREEN);
 
     await user.click(screen.getByRole("button", { name: /^Selector/ }));
     await user.click(screen.getByRole("button", { name: "Select Plans" }));
     await user.click(screen.getByRole("button", { name: "Back to the whole screen" }));
-    expect(keepLine()).toHaveAccessibleName(whole);
+    expect(changingLine()).toHaveTextContent(WHOLE_SCREEN);
 
     await user.click(screen.getByRole("button", { name: /^Selector/ }));
     await user.click(screen.getByRole("button", { name: "Select Plans" }));
     await user.click(screen.getByRole("button", { name: "Deselect Plans" }));
-    expect(keepLine()).toHaveAccessibleName(whole);
+    expect(changingLine()).toHaveTextContent(WHOLE_SCREEN);
   });
 
   it("previews a variant from the tree", async () => {
@@ -253,6 +261,27 @@ describe("VariantsWorkspace", () => {
     );
   });
 
+  it("before the first ask, asks what to try on the screen and says where variants appear", () => {
+    const empty = acmeSnapshot();
+    renderWorkspace(
+      fakeSource({ ...empty, tree: { ...empty.tree, variants: empty.tree.variants.slice(0, 1) }, asks: [] }),
+    );
+    const asks = screen.getByRole("complementary", { name: "Asks" });
+    expect(within(asks).getByRole("heading", { name: "What should we try on Paywall?" })).toBeVisible();
+    expect(within(asks).queryByRole("heading", { name: /History/ })).not.toBeInTheDocument();
+    const tree = screen.getByRole("complementary", { name: "Variants" });
+    expect(within(tree).getByRole("heading", { name: "Your variants appear here" })).toBeVisible();
+    expect(tree).toHaveTextContent("Ask on the left to get 3 variants, each on its own branch.");
+    expect(within(tree).queryByText(/^Variant \d/)).not.toBeInTheDocument();
+  });
+
+  it("titles the left panel History once there are asks", () => {
+    renderWorkspace();
+    const asks = screen.getByRole("complementary", { name: "Asks" });
+    expect(within(asks).getByRole("heading", { name: /^History/ })).toBeVisible();
+    expect(within(asks).queryByRole("heading", { name: /What should we try/ })).not.toBeInTheDocument();
+  });
+
   it("offers the open screen's own suggestions", () => {
     const empty = acmeSnapshot();
     renderWorkspace(
@@ -295,7 +324,46 @@ describe("VariantsWorkspace", () => {
     expect(search).toHaveFocus();
     await user.type(search, "onbo{Enter}");
     expect(source.open).toHaveBeenCalledWith("onboarding");
-    expect(screen.getByRole("radio", { name: "Flow" })).toBeChecked();
+  });
+
+  it("hides the Screen / Flow toggle until asks can cover a flow", () => {
+    renderWorkspace();
+    expect(screen.queryByRole("group", { name: "Screen or flow" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("radio", { name: "Flow" })).not.toBeInTheDocument();
+  });
+
+  it("asks about one screen even from a flow suggestion, while asks can't cover a flow", async () => {
+    const snapshot = acmeSnapshot();
+    const original = snapshot.details.original!;
+    const first = original.screens.ios![0]!;
+    const twoScreens = { ...original, screens: { ios: [first, { ...first, id: "checkout" }] } };
+    const journeys = { text: "Try new journeys", fixed: snapshot.fixed, mode: "flow" as const };
+    const { source, user } = renderWorkspace(
+      fakeSource({
+        ...snapshot,
+        tree: { ...snapshot.tree, variants: snapshot.tree.variants.slice(0, 1) },
+        asks: [],
+        details: { ...snapshot.details, original: twoScreens },
+        suggestions: [journeys],
+      }),
+    );
+    await user.click(screen.getByRole("button", { name: "Try new journeys" }));
+    expect(source.ask).toHaveBeenCalledWith(
+      expect.objectContaining({ selection: { kind: "screen", screen: first.id } }),
+    );
+  });
+
+  it("shows how long a real preview took only when it was freshly drawn", () => {
+    const snapshot = acmeSnapshot();
+    const original = snapshot.details.original!;
+    const first = original.screens.ios![0]!;
+    const reused = { ...first, image: { kind: "real" as const, src: "/reused.jpg", seconds: 0 } };
+    const details = { ...snapshot.details, original: { ...original, screens: { ios: [reused] } } };
+    renderWorkspace(fakeSource({ ...snapshot, details }));
+    const preview = screen.getByRole("region", { name: "Preview" });
+    expect(within(preview).getByText("Real preview").parentElement).toHaveTextContent(
+      /^Real preview· iOS simulator$/,
+    );
   });
 
   it("switches platform from the menu, which shows each platform's render state", async () => {

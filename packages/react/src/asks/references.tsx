@@ -10,6 +10,7 @@ import { type KeyboardEvent, useState } from "react";
 import { Button, FOCUS_RING } from "../ui/button.js";
 import { cn } from "../ui/cn.js";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover.js";
+import { Tooltip } from "../ui/tooltip.js";
 
 const IMAGE_TYPES = "image/png,image/jpeg,image/webp";
 
@@ -157,11 +158,14 @@ export function AddReference({
   };
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon-sm" aria-label="Add a reference" disabled={isFull}>
-          <ImagePlus aria-hidden />
-        </Button>
-      </PopoverTrigger>
+      <Tooltip content="Add an image or a link to borrow from">
+        <PopoverTrigger asChild>
+          <Button variant="ghost" size="xs" disabled={isFull}>
+            <ImagePlus aria-hidden />
+            Add image
+          </Button>
+        </PopoverTrigger>
+      </Tooltip>
       <PopoverContent className="grid w-64 gap-2 p-2">
         <label className="flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-2 text-xs font-medium hover:bg-accent focus-within:ring-2 focus-within:ring-ring">
           <ImagePlus aria-hidden className="size-3.5" />

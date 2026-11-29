@@ -22,7 +22,7 @@ export function Stage({ variant, details, platform, onPlatformChange, ...selecto
   return (
     <section
       aria-label="Preview"
-      className="variants-dots relative flex min-h-0 min-w-0 flex-col items-center justify-center bg-variants-canvas px-6 py-4 [container-type:size]"
+      className="variants-dots relative flex min-h-0 min-w-0 flex-col items-center justify-center bg-variants-canvas px-6 pt-14 pb-4 [container-type:size]"
     >
       <div className="absolute top-3 right-3 z-20">
         <PlatformMenu
@@ -63,7 +63,8 @@ function RenderPill({ screen, platform, isDrafting }: RenderPillProps) {
           <span aria-hidden className="size-2 rounded-full bg-variants-success" />
           Real preview
           <span className="font-normal text-muted-foreground">
-            · {RENDERERS[platform]} · {image.seconds}s
+            · {RENDERERS[platform]}
+            {image.seconds > 0 && ` · ${image.seconds}s`}
           </span>
         </>
       ) : (

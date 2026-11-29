@@ -1,5 +1,5 @@
 import type { Tree } from "@codual/variants-core/browser";
-import { Sparkles } from "lucide-react";
+import { History } from "lucide-react";
 import { Fragment, type ReactNode, useState } from "react";
 import type { ShownAsk } from "../shown-asks.js";
 import type { VariantDetails } from "../types.js";
@@ -29,11 +29,13 @@ export function AsksPanel(props: AsksPanelProps) {
   const toggle = (id: string) => setChosen((current) => new Map(current).set(id, !isOpen(id)));
   return (
     <aside aria-label="Asks" className="flex min-h-0 min-w-0 flex-col border-r border-border bg-muted/40">
-      <h2 className="flex h-12 shrink-0 items-center gap-2 px-4 text-sm font-semibold">
-        <Sparkles aria-hidden className="size-4 text-muted-foreground" />
-        Asks
-        {asks.length > 0 && <Badge>{asks.length}</Badge>}
-      </h2>
+      {asks.length > 0 && (
+        <h2 className="flex h-12 shrink-0 items-center gap-2 px-4 text-sm font-semibold">
+          <History aria-hidden className="size-4 text-muted-foreground" />
+          History
+          <Badge>{asks.length}</Badge>
+        </h2>
+      )}
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto px-3 pb-3">
         {asks.length === 0
           ? firstRun

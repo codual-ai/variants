@@ -1,5 +1,5 @@
 import type { Keep, Selection } from "@codual/variants-core/browser";
-import { ASPECTS, fixedAspects, freeAspects } from "./fixed.js";
+import { ASPECTS, fixedAspects } from "./fixed.js";
 import type { Region } from "./types.js";
 
 /** What an ask is about, in words: "Whole screen", "Whole flow", or the part's name from the screen's regions. */
@@ -9,13 +9,19 @@ export function scopeLabel(selection: Selection, regions: readonly Region[]): st
   return regions.find((region) => region.id === selection.part)?.label ?? selection.part;
 }
 
-/** What an ask may change: the selected part, or the whole screen's free aspects. */
-export function changingOf(selection: Selection, scope: string, fixed: Keep): string {
-  if (selection.kind === "part") return scope;
-  return freeAspects(fixed)
-    .map((aspect) => ASPECTS[aspect].label)
-    .join(", ");
+/** What an ask changes, in words: "the whole screen", "the whole flow", or the section's name. */
+export function changingTarget(selection: Selection, scope: string): string {
+  return selection.kind === "part" ? scope : `the ${scope.toLowerCase()}`;
 }
+
+/** What Fixed keeps, in words, such as "layout, user journey"; `null` when nothing is fixed. */
+export function keepingOf(fixed: Keep): string | null {
+  const labels = fixedAspects(fixed).map((aspect) => ASPECTS[aspect].label.toLowerCase());
+  return labels.length === 0 ? null : labels.join(", ");
+}
+
+/** A count of variants in words: "1 variant", "3 variants". */
+export const variantCount = (count: number) => (count === 1 ? "1 variant" : `${count} variants`);
 
 /** The plain-words promise for a finished ask, such as "Kept your colors and type, text and journey". */
 export function fixedReceipt(selection: Selection, fixed: Keep): string | null {
