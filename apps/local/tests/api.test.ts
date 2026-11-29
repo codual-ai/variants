@@ -1,7 +1,8 @@
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { gitIn } from "../../../packages/runner/tests/helpers/repo.js";
+import { Previews } from "../src/server/previews.js";
 import { entryFor } from "../src/server/variant-view.js";
 import { explore, fakeFacts, SCREEN_FILE, SCREEN_ID } from "./helpers/fakes.js";
 import { servedWorkspace } from "./helpers/served.js";
@@ -185,8 +186,10 @@ describe("the local API", () => {
   });
 
   it("has no preview for the agent when the renderer can't start", async () => {
-    const { post, snapshots, runs, renderer } = await servedWorkspace();
-    vi.mocked(renderer.start).mockRejectedValue(new Error("No simulator."));
+    // The screen's preview starts the renderer as the workspace opens, so it has to fail from the start.
+    const ready = vi.spyOn(Previews.prototype, "ready").mockResolvedValue(false);
+    onTestFinished(() => ready.mockRestore());
+    const { post, snapshots, runs } = await servedWorkspace();
     const stream = await snapshots();
     await post("/api/ask", explore(1));
     await stream.until((snapshot) => snapshot.asks.length === 1);
