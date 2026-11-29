@@ -13,7 +13,7 @@ import {
 const MS_PER_SECOND = 1000;
 const NAME_LENGTH = 24;
 /** Bumped whenever the renderers draw the same code differently, so no older picture is reused. */
-const RENDER_VERSION = 4;
+const RENDER_VERSION = 5;
 /** A preview's file name, as `previewName` makes it: never a path. */
 export const PREVIEW_FILE = /^[0-9a-f]{24}\.png$/;
 
@@ -25,6 +25,8 @@ export interface PreviewJob {
   entry: string;
   component: string;
   files: Readonly<Record<string, string>>;
+  /** SwiftUI: the app's asset catalog files, path to bytes. */
+  assets: Readonly<Record<string, Uint8Array>>;
   device: string;
 }
 
@@ -32,11 +34,16 @@ export type Preview = { ok: true; file: string; seconds: number } | { ok: false;
 
 // A screen's code always looks the same, so the job names its picture: a variant previewed before it was accepted
 // is drawn once, even across restarts. The original of every screen is a variant named "original", so the variant can't.
-const previewName = ({ screen, entry, component, device, files }: PreviewJob) => {
-  const sorted = Object.entries(files).sort(([left], [right]) => left.localeCompare(right));
-  const key = JSON.stringify([RENDER_VERSION, screen, entry, component, device, sorted]);
-  return createHash("sha256").update(key).digest("hex").slice(0, NAME_LENGTH);
+const previewName = ({ screen, entry, component, device, files, assets }: PreviewJob) => {
+  const key = JSON.stringify([RENDER_VERSION, screen, entry, component, device, byPath(files)]);
+  const hash = createHash("sha256").update(key);
+  // Each asset's path and length come first, so no two sets of assets hash alike.
+  for (const [rel, bytes] of byPath(assets)) hash.update(`\0${rel}\0${bytes.length}\0`).update(bytes);
+  return hash.digest("hex").slice(0, NAME_LENGTH);
 };
+
+const byPath = <Value>(record: Readonly<Record<string, Value>>) =>
+  Object.entries(record).sort(([left], [right]) => left.localeCompare(right));
 
 const RENDERERS: Readonly<Record<Platform, () => Renderer>> = {
   ios: () => createSwiftUIRenderer(),
@@ -87,6 +94,7 @@ export class Previews {
         entry: job.entry,
         component: job.component,
         files: job.files,
+        assets: job.assets,
         variants: [{ id: name, files: {} }],
         device: job.device,
         appearance: "light",

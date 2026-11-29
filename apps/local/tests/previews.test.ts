@@ -162,6 +162,20 @@ describe("previews by framework", () => {
     expect(made.get("ios")?.jobs).toHaveLength(1);
   });
 
+  it("draws the same code again when its assets change, and hands the renderer the app's catalogs", async () => {
+    const { previews, made } = await fakePreviews();
+    const card = "App/Assets.xcassets/2C.imageset/2C.png";
+    const swiftui = await jobOf(SCREENS.swiftui, "// the screen\n", { [card]: "card" });
+    expect(Object.keys(swiftui.assets)).toEqual([card]);
+    const first = await previews.render(swiftui);
+    const redrawn = await previews.render({
+      ...swiftui,
+      assets: { [card]: new TextEncoder().encode("new") },
+    });
+    expect(redrawn).not.toEqual(first);
+    expect(made.get("ios")?.jobs.map((job) => Object.keys(job.assets ?? {}))).toEqual([[card], [card]]);
+  });
+
   it("waits for the same code's preview while it is drawn, rather than drawing it again", async () => {
     const { previews, made } = await fakePreviews();
     const swiftui = await jobOf(SCREENS.swiftui);
