@@ -19,7 +19,7 @@ interface TopBarProps {
 }
 
 const Slash = () => (
-  <span aria-hidden className="-mx-0.5 text-lg font-light text-input">
+  <span aria-hidden className="-mx-1 text-variants-heading font-light text-input">
     /
   </span>
 );
@@ -27,8 +27,8 @@ const Slash = () => (
 /** One row: where you are (project and screen), how you ask (mode, Selector, Fixed), and who is working. */
 export function TopBar({ project, picker, children, treeToggle, theme, onThemeChange }: TopBarProps) {
   return (
-    <div className="flex h-13 min-w-0 items-center gap-2 border-b border-border bg-background pr-3 pl-4 text-sm">
-      <span className="flex shrink-0 items-center gap-2 text-sm font-semibold tracking-tight">
+    <div className="flex h-13 min-w-0 items-center gap-2 border-b border-border bg-background pr-3 pl-4 text-variants-body">
+      <span className="flex shrink-0 items-center gap-2 text-variants-body font-semibold tracking-tight">
         <span className="grid size-6 place-items-center rounded-md bg-primary text-primary-foreground">
           <Mark size={14} />
         </span>
@@ -38,7 +38,7 @@ export function TopBar({ project, picker, children, treeToggle, theme, onThemeCh
       <span title={project.name} className="inline-flex h-8 min-w-0 items-center gap-2 px-2 font-medium">
         <span
           aria-hidden
-          className="grid size-5 shrink-0 place-items-center rounded-sm border border-border bg-muted text-xs font-medium"
+          className="grid size-5 shrink-0 place-items-center rounded-sm border border-border bg-muted text-variants-caption font-medium"
         >
           {project.name.slice(0, 1)}
         </span>
@@ -46,12 +46,12 @@ export function TopBar({ project, picker, children, treeToggle, theme, onThemeCh
       </span>
       <Slash />
       {picker}
-      <span aria-hidden className="mx-1.5 h-5 w-px bg-border" />
+      <span aria-hidden className="mx-2 h-5 w-px bg-border" />
       {children}
       <span className="flex-1" />
       <span
         title={project.branch}
-        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-border px-2.5 font-mono text-xs"
+        className="inline-flex h-8 shrink-0 items-center gap-2 rounded-md border border-border px-3 font-mono text-variants-meta"
       >
         <GitBranch aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
         <span className="sr-only">Branch:</span>
@@ -59,7 +59,7 @@ export function TopBar({ project, picker, children, treeToggle, theme, onThemeCh
       </span>
       <span
         title={`${project.agent}, connected`}
-        className="inline-flex h-8 shrink-0 items-center gap-2 rounded-md border border-border px-2.5 text-sm"
+        className="inline-flex h-8 shrink-0 items-center gap-2 rounded-md border border-border px-3 text-variants-body"
       >
         <Terminal aria-hidden className="size-4 text-muted-foreground" />
         <span className="@max-[1279px]/workspace:sr-only">{project.agent}</span>

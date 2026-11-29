@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { ScreenElement } from "./screen-elements.js";
 
 const MAX_FILES = 2_000;
 const MAX_FILE_CHARS = 1_000_000;
@@ -119,7 +120,7 @@ export type RenderJob = z.infer<typeof renderJobSchema>;
 export type VariantInput = z.infer<typeof variantInputSchema>;
 
 export type RenderResult =
-  | { variantId: string; png: Uint8Array; durationMs: number }
+  | { variantId: string; png: Uint8Array; durationMs: number; elements: readonly ScreenElement[] }
   | { variantId: string; error: string };
 
 /** Parses a job, or throws one error that lists every problem. */

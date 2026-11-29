@@ -1,7 +1,8 @@
 /*
  * Import this from a Tailwind CSS v4 stylesheet. The components use the host's theme variables (--background,
  * --foreground, --card, --muted, --muted-foreground, --accent, --border, --input, --ring, --primary,
- * --primary-foreground, --popover, --popover-foreground) plus the Codual Variants tokens below. Each token has a light
+ * --primary-foreground, --popover, --popover-foreground) plus the Codual Variants tokens below, colors and the type
+ * scale (text-variants-caption, -meta, -body, -strong, -title, -heading). Each token has a light
  * value and a dark value; dark applies under a `.dark` class or `data-theme="dark"`, or with the system setting
  * unless the host opts out with `.light` or `data-theme="light"` (on the root or any wrapper). A host overrides
  * any token by setting it.
@@ -90,6 +91,23 @@
   --shadow-variants-sm: var(--variants-shadow-sm);
   --shadow-variants-lg: var(--variants-shadow-lg);
   --shadow-variants-phone: var(--variants-shadow-phone);
+
+  /* The type scale: every text uses one of these, nothing under 12px. */
+  --text-variants-caption: 12px;
+  --text-variants-caption--line-height: 16px;
+  --text-variants-meta: 13px;
+  --text-variants-meta--line-height: 18px;
+  --text-variants-body: 14px;
+  --text-variants-body--line-height: 20px;
+  --text-variants-strong: 14px;
+  --text-variants-strong--line-height: 20px;
+  --text-variants-strong--font-weight: 500;
+  --text-variants-title: 16px;
+  --text-variants-title--line-height: 22px;
+  --text-variants-title--font-weight: 600;
+  --text-variants-heading: 18px;
+  --text-variants-heading--line-height: 24px;
+  --text-variants-heading--font-weight: 600;
 }
 
 @utility variants-dots {

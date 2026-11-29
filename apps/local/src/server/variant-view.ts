@@ -1,10 +1,10 @@
 import { COMPOSE_DEFAULT_DEVICE, DEFAULT_DEVICE } from "@codual/variants-render";
 import type { AppFacts, FileChanges, ScreenSummary } from "@codual/variants-runner";
 import { assetCatalogFiles } from "./asset-catalogs.js";
+import type { CodePart } from "./placed-regions.js";
 import type { PreviewJob } from "./previews.js";
 import { changedFiles, fileAt } from "./repo.js";
-import { platformOf, regionsOf } from "./snapshot.js";
-import type { VariantView } from "./store.js";
+import { platformOf } from "./snapshot.js";
 import { carriedSwift } from "./swift-sources.js";
 
 /** The React Native module the renderer starts from: it imports the screen's file and hands on its component. */
@@ -24,10 +24,8 @@ export interface VariantCode {
   drafted?: FileChanges;
 }
 
-/** A variant's parts and the job that renders its screen, both read from its commit. */
-export async function variantCode(
-  code: VariantCode,
-): Promise<{ regions: VariantView["regions"]; job: PreviewJob }> {
+/** A variant's parts with their code, and the job that renders its screen, both read from its commit. */
+export async function variantCode(code: VariantCode): Promise<{ parts: CodePart[]; job: PreviewJob }> {
   const { repo, screen, factsCommit, commit, drafted = new Map() } = code;
   const changes = new Map<string, string | null>();
   for (const rel of await changedFiles(repo, factsCommit, commit))
@@ -43,7 +41,11 @@ export async function variantCode(
   if (isSwiftUI) Object.assign(files, await carriedSwift({ repo, commit, files, drafted }));
   const assets = isSwiftUI ? await assetCatalogFiles(repo, screen.file) : [];
   return {
-    regions: regionsOf(facts.parts(screen.id)),
+    parts: facts.parts(screen.id).map(({ id, label, span }) => ({
+      id,
+      label,
+      code: files[span.file]?.slice(span.start, span.end) ?? "",
+    })),
     job: { screen: screen.id, platform: platformOf(screen), assets, ...jobFor(screen, files) },
   };
 }

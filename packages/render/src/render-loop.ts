@@ -1,11 +1,16 @@
 import { randomUUID } from "node:crypto";
 import type { RenderResult, VariantInput } from "./job.js";
+import { pngSize } from "./png-pixels.js";
+import { placeElements, type ReportedElement } from "./screen-elements.js";
 import { framesOf, settledFrame } from "./settle.js";
 
 /** What a platform's warm host does for one variant. */
 export interface VariantHost {
-  /** Puts the variant on screen and resolves when the host reports that exact render, or rejects. */
-  show(variant: VariantInput, renderId: string): Promise<void>;
+  /**
+   * Puts the variant on screen and resolves, with the elements the host found on it, when the host reports that
+   * exact render; rejects when it fails.
+   */
+  show(variant: VariantInput, renderId: string): Promise<readonly ReportedElement[]>;
   /** A PNG of what is on screen now; taken again until the screen settles. */
   capture(): Promise<Uint8Array>;
 }
@@ -24,9 +29,11 @@ async function renderOne(variant: VariantInput, host: VariantHost): Promise<Rend
   const renderId = `${variant.id}-${randomUUID()}`;
   const started = performance.now();
   try {
-    await host.show(variant, renderId);
+    const reported = await host.show(variant, renderId);
     const png = await settledFrame(framesOf(() => host.capture()));
-    return { variantId: variant.id, png, durationMs: Math.round(performance.now() - started) };
+    const { width, height } = pngSize(png);
+    const elements = placeElements(reported, width, height);
+    return { variantId: variant.id, png, durationMs: Math.round(performance.now() - started), elements };
   } catch (error) {
     return { variantId: variant.id, error: error instanceof Error ? error.message : String(error) };
   }

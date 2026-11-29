@@ -4,9 +4,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { NEEDS_ROOM } from "../src/top-bar/fixed-control.js";
 import type { VariantsSnapshot } from "../src/types.js";
 import { acmeSnapshot, fakeSource, variant } from "./helpers/acme.js";
-import { card, renderWorkspace } from "./helpers/render.js";
+import { card, continueFrom, renderWorkspace } from "./helpers/render.js";
 
 const askBox = () => screen.getByRole("textbox", { name: "Your ask" });
+const detailsPanel = () => screen.getByRole("complementary", { name: "Details" });
+const runningStrip = () => screen.getByRole("region", { name: "Running ask" });
 const DRAFTING = { state: "drafting" } as const;
 
 /** The acme ask for 3 with one failed variant: still going with its replacement drafting, or ended short. */
@@ -24,19 +26,22 @@ function askForThree(stage: "replacing" | "exhausted" | "interrupted") {
 describe("VariantsWorkspace asks", () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it("picks the variant a typed ask grows from, so the Started from divider stays true", async () => {
+  it("grows a typed ask from the variant continued from, and names it in the tree", async () => {
     const { source, publish, user } = renderWorkspace();
-    await user.click(card("Dark premium"));
-    await user.type(askBox(), "Bolder{Enter}");
+    await continueFrom(user, "Dark premium");
     expect(source.pick).toHaveBeenCalledWith("dark");
+    await user.type(askBox(), "Bolder{Enter}");
     expect(source.ask).toHaveBeenCalledWith(expect.objectContaining({ text: "Bolder", from: "dark" }));
 
     const before = acmeSnapshot();
-    const next = { ...before.asks[0]!, id: "r2", text: "Bolder", from: "dark", variants: [] };
+    const next = { ...before.asks[0]!, id: "r2", text: "Bolder", quickAsk: null, from: "dark", variants: [] };
     act(() =>
       publish({ ...before, tree: { ...before.tree, current: "dark" }, asks: [...before.asks, next] }),
     );
-    expect(screen.getByText("Started from").parentElement).toHaveTextContent("Started from Dark premium");
+    const tree = screen.getByRole("complementary", { name: "Variants" });
+    expect(
+      within(tree).getByRole("button", { name: "Round 2 · “Bolder” · from Dark premium" }),
+    ).toBeVisible();
   });
 
   it("won't fix the last free one of Layout, Colors & type and Text, and says why", async () => {
@@ -67,7 +72,7 @@ describe("VariantsWorkspace asks", () => {
     expect(screen.getByRole("button", { name: "Ask" })).toBeDisabled();
   });
 
-  it("shows a variant being fixed after a rejection, and a line with no summary has no colon", () => {
+  it("counts what's ready while a variant is fixed after a rejection, never saying so", () => {
     const { publish } = renderWorkspace();
     const base = acmeSnapshot();
     const tree = {
@@ -82,37 +87,33 @@ describe("VariantsWorkspace asks", () => {
       minimal: { ...base.details.minimal!, isFixing: true },
     };
     act(() => publish({ ...base, tree, details, asks: [{ ...base.asks[0]!, seconds: null }] }));
-    const entry = screen.getByRole("region", { name: "Same layout, new looks" });
-    expect(entry).toHaveTextContent("1 ready · 1 drafting");
-    expect(entry).toHaveTextContent("Drafting variant 2…");
+    expect(runningStrip()).toHaveTextContent("Making 2 variants · 1 of 2 ready");
     expect(document.body).not.toHaveTextContent(/Fixing/);
-    expect(within(entry).getByRole("button", { name: "Dark premium" })).toHaveTextContent(/^•Dark premium$/);
   });
 
   it("counts toward the 3 asked for while a replacement drafts, and never mentions the failed one", () => {
     const { publish } = renderWorkspace();
     act(() => publish(askForThree("replacing")));
-    const entry = screen.getByRole("region", { name: "Same layout, new looks" });
-    expect(entry).toHaveTextContent("2 ready · 1 drafting");
-    expect(entry).toHaveTextContent("Drafting variant 3…");
+    expect(runningStrip()).toHaveTextContent("Making 3 variants · 2 of 3 ready");
     expect(document.body).not.toHaveTextContent(/skip|Only/i);
   });
 
-  it("ends an ask that came back short with what fits, and no failure text", () => {
-    const { publish } = renderWorkspace();
+  it("ends an ask that came back short with what fits, and no failure text", async () => {
+    const { publish, user } = renderWorkspace();
     act(() => publish(askForThree("exhausted")));
-    expect(screen.getByRole("region", { name: "Same layout, new looks" })).toHaveTextContent(
+    await user.click(card("Dark premium"));
+    expect(detailsPanel()).toHaveTextContent(
       "These are the design directions that fit what you’ve fixed. Free something in Fixed to explore more.",
     );
     expect(document.body).not.toHaveTextContent(/skip|tries|fail|worked out|Make \d more/i);
-    expect(screen.queryByRole("button", { name: /more/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /make \d more/i })).not.toBeInTheDocument();
   });
 
-  it("says plainly that an interrupted ask stopped early", () => {
-    const { publish } = renderWorkspace();
+  it("says plainly that an interrupted ask stopped early", async () => {
+    const { publish, user } = renderWorkspace();
     act(() => publish(askForThree("interrupted")));
-    const entry = screen.getByRole("region", { name: "Same layout, new looks" });
-    expect(entry).toHaveTextContent("Stopped early. Ask again to continue.");
+    await user.click(card("Dark premium"));
+    expect(detailsPanel()).toHaveTextContent("Stopped early. Ask again to continue.");
     expect(document.body).not.toHaveTextContent(/These are the design directions|skip|fail|interrupt/i);
   });
 
@@ -125,12 +126,10 @@ describe("VariantsWorkspace asks", () => {
       variants: [variant("original", null), variant("dark", "original", DRAFTING)],
     };
     act(() => publish({ ...base, tree, asks: [ask] }));
-    expect(screen.getByRole("region", { name: "Same layout, new looks" })).toHaveTextContent(
-      "Making 1 variant…",
-    );
+    expect(runningStrip()).toHaveTextContent("Making 1 variant · 0 of 1 ready");
   });
 
-  it("lets an accepted variant be previewed from its line, before its build is done", async () => {
+  it("lets an accepted variant be previewed from its card, before its build is done", async () => {
     const base = acmeSnapshot();
     const tree = {
       ...base.tree,
@@ -139,9 +138,9 @@ describe("VariantsWorkspace asks", () => {
       ),
     };
     const { user } = renderWorkspace(fakeSource({ ...base, tree }));
-    const entry = screen.getByRole("region", { name: "Same layout, new looks" });
-    await user.click(within(entry).getByRole("button", { name: /^Warm minimal/ }));
+    await user.click(card("Warm minimal"));
     expect(card("Warm minimal")).toHaveAttribute("aria-pressed", "true");
+    expect(within(detailsPanel()).getByRole("heading", { name: "Warm minimal" })).toBeVisible();
   });
 
   it("copies the branch, and says when it can't", async () => {
@@ -150,8 +149,8 @@ describe("VariantsWorkspace asks", () => {
     // After user-event's setup, which puts in a clipboard of its own.
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
     await user.click(card("Dark premium"));
-    await user.click(screen.getByRole("button", { name: "More" }));
-    const item = screen.getByRole("menuitem", { name: /variants\/dark/ });
+    await user.click(screen.getByRole("button", { name: "Variant options" }));
+    const item = screen.getByRole("menuitem", { name: /Copy branch name/ });
     await user.click(item);
     expect(writeText).toHaveBeenCalledWith("variants/dark");
     expect(await within(item).findByText("Copied")).toBeVisible();

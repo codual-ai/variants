@@ -1,6 +1,6 @@
 import path from "node:path";
 import type { Variant } from "@codual/variants-core";
-import type { Renderer, RenderJobInput, RenderResult } from "@codual/variants-render";
+import type { Renderer, RenderJobInput, RenderResult, ScreenElement } from "@codual/variants-render";
 import type { AppFacts, RunEvent, RunOptions, RunRequest, VariantNumber } from "@codual/variants-runner";
 import { vi } from "vitest";
 import { gitIn, tempDir, writeFiles } from "../../../../packages/runner/tests/helpers/repo.js";
@@ -43,8 +43,8 @@ export function fakeFacts(): AppFacts {
   return facts;
 }
 
-/** A renderer that draws every screen as the same few bytes, and records the jobs it gets. */
-export function fakeRenderer() {
+/** A renderer that draws every screen as the same few bytes with `elements` on it, and records the jobs it gets. */
+export function fakeRenderer(elements: readonly ScreenElement[] = []) {
   const jobs: RenderJobInput[] = [];
   const renderer: Renderer = {
     platform: "react-native",
@@ -52,7 +52,7 @@ export function fakeRenderer() {
     async *render(job: RenderJobInput): AsyncGenerator<RenderResult> {
       jobs.push(job);
       for (const variant of job.variants) {
-        yield { variantId: variant.id, png: new Uint8Array([137, 80, 78, 71]), durationMs: 1234 };
+        yield { variantId: variant.id, png: new Uint8Array([137, 80, 78, 71]), durationMs: 1234, elements };
       }
     },
     stop: vi.fn(async () => undefined),

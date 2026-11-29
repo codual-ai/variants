@@ -1,7 +1,7 @@
 import { type Aspect, ancestors, type Find, leavesRoom, NO_ROOM, pick } from "@codual/variants-core";
 import type { AppFacts, FactsProvider, MoreFinds, ScreenSummary } from "@codual/variants-runner";
 import type { AskRequestBody, Snapshot, StartedAsk, SuggestionRecord } from "../api.js";
-import { applyVariant } from "./apply-variant.js";
+import { applyVariant, undoVariant } from "./apply-variant.js";
 import type { StartRun } from "./ask-run.js";
 import { Asking } from "./asking.js";
 import type { Previews } from "./previews.js";
@@ -26,6 +26,20 @@ export interface WorkspaceOptions {
   /** Asks the user's coding agent to search the web for examples to borrow style from; absent when it can't. */
   findInspiration?: (query: string, signal: AbortSignal, more?: MoreFinds) => Promise<Find[]>;
   project: { name: string; agent: string };
+  /** How long to wait before each new try of a failed preview; `RETRY_DELAYS_MS` by default. */
+  previewRetryDelaysMs?: readonly number[];
+  /** How long one preview may take in all; `PREVIEW_BUDGET_MS` by default. */
+  previewBudgetMs?: number;
+}
+
+/** The variant used last this session, with the files it wrote, so it can be undone. */
+interface LastUse {
+  screen: string;
+  variant: string;
+  commit: string;
+  files: readonly string[];
+  /** The variant used before it, whose files it replaced, to write back on Undo. */
+  replaced?: { variant: string; commit: string; files: readonly string[] };
 }
 
 /**
@@ -46,6 +60,7 @@ export class Workspace {
   #error: string | null = null;
   /** The variant a page shows, by screen, while a page is open; kept for this session only. */
   readonly #pages = new Map<string, PageView>();
+  #lastUse: LastUse | undefined;
 
   private constructor(
     private readonly options: WorkspaceOptions,
@@ -69,6 +84,7 @@ export class Workspace {
     await openScreen({ ...options, state, screen, branch });
     const workspace = new Workspace(options, state, branch, factsCommit);
     workspace.#asking.showCurrent(screen);
+    workspace.#asking.redrawMissing(screen);
     return workspace;
   }
 
@@ -87,11 +103,17 @@ export class Workspace {
       if (screen === undefined) throw new Error("That screen isn't in the project.");
       await openScreen({ ...this.options, state: this.state, screen, branch: this.branch });
       this.#asking.showCurrent(screen);
+      this.#asking.redrawMissing(screen);
     });
   }
 
   ask(body: AskRequestBody): Promise<StartedAsk> {
     return this.#act(() => this.#asking.ask(this.#open().screen, body));
+  }
+
+  /** Stops an ask on the open screen that is still being answered, keeping the variants ready so far. */
+  stop(askId: string): Promise<void> {
+    return this.#act(() => this.#asking.stop(this.#open().screen.id, askId));
   }
 
   /**
@@ -119,6 +141,12 @@ export class Workspace {
       const { screen, state: screenState } = this.#open();
       screenState.tree.current = pick(this.#asking.treeOf(screen.id), variantId).current;
     });
+  }
+
+  /** Draws a variant of the open screen again: after its preview failed, or afresh. */
+  retryPreview(variantId: string): Promise<void> {
+    const { screen } = this.#open();
+    return this.#asking.retryPreview(screen, variantId);
   }
 
   /**
@@ -165,10 +193,19 @@ export class Workspace {
   }
 
   use(variantId: string): Promise<void> {
-    // One at a time, so a second use sees the first one's files as changed.
+    // One at a time, so a second use sees the files the first one wrote, and replaces them.
     const using = this.#using.then(() => this.#use(variantId));
     this.#using = using.catch(() => undefined);
     return this.#act(() => using);
+  }
+
+  /**
+   * Puts back the files the last used variant wrote, as they are in the branch, while none of them changed since.
+   */
+  undoUse(variantId: string): Promise<void> {
+    const undoing = this.#using.then(() => this.#undoUse(variantId));
+    this.#using = undoing.catch(() => undefined);
+    return this.#act(() => undoing);
   }
 
   /** The patch a variant of the open screen makes to the code its tree grew from. */
@@ -206,7 +243,37 @@ export class Workspace {
     const commit = await commitOf(variantId);
     const result = await applyVariant({ repo, chain, commit, ...(earlier !== undefined && { earlier }) });
     if (!result.ok) throw new Error(result.reason);
+    const replaced =
+      screenState.used !== null && earlier !== undefined && result.replaced.length > 0
+        ? { variant: screenState.used, commit: earlier, files: result.replaced }
+        : undefined;
     screenState.used = variantId;
+    this.#lastUse = {
+      screen: screen.id,
+      variant: variantId,
+      commit,
+      files: result.files,
+      ...(replaced && { replaced }),
+    };
+  }
+
+  async #undoUse(variantId: string) {
+    const { screen, state: screenState } = this.#open();
+    const last = this.#lastUse;
+    if (last === undefined || last.screen !== screen.id || last.variant !== variantId) {
+      throw new Error("Codual can only undo the variant you used last. Undo it in your editor.");
+    }
+    const { replaced } = last;
+    const result = await undoVariant({
+      repo: this.options.repo,
+      commit: last.commit,
+      files: last.files,
+      ...(replaced && { replaced }),
+    });
+    if (!result.ok) throw new Error(result.reason);
+    // Undoing a use that replaced another puts that one back in the code, and it can be undone in turn.
+    screenState.used = replaced?.variant ?? null;
+    this.#lastUse = replaced && { screen: screen.id, ...replaced };
   }
 
   #open(): { screen: ScreenSummary; state: ScreenState } {
@@ -218,7 +285,11 @@ export class Workspace {
 
   /** Runs an action, saying in the snapshot why it failed if it does, and settles as the action does. */
   #act<T>(action: () => Promise<T>): Promise<T> {
-    this.#error = null;
+    // Pages see the last error cleared before this action's own outcome, so the same refusal twice reads as new.
+    if (this.#error !== null) {
+      this.#error = null;
+      this.#publish();
+    }
     const acting = action().then(
       (result) => {
         this.#changed();
@@ -285,6 +356,11 @@ export class Workspace {
       tree,
       viewing: viewed !== undefined && canGrowFrom(viewed) ? viewed.id : tree.current,
       rejected: this.#asking.rejectedOn(screen.id),
+      livePreview: (variantId) => this.#asking.previewPhase(screen, variantId),
+      lastUse:
+        this.#lastUse?.screen === screen.id && this.#lastUse.variant === screenState.used
+          ? { files: this.#lastUse.files.length, replaced: this.#lastUse.replaced?.variant }
+          : undefined,
       suggestions,
       layoutNote: layoutNoteOf(this.options.facts, screen.id),
       unscanned: unscannedNote(this.options.facts.skipped),

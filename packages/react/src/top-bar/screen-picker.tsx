@@ -2,8 +2,9 @@ import { Check, ChevronDown, Route, Search, Smartphone } from "lucide-react";
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import type { AppScreen } from "../types.js";
 import { Badge } from "../ui/badge.js";
-import { FOCUS_RING, Kbd } from "../ui/button.js";
+import { FOCUS_RING } from "../ui/button.js";
 import { cn } from "../ui/cn.js";
+import { Kbd } from "../ui/kbd.js";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover.js";
 import { revealIn } from "../ui/reveal.js";
 
@@ -35,11 +36,11 @@ export function ScreenPicker({
           title={open?.name ?? current}
           aria-keyshortcuts="Meta+K Control+K"
           className={cn(
-            "inline-flex h-8 min-w-0 cursor-pointer items-center gap-2 rounded-md px-2 font-medium hover:bg-accent",
+            "inline-flex h-8 min-w-0 cursor-pointer items-center gap-1 rounded-md px-2 font-medium hover:bg-accent",
             FOCUS_RING,
           )}
         >
-          <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+          <Icon aria-hidden className="mr-1 size-4 shrink-0 text-muted-foreground" />
           <span className="max-w-48 truncate @max-[1279px]/workspace:max-w-24">{open?.name ?? current}</span>
           <ChevronDown aria-hidden className="size-4 shrink-0 text-muted-foreground" />
         </PopoverTrigger>
@@ -55,7 +56,7 @@ export function ScreenPicker({
           />
         </PopoverContent>
       </Popover>
-      <Kbd className="@max-[1279px]/workspace:hidden">⌘K</Kbd>
+      <Kbd keys={["⌘", "K"]} className="@max-[1279px]/workspace:hidden" />
     </span>
   );
 }
@@ -113,9 +114,9 @@ function ScreenList({ screens, unscanned, current, onOpen }: ScreenListProps) {
             setActive(0);
           }}
           onKeyDown={move}
-          className="flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-variants-subtle"
+          className="flex-1 bg-transparent text-variants-body text-foreground outline-none placeholder:text-variants-subtle"
         />
-        <Kbd>esc</Kbd>
+        <Kbd keys="esc" />
       </div>
       <div
         ref={list}
@@ -125,13 +126,13 @@ function ScreenList({ screens, unscanned, current, onOpen }: ScreenListProps) {
         className="max-h-104 overflow-auto p-1"
       >
         {ordered.length === 0 && (
-          <p className="px-2 py-6 text-center text-sm text-muted-foreground">No screens match</p>
+          <p className="px-2 py-6 text-center text-variants-body text-muted-foreground">No screens match</p>
         )}
         {groups.map((group) =>
           group.items.length === 0 ? null : (
             // biome-ignore lint/a11y/useSemanticElements: a listbox groups its options with role="group"
             <div key={group.label} role="group" aria-label={group.label}>
-              <div className="flex px-2 pt-2 pb-1 text-xs font-medium text-muted-foreground">
+              <div className="flex px-2 pt-2 pb-1 text-variants-meta font-medium text-muted-foreground">
                 {group.label}
                 <span className="ml-auto">{group.items.length}</span>
               </div>
@@ -150,18 +151,18 @@ function ScreenList({ screens, unscanned, current, onOpen }: ScreenListProps) {
         )}
       </div>
       {unscanned !== undefined && (
-        <p className="border-t border-border px-3 py-2 text-xs leading-normal text-muted-foreground">
+        <p className="border-t border-border px-3 py-2 text-variants-meta text-muted-foreground">
           {unscanned}
         </p>
       )}
-      <div className="flex gap-3 border-t border-border bg-muted px-3 py-2 text-xs text-muted-foreground">
+      <div className="flex gap-3 border-t border-border bg-muted px-3 py-2 text-variants-meta text-muted-foreground">
         <span className="inline-flex items-center gap-1">
-          <Kbd>↑</Kbd>
-          <Kbd>↓</Kbd>
+          <Kbd keys="↑" />
+          <Kbd keys="↓" />
           move
         </span>
         <span className="inline-flex items-center gap-1">
-          <Kbd>↵</Kbd>
+          <Kbd keys="↵" />
           open
         </span>
         <span className="ml-auto">Flows open in Flow mode</span>
@@ -199,7 +200,7 @@ function ScreenOption({ id, screen, isCurrent, isActive, onOpen }: ScreenOptionP
       aria-selected={isActive}
       onClick={onOpen}
       className={cn(
-        "flex h-8 cursor-pointer items-center gap-2 rounded-md px-2 text-sm text-muted-foreground hover:bg-accent hover:text-foreground",
+        "flex h-8 cursor-pointer items-center gap-2 rounded-md px-2 text-variants-body text-muted-foreground hover:bg-accent hover:text-foreground",
         isActive && "bg-accent text-foreground",
         isCurrent && "font-medium text-foreground",
       )}
@@ -218,7 +219,7 @@ function ScreenOption({ id, screen, isCurrent, isActive, onOpen }: ScreenOptionP
         </>
       ) : (
         count > 0 && (
-          <span className="ml-auto text-xs text-muted-foreground">
+          <span className="ml-auto text-variants-meta text-muted-foreground">
             {count} {screen.kind === "flow" ? "screens" : "variants"}
           </span>
         )

@@ -9,15 +9,17 @@ export interface PhoneProps {
   /** The phone's height as a CSS length; everything else scales from it. */
   readonly height: string;
   readonly alt: string;
+  /** What shows while there is no picture; a blank screen by default. */
+  readonly placeholder?: ReactNode;
   readonly className?: string;
   readonly children?: ReactNode;
 }
 
 /**
  * A screen in a phone: an Android frame for Android, an iOS frame otherwise. A sketch gets a dashed outline and muted
- * colors, and a screen with nothing rendered yet shimmers while it is drawn.
+ * colors, and a screen with nothing rendered yet shows its placeholder.
  */
-export function Phone({ platform, image, height, alt, className, children }: PhoneProps) {
+export function Phone({ platform, image, height, alt, placeholder, className, children }: PhoneProps) {
   const isAndroid = platform === "android";
   const isSketch = image?.kind === "sketch";
   return (
@@ -40,7 +42,7 @@ export function Phone({ platform, image, height, alt, className, children }: Pho
         )}
       >
         {image === null ? (
-          <ScreenSkeleton />
+          (placeholder ?? <div aria-hidden className="size-full bg-muted" />)
         ) : (
           <img
             src={image.src}
@@ -53,23 +55,6 @@ export function Phone({ platform, image, height, alt, className, children }: Pho
         )}
         {children}
       </div>
-    </div>
-  );
-}
-
-/** Shimmering bars in the rough shape of a screen, while it is drawn. */
-function ScreenSkeleton() {
-  return (
-    <div aria-hidden className="flex size-full flex-col gap-[3.2%] px-[10%] pt-[12%] pb-[10%]">
-      {[
-        "mt-[22%] h-[5%] w-[38%]",
-        "h-[2.4%] w-[62%]",
-        "mt-[6%] h-[13%] w-full",
-        "h-[13%] w-full",
-        "mt-auto h-[7%] w-full",
-      ].map((size) => (
-        <i key={size} className={cn("variants-shimmer block rounded-md", size)} />
-      ))}
     </div>
   );
 }

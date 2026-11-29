@@ -1,7 +1,7 @@
 import { act, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { acmeSnapshot, fakeSource, variant } from "./helpers/acme.js";
-import { card, renderWorkspace } from "./helpers/render.js";
+import { card, continueFrom, renderWorkspace } from "./helpers/render.js";
 
 const changingLine = () =>
   within(screen.getByRole("form", { name: "Ask for variants" }))
@@ -24,15 +24,19 @@ describe("VariantsWorkspace", () => {
     expect(source.fix).toHaveBeenLastCalledWith("text", false);
   });
 
-  it("explores by default, and Refine asks for one change to the variant shown, without a count", async () => {
+  it("explores by default, and Refine asks for one change to the base, without a count", async () => {
     const { source, user } = renderWorkspace();
-    await user.click(card("Dark premium"));
+    const form = screen.getByRole("form", { name: "Ask for variants" });
+    expect(form).toHaveTextContent("Explore from your current screen");
+    expect(screen.getByRole("radio", { name: "Refine" })).toBeDisabled();
+    await continueFrom(user, "Dark premium");
     const box = screen.getByRole("textbox", { name: "Your ask" });
-    expect(box).toHaveAttribute("placeholder", "Ask for variants from “Dark premium”…");
+    expect(form).toHaveTextContent("Explore from Dark premium·3 variants");
     expect(screen.getByRole("button", { name: "Variants per ask: 3" })).toHaveTextContent("3 variants");
 
     await user.click(screen.getByRole("radio", { name: "Refine" }));
-    expect(box).toHaveAttribute("placeholder", "Describe a change to “Dark premium”…");
+    expect(form).toHaveTextContent("Refine Dark premium");
+    expect(box).toHaveAttribute("placeholder", "What should change?");
     expect(screen.queryByRole("button", { name: /^Variants per ask/ })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Ask" })).toBeDisabled();
 
@@ -144,7 +148,7 @@ describe("VariantsWorkspace", () => {
     await user.click(screen.getByRole("button", { name: "Select Plans" }));
     const clear = screen.getByRole("button", { name: "Back to the whole screen" });
     expect(clear).toHaveClass("shrink-0");
-    expect(clear.parentElement).toHaveClass("max-w-1/2");
+    expect(clear.parentElement).toHaveClass("min-w-0");
     expect(clear.previousElementSibling).toHaveClass("truncate");
   });
 
@@ -180,43 +184,127 @@ describe("VariantsWorkspace", () => {
     await user.click(card("Dark premium"));
     expect(card("Dark premium")).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("img", { name: "Dark premium" })).toBeVisible();
-    expect(screen.getByRole("region", { name: "Variant on the phone" })).toHaveTextContent(
-      "Round 1 · from Current",
+    const details = screen.getByRole("complementary", { name: "Details" });
+    expect(within(details).getByRole("heading", { name: "Dark premium" })).toBeVisible();
+    expect(details).toHaveTextContent("Round 1");
+  });
+
+  it("uses a variant once, however often it's clicked, and confirms once it's in the code", async () => {
+    const { source, publish, user } = renderWorkspace();
+    await user.click(card("Dark premium"));
+    const details = screen.getByRole("complementary", { name: "Details" });
+    const use = within(details).getByRole("button", { name: "Apply to code" });
+    await user.dblClick(use);
+    expect(source.use).toHaveBeenCalledTimes(1);
+    expect(source.use).toHaveBeenCalledWith("dark");
+    expect(within(details).getByRole("button", { name: "Applying…" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+
+    act(() =>
+      publish({ ...acmeSnapshot(), used: { variant: "dark", diffUrl: "#diff", files: 3, canUndo: true } }),
+    );
+    expect(within(details).getByRole("status")).toHaveTextContent(
+      "Dark premium is now in your code · 3 files",
+    );
+    expect(within(details).getByRole("link", { name: "See changes" })).toHaveAttribute("href", "#diff");
+    await user.click(within(details).getByRole("button", { name: "Undo" }));
+    expect(source.undoUse).toHaveBeenCalledWith("dark");
+  });
+
+  it("says why Apply to code failed, in Details", async () => {
+    const { publish, user } = renderWorkspace();
+    await user.click(card("Dark premium"));
+    const details = screen.getByRole("complementary", { name: "Details" });
+    await user.click(within(details).getByRole("button", { name: "Apply to code" }));
+    const why =
+      "You have uncommitted changes to Paywall.tsx. Commit or stash them, then use this variant again.";
+    act(() => publish({ ...acmeSnapshot(), error: why }));
+    expect(within(details).getByRole("alert")).toHaveTextContent(why);
+    expect(within(details).getByRole("button", { name: "Apply to code" })).not.toHaveAttribute(
+      "aria-disabled",
     );
   });
 
-  it("uses a variant and confirms once the agent has put it in the code", async () => {
-    const { source, publish, user } = renderWorkspace();
+  it("never blames Apply to code for an error that was showing before it was clicked", async () => {
+    const earlier = "The last search failed.";
+    const { publish, user } = renderWorkspace(fakeSource({ ...acmeSnapshot(), error: earlier }));
     await user.click(card("Dark premium"));
-    await user.click(screen.getByRole("button", { name: "Use this one" }));
-    expect(source.use).toHaveBeenCalledWith("dark");
-
-    act(() => publish({ ...acmeSnapshot(), used: { variant: "dark", diffUrl: "#diff" } }));
-    expect(screen.getByRole("status")).toHaveTextContent("Dark premium is now in your code");
-    expect(screen.getByRole("link", { name: "See changes" })).toHaveAttribute("href", "#diff");
+    const details = screen.getByRole("complementary", { name: "Details" });
+    await user.click(within(details).getByRole("button", { name: "Apply to code" }));
+    act(() => publish({ ...acmeSnapshot(), error: earlier }));
+    // The error stays the ask box's, never the Apply to code's.
+    expect(within(details).getAllByRole("alert")).toEqual([
+      within(screen.getByRole("form", { name: "Ask for variants" })).getByRole("alert"),
+    ]);
+    expect(within(details).getByRole("button", { name: "Applying…" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
   });
 
-  it("lists each finished variant as a line that previews it, with what stayed fixed", async () => {
+  it("shows the same refusal again when Apply to code is refused a second time", async () => {
+    const why = "You have uncommitted changes to Paywall.tsx.";
+    const { publish, user } = renderWorkspace(fakeSource({ ...acmeSnapshot(), error: why }));
+    await user.click(card("Dark premium"));
+    const details = screen.getByRole("complementary", { name: "Details" });
+    await user.click(within(details).getByRole("button", { name: "Apply to code" }));
+    act(() => publish({ ...acmeSnapshot(), error: null }));
+    act(() => publish({ ...acmeSnapshot(), error: why }));
+    expect(within(details).getByRole("alert")).toHaveTextContent(why);
+  });
+
+  it("steps through the round's variants from Details, or with [ and ]", async () => {
     const { user } = renderWorkspace();
-    const entry = screen.getByRole("region", { name: "Same layout, new looks" });
-    const line = within(entry).getByRole("button", { name: /^Dark premium: near-black with gold accents/ });
-    await user.click(line);
-    expect(line).toHaveAttribute("aria-pressed", "true");
+    await user.click(card("Dark premium"));
+    const details = screen.getByRole("complementary", { name: "Details" });
+    expect(details).toHaveTextContent("1 of 2");
+    expect(within(details).getByRole("button", { name: "Previous variant" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+    await user.click(within(details).getByRole("button", { name: "Next variant" }));
+    expect(card("Warm minimal")).toHaveAttribute("aria-pressed", "true");
+    expect(details).toHaveTextContent("2 of 2");
+    await user.keyboard("[[");
     expect(card("Dark premium")).toHaveAttribute("aria-pressed", "true");
-    expect(entry).toHaveTextContent("Kept your layout, text and journey");
+  });
+
+  it("draws a variant's preview again from its options", async () => {
+    const { source, user } = renderWorkspace();
+    await user.click(card("Dark premium"));
+    await user.click(screen.getByRole("button", { name: "Variant options" }));
+    await user.click(screen.getByRole("menuitem", { name: "Draw preview again" }));
+    expect(source.retryPreview).toHaveBeenCalledWith("dark");
+  });
+
+  it("waits for the real preview before Apply to code, saying why", async () => {
+    const { source, user } = renderWorkspace();
+    await user.click(card("Warm minimal"));
+    await user.click(screen.getByRole("button", { name: "Platform: iOS, Ready" }));
+    await user.click(screen.getByRole("menuitemradio", { name: /Android/ }));
+    const use = within(screen.getByRole("complementary", { name: "Details" })).getByRole("button", {
+      name: "Apply to code",
+    });
+    expect(use).toHaveAttribute("aria-disabled", "true");
+    await user.hover(use);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Wait for the preview to apply it");
+    await user.click(use);
+    expect(source.use).not.toHaveBeenCalled();
   });
 
   it("loads an ask saved before replacements with nothing about the variant that failed", () => {
     renderWorkspace();
     expect(document.body).not.toHaveTextContent(/skip|tries|worked out/i);
-    expect(screen.queryByRole("button", { name: "Use this one" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Apply to code" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Fresh sage/ })).not.toBeInTheDocument();
   });
 
   it("falls back to the current variant when the previewed one is later skipped", async () => {
     const { publish, user } = renderWorkspace();
     await user.click(card("Dark premium"));
-    expect(screen.getByRole("button", { name: "Use this one" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Apply to code" })).not.toHaveAttribute("aria-disabled");
     const skipped = acmeSnapshot();
     const tree = {
       ...skipped.tree,
@@ -227,14 +315,23 @@ describe("VariantsWorkspace", () => {
       ),
     };
     act(() => publish({ ...skipped, tree }));
-    expect(screen.queryByRole("region", { name: "Variant on the phone" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Apply to code" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Dark premium/ })).not.toBeInTheDocument();
   });
 
-  it("sends a quick ask's Fixed preset, picking the variant it grows from", async () => {
+  it("fills the box from a quick ask, then sends its Fixed preset from the base", async () => {
     const { source, user } = renderWorkspace();
-    await user.click(card("Dark premium"));
+    await continueFrom(user, "Dark premium");
     await user.click(screen.getByRole("button", { name: "More like this" }));
+    expect(source.ask).not.toHaveBeenCalled();
+    const box = screen.getByRole("textbox", { name: "Your ask" });
+    expect(box).toHaveFocus();
+    expect(box).toHaveValue("");
+    expect(screen.getByRole("form", { name: "Ask for variants" })).toHaveTextContent(
+      "Stays the same: Design direction, Text, User journey",
+    );
+    await user.keyboard("{Enter}");
+    expect(source.ask).toHaveBeenCalledTimes(1);
     expect(source.pick).toHaveBeenCalledWith("dark");
     expect(source.ask).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -253,6 +350,8 @@ describe("VariantsWorkspace", () => {
     );
     expect(screen.getByText(/Your coding agent makes 3/)).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Try new colors & type" }));
+    expect(source.ask).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Ask" }));
     expect(source.ask).toHaveBeenCalledWith(
       expect.objectContaining({
         text: "Try new colors & type",
@@ -268,20 +367,26 @@ describe("VariantsWorkspace", () => {
     renderWorkspace(
       fakeSource({ ...empty, tree: { ...empty.tree, variants: empty.tree.variants.slice(0, 1) }, asks: [] }),
     );
-    const asks = screen.getByRole("complementary", { name: "Asks" });
-    expect(within(asks).getByRole("heading", { name: "What should we try on Paywall?" })).toBeVisible();
-    expect(within(asks).queryByRole("heading", { name: /History/ })).not.toBeInTheDocument();
+    const details = screen.getByRole("complementary", { name: "Details" });
+    expect(within(details).getByRole("heading", { name: "Your current screen" })).toBeVisible();
+    expect(details).toHaveTextContent("What should we try on Paywall?");
     const tree = screen.getByRole("complementary", { name: "Variants" });
     expect(within(tree).getByRole("heading", { name: "Your variants appear here" })).toBeVisible();
     expect(tree).toHaveTextContent("Ask on the left to get 3 variants, each on its own branch.");
     expect(within(tree).queryByText(/^Variant \d/)).not.toBeInTheDocument();
   });
 
-  it("titles the left panel History once there are asks", () => {
-    renderWorkspace();
-    const asks = screen.getByRole("complementary", { name: "Asks" });
-    expect(within(asks).getByRole("heading", { name: /^History/ })).toBeVisible();
-    expect(within(asks).queryByRole("heading", { name: /What should we try/ })).not.toBeInTheDocument();
+  it("shows the details of what the phone shows, with no list of rounds", async () => {
+    const { user } = renderWorkspace();
+    const details = screen.getByRole("complementary", { name: "Details" });
+    expect(within(details).getByRole("heading", { name: "Your current screen" })).toBeVisible();
+    await user.click(card("Dark premium"));
+    expect(within(details).getByRole("heading", { name: "Dark premium" })).toBeVisible();
+    expect(details).toHaveTextContent("Round 1 · More like this");
+    expect(details).toHaveTextContent("from Current");
+    expect(details).toHaveTextContent("near-black with gold accents");
+    expect(details).toHaveTextContent("Kept your layout, text and journey");
+    expect(within(details).queryByRole("button", { name: /^Round/ })).not.toBeInTheDocument();
   });
 
   it("offers the open screen's own suggestions", () => {
@@ -294,7 +399,7 @@ describe("VariantsWorkspace", () => {
 
   it("lists the parts only the code locates, and selects one", async () => {
     const snapshot = acmeSnapshot();
-    const listed = { id: "header", label: "Header", rect: null };
+    const listed = { id: "header", label: "Header", rect: null, inCode: true };
     const original = snapshot.details.original!;
     const ios = { ...original.screens.ios![0]!, regions: [listed] };
     const { source, user } = renderWorkspace(
@@ -350,22 +455,20 @@ describe("VariantsWorkspace", () => {
       }),
     );
     await user.click(screen.getByRole("button", { name: "Try new journeys" }));
+    await user.click(screen.getByRole("button", { name: "Ask" }));
     expect(source.ask).toHaveBeenCalledWith(
       expect.objectContaining({ selection: { kind: "screen", screen: first.id } }),
     );
   });
 
-  it("shows how long a real preview took only when it was freshly drawn", () => {
-    const snapshot = acmeSnapshot();
-    const original = snapshot.details.original!;
-    const first = original.screens.ios![0]!;
-    const reused = { ...first, image: { kind: "real" as const, src: "/reused.jpg", seconds: 0 } };
-    const details = { ...snapshot.details, original: { ...original, screens: { ios: [reused] } } };
-    renderWorkspace(fakeSource({ ...snapshot, details }));
-    const preview = screen.getByRole("region", { name: "Preview" });
-    expect(within(preview).getByText("Real preview").parentElement).toHaveTextContent(
-      /^Real preview· iOS simulator$/,
-    );
+  it("shows your current screen in Details with no chips, and nothing above the phone", () => {
+    renderWorkspace();
+    const details = screen.getByRole("complementary", { name: "Details" });
+    expect(within(details).getByRole("heading", { name: "Your current screen" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: /^Continu|Apply to code/ })).not.toBeInTheDocument();
+    expect(
+      within(screen.getByRole("region", { name: "Preview" })).queryByRole("heading"),
+    ).not.toBeInTheDocument();
   });
 
   it("names what the phone shows without repeating the platform", async () => {
@@ -383,6 +486,8 @@ describe("VariantsWorkspace", () => {
     expect(android).toHaveTextContent("On the way");
     await user.click(android);
     expect(screen.getByRole("img", { name: "Warm minimal" })).toBeVisible();
-    expect(screen.getByText(/real preview on the way/)).toBeVisible();
+    expect(
+      within(screen.getByRole("region", { name: "Preview" })).getByText("Preview in line"),
+    ).toBeVisible();
   });
 });

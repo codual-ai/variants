@@ -17,15 +17,19 @@ import {
 } from "@codual/variants-runner";
 import { z } from "zod";
 import { serveChatTools } from "./chat/serve-chat-tools.js";
+import { connectWorkspace } from "./chat/workspace-client.js";
 import { agentRuns } from "./server/ask-run.js";
 import { serveWorkspace } from "./server/http.js";
 import { Previews, rendererFor } from "./server/previews.js";
 import { gitRoot } from "./server/repo.js";
+import { origin, SESSION_PATH } from "./server/security.js";
 import { Store } from "./server/store.js";
 import { Workspace } from "./server/workspace.js";
-import { removeSessionFile, sessionFileFor, writeSessionFile } from "./session-file.js";
+import { readSessionFile, removeSessionFile, sessionFileFor, writeSessionFile } from "./session-file.js";
 import { runSetup, SETUP_TOOLS } from "./setup/setup.js";
 import { PACKAGE } from "./setup/versions.js";
+
+const RUNNING_CHECK_MS = 2_000;
 
 const HELP = `Explore real-code variants of your app's screens in your browser.
 
@@ -114,6 +118,13 @@ async function main() {
   const skill = await readOwn("./variants-skill.md");
 
   const repo = await gitRoot(process.cwd());
+  const sessionFile = sessionFileFor(repo);
+  const running = await runningWorkspaceUrl(sessionFile);
+  if (running !== undefined) {
+    console.log(`Codual is already running for this project at ${running}`);
+    if (flags.open) openBrowser(running);
+    return;
+  }
   await pruneRuns();
   console.log("Reading your app…");
   const facts = await designlaneFacts.readApp(repo);
@@ -149,7 +160,6 @@ async function main() {
     previewsDir,
     port: flags.port,
   });
-  const sessionFile = sessionFileFor(repo);
   await writeSessionFile(sessionFile, server.session).catch(async (error: unknown) => {
     await Promise.allSettled([workspace.close(), server.close()]);
     throw error;
@@ -185,6 +195,16 @@ async function setup(tool: string | undefined, dryRun: boolean) {
       spec,
     }),
   );
+}
+
+/** The sign-in link of a workspace already running on the project, if its session file names one that answers. */
+async function runningWorkspaceUrl(sessionFile: string): Promise<string | undefined> {
+  const lookup = await readSessionFile(sessionFile);
+  if (!lookup.found) return undefined;
+  const connection = await connectWorkspace(lookup.session, RUNNING_CHECK_MS).catch(() => undefined);
+  if (connection === undefined) return undefined;
+  await connection.close();
+  return `${origin(lookup.session.port)}${SESSION_PATH}${lookup.session.token}`;
 }
 
 function openBrowser(url: string) {

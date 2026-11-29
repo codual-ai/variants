@@ -14,6 +14,6 @@ When the user asks to open Codual Variants or to try variants of a screen throug
    Wait for `Codual is running at <link>`; Codual opens it in the browser. Tell the user the link, or the
    error it printed if it exits.
 3. To ask, call `variants_ask` with the screen's id from `variants_status` and the user's words: `explore` with a
-   count for several directions, `refine` for one change. It starts from the variant on the phone in Codual Variants and keeps
+   count for several directions, `refine` for one change. It starts from the variant the user continues from in Codual Variants and keeps
    what's Fixed there unless the user says what to keep. Tell the user the starting variant it names; the
    variants appear in the workspace, and `variants_status` shows their progress.

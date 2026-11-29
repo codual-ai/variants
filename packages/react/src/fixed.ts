@@ -47,13 +47,23 @@ export const ASPECTS: Readonly<Record<Aspect, AspectWords>> = {
 /** The quick asks on the selected variant: Explore asks with a preset for what stays fixed. */
 export type QuickAsk = "new-concepts" | "new-designs";
 
-export const QUICK_ASKS: Readonly<Record<QuickAsk, { readonly text: string; readonly fixed: Keep }>> = {
+interface QuickAskWords {
+  /** Its name on the chip, and the ask sent. */
+  readonly text: string;
+  /** What it makes, in a few words, such as "New design directions". */
+  readonly makes: string;
+  readonly fixed: Keep;
+}
+
+export const QUICK_ASKS: Readonly<Record<QuickAsk, QuickAskWords>> = {
   "new-concepts": {
     text: "Design directions",
+    makes: "New design directions",
     fixed: { concept: false, layout: false, look: true, text: false, journey: true },
   },
   "new-designs": {
     text: "More like this",
+    makes: "New designs in the same direction",
     fixed: { concept: true, layout: false, look: false, text: true, journey: true },
   },
 };

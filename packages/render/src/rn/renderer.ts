@@ -48,6 +48,8 @@ export interface ReactNativeRendererOptions {
   cacheDir?: string;
   /** How long one variant may take before it counts as failed. */
   variantTimeoutMs?: number;
+  /** Told once, when another Codual process holds the simulators and this renderer starts waiting for them. */
+  onLockWait?: () => void;
 }
 
 interface Host extends SimulatorHost {
@@ -76,7 +78,11 @@ export function createReactNativeRenderer(options: ReactNativeRendererOptions = 
         capture: () => captureScreen(host.device.udid, host.project.root),
       }),
     },
-    { cacheDir, device: options.device ?? DEFAULT_DEVICE },
+    {
+      cacheDir,
+      device: options.device ?? DEFAULT_DEVICE,
+      ...(options.onLockWait !== undefined && { onLockWait: options.onLockWait }),
+    },
   );
 }
 
@@ -147,7 +153,7 @@ async function show(host: Host, job: RenderJob, variant: VariantInput, renderId:
     expectation.cancel();
     throw error;
   }
-  await expectation.rendered.catch((error: unknown) => {
+  return expectation.rendered.catch((error: unknown) => {
     // Metro names files by their place in the harness; the caller knows them by their job paths.
     const message = error instanceof Error ? error.message : String(error);
     throw new Error(message.replaceAll(`${path.join(root, "screen")}${path.sep}`, ""));

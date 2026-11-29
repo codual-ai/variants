@@ -20,9 +20,9 @@ export const buttonVariants = cva(
         ghost: "rounded-md text-muted-foreground hover:bg-accent hover:text-foreground",
       },
       size: {
-        default: "h-9 px-4 text-sm [&_svg]:size-4",
-        xs: "h-7 px-2 text-xs [&_svg]:size-3.5",
-        sm: "h-8 px-3 text-sm [&_svg]:size-4",
+        default: "h-9 px-4 text-variants-body [&_svg]:size-4",
+        xs: "h-7 px-2 text-variants-meta [&_svg]:size-3.5",
+        sm: "h-8 px-3 text-variants-body [&_svg]:size-4",
         icon: "size-9 [&_svg]:size-4",
         "icon-sm": "size-8 [&_svg]:size-4",
       },
@@ -39,17 +39,4 @@ export function Button({
   ...props
 }: ComponentProps<"button"> & VariantProps<typeof buttonVariants>) {
   return <button type={type} className={cn(buttonVariants({ variant, size }), className)} {...props} />;
-}
-
-export function Kbd({ className, ...props }: ComponentProps<"kbd">) {
-  return (
-    <kbd
-      aria-hidden
-      className={cn(
-        "inline-flex h-5 items-center rounded border border-border bg-background px-1 font-mono text-xs font-normal text-muted-foreground",
-        className,
-      )}
-      {...props}
-    />
-  );
 }

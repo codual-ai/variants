@@ -3,7 +3,7 @@ import { readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { gitIn, tempDir, writeFiles } from "../../../packages/runner/tests/helpers/repo.js";
-import { applyVariant } from "../src/server/apply-variant.js";
+import { applyVariant, undoVariant } from "../src/server/apply-variant.js";
 import { SCREEN_FILE, SCREEN_TEXT } from "./helpers/fakes.js";
 import { appRepo } from "./helpers/served.js";
 
@@ -42,7 +42,7 @@ describe("using a variant", () => {
   it("writes the variant's files into the working tree, uncommitted, and touches nothing else", async () => {
     const { repo, request } = await withVariant();
     await writeFile(path.join(repo, "README.md"), "My notes\n");
-    expect(await applyVariant(request)).toEqual({ ok: true, files: [SCREEN_FILE, NEW_FILE] });
+    expect(await applyVariant(request)).toEqual({ ok: true, files: [SCREEN_FILE, NEW_FILE], replaced: [] });
     expect(await read(repo, SCREEN_FILE)).toBe(VARIANT_TEXT);
     expect(await read(repo, "README.md")).toBe("My notes\n");
     expect(gitIn(repo, "rev-parse", "HEAD")).toBe(request.chain[0]);
@@ -92,13 +92,37 @@ describe("using a variant", () => {
     expect(await read(repo, "src")).toBe("not a folder\n");
   });
 
-  it("refuses a second variant while the first one's files are still uncommitted", async () => {
+  it("replaces a first variant still uncommitted with a second, and Undo puts the first one back", async () => {
+    const app = await withVariant();
+    const first = await applyVariant(app.request);
+    expect(first).toMatchObject({ ok: true });
+    const secondText = "export default function PaywallScreen() { return 'second'; }\n";
+    const second = await variantOf(app, "variants/run1/2", { [SCREEN_FILE]: secondText });
+    const replacing = await applyVariant({ ...app.request, commit: second, earlier: app.request.commit });
+    expect(replacing).toEqual({ ok: true, files: [SCREEN_FILE], replaced: [SCREEN_FILE, NEW_FILE] });
+    expect(await read(app.repo, SCREEN_FILE)).toBe(secondText);
+    expect(existsSync(path.join(app.repo, NEW_FILE))).toBe(false);
+
+    const replaced = { commit: app.request.commit, files: replacing.ok ? replacing.replaced : [] };
+    expect(await undoVariant({ repo: app.repo, commit: second, files: [SCREEN_FILE], replaced })).toEqual({
+      ok: true,
+    });
+    expect(await read(app.repo, SCREEN_FILE)).toBe(VARIANT_TEXT);
+    expect(existsSync(path.join(app.repo, NEW_FILE))).toBe(true);
+  });
+
+  it("refuses a second variant when the first one's files were edited by hand since", async () => {
     const app = await withVariant();
     expect(await applyVariant(app.request)).toMatchObject({ ok: true });
+    await writeFile(path.join(app.repo, SCREEN_FILE), "edited by hand\n");
     const second = await variantOf(app, "variants/run1/2", { "src/Other.tsx": "export const Other = 1;\n" });
     const result = await applyVariant({ ...app.request, commit: second, earlier: app.request.commit });
-    expect(result).toMatchObject({ ok: false, reason: expect.stringContaining("uncommitted changes") });
+    expect(result).toMatchObject({
+      ok: false,
+      reason: expect.stringContaining(`uncommitted changes to ${SCREEN_FILE}`),
+    });
     expect(existsSync(path.join(app.repo, "src/Other.tsx"))).toBe(false);
+    expect(await read(app.repo, SCREEN_FILE)).toBe("edited by hand\n");
   });
 
   it("refuses during a merge, rebase or cherry-pick", async () => {
@@ -149,6 +173,7 @@ describe("using a variant", () => {
     expect(await applyVariant({ repo: app.repo, chain, commit: refine })).toEqual({
       ok: true,
       files: [SCREEN_FILE],
+      replaced: [],
     });
     expect(await read(app.repo, SCREEN_FILE)).toBe(VARIANT_TEXT);
     expect(existsSync(path.join(app.repo, NEW_FILE))).toBe(false);
@@ -163,7 +188,7 @@ describe("using a variant", () => {
     const commit = gitIn(worktree, "rev-parse", "HEAD");
     gitIn(app.repo, "worktree", "remove", worktree);
     const result = await applyVariant({ repo: app.repo, chain: [app.baseCommit], commit });
-    expect(result).toEqual({ ok: true, files: ["README.md"] });
+    expect(result).toEqual({ ok: true, files: ["README.md"], replaced: [] });
     expect(existsSync(path.join(app.repo, "README.md"))).toBe(false);
   });
 });

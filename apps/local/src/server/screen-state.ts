@@ -1,7 +1,8 @@
 import { createTree, DEFAULT_FIXED, type Tree, type Variant } from "@codual/variants-core";
 import type { AppFacts, ScreenSummary } from "@codual/variants-runner";
+import { listedRegions } from "./placed-regions.js";
 import { headCommit } from "./repo.js";
-import { platformOf, ROOT_ID, regionsOf } from "./snapshot.js";
+import { platformOf, ROOT_ID } from "./snapshot.js";
 import type { ScreenState, VariantView, WorkspaceState } from "./store.js";
 
 const USABLE: ReadonlySet<Variant["status"]["state"]> = new Set(["accepted", "built"]);
@@ -15,7 +16,13 @@ interface OpenScreen {
   branch: string;
 }
 
-export const emptyView = (): VariantView => ({ image: null, regions: [], seconds: null });
+export const emptyView = (): VariantView => ({
+  image: null,
+  regions: [],
+  seconds: null,
+  previewFailed: false,
+  previewReason: null,
+});
 
 /**
  * Makes `screen` the open one, starting its tree the first time, with the original's parts for the Selector. The
@@ -41,7 +48,7 @@ export async function freshScreen(
     platforms: [platformOf(screen)],
     status: { state: "built" },
   });
-  const original = { ...emptyView(), regions: regionsOf(facts.parts(screen.id)) };
+  const original = { ...emptyView(), regions: listedRegions(facts.parts(screen.id)) };
   const rootCommit = await headCommit(repo);
   return { rootCommit, tree, asks: [], views: { [ROOT_ID]: original }, used: null, fixed: DEFAULT_FIXED };
 }

@@ -12,7 +12,7 @@ export function Tooltip({ content, children }: { readonly content: string; reado
         <TooltipPrimitive.Portal>
           <TooltipPrimitive.Content
             sideOffset={6}
-            className={cn(MENU_SURFACE, "max-w-60 px-2.5 py-1.5 text-xs text-popover-foreground")}
+            className={cn(MENU_SURFACE, "max-w-60 px-2.5 py-1.5 text-variants-meta text-popover-foreground")}
           >
             {content}
           </TooltipPrimitive.Content>

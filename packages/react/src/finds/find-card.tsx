@@ -27,7 +27,7 @@ function FindPicture({ find, className }: { readonly find: ShownFind; readonly c
       <span
         aria-hidden
         className={cn(
-          "flex aspect-[4/3] w-full items-end bg-muted p-4 text-base leading-snug font-semibold text-muted-foreground",
+          "flex aspect-[4/3] w-full items-end bg-muted p-4 text-variants-title text-muted-foreground",
           className,
         )}
       >
@@ -52,7 +52,7 @@ function SourceLink({ find, className }: { readonly find: ShownFind; readonly cl
       target="_blank"
       rel="noopener noreferrer"
       className={cn(
-        "inline-flex min-w-0 items-center gap-1 rounded text-xs hover:underline",
+        "inline-flex min-w-0 items-center gap-1 rounded text-variants-meta hover:underline",
         FOCUS_RING,
         className,
       )}
@@ -122,8 +122,8 @@ function FindPreview({ find, state }: { readonly find: ShownFind; readonly state
           <FindPicture find={find} className="max-h-[60dvh] w-auto max-w-full object-contain" />
         </div>
         <div className="grid gap-2 p-5">
-          <Dialog.Title className="text-base font-semibold">{find.title}</Dialog.Title>
-          <Dialog.Description className="text-sm leading-normal text-muted-foreground">
+          <Dialog.Title className="text-variants-title">{find.title}</Dialog.Title>
+          <Dialog.Description className="text-variants-body text-muted-foreground">
             {find.why}
           </Dialog.Description>
           <div className="flex items-center justify-between gap-3 pt-2">

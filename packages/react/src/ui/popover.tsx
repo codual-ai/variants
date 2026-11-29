@@ -4,6 +4,7 @@ import { cn } from "./cn.js";
 
 export const Popover = PopoverPrimitive.Root;
 export const PopoverTrigger = PopoverPrimitive.Trigger;
+export const PopoverAnchor = PopoverPrimitive.Anchor;
 
 export const MENU_SURFACE =
   "z-50 rounded-lg border border-border bg-popover text-popover-foreground shadow-variants-lg outline-none";

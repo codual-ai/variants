@@ -54,7 +54,9 @@ export function PlatformMenu({ variant, details, platform, onPlatformChange }: P
               <Smartphone aria-hidden className="size-4 text-muted-foreground" />
               <span className="flex flex-col">
                 {PLATFORM_LABELS[option]}
-                <small className="text-xs font-normal text-muted-foreground">{RENDERERS[option]}</small>
+                <small className="text-variants-meta font-normal text-muted-foreground">
+                  {RENDERERS[option]}
+                </small>
               </span>
               <StateLabel state={platformState(details, option)} />
               <span className="flex w-4">
@@ -87,7 +89,7 @@ function StateLabel({ state }: { readonly state: PlatformState }) {
   return (
     <span
       className={cn(
-        "ml-auto inline-flex items-center gap-1 text-xs text-muted-foreground",
+        "ml-auto inline-flex items-center gap-1 text-variants-meta text-muted-foreground",
         state === "ready" && "text-variants-success",
       )}
     >

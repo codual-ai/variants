@@ -62,9 +62,9 @@ export function FixedControl({ fixed, scope, onFixedChange, isOpen, onOpenChange
         </span>
         <ChevronDown aria-hidden className="size-4 text-muted-foreground" />
       </PopoverTrigger>
-      <PopoverContent aria-label="Fixed" className="w-80 p-1.5">
-        <h3 className="px-2.5 pt-1.5 text-sm font-semibold">Fixed on every ask</h3>
-        <p className="px-2.5 pb-1.5 text-xs text-muted-foreground">Variants keep these the same.</p>
+      <PopoverContent aria-label="Fixed" className="w-80 p-2">
+        <h3 className="px-3 pt-2 text-variants-body font-semibold">Fixed on every ask</h3>
+        <p className="px-3 pb-2 text-variants-meta text-muted-foreground">Variants keep these the same.</p>
         {ASPECT_ORDER.map((aspect) => (
           <FixedRow
             key={aspect}
@@ -75,7 +75,7 @@ export function FixedControl({ fixed, scope, onFixedChange, isOpen, onOpenChange
             onFixedChange={onFixedChange}
           />
         ))}
-        <p className="mt-1 flex items-center gap-2 border-t border-border px-2.5 pt-2 pb-1 text-xs text-muted-foreground">
+        <p className="mt-1 flex items-center gap-2 border-t border-border px-3 pt-2 pb-1 text-variants-meta text-muted-foreground">
           <Sparkles aria-hidden className="size-3.5 shrink-0" />
           Fixed by default: {fixedLabels(DEFAULT_FIXED).join(", ")}
         </p>
@@ -103,14 +103,14 @@ function FixedRow({ aspect, scope, isFixed, isLocked, onFixedChange }: FixedRowP
       disabled={isLocked}
       aria-labelledby={labelId}
       aria-describedby={noteId}
-      className="flex min-h-13 w-full items-center gap-3 rounded-md px-2.5 py-2 text-left hover:bg-accent disabled:hover:bg-transparent"
+      className="flex min-h-13 w-full items-center gap-3 rounded-md px-3 py-2 text-left hover:bg-accent disabled:hover:bg-transparent"
     >
       <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
       <span className="min-w-0 flex-1">
-        <span id={labelId} className="block text-sm font-medium">
+        <span id={labelId} className="block text-variants-strong">
           {ASPECTS[aspect].label}
         </span>
-        <span id={noteId} className="block text-xs text-muted-foreground">
+        <span id={noteId} className="block text-variants-meta text-muted-foreground">
           {isLocked ? NEEDS_ROOM : ASPECTS[aspect].description(scope)}
         </span>
       </span>

@@ -44,6 +44,8 @@ export interface ComposeRendererOptions {
   buildTimeoutMs?: number;
   /** How long one variant's render may take in the render JVM. */
   renderTimeoutMs?: number;
+  /** Told once, when another Codual process holds the simulators and this renderer starts waiting for them. */
+  onLockWait?: () => void;
 }
 
 interface Host {
@@ -71,7 +73,7 @@ export function createComposeRenderer(options: ComposeRendererOptions = {}): Ren
   };
   return warmRenderer<Host>({
     platform: "android",
-    start: (teardown) => startHost(cacheDir, options.gradle, teardown),
+    start: (teardown) => startHost(cacheDir, options, teardown),
     check(job) {
       if (!job.entry.endsWith(".kt")) throw new Error(`The entry ${job.entry} isn't a Kotlin file.`);
       if (job.component !== "default" && !KOTLIN_NAME.test(job.component)) {
@@ -89,7 +91,7 @@ export function createComposeRenderer(options: ComposeRendererOptions = {}): Ren
 
 async function startHost(
   cacheDir: string,
-  gradlePath: string | undefined,
+  { gradle: gradlePath, onLockWait }: ComposeRendererOptions,
   teardown: Teardown,
 ): Promise<Host> {
   const sdk = await findAndroidSdk();
@@ -97,7 +99,12 @@ async function startHost(
   await mkdir(folder, { recursive: true });
   // Gradle reports files by their real path (temp folders on macOS sit behind /var).
   const root = await realpath(folder);
-  await teardown.add(await lockHarness(root, { signal: teardown.signal }));
+  await teardown.add(
+    await lockHarness(root, {
+      signal: teardown.signal,
+      ...(onLockWait !== undefined && { onWait: onLockWait }),
+    }),
+  );
   await prepareHarness(root);
   const gradle = createGradle(gradlePath ?? (await ensureGradle(root)), root, sdk);
   await teardown.add(() => gradle.stop());
@@ -168,7 +175,7 @@ async function compile(host: Host, modules: VariantModule[], resources: Resource
   return output;
 }
 
-type Built = { png: Uint8Array; durationMs: number } | { error: string };
+type Built = { png: Uint8Array; durationMs: number; elements: readonly [] } | { error: string };
 
 /**
  * Renders one compiled variant in the render JVM. It rendered only if the server wrote this render's id
@@ -199,7 +206,7 @@ async function renderModule(
   if (renderId !== module.renderId) return { error: "The render JVM didn't report this render." };
   if (state !== "rendered") return { error: detail.join("\n").trim() };
   const png = await readFile(path.join(folder, PNG_FILE));
-  return { png: new Uint8Array(png), durationMs: Date.now() - started };
+  return { png: new Uint8Array(png), durationMs: Date.now() - started, elements: [] };
 }
 
 /** Kotlin's errors for files under `sources`, named by their path in the job. */

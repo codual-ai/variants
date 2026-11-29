@@ -30,6 +30,8 @@ describe("snapshotOf", () => {
       tree,
       viewing: "original",
       rejected: new Set(),
+      livePreview: () => undefined,
+      lastUse: undefined,
       suggestions: [],
       layoutNote: undefined,
       unscanned: undefined,

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { tempDir, writeFiles } from "../../../packages/runner/tests/helpers/repo.js";
+import { gitIn, tempDir, writeFiles } from "../../../packages/runner/tests/helpers/repo.js";
 import { Store } from "../src/server/store.js";
 import { explore, fakeFacts, KEEP_TEXT, SCREEN_FILE, SCREEN_ID } from "./helpers/fakes.js";
 import { appRepo, openWorkspace, servedWorkspace, snapshotWhere } from "./helpers/served.js";
@@ -171,5 +171,63 @@ describe("reopening Codual", () => {
     const { screens } = await new Store(dir).load();
     expect(screens.s?.fixed).toEqual({ ...old, concept: false });
     expect(screens.s?.asks[0]).toMatchObject({ quickAsk: "new-designs", keep: { ...old, concept: false } });
+  });
+});
+
+describe("going back to an earlier round", () => {
+  const screenCode = (value: number) => ({
+    [SCREEN_FILE]: `export default function PaywallScreen() { return ${value}; }\n`,
+  });
+
+  it("grows new rounds and versions from an older variant it continues from, keeping later rounds, after a reopen too", async () => {
+    const app = await appRepo();
+    const workDir = await tempDir();
+    const { workspace, runs } = await openWorkspace(app, workDir);
+    type Body = Parameters<typeof workspace.ask>[0];
+    const until = (matches: Parameters<typeof snapshotWhere>[1]) =>
+      matches(workspace.snapshot())
+        ? Promise.resolve(workspace.snapshot())
+        : snapshotWhere(workspace, matches);
+    const allDone = () => until((snapshot) => snapshot.asks.every((ask) => ask.seconds !== null));
+    const branchOf = (variant: string) => gitIn(app.repo, "rev-parse", `variants/${variant}`);
+
+    // Round 1 ends short: stopped with two of three accepted.
+    await workspace.ask(explore(3) as Body);
+    await runs[0]!.accept(1, screenCode(1));
+    await runs[0]!.accept(2, screenCode(2));
+    await workspace.stop("run1");
+    await allDone();
+    // Round 2 grows from Round 1's first, and the base moves deeper, to Round 2's.
+    await workspace.pick("run1/1");
+    await workspace.ask({ ...explore(1), from: "run1/1" } as Body);
+    await runs[1]!.accept(1, screenCode(3));
+    runs[1]!.finish();
+    await allDone();
+    await workspace.pick("run2/1");
+
+    // Back to Round 1's second, from the stopped round.
+    await workspace.pick("run1/2");
+    await workspace.ask({ ...explore(1), from: "run1/2" } as Body);
+    expect(runs[2]?.request.baseCommit).toBe(branchOf("run1/2"));
+    const explored = workspace.snapshot();
+    expect(explored.tree.current).toBe("run1/2");
+    expect(explored.asks.map((ask) => ask.from)).toEqual(["original", "run1/1", "run1/2"]);
+    expect(explored.tree.variants.find((variant) => variant.id === "run3/1")?.parent).toBe("run1/2");
+    expect(explored.tree.variants.find((variant) => variant.id === "run2/1")?.parent).toBe("run1/1");
+    await runs[2]!.accept(1, screenCode(4));
+    runs[2]!.finish();
+    await allDone();
+
+    const { count: _count, ...base } = explore(0);
+    await workspace.ask({ ...base, mode: "refine", text: "Warmer", from: "run1/2" } as Body);
+    expect(runs[3]?.request.baseCommit).toBe(branchOf("run1/2"));
+    expect(workspace.snapshot().tree.variants.find((variant) => variant.id === "run4/1")?.parent).toBe(
+      "run1/2",
+    );
+    await workspace.close();
+
+    const reopened = (await openWorkspace(app, workDir)).workspace.snapshot();
+    expect(reopened.tree.current).toBe("run1/2");
+    expect(reopened.asks).toHaveLength(4);
   });
 });

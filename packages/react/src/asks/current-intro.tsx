@@ -15,7 +15,7 @@ const ICONS: readonly (readonly [Aspect, LucideIcon])[] = [
 const iconFor = (suggestion: Suggestion) =>
   ICONS.find(([aspect]) => !suggestion.fixed[aspect])?.[1] ?? LayoutTemplate;
 
-interface FirstRunProps {
+interface CurrentIntroProps {
   /** The open screen's name, such as "Paywall". */
   readonly screenName: string;
   /** How many variants an Explore ask makes. */
@@ -24,13 +24,14 @@ interface FirstRunProps {
   readonly onSuggest: (suggestion: Suggestion) => void;
 }
 
-/** Before the first ask: what to try on this screen, and a few asks to start from. */
-export function FirstRun({ screenName, count, suggestions, onSuggest }: FirstRunProps) {
+/** The details of your current screen: what it is, what to try on it, and a few asks to start from. */
+export function CurrentIntro({ screenName, count, suggestions, onSuggest }: CurrentIntroProps) {
   return (
-    <div className="flex flex-col gap-3 px-1 pt-5">
-      <h2 className="text-base font-semibold text-balance">What should we try on {screenName}?</h2>
-      <p className="-mt-1 text-sm leading-normal text-muted-foreground">
-        Your coding agent makes {variantCount(count)}, each on its own branch.
+    <div className="flex flex-col gap-3">
+      <h2 className="text-variants-title text-balance">Your current screen</h2>
+      <p className="-mt-1 text-variants-body text-muted-foreground">
+        What should we try on {screenName}? Your coding agent makes {variantCount(count)}, each on its own
+        branch.
       </p>
       <div className="flex flex-wrap gap-2">
         {suggestions.map((suggestion) => {

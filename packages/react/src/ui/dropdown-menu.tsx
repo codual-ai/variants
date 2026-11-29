@@ -28,14 +28,14 @@ export function DropdownMenuContent({
 export function DropdownMenuLabel({ className, ...props }: ComponentProps<typeof MenuPrimitive.Label>) {
   return (
     <MenuPrimitive.Label
-      className={cn("px-2 pt-2 pb-1 text-xs font-medium text-muted-foreground", className)}
+      className={cn("px-2 pt-2 pb-1 text-variants-meta font-medium text-muted-foreground", className)}
       {...props}
     />
   );
 }
 
 const ITEM =
-  "flex w-full cursor-pointer items-center gap-2.5 rounded-md p-2 text-sm outline-none data-highlighted:bg-accent";
+  "flex w-full cursor-pointer items-center gap-2.5 rounded-md p-2 text-variants-body outline-none data-highlighted:bg-accent";
 
 export function DropdownMenuItem({ className, ...props }: ComponentProps<typeof MenuPrimitive.Item>) {
   return <MenuPrimitive.Item className={cn(ITEM, className)} {...props} />;

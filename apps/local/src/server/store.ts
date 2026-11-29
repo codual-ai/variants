@@ -9,11 +9,22 @@ const STATE_FILE = "workspace.json";
 const STOPPED = "Codual stopped before this variant was finished.";
 
 const viewSchema = z.strictObject({
-  /** The preview's file name in the previews folder, once rendered. */
-  image: z.strictObject({ file: z.string().min(1), seconds: z.number().nonnegative() }).nullable(),
+  /** The preview's file name in the previews folder, once rendered, and the renderers' version that drew it. */
+  image: z
+    .strictObject({
+      file: z.string().min(1),
+      seconds: z.number().nonnegative(),
+      /** Missing on pictures saved before it was kept, which are drawn again. */
+      drawnBy: z.number().int().positive().optional(),
+    })
+    .nullable(),
   regions: z.array(regionSchema),
   /** Seconds from the ask until it was accepted. */
   seconds: z.number().nonnegative().nullable(),
+  /** Whether its preview failed after every try, until it's tried again. */
+  previewFailed: z.boolean().default(false),
+  /** Why its preview failed, in a short sentence; `null` when it didn't, or states saved before it was kept. */
+  previewReason: z.string().nullable().default(null),
 });
 
 const screenStateSchema = z.strictObject({
@@ -80,7 +91,7 @@ export class Store {
     const write = this.#writes.then(async () => {
       const text = JSON.stringify(stateSchema.parse(state));
       await mkdir(this.dir, { recursive: true });
-      const temporary = `${this.#file()}.tmp`;
+      const temporary = `${this.#file()}.${process.pid}.tmp`;
       await writeFile(temporary, text, { mode: 0o600 });
       await rename(temporary, this.#file());
     });

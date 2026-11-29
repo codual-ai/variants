@@ -68,7 +68,7 @@ export function InspirationGallery({ finds, askReferences, onClose, className }:
               value={query}
               maxLength={200}
               onChange={(event) => setQuery(event.target.value)}
-              className="h-9 w-full rounded-md border border-border bg-background pr-10 pl-8 text-sm outline-none focus:ring-2 focus:ring-ring"
+              className="h-9 w-full rounded-md border border-border bg-background pr-10 pl-8 text-variants-body outline-none focus:ring-2 focus:ring-ring"
             />
             <Button
               type="submit"
@@ -95,7 +95,7 @@ export function InspirationGallery({ finds, askReferences, onClose, className }:
           </ul>
         )}
         {/* Always there, so screen readers hear how each search ends. */}
-        <div role="status" className="text-sm text-muted-foreground">
+        <div role="status" className="text-variants-body text-muted-foreground">
           <SearchStatus search={search} onCancel={cancel} />
         </div>
         <BoardMessage search={search} isBoardEmpty={shown.length === 0} />
@@ -124,7 +124,7 @@ function SearchStatus({ search, onCancel }: { readonly search: Search; readonly 
       <p className="my-4 flex items-center gap-2">
         <LoaderCircle aria-hidden className="size-4 motion-safe:animate-spin" />
         Finding inspiration…
-        <Button variant="outline" size="sm" className="h-7 px-2 text-xs" onClick={onCancel}>
+        <Button variant="outline" size="sm" className="h-7 px-2 text-variants-meta" onClick={onCancel}>
           Cancel
         </Button>
       </p>
@@ -158,14 +158,14 @@ function BoardMessage({ search, isBoardEmpty }: { readonly search: Search; reado
   }
   if (search.kind === "failed") {
     return (
-      <p role="alert" className="my-4 text-sm text-muted-foreground">
+      <p role="alert" className="my-4 text-variants-body text-muted-foreground">
         Your coding agent couldn’t search the web just now. Try again in a moment.
       </p>
     );
   }
   if (search.kind === "idle" && isBoardEmpty) {
     return (
-      <p className="text-sm text-muted-foreground">
+      <p className="text-variants-body text-muted-foreground">
         Describe what you’re looking for, and your coding agent finds real examples to borrow style from.
       </p>
     );

@@ -1,14 +1,20 @@
 import { createServer, type IncomingMessage } from "node:http";
 import { z } from "zod";
+import { type ReportedElement, readElements } from "./screen-elements.js";
 
-const MAX_BODY_BYTES = 64 * 1024;
+const MAX_BODY_BYTES = 256 * 1024;
 const MAX_MESSAGE_CHARS = 2_000;
 // biome-ignore lint/suspicious/noControlCharactersInRegex: Metro's messages carry terminal color codes.
 const TERMINAL_COLORS = /\u001b\[[0-9;]*m/g;
 
 /** What the harness app reports after each commit of a render, or when it fails. */
 const signalSchema = z.discriminatedUnion("status", [
-  z.strictObject({ renderId: z.string().min(1).max(200), status: z.literal("rendered") }),
+  z.strictObject({
+    renderId: z.string().min(1).max(200),
+    status: z.literal("rendered"),
+    /** What's on screen, from hosts that can tell; read leniently by `readElements`. */
+    elements: z.unknown().optional(),
+  }),
   z.strictObject({ renderId: z.string().min(1).max(200), status: z.literal("error"), message: z.string() }),
   // Metro couldn't build new code, so the app still shows `renderId`, the render before it.
   z.strictObject({
@@ -30,7 +36,7 @@ export interface SignalServer {
   publish(request: Readonly<Record<string, string>> | undefined): void;
   /**
    * Starts waiting for `renderId`, before its files are written so no signal is missed. `rendered` resolves
-   * when the app reports it rendered, and rejects when it reports it failed or Metro couldn't compile it. If
+   * with the elements on screen when the app reports it rendered, and rejects when it reports it failed or Metro couldn't compile it. If
    * none of these comes within `timeoutMs`, it rejects with the last other error the app reported.
    */
   expect(renderId: string, timeoutMs: number): Expectation;
@@ -38,7 +44,7 @@ export interface SignalServer {
 }
 
 export interface Expectation {
-  rendered: Promise<void>;
+  rendered: Promise<ReportedElement[]>;
   /** Stops waiting, for when the render never started. */
   cancel(): void;
 }
@@ -47,7 +53,7 @@ interface Pending {
   renderId: string;
   /** The render the app last reported on when this wait began: what it shows until this one arrives. */
   previous: string | undefined;
-  resolve: () => void;
+  resolve: (elements: ReportedElement[]) => void;
   reject: (error: Error) => void;
   lastError: string | undefined;
 }
@@ -64,7 +70,7 @@ export async function startSignalServer(): Promise<SignalServer> {
     if (signal.status === "rendered") {
       if (signal.renderId !== pending.renderId) return;
       shown = pending.renderId;
-      pending.resolve();
+      pending.resolve(readElements(signal.elements));
       return;
     }
     const message = signal.message.replace(TERMINAL_COLORS, "").slice(0, MAX_MESSAGE_CHARS);
@@ -95,16 +101,16 @@ export async function startSignalServer(): Promise<SignalServer> {
   const expect = (renderId: string, timeoutMs: number): Expectation => {
     if (pending !== undefined) throw new Error("A render is already waiting for its signal.");
     let cancel = () => {};
-    const rendered = new Promise<void>((resolve, reject) => {
+    const rendered = new Promise<ReportedElement[]>((resolve, reject) => {
       const settle = () => {
         clearTimeout(deadline);
         if (pending === waiting) pending = undefined;
       };
       const waiting: Pending = {
         renderId,
-        resolve: () => {
+        resolve: (elements) => {
           settle();
-          resolve();
+          resolve(elements);
         },
         reject: (error) => {
           settle();

@@ -1,10 +1,13 @@
 import { existsSync } from "node:fs";
-import { lstat } from "node:fs/promises";
+import { lstat, rm } from "node:fs/promises";
 import path from "node:path";
 import { git } from "@codual/variants-runner";
 import { changedFiles, LITERAL } from "./repo.js";
 
-export type ApplyResult = { ok: true; files: readonly string[] } | { ok: false; reason: string };
+type Refused = { ok: false; reason: string };
+
+/** The files written, and the earlier variant's files put back as they are in the branch first. */
+export type ApplyResult = { ok: true; files: readonly string[]; replaced: readonly string[] } | Refused;
 
 export interface ApplyRequest {
   repo: string;
@@ -12,7 +15,7 @@ export interface ApplyRequest {
   chain: readonly [string, ...string[]];
   /** The variant's commit. */
   commit: string;
-  /** The commit of a variant used before, whose files must be committed or undone first. */
+  /** The commit of a variant used before and not committed, whose files this one replaces. */
   earlier?: string;
 }
 
@@ -36,9 +39,10 @@ const listed = (files: readonly string[]) =>
 /**
  * Writes the variant's version of the files it changed into the user's working tree, uncommitted, for them to
  * review and commit. Each file in the branch must still be as one of the commits the variant grew through left it
- * (so committing a used variant and refining it again works), and none may have uncommitted changes, nor the files
- * of an `earlier` variant used and not yet committed. Refuses during a merge, rebase or cherry-pick, and when a file
- * or symlink stands where a folder goes. No other file is touched.
+ * (so committing a used variant and refining it again works), and none may have uncommitted changes. An `earlier`
+ * variant's files still as it wrote them are put back as they are in the branch first, so this one replaces it; one
+ * edited by hand since refuses the use. Refuses during a merge, rebase or cherry-pick, and when a file or symlink
+ * stands where a folder goes. No other file is touched.
  */
 export async function applyVariant({ repo, chain, commit, earlier }: ApplyRequest): Promise<ApplyResult> {
   if (await isBusy(repo)) {
@@ -62,17 +66,85 @@ export async function applyVariant({ repo, chain, commit, earlier }: ApplyReques
     };
   }
   const earlierFiles = earlier === undefined ? [] : await changedFiles(repo, chain[0], earlier);
-  const dirty = await dirtyFiles(repo, [...new Set([...files, ...earlierFiles])]);
+  const replaced = earlier === undefined ? [] : await unchangedSince(repo, earlier, earlierFiles);
+  const dirty = await dirtyFiles(
+    repo,
+    [...new Set([...files, ...earlierFiles])].filter((rel) => !replaced.includes(rel)),
+  );
   if (dirty.length > 0) {
     return {
       ok: false,
       reason: `You have uncommitted changes to ${listed(dirty)}. Commit or stash them, then use this variant again.`,
     };
   }
+  await putBack(repo, replaced);
+  return { ok: true, files: await writeFrom(repo, commit, files), replaced };
+}
+
+export const CHANGED_SINCE = "Those files changed since. Undo them in your editor.";
+
+/** A variant's files as they were before it was used: its commit, and the files it wrote. */
+interface UsedFiles {
+  commit: string;
+  files: readonly string[];
+}
+
+/**
+ * Puts the files a used variant wrote back as they were before it: as they are in the branch, removing any it added,
+ * then the files of the variant it `replaced` as that one wrote them. Refuses, touching nothing, when any of them no
+ * longer holds what the variant wrote.
+ */
+export async function undoVariant({
+  repo,
+  commit,
+  files,
+  replaced,
+}: UsedFiles & { repo: string; replaced?: UsedFiles }): Promise<{ ok: true } | Refused> {
+  if ((await unchangedSince(repo, commit, files)).length < files.length)
+    return { ok: false, reason: CHANGED_SINCE };
+  await putBack(repo, files);
+  if (replaced !== undefined) await writeFrom(repo, replaced.commit, replaced.files);
+  return { ok: true };
+}
+
+/** The files that still hold what the variant at `commit` wrote: its version, or none where it has none. */
+async function unchangedSince(repo: string, commit: string, files: readonly string[]): Promise<string[]> {
+  if (files.length === 0) return [];
+  const written = await objectsAt(repo, commit, files);
+  const now = await workingObjects(repo, files);
+  return files.filter((rel) => objectIdOf(written.get(rel)) === now.get(rel));
+}
+
+/** Puts files back as they are in the branch, removing any the branch doesn't have. */
+async function putBack(repo: string, files: readonly string[]) {
+  if (files.length === 0) return;
+  const head = await objectsAt(repo, "HEAD", files);
+  const restored = files.filter((rel) => head.get(rel) !== ABSENT);
+  if (restored.length > 0)
+    await git(repo, [LITERAL, "restore", "--source=HEAD", "--worktree", "--", ...restored]);
+  const added = files.filter((rel) => head.get(rel) === ABSENT);
+  await Promise.all(added.map((rel) => rm(path.join(repo, rel), { force: true })));
+}
+
+/** Writes the variant at `commit`'s version of `files` into the working tree; the ones written. */
+async function writeFrom(repo: string, commit: string, files: readonly string[]): Promise<string[]> {
   const written = await writtenFiles(repo, commit, files);
   if (written.length > 0)
     await git(repo, [LITERAL, "restore", `--source=${commit}`, "--worktree", "--", ...written]);
-  return { ok: true, files: written };
+  return written;
+}
+
+/** The object id in an `objectsAt` entry, or `ABSENT`. */
+const objectIdOf = (entry: string | undefined) => entry?.split(" ").at(-1) ?? ABSENT;
+
+/** Each file's object id as it is in the working tree, or `ABSENT` where there is none. */
+async function workingObjects(repo: string, files: readonly string[]): Promise<Map<string, string>> {
+  const objects = new Map(files.map((rel) => [rel, ABSENT]));
+  for (const rel of files) {
+    if (!existsSync(path.join(repo, rel))) continue;
+    objects.set(rel, (await git(repo, [LITERAL, "hash-object", "--", rel])).trim());
+  }
+  return objects;
 }
 
 /**
@@ -128,6 +200,8 @@ async function objectsAt(
 }
 
 async function dirtyFiles(repo: string, files: readonly string[]): Promise<string[]> {
+  // With no paths, git would report every file.
+  if (files.length === 0) return [];
   const status = await git(repo, [
     LITERAL,
     "status",

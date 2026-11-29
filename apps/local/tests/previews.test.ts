@@ -208,6 +208,17 @@ describe("previews by framework", () => {
     expect(createRenderer).not.toHaveBeenCalled();
   });
 
+  it("keeps the elements on a rendered screen with its picture, for a later run that reuses it", async () => {
+    const deck = { rect: { x: 0.1, y: 0.4, width: 0.3, height: 0.2 }, label: "DECK", role: "text" as const };
+    const dir = path.join(await tempDir(), "previews");
+    const swiftui = await jobOf(SCREENS.swiftui);
+    expect(await new Previews(() => fakeRenderer([deck]).renderer, dir).render(swiftui)).toMatchObject({
+      elements: [deck],
+    });
+    const later = new Previews(() => fakeRenderer().renderer, dir);
+    expect(await later.render(swiftui)).toMatchObject({ seconds: 0, elements: [deck] });
+  });
+
   it("stops nothing when nothing was previewed", async () => {
     const { previews, made } = await fakePreviews();
     await previews.stop();

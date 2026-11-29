@@ -1,111 +1,190 @@
 import type { Selection } from "@codual/variants-core/browser";
 import { X } from "lucide-react";
-import type { CSSProperties } from "react";
+import { type CSSProperties, useEffect, useState } from "react";
+import { DRAWN_AREA } from "../asks/area-ask.js";
 import type { PreviewScreen, Rect, Region } from "../types.js";
 import { FOCUS_RING } from "../ui/button.js";
 import { cn } from "../ui/cn.js";
+import { AreaDrawer } from "./area-drawer.js";
+import { stackOrder } from "./stack-order.js";
 
 interface RegionsProps {
   readonly screen: PreviewScreen;
   readonly isSelecting: boolean;
   readonly selection: Selection | null;
   readonly onSelect: (selection: Selection | null) => void;
+  /** Selects an area dragged out on the screen. */
+  readonly onDraw: (frame: Rect) => void;
 }
 
-const SELECTED_OUTLINE = "bg-variants-selection/10 ring-2 ring-variants-selection";
+export interface ChoiceProps {
+  readonly regions: readonly Region[];
+  readonly selectedId: string | undefined;
+  readonly onChoose: (region: Region) => void;
+}
 
-const placed = ({ x, y, width, height }: Rect): CSSProperties => ({
+type PlacedRegion = Region & { readonly rect: Rect };
+
+const SELECTED_OUTLINE = "bg-variants-selection/10 ring-2 ring-variants-selection";
+const OVERLAY_CARD =
+  "absolute inset-x-3 top-10 rounded-lg bg-popover text-popover-foreground shadow-variants-lg";
+const HINT = "Click a section, or drag to select an area.";
+const MISSED = "No section there. Pick one from the list.";
+const MISSED_MS = 2000;
+const THIRDS = { vertical: ["top", "middle", "bottom"], horizontal: ["left", "center", "right"] } as const;
+
+const rectStyle = ({ x, y, width, height }: Rect): CSSProperties => ({
   left: `${x * 100}%`,
   top: `${y * 100}%`,
   width: `${width * 100}%`,
   height: `${height * 100}%`,
 });
 
+const isPlaced = (region: Region): region is PlacedRegion => region.rect !== null;
+
+const thirdOf = (start: number, size: number) => Math.min(2, Math.floor((start + size / 2) * 3));
+
+/** Where a box sits on the screen, in words: "bottom left". */
+function placeOf({ x, y, width, height }: Rect): string {
+  return `${THIRDS.vertical[thirdOf(y, height)]} ${THIRDS.horizontal[thirdOf(x, width)]}`;
+}
+
+/** A region's name: its own, or where it is on the screen ("Bottom left area"), or its number. */
+export function nameOf(region: Region, regions: readonly Region[]): string {
+  if (region.label !== null) return region.label;
+  if (region.rect === null) return `Area ${regions.indexOf(region) + 1}`;
+  const place = placeOf(region.rect);
+  return `${place.charAt(0).toUpperCase()}${place.slice(1)} area`;
+}
+
 /**
- * The Selector's parts on the screen: buttons while selecting, the selected part's label after. A part with a place
- * on the screen is drawn there; parts only the code locates are listed over the screen instead.
+ * The Selector on the screen. While selecting, hovering outlines the smallest part under the pointer and clicking
+ * selects it, and dragging selects the area drawn; parts only the code locates are listed beside the Selector button
+ * instead. After, the selected part or area stays outlined.
  */
-export function Regions({ screen, isSelecting, selection, onSelect }: RegionsProps) {
-  const selected = selection?.kind === "part" && selection.screen === screen.id ? selection.part : undefined;
-  const choose = (region: Region) =>
-    // Choosing the selected part again goes back to the whole screen.
-    onSelect(region.id === selected ? null : { kind: "part", screen: screen.id, part: region.id });
+export function Regions({ screen, isSelecting, selection, onSelect, onDraw }: RegionsProps) {
+  const selectedId =
+    selection?.kind === "part" && selection.screen === screen.id ? selection.part : undefined;
   if (!isSelecting) {
-    const region = screen.regions.find((each) => each.id === selected);
-    return region === undefined ? null : (
-      <span
-        className={cn("absolute rounded-lg", region.rect === null ? "inset-x-0 top-3" : SELECTED_OUTLINE)}
-        style={region.rect === null ? undefined : placed(region.rect)}
-      >
-        <button
-          type="button"
-          aria-label={`Deselect ${region.label}`}
-          onClick={() => onSelect(null)}
-          className={cn(
-            "absolute -top-3 left-2 inline-flex h-6 cursor-pointer items-center gap-1 rounded-md bg-variants-selection px-2 text-xs font-medium text-variants-selection-foreground shadow-variants-sm",
-            region.rect === null && "top-0",
-            FOCUS_RING,
-          )}
-        >
-          {region.label}
-          <X aria-hidden className="size-3.5" />
-        </button>
-      </span>
+    const selected = screen.regions.find((each) => each.id === selectedId);
+    return selected === undefined ? null : (
+      <SelectedRegion region={selected} onClear={() => onSelect(null)} />
     );
   }
-  if (screen.regions.length === 0 && screen.layoutNote !== undefined) {
-    return (
-      <p
-        role="status"
-        className="absolute inset-x-3 top-10 rounded-lg bg-popover px-3 py-2 text-xs leading-normal text-popover-foreground shadow-variants-lg"
-      >
+  const choice: ChoiceProps = {
+    regions: screen.regions,
+    selectedId,
+    onChoose: (region) =>
+      onSelect(region.id === selectedId ? null : { kind: "part", screen: screen.id, part: region.id }),
+  };
+  const parts =
+    screen.regions.length === 0 && screen.layoutNote !== undefined ? (
+      <p role="status" className={cn(OVERLAY_CARD, "px-3 py-2 text-variants-meta")}>
         {screen.layoutNote}
       </p>
+    ) : (
+      <PlacedRegions {...choice} hasList={screen.regions.some((region) => !isPlaced(region))} />
     );
-  }
-  const listed = screen.regions.filter((region) => region.rect === null);
+  return screen.image === null ? parts : <AreaDrawer onDraw={onDraw}>{parts}</AreaDrawer>;
+}
+
+/**
+ * The parts placed on the screen, the smallest on top, with a hint on how to pick one; a click that hits none says
+ * so for a moment.
+ */
+function PlacedRegions({
+  regions,
+  selectedId,
+  onChoose,
+  hasList,
+}: ChoiceProps & { readonly hasList: boolean }) {
+  const [hasMissed, setMissed] = useState(false);
+  useEffect(() => {
+    if (!hasMissed) return;
+    const timer = setTimeout(() => setMissed(false), MISSED_MS);
+    return () => clearTimeout(timer);
+  }, [hasMissed]);
+  const placed = regions.filter(isPlaced);
+  if (placed.length === 0) return null;
   return (
     <>
-      {screen.regions.map(
-        (region) =>
-          region.rect !== null && (
-            <button
-              key={region.id}
-              type="button"
-              aria-label={`Select ${region.label}`}
-              aria-pressed={region.id === selected}
-              onClick={() => choose(region)}
-              className={cn(
-                "absolute cursor-pointer rounded-lg outline-none ring-variants-selection hover:ring-2 focus-visible:ring-2",
-                region.id === selected && SELECTED_OUTLINE,
-              )}
-              style={placed(region.rect)}
-            />
-          ),
-      )}
-      {listed.length > 0 && (
-        <ul
-          aria-label="Sections"
-          className="absolute inset-x-3 top-10 flex flex-col gap-1 rounded-lg bg-popover p-1 text-popover-foreground shadow-variants-lg"
-        >
-          {listed.map((region) => (
-            <li key={region.id}>
-              <button
-                type="button"
-                aria-label={`Select ${region.label}`}
-                aria-pressed={region.id === selected}
-                onClick={() => choose(region)}
-                className={cn(
-                  "flex h-8 w-full cursor-pointer items-center rounded-md px-2 text-left text-xs font-medium hover:bg-accent aria-pressed:bg-variants-selection/10",
-                  FOCUS_RING,
-                )}
-              >
-                {region.label}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+      <div aria-hidden onClick={() => setMissed(true)} className="absolute inset-0 cursor-crosshair" />
+      {stackOrder(placed).map((region) => (
+        <button
+          key={region.id}
+          type="button"
+          aria-label={`Select ${nameOf(region, regions)}`}
+          aria-pressed={region.id === selectedId}
+          onClick={() => onChoose(region)}
+          className={cn(
+            "absolute cursor-pointer rounded-md outline-none ring-variants-selection hover:ring-2 focus-visible:ring-2",
+            region.id === selectedId && SELECTED_OUTLINE,
+          )}
+          style={rectStyle(region.rect)}
+        />
+      ))}
+      <p
+        role="status"
+        className="pointer-events-none absolute inset-x-3 top-10 rounded-md bg-popover/95 px-2.5 py-1.5 text-center text-variants-meta text-popover-foreground shadow-variants-sm"
+      >
+        {hasMissed && hasList ? MISSED : HINT}
+      </p>
     </>
+  );
+}
+
+/** The parts only the code locates, listed in the Selector's popover. */
+export function ListedRegions({ regions, selectedId, onChoose }: ChoiceProps) {
+  const listed = regions.filter((region) => !isPlaced(region));
+  if (listed.length === 0) return null;
+  return (
+    <ul aria-label="Sections" className="flex max-h-80 flex-col gap-0.5 overflow-auto p-1">
+      {listed.map((region) => (
+        <li key={region.id}>
+          <button
+            type="button"
+            aria-label={`Select ${nameOf(region, regions)}`}
+            aria-pressed={region.id === selectedId}
+            onClick={() => onChoose(region)}
+            className={cn(
+              "flex h-8 w-full cursor-pointer items-center rounded-md px-2 text-left text-variants-meta font-medium hover:bg-accent aria-pressed:bg-variants-selection/10",
+              FOCUS_RING,
+            )}
+          >
+            {nameOf(region, regions)}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The selected part, outlined where it is, with a way to clear it. */
+function SelectedRegion({ region, onClear }: { readonly region: Region; readonly onClear: () => void }) {
+  const clearName = region.label === null ? "Clear the selected area" : `Deselect ${region.label}`;
+  return (
+    <span
+      className={cn("absolute rounded-md", region.rect === null ? "inset-x-0 top-3" : SELECTED_OUTLINE)}
+      style={region.rect === null ? undefined : rectStyle(region.rect)}
+    >
+      <button
+        type="button"
+        aria-label={clearName}
+        onClick={onClear}
+        className={cn(
+          "absolute -top-3 left-2 inline-flex h-6 cursor-pointer items-center gap-1 rounded-md bg-variants-selection px-2 text-variants-meta font-medium text-variants-selection-foreground shadow-variants-sm",
+          region.rect === null && "top-0",
+          FOCUS_RING,
+        )}
+      >
+        {region.label}
+        <X aria-hidden className="size-3.5" />
+      </button>
+      {region.id === DRAWN_AREA && (
+        <span role="status" className="sr-only">
+          Area selected
+        </span>
+      )}
+    </span>
   );
 }

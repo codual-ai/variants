@@ -58,6 +58,10 @@ function sourceFrom(first: VariantsSnapshot, page: string, canFind: boolean) {
     ask: (request) => post(API.ask, request),
     pick: (variant) => post(API.pick, { variant }),
     use: (variant) => post(API.use, { variant }),
+    retryPreview: (variant) => post(API.retryPreview, { variant }),
+    diffUrl: (variant) => `${API.diff}?variant=${encodeURIComponent(variant)}`,
+    stop: (ask) => post(API.stop, { ask }),
+    undoUse: (variant) => post(API.undoUse, { variant }),
     view: (screen, variant) => {
       viewed = { screen, variant };
       post(API.view, { page, screen, variant });

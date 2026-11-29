@@ -1,13 +1,16 @@
-import type { Keep, Platform, Reference, Selection } from "@codual/variants-core/browser";
+import type { Platform, Reference, Selection } from "@codual/variants-core/browser";
 import { useEffect, useRef, useState } from "react";
 import { scopeLabel } from "../ask-summary.js";
-import { AsksPanel } from "../asks/asks-panel.js";
+import { DRAWN_AREA, selectedAreaOf, withDrawnArea } from "../asks/area-ask.js";
+import { type AskPreset, quickAskText, suggestionPreset, useAskDraft } from "../asks/ask-draft.js";
 import { Composer } from "../asks/composer.js";
-import { FirstRun } from "../asks/first-run.js";
+import { CurrentIntro } from "../asks/current-intro.js";
+import { DetailsPanel } from "../asks/details-panel.js";
 import { useAskReferences } from "../asks/references.js";
+import { VariantActions } from "../asks/variant-actions.js";
 import { InspirationGallery } from "../finds/inspiration-gallery.js";
 import { useFinds } from "../finds/use-finds.js";
-import { QUICK_ASKS, type QuickAsk } from "../fixed.js";
+import type { QuickAsk } from "../fixed.js";
 import { withoutSkipped } from "../shown-asks.js";
 import { Stage } from "../stage/stage.js";
 import { ModeToggle, SelectorButton } from "../top-bar/ask-tools.js";
@@ -16,13 +19,18 @@ import { ScreenPicker } from "../top-bar/screen-picker.js";
 import { type Theme, TopBar } from "../top-bar/top-bar.js";
 import { TreeDrawer } from "../tree/tree-drawer.js";
 import { VariantsPanel } from "../tree/variants-panel.js";
-import type { AppScreen, AskMode, Mode, Suggestion, VariantsSource } from "../types.js";
+import { versionsOf } from "../tree/versions.js";
+import type { AppScreen, AskMode, Mode, Rect, Suggestion, VariantsSource } from "../types.js";
 import { cn } from "../ui/cn.js";
 import { useVariantsSnapshot } from "../use-variants.js";
-import { isSkipped } from "../variant-state.js";
+import { isSkipped, previewStatus } from "../variant-state.js";
+import { Announcer } from "./announcer.js";
 import { NarrowNotice } from "./narrow-notice.js";
-import { SelectedRow } from "./selected-row.js";
+import { usePendingAction } from "./pending-action.js";
+import { askFrom } from "./send-ask.js";
 import { shortcutsHandler } from "./shortcuts.js";
+import { nearestWithPicture } from "./shown-variant.js";
+import { roundmatesOf, siblingsOf } from "./siblings.js";
 import { useIsWide } from "./use-is-wide.js";
 
 // The core selection schema takes a flow of 2 to 6 screens.
@@ -32,15 +40,13 @@ const DEFAULT_COUNT = 3;
 const WIDE_WORKSPACE = 1280;
 /** Asks can't cover a flow yet: the Screen / Flow toggle stays hidden and every ask is about one screen. */
 const IS_FLOW_ASKING_READY = false;
-
-interface AskOptions {
-  readonly text: string;
-  readonly fixed: Keep;
-  readonly selection: Selection;
-  readonly mode: AskMode;
-  readonly quickAsk: QuickAsk | null;
-  readonly references?: readonly Reference[];
-}
+const QUICK_ASK_CHIPS: readonly QuickAsk[] = ["new-concepts", "new-designs"];
+/** The Details column's width is set once, as a variable both layouts read. */
+const DETAILS_COLUMN = "[--details-column:clamp(340px,28vw,440px)]";
+const COLUMNS = {
+  wide: "grid-cols-[var(--details-column)_minmax(0,1fr)_360px]",
+  narrow: "grid-cols-[var(--details-column)_minmax(0,1fr)]",
+} as const;
 
 export interface VariantsWorkspaceProps {
   readonly source: VariantsSource;
@@ -60,11 +66,15 @@ export function VariantsWorkspace({ source, theme, onThemeChange, className }: V
   const [previewing, setPreviewing] = useState<string | null>(null);
   const [isSelecting, setSelecting] = useState(false);
   const [part, setPart] = useState<Selection | null>(null);
+  // The area last dragged out with the Selector, while it is the selected part.
+  const [drawn, setDrawn] = useState<Rect | null>(null);
   const [isFixedOpen, setFixedOpen] = useState(false);
   const [isPickerOpen, setPickerOpen] = useState(false);
   const [isTreeOpen, setTreeOpen] = useState(false);
-  const [askMode, setAskMode] = useState<AskMode>("explore");
+  const [chosenAskMode, setAskMode] = useState<AskMode>("explore");
   const [count, setCount] = useState(DEFAULT_COUNT);
+  const draft = useAskDraft();
+  const pending = usePendingAction(snapshot);
   const askReferences = useAskReferences();
   const [isFinding, setFinding] = useState(false);
   const finds = useFinds(source);
@@ -76,30 +86,54 @@ export function VariantsWorkspace({ source, theme, onThemeChange, className }: V
   if (isWide && isTreeOpen) setTreeOpen(false);
   // After an action that removes or disables the control it came from, focus goes to the ask box.
   const focusComposer = () => composerInput.current?.focus();
-  const onKeyDown = shortcutsHandler({
-    onSelector: () => !isFinding && setSelecting((on) => !on),
-    onLeaveSelector: () => setSelecting(false),
-    onPicker: () => setPickerOpen((on) => !on),
-  });
+  const retryPreview = source.retryPreview?.bind(source);
+  const stopAsk = source.stop?.bind(source);
+  const undoUse = source.undoUse?.bind(source);
 
   const asks = withoutSkipped(snapshot.asks, tree);
   // A previewed variant that is later skipped falls back to the current one, so its actions are never offered.
   const previewed = tree.variants.find((variant) => variant.id === previewing);
   const current = tree.variants.find((variant) => variant.id === tree.current);
-  const shown = [previewed, current, tree.variants[0]].find(
+  const remembered = [previewed, current, tree.variants[0]].find(
     (variant) => variant !== undefined && (variant.parent === null || !isSkipped(variant)),
   );
+  // Until something is picked, the phone opens on a real picture: the remembered variant's, or its nearest ancestor's.
+  const shown =
+    previewing === null && remembered !== undefined
+      ? nearestWithPicture(tree, details, remembered, chosenPlatform)
+      : remembered;
   const shownId = shown?.id;
+  // The base: the variant the person continues from, which every ask grows from; the current screen until then.
+  const base = current ?? tree.variants[0];
+  const isShownBase = shownId !== undefined && shownId === base?.id;
   const openScreenId = snapshot.screen;
+  const roundmates = shownId === undefined ? [] : roundmatesOf(asks, tree, shownId);
+  const onKeyDown = shortcutsHandler({
+    onSelector: () => !isFinding && isShownBase && setSelecting((on) => !on),
+    onEscape: () => (isSelecting ? setSelecting(false) : setPart(null)),
+    onPicker: () => setPickerOpen((on) => !on),
+    onStep: (step) => {
+      const next = shownId === undefined ? undefined : roundmates[roundmates.indexOf(shownId) + step];
+      if (next !== undefined) setPreviewing(next);
+    },
+  });
+  useEffect(() => {
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [onKeyDown]);
   // Asks from outside the page, such as the chat, grow from the variant the page shows.
   useEffect(() => {
     if (shownId !== undefined) source.view(openScreenId, shownId);
   }, [source, openScreenId, shownId]);
-  if (shown === undefined) return null;
-  const shownDetails = details[shown.id];
+  if (shown === undefined || base === undefined) return null;
+  const hasBase = base.parent !== null;
+  // Refine changes the base itself, so there is nothing to refine before you continue from a variant.
+  const askMode = hasBase ? chosenAskMode : "explore";
   const platform = shown.platforms.includes(chosenPlatform)
     ? chosenPlatform
     : (shown.platforms[0] ?? chosenPlatform);
+  const isDrawnSelected = part?.kind === "part" && part.part === DRAWN_AREA;
+  const shownDetails = withDrawnArea(details[shown.id], platform, isDrawnSelected ? drawn : null);
   const screens = shownDetails?.screens[platform] ?? [];
   const regions = screens[0]?.regions ?? [];
   // With fewer screens than a flow needs, a whole-flow ask is about the one screen shown.
@@ -108,6 +142,7 @@ export function VariantsWorkspace({ source, theme, onThemeChange, className }: V
       ? { kind: "flow", screens: screens.map((screen) => screen.id) }
       : { kind: "screen", screen: screens[0]?.id ?? snapshot.screen };
   const isPartShown =
+    isShownBase &&
     part?.kind === "part" &&
     part.screen === screens[0]?.id &&
     regions.some((region) => region.id === part.part);
@@ -116,40 +151,73 @@ export function VariantsWorkspace({ source, theme, onThemeChange, className }: V
   const isOpenFlow = project.screens.find((each) => each.id === snapshot.screen)?.kind === "flow";
   const unavailable = isOpenFlow && screens.length === 0 ? "This flow has no screens to preview yet." : null;
   const isOriginal = shown.parent === null;
+  const baseName = hasBase ? (details[base.id]?.name ?? base.id) : "your current screen";
 
-  // Every ask grows from the variant on the phone, so that variant is picked first, whichever way the ask came.
-  const ask = (options: AskOptions) => {
-    if (shown.id !== tree.current) source.pick(shown.id);
-    const request = {
-      text: options.text,
-      quickAsk: options.quickAsk,
-      from: shown.id,
-      selection: options.selection,
-      ...(options.references !== undefined &&
-        options.references.length > 0 && { references: options.references }),
-    };
-    source.ask(
-      options.mode === "refine"
-        ? { ...request, keep: options.fixed, mode: "refine" }
-        : { ...request, keep: options.fixed, mode: "explore", count },
-    );
+  const selectedArea = selectedAreaOf(selection, screens[0]);
+  const ask = askFrom({
+    source,
+    from: base.id,
+    count,
+    screen: screens[0],
+    whole: wholeOf(mode),
+  });
+  const askFromBox = (text: string, references: readonly Reference[], preset: AskPreset | null) => {
+    if (!pending.start("ask", base.id)) return;
     setSelecting(false);
     setPart(null);
-  };
-  const askQuick = (quickAsk: QuickAsk) => {
-    const preset = QUICK_ASKS[quickAsk];
-    ask({ text: preset.text, fixed: preset.fixed, selection: wholeOf(mode), mode: "explore", quickAsk });
+    if (preset === null) {
+      ask({ text, fixed, selection, mode: askMode, quickAsk: null, references });
+      return;
+    }
+    const isQuick = preset.quickAsk !== null;
+    ask({
+      text: isQuick ? quickAskText(preset, text) : text,
+      fixed: preset.fixed,
+      selection: isQuick ? selection : wholeOf(mode),
+      mode: "explore",
+      quickAsk: preset.quickAsk,
+      references,
+    });
   };
   const suggest = (suggestion: Suggestion) => {
     setMode(suggestion.mode);
-    ask({
-      text: suggestion.text,
-      fixed: suggestion.fixed,
-      selection: wholeOf(suggestion.mode),
-      mode: "explore",
-      quickAsk: null,
-    });
+    setAskMode("explore");
+    draft.fill(suggestionPreset(suggestion));
     focusComposer();
+  };
+  const act = (kind: "use" | "undo", run: (variantId: string) => void) => {
+    if (pending.start(kind, shown.id)) run(shown.id);
+  };
+  const running = asks.find((each) => each.seconds === null);
+  const stopRunning =
+    running === undefined || stopAsk === undefined
+      ? null
+      : {
+          isStopping: pending.isWaitingFor("stop", running.id),
+          onStop: () => {
+            if (pending.start("stop", running.id)) stopAsk(running.id);
+          },
+        };
+  const isSending = pending.isWaitingFor("ask");
+  const showsChips = hasBase && draft.text === "" && running === undefined && !isSending;
+  const quickAskChips = showsChips ? QUICK_ASK_CHIPS : [];
+  const versions = versionsOf(tree.variants[0]?.id ?? "", asks);
+  const variantAction = pending.actionOf(shown.id);
+  const diffUrlOf = (variantId: string) => (isOriginal ? undefined : source.diffUrl?.(variantId));
+  const composerError = variantAction.kind === "failed" ? null : snapshot.error;
+  const choosePart = (next: Selection | null) => {
+    setPart(next);
+    setSelecting(false);
+    focusComposer();
+  };
+  const drawArea = (frame: Rect) => {
+    setDrawn(frame);
+    choosePart({ kind: "part", screen: screens[0]?.id ?? snapshot.screen, part: DRAWN_AREA });
+  };
+  const selectPart = (regionId: string) => {
+    const screenId = screens[0]?.id ?? snapshot.screen;
+    const isSelected = isPartShown && part.part === regionId;
+    choosePart(isSelected ? null : { kind: "part", screen: screenId, part: regionId });
   };
   const openScreen = (screen: AppScreen) => {
     source.open(screen.id);
@@ -157,7 +225,6 @@ export function VariantsWorkspace({ source, theme, onThemeChange, className }: V
     setPreviewing(null);
     setPart(null);
   };
-  const shownName = shownDetails?.name ?? shown.id;
   const screenName = project.screens.find((each) => each.id === snapshot.screen)?.name ?? snapshot.screen;
   const variantsPanel = (
     <VariantsPanel
@@ -166,7 +233,9 @@ export function VariantsWorkspace({ source, theme, onThemeChange, className }: V
       asks={asks}
       platform={platform}
       previewing={shown.id}
+      base={base.id}
       onPreview={setPreviewing}
+      onRetryPreview={retryPreview}
       count={count}
     />
   );
@@ -177,11 +246,8 @@ export function VariantsWorkspace({ source, theme, onThemeChange, className }: V
       className={cn("@container/workspace h-full min-w-0 bg-background text-foreground", className)}
     >
       <NarrowNotice />
-      {/* biome-ignore lint/a11y/noStaticElementInteractions: the workspace's shortcuts act only while focus is inside it */}
-      <div
-        onKeyDown={onKeyDown}
-        className="grid h-full min-h-0 grid-rows-[52px_minmax(0,1fr)] @max-[1023px]/workspace:hidden"
-      >
+      <Announcer snapshot={snapshot} asks={asks} />
+      <div className="grid h-full min-h-0 grid-rows-[52px_minmax(0,1fr)] @max-[1023px]/workspace:hidden">
         <TopBar
           project={project}
           theme={theme}
@@ -205,7 +271,16 @@ export function VariantsWorkspace({ source, theme, onThemeChange, className }: V
           }
         >
           {IS_FLOW_ASKING_READY && <ModeToggle mode={mode} onModeChange={setMode} />}
-          <SelectorButton isSelecting={isSelecting} onSelectingChange={setSelecting} disabled={isFinding} />
+          <SelectorButton
+            isSelecting={isSelecting}
+            onSelectingChange={setSelecting}
+            disabled={isFinding || !isShownBase}
+            sections={{
+              regions,
+              selectedId: isPartShown ? part.part : undefined,
+              onChoose: (region) => selectPart(region.id),
+            }}
+          />
           <FixedControl
             fixed={fixed}
             scope={selection.kind}
@@ -214,20 +289,35 @@ export function VariantsWorkspace({ source, theme, onThemeChange, className }: V
             onOpenChange={setFixedOpen}
           />
         </TopBar>
-        <div
-          className={cn(
-            "grid min-h-0",
-            isWide ? "grid-cols-[440px_minmax(0,1fr)_360px]" : "grid-cols-[440px_minmax(0,1fr)]",
-          )}
-        >
-          <AsksPanel
+        <div className={cn("grid min-h-0", DETAILS_COLUMN, isWide ? COLUMNS.wide : COLUMNS.narrow)}>
+          <DetailsPanel
             tree={tree}
             details={details}
             asks={asks}
-            previewing={shown.id}
+            versions={versions}
+            shown={shown}
+            base={base.id}
             onPreview={setPreviewing}
-            firstRun={
-              <FirstRun
+            stop={stopRunning}
+            actions={
+              <VariantActions
+                variant={shown}
+                name={shownDetails?.name ?? shown.id}
+                nameOf={(id) => details[id]?.name ?? id}
+                status={previewStatus(shown, shownDetails, platform)}
+                used={snapshot.used}
+                action={variantAction}
+                diffUrl={diffUrlOf(shown.id)}
+                onUse={() => act("use", (id) => source.use(id))}
+                isBase={isShownBase}
+                onContinue={() => source.pick(shown.id)}
+                onUndo={undoUse && (() => act("undo", undoUse))}
+                onRedraw={retryPreview && (() => retryPreview(shown.id))}
+                siblings={siblingsOf(roundmates, shown.id, setPreviewing)}
+              />
+            }
+            current={
+              <CurrentIntro
                 screenName={screenName}
                 count={count}
                 suggestions={snapshot.suggestions}
@@ -236,23 +326,32 @@ export function VariantsWorkspace({ source, theme, onThemeChange, className }: V
             }
           >
             <Composer
+              draft={draft}
+              onControlFocus={() => setSelecting(false)}
+              quickAsks={quickAskChips}
+              fromName={baseName}
+              canRefine={hasBase}
+              running={stopRunning}
+              isSending={pending.isWaiting}
               inputRef={composerInput}
               unavailable={unavailable}
               selection={selection}
               scope={scopeLabel(selection, regions)}
               fixed={fixed}
-              placeholder={placeholderFor(askMode, isOriginal ? screenName : `“${shownName}”`, isOriginal)}
+              placeholder={askMode === "refine" ? "What should change?" : "What should the variants try?"}
               askMode={askMode}
               onAskModeChange={setAskMode}
               count={count}
               onCountChange={setCount}
               isSelecting={isSelecting}
+              area={selectedArea}
               onClearPart={() => setPart(null)}
               wholeScope={scopeLabel(wholeOf(mode), regions)}
-              onAsk={(text, references) =>
-                ask({ text, fixed, selection, mode: askMode, quickAsk: null, references })
-              }
-              onOpenFixed={() => setFixedOpen(true)}
+              onAsk={(text, references) => askFromBox(text, references, draft.preset)}
+              onOpenFixed={() => {
+                setSelecting(false);
+                setFixedOpen(true);
+              }}
               askReferences={askReferences}
               findButtonRef={findButton}
               {...(source.find !== undefined && {
@@ -262,28 +361,13 @@ export function VariantsWorkspace({ source, theme, onThemeChange, className }: V
                 },
               })}
             >
-              {snapshot.error !== null && (
-                <p
-                  role="alert"
-                  className="border-b border-border bg-muted/50 px-3 py-2 text-xs leading-normal"
-                >
-                  {snapshot.error}
+              {composerError !== null && (
+                <p role="alert" className="border-b border-border bg-muted/50 px-3 py-2 text-variants-meta">
+                  {composerError}
                 </p>
               )}
-              {!isOriginal && (
-                <SelectedRow
-                  variant={shown}
-                  snapshot={snapshot}
-                  platform={platform}
-                  onUse={() => {
-                    source.use(shown.id);
-                    focusComposer();
-                  }}
-                  onQuickAsk={askQuick}
-                />
-              )}
             </Composer>
-          </AsksPanel>
+          </DetailsPanel>
           {isFinding && (
             <InspirationGallery
               finds={finds}
@@ -299,17 +383,16 @@ export function VariantsWorkspace({ source, theme, onThemeChange, className }: V
           {/* Hidden, not unmounted, while Find inspiration covers them, so they keep their place. */}
           <div hidden={isFinding} className="contents">
             <Stage
+              onRetryPreview={retryPreview && (() => retryPreview(shown.id))}
               variant={shown}
               details={shownDetails}
               platform={platform}
               onPlatformChange={setPlatform}
+              diffUrl={diffUrlOf(shown.id)}
               isSelecting={isSelecting}
               selection={part}
-              onSelect={(next) => {
-                setPart(next);
-                setSelecting(false);
-                focusComposer();
-              }}
+              onSelect={choosePart}
+              onDraw={drawArea}
             />
             {isWide && <div className="flex min-h-0 min-w-0">{variantsPanel}</div>}
           </div>
@@ -317,9 +400,4 @@ export function VariantsWorkspace({ source, theme, onThemeChange, className }: V
       </div>
     </div>
   );
-}
-
-function placeholderFor(askMode: AskMode, name: string, isOriginal: boolean): string {
-  if (askMode === "refine") return `Describe a change to ${name}…`;
-  return isOriginal ? `Ask for variants of ${name}…` : `Ask for variants from ${name}…`;
 }

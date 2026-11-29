@@ -11,6 +11,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { gitIn, tempDir } from "../../../packages/runner/tests/helpers/repo.js";
 import { registerChatTools } from "../src/chat/chat-tools.js";
+import { ONE_ASK_AT_A_TIME } from "../src/server/asking.js";
 import { writeSessionFile } from "../src/session-file.js";
 import { fakeFacts, SCREEN_FILE, SCREEN_ID } from "./helpers/fakes.js";
 import { servedWorkspace } from "./helpers/served.js";
@@ -56,6 +57,14 @@ async function runningWorkspace(facts = fakeFacts()) {
   return { ...served, root: path.dirname(sessionFile), tools: await chatTools(sessionFile) };
 }
 
+type Served = Awaited<ReturnType<typeof servedWorkspace>>;
+
+/** Lets every ask so far finish, as its agent would, so the screen takes a new one. */
+async function finishAll(runs: Served["runs"], snapshots: Served["snapshots"]) {
+  for (const run of runs) run.finish();
+  await (await snapshots()).until((snapshot) => snapshot.asks.every((ask) => ask.seconds !== null));
+}
+
 function twoScreens() {
   const facts = fakeFacts();
   const [paywall] = facts.screens();
@@ -74,10 +83,11 @@ describe("the chat tools", () => {
       screens: [{ id: SCREEN_ID, name: "PaywallScreen", kind: "screen" }],
       open: {
         screen: SCREEN_ID,
+        base: { id: "original", name: "Current" },
         viewing: { id: "original", name: "Current" },
         parts: [
           { id: "stack-v/text", label: "Build better habits" },
-          { id: "stack-v/lazy-list", label: "List" },
+          { id: "stack-v/lazy-list", label: "Middle area" },
         ],
         fixed: ["look", "text", "journey"],
       },
@@ -95,7 +105,7 @@ describe("the chat tools", () => {
     expect(runs).toHaveLength(0);
   });
 
-  it("ask as the page does, from the variant open in Codual, holding what the user says is fixed", async () => {
+  it("ask as the page does, from the variant the user continues from, holding what the user says is fixed", async () => {
     const { tools, runs, snapshots } = await runningWorkspace();
     const fixed = ["concept", "look", "text", "journey"];
     const asked = await tools.call("variants_ask", { ...TRY_LAYOUTS, fixed });
@@ -105,7 +115,7 @@ describe("the chat tools", () => {
       from: "original",
       variants: ["run1/1", "run1/2", "run1/3"],
       note: expect.stringMatching(
-        /^Asked for 3 variants of "Current", the one on the phone in Codual Variants\./,
+        /^Asked for 3 variants of "Current", the one you continue from in Codual Variants\./,
       ),
     });
     expect(runs[0]?.request).toMatchObject({
@@ -120,13 +130,14 @@ describe("the chat tools", () => {
   });
 
   it("ask about one part, or refine one variant", async () => {
-    const { tools, runs } = await runningWorkspace();
+    const { tools, runs, snapshots } = await runningWorkspace();
     await tools.call("variants_ask", { ...TRY_LAYOUTS, part: "stack-v/lazy-list" });
     expect(runs[0]?.request.selection).toEqual({
       kind: "part",
       screen: SCREEN_ID,
       part: "stack-v/lazy-list",
     });
+    await finishAll(runs, snapshots);
     const refined = await tools.call("variants_ask", {
       screen: SCREEN_ID,
       text: "Bigger headline",
@@ -201,35 +212,50 @@ describe("the chat tools", () => {
     expect(runs[0]?.request.keep).toEqual(fixed);
   });
 
-  it("start from the variant the page shows, picking it as the page would, and name it", async () => {
-    const { tools, runs, page, app } = await runningWorkspace();
-    await tools.call("variants_ask", { ...TRY_LAYOUTS, count: 1 });
+  it("start from the variant the user continues from, not the one on the phone, and name it", async () => {
+    const { tools, runs, page, app, snapshots, post } = await runningWorkspace();
+    await tools.call("variants_ask", { ...TRY_LAYOUTS, count: 2 });
     await runs[0]!.accept(1, { [SCREEN_FILE]: "export default function PaywallScreen() { return 7; }\n" });
-    expect((await (await page("tab")).view("run1/1")).status).toBe(202);
+    await runs[0]!.accept(2, { [SCREEN_FILE]: "export default function PaywallScreen() { return 9; }\n" });
+    await finishAll(runs, snapshots);
+    expect((await post("/api/pick", { variant: "run1/1" })).status).toBe(202);
+    expect((await (await page("tab")).view("run1/2")).status).toBe(202);
     const status = JSON.parse((await tools.call("variants_status")).text);
-    expect(status.open.viewing).toEqual({ id: "run1/1", name: "Direction 1" });
+    expect(status.open.base).toEqual({ id: "run1/1", name: "Direction 1" });
+    expect(status.open.viewing).toEqual({ id: "run1/2", name: "Direction 2" });
 
     const refine = { screen: SCREEN_ID, text: "Bolder", mode: "refine" };
     const asked = await tools.call("variants_ask", refine);
     expect(JSON.parse(asked.text)).toMatchObject({
       from: "run1/1",
       note: expect.stringMatching(
-        /^Asked to refine "Direction 1", the one on the phone in Codual Variants\./,
+        /^Asked to refine "Direction 1", the one you continue from in Codual Variants\./,
       ),
     });
     expect(runs[1]?.request.baseCommit).toBe(gitIn(app.repo, "rev-parse", "variants/run1/1"));
   });
 
   it("start from a variant the user names", async () => {
-    const { tools, runs, page } = await runningWorkspace();
+    const { tools, runs, page, snapshots } = await runningWorkspace();
     await tools.call("variants_ask", { ...TRY_LAYOUTS, count: 1 });
     await runs[0]!.accept(1, { [SCREEN_FILE]: "export default function PaywallScreen() { return 8; }\n" });
+    await finishAll(runs, snapshots);
     await (await page("tab")).view("run1/1");
     const asked = await tools.call("variants_ask", { ...TRY_LAYOUTS, from: "Current" });
     expect(JSON.parse(asked.text)).toMatchObject({
       from: "original",
       note: expect.stringMatching(/^Asked for 3 variants of "Current"\./),
     });
+  });
+
+  it("say an ask is already running on the screen, rather than start a second", async () => {
+    const { tools, runs } = await runningWorkspace();
+    await tools.call("variants_ask", { ...TRY_LAYOUTS, count: 1 });
+    expect(await tools.call("variants_ask", { ...TRY_LAYOUTS, count: 1 })).toEqual({
+      isError: true,
+      text: ONE_ASK_AT_A_TIME,
+    });
+    expect(runs).toHaveLength(1);
   });
 
   it("say why the workspace refused an ask, each time it does", async () => {
