@@ -1,5 +1,8 @@
 import {
+  findSchema,
   keepSchema,
+  MAX_FINDS,
+  MAX_REFERENCES,
   platformSchema,
   referencesSchema,
   selectionSchema,
@@ -19,12 +22,16 @@ export const API = {
   use: "/api/use",
   diff: "/api/diff",
   find: "/api/find",
+  clearFinds: "/api/find/clear",
+  findPictures: "/api/finds/",
   fixed: "/api/fixed",
   view: "/api/view",
   previews: "/api/previews/",
 } as const;
 
 const MIN_EXPLORE = 1;
+// Enough for every page a long session of "Find more" shows.
+const MAX_SEEN = 500;
 const MAX_EXPLORE = 5;
 
 const modeSchema = z.enum(["screen", "flow"]);
@@ -148,7 +155,27 @@ export const viewRequestSchema = z.strictObject({
   screen: z.string().min(1),
   variant: z.string().min(1),
 });
-export const findRequestSchema = z.strictObject({ query: z.string().trim().min(1).max(200) });
+
+/** A find as the page gets it: its picture, when Codual saved one, served by this server. */
+export const shownFindSchema = findSchema.omit({ imageUrl: true }).extend({
+  image: z
+    .string()
+    .regex(/^\/api\/finds\/[\w-]+\.(png|jpeg|webp)$/)
+    .exactOptional(),
+});
+export const shownFindsSchema = z.array(shownFindSchema).max(MAX_FINDS);
+export type ShownFind = z.infer<typeof shownFindSchema>;
+
+/** A search; "Find more" skips the pages already shown and is steered by the finds the user liked. */
+export const findRequestSchema = z.strictObject({
+  query: z.string().trim().min(1).max(200),
+  more: z
+    .strictObject({
+      seen: z.array(findSchema.shape.url).max(MAX_SEEN),
+      liked: z.array(shownFindSchema).max(MAX_REFERENCES),
+    })
+    .exactOptional(),
+});
 export const fixedRequestSchema = z.strictObject({ aspect: keepSchema.keyof(), fixed: z.boolean() });
 
 export type Snapshot = z.infer<typeof snapshotSchema>;

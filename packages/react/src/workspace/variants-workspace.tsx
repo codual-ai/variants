@@ -4,6 +4,9 @@ import { scopeLabel } from "../ask-summary.js";
 import { AsksPanel } from "../asks/asks-panel.js";
 import { Composer } from "../asks/composer.js";
 import { FirstRun } from "../asks/first-run.js";
+import type { AddedReference } from "../asks/references.js";
+import { InspirationGallery } from "../finds/inspiration-gallery.js";
+import { useFinds } from "../finds/use-finds.js";
 import { QUICK_ASKS, type QuickAsk } from "../fixed.js";
 import { withoutSkipped } from "../shown-asks.js";
 import { Stage } from "../stage/stage.js";
@@ -60,15 +63,20 @@ export function VariantsWorkspace({ source, theme, onThemeChange, className }: V
   const [isTreeOpen, setTreeOpen] = useState(false);
   const [askMode, setAskMode] = useState<AskMode>("explore");
   const [count, setCount] = useState(DEFAULT_COUNT);
+  const [references, setReferences] = useState<readonly AddedReference[]>([]);
+  const [reading, setReading] = useState(0);
+  const [isFinding, setFinding] = useState(false);
+  const finds = useFinds(source);
   const root = useRef<HTMLDivElement>(null);
   const composerInput = useRef<HTMLTextAreaElement>(null);
+  const findButton = useRef<HTMLButtonElement>(null);
   const isWide = useIsWide(root, WIDE_WORKSPACE);
   // The drawer is for narrow widths only: once wide, it counts as closed, so narrowing again doesn't reopen it.
   if (isWide && isTreeOpen) setTreeOpen(false);
   // After an action that removes or disables the control it came from, focus goes to the ask box.
   const focusComposer = () => composerInput.current?.focus();
   const onKeyDown = shortcutsHandler({
-    onSelector: () => setSelecting((on) => !on),
+    onSelector: () => !isFinding && setSelecting((on) => !on),
     onLeaveSelector: () => setSelecting(false),
     onPicker: () => setPickerOpen((on) => !on),
   });
@@ -196,7 +204,7 @@ export function VariantsWorkspace({ source, theme, onThemeChange, className }: V
           }
         >
           <ModeToggle mode={mode} onModeChange={setMode} />
-          <SelectorButton isSelecting={isSelecting} onSelectingChange={setSelecting} />
+          <SelectorButton isSelecting={isSelecting} onSelectingChange={setSelecting} disabled={isFinding} />
           <FixedControl
             fixed={fixed}
             scope={selection.kind}
@@ -237,6 +245,17 @@ export function VariantsWorkspace({ source, theme, onThemeChange, className }: V
                 ask({ text, fixed, selection, mode: askMode, quickAsk: null, references })
               }
               onOpenFixed={() => setFixedOpen(true)}
+              references={references}
+              onReferencesChange={setReferences}
+              reading={reading}
+              onReadingChange={setReading}
+              findButtonRef={findButton}
+              {...(source.find !== undefined && {
+                onFindInspiration: () => {
+                  setFinding(true);
+                  setSelecting(false);
+                },
+              })}
             >
               {snapshot.error !== null && (
                 <p
@@ -260,20 +279,38 @@ export function VariantsWorkspace({ source, theme, onThemeChange, className }: V
               )}
             </Composer>
           </AsksPanel>
-          <Stage
-            variant={shown}
-            details={shownDetails}
-            platform={platform}
-            onPlatformChange={setPlatform}
-            isSelecting={isSelecting}
-            selection={part}
-            onSelect={(next) => {
-              setPart(next);
-              setSelecting(false);
-              focusComposer();
-            }}
-          />
-          {isWide && <div className="flex min-h-0 min-w-0">{variantsPanel}</div>}
+          {isFinding && (
+            <InspirationGallery
+              finds={finds}
+              references={references}
+              reading={reading}
+              onReferencesChange={setReferences}
+              onReadingChange={setReading}
+              onClose={() => {
+                finds.close();
+                setFinding(false);
+                findButton.current?.focus();
+              }}
+              className="col-[2/-1]"
+            />
+          )}
+          {/* Hidden, not unmounted, while Find inspiration covers them, so they keep their place. */}
+          <div hidden={isFinding} className="contents">
+            <Stage
+              variant={shown}
+              details={shownDetails}
+              platform={platform}
+              onPlatformChange={setPlatform}
+              isSelecting={isSelecting}
+              selection={part}
+              onSelect={(next) => {
+                setPart(next);
+                setSelecting(false);
+                focusComposer();
+              }}
+            />
+            {isWide && <div className="flex min-h-0 min-w-0">{variantsPanel}</div>}
+          </div>
         </div>
       </div>
     </div>

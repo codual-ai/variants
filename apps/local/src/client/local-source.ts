@@ -1,5 +1,6 @@
 import type { VariantsSnapshot, VariantsSource } from "@codual/variants-react";
 import { API, PAGE_STREAM, REFUSED, snapshotSchema } from "../api.js";
+import { findFor } from "./find-source.js";
 
 const LOST = "Lost the connection to Codual. Start it again in your terminal, then reload this page.";
 const NOT_SIGNED_IN = "Open the link Codual printed in your terminal to see your app here.";
@@ -18,7 +19,7 @@ export function connectSource(): Promise<VariantsSource> {
     events.onmessage = (message: MessageEvent<string>) => {
       const snapshot = snapshotSchema.parse(JSON.parse(message.data));
       if (connected !== undefined) return connected.publish(snapshot);
-      connected = sourceFrom(snapshot, page);
+      connected = sourceFrom(snapshot, page, snapshot.project.canFind);
       resolve(connected.source);
     };
     events.onerror = () => {
@@ -29,7 +30,8 @@ export function connectSource(): Promise<VariantsSource> {
   });
 }
 
-function sourceFrom(first: VariantsSnapshot, page: string) {
+function sourceFrom(first: VariantsSnapshot, page: string, canFind: boolean) {
+  const find = findFor(canFind);
   let current = first;
   const listeners = new Set<() => void>();
   const publish = (next: VariantsSnapshot) => {
@@ -65,6 +67,7 @@ function sourceFrom(first: VariantsSnapshot, page: string) {
       post(API.view, { page, screen, variant });
     },
     fix: (aspect, isFixed) => post(API.fixed, { aspect, fixed: isFixed }),
+    ...find,
   };
   const viewAgain = () => {
     if (viewed !== undefined) source.view(viewed.screen, viewed.variant);

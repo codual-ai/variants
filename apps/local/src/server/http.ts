@@ -16,6 +16,7 @@ import {
   variantRequestSchema,
   viewRequestSchema,
 } from "../api.js";
+import { FindPictures } from "./find-pictures.js";
 import {
   BAD_URL,
   cookieName,
@@ -63,11 +64,14 @@ export interface ServeOptions {
   previewsDir: string;
   /** 0 for any free port. */
   port: number;
+  /** Where a search's pictures are kept, in memory, for this session; tests widen which addresses it reaches. */
+  pictures?: FindPictures;
 }
 
 /** Serves the page and its API on 127.0.0.1, to a browser holding this session's token only. */
 export async function serveWorkspace(options: ServeOptions): Promise<LocalServer> {
   const session: Session = { port: 0, token: randomBytes(TOKEN_BYTES).toString("base64url") };
+  const pictures = options.pictures ?? new FindPictures();
   const http = createServer((request, response) => {
     const url = requestUrl(request);
     const refusal = url === null ? BAD_URL : refusalOf(request, url, session);
@@ -76,7 +80,7 @@ export async function serveWorkspace(options: ServeOptions): Promise<LocalServer
       response.writeHead(status, { "content-type": "text/plain" }).end(message);
       return;
     }
-    route(request, url, response, session, options).catch((error: unknown) => {
+    route(request, url, response, session, options, pictures).catch((error: unknown) => {
       if (error instanceof BodyTooLarge) return send(response, 413, "text/plain", error.message);
       if (error instanceof Refused) return send(response, REFUSED, "text/plain", error.message);
       if (error instanceof z.ZodError)
@@ -91,6 +95,7 @@ export async function serveWorkspace(options: ServeOptions): Promise<LocalServer
     session,
     close: () =>
       new Promise((resolve) => {
+        pictures.clear();
         http.close(() => resolve());
         http.closeAllConnections();
       }),
@@ -103,6 +108,7 @@ async function route(
   response: ServerResponse,
   session: Session,
   options: ServeOptions,
+  pictures: FindPictures,
 ) {
   const { workspace } = options;
   if (request.method === "GET") {
@@ -120,6 +126,11 @@ async function route(
       if (!workspace.hasPreview(file)) return notFound(response);
       return sendFile(response, resolveInside(options.previewsDir, file));
     }
+    if (url.pathname.startsWith(API.findPictures)) {
+      const picture = pictures.get(url.pathname.slice(API.findPictures.length));
+      if (picture === undefined) return notFound(response);
+      return send(response, 200, `image/${picture.type}`, picture.data);
+    }
     if (url.pathname === API.diff) {
       const variant = variantRequestSchema.parse({ variant: url.searchParams.get("variant") }).variant;
       return send(response, 200, "text/plain; charset=utf-8", await workspace.diff(variant));
@@ -134,6 +145,7 @@ async function route(
     workspace,
     await jsonBody(request, url.pathname === API.ask ? MAX_ASK_BYTES : MAX_BODY_BYTES),
     left.signal,
+    pictures,
   ).catch((error: unknown) => {
     throw new Refused(error instanceof Error ? error.message : String(error));
   });
@@ -144,11 +156,20 @@ async function route(
 // later snapshots.
 const ACTIONS = new Map<
   string,
-  (workspace: Workspace, body: unknown, signal: AbortSignal) => Promise<unknown>
+  (workspace: Workspace, body: unknown, signal: AbortSignal, pictures: FindPictures) => Promise<unknown>
 >([
   [API.open, (workspace, body) => workspace.open(openRequestSchema.parse(body).screen)],
   [API.ask, (workspace, body) => workspace.ask(askRequestSchema.parse(body))],
-  [API.find, (workspace, body, signal) => workspace.find(findRequestSchema.parse(body).query, signal)],
+  [
+    API.find,
+    (workspace, body, signal, pictures) => {
+      const { query, more } = findRequestSchema.parse(body);
+      const liked = more?.liked ?? [];
+      const steer = more && { seen: more.seen, liked: liked.map(({ title, why }) => ({ title, why })) };
+      return workspace.find(query, signal, steer).then((finds) => pictures.save(finds, signal, liked));
+    },
+  ],
+  [API.clearFinds, async (_workspace, _body, _signal, pictures) => pictures.clear()],
   [API.pick, (workspace, body) => workspace.pick(variantRequestSchema.parse(body).variant)],
   [API.use, (workspace, body) => workspace.use(variantRequestSchema.parse(body).variant)],
   [

@@ -39,7 +39,11 @@ export function runContext({ request, app, tree, drafts, parent, examples }: Con
     references: (request.references ?? []).map((reference, index) =>
       reference.kind === "link"
         ? { number: index + 1, url: reference.url }
-        : { number: index + 1, image: true },
+        : {
+            number: index + 1,
+            image: true,
+            ...(reference.source !== undefined && { source: reference.source }),
+          },
     ),
     variants: drafts.map((draft) => ({
       number: draft.number,

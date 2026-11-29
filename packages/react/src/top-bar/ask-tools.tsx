@@ -48,14 +48,17 @@ export function ModeToggle({
 interface SelectorButtonProps {
   readonly isSelecting: boolean;
   readonly onSelectingChange: (isSelecting: boolean) => void;
+  /** While Find inspiration covers the phone, there's no section to select. */
+  readonly disabled?: boolean;
 }
 
 /** Turns the Selector on and off; S does the same while focus is in the workspace. */
-export function SelectorButton({ isSelecting, onSelectingChange }: SelectorButtonProps) {
+export function SelectorButton({ isSelecting, onSelectingChange, disabled }: SelectorButtonProps) {
   return (
     <Button
       variant="outline"
       size="sm"
+      disabled={disabled}
       aria-pressed={isSelecting}
       aria-keyshortcuts="S"
       onClick={() => onSelectingChange(!isSelecting)}

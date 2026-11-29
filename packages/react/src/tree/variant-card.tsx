@@ -101,7 +101,7 @@ export function RootCard({ variant, details, platform, left, isPreviewing, onPre
         height="40px"
         alt=""
       />
-      <span>
+      <span className="min-w-0">
         <span title={details?.name ?? variant.id} className="block truncate text-xs font-medium">
           {details?.name ?? variant.id}
         </span>

@@ -2,7 +2,7 @@ import { z } from "zod";
 import { webUrlSchema } from "./reference.js";
 
 /** A search for inspiration shows at most this many finds. */
-export const MAX_FINDS = 12;
+export const MAX_FINDS = 24;
 
 /** A real-world example the user's coding agent found on the web, to borrow style from. */
 export const findSchema = z.object({
