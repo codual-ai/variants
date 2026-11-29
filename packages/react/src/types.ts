@@ -145,4 +145,32 @@ export interface VariantsSource {
   view(screenId: string, variantId: string): void;
   /** Fixes or frees one aspect on the open screen; an ask sets all of them to its own too. */
   fix(aspect: Aspect, isFixed: boolean): void;
+  /** Asks the user's coding agent to search the web for examples to borrow style from; the signal cancels it. */
+  find?: FindInspiration;
+  /** Lets go of the last search's pictures, once the gallery no longer shows them. */
+  clearFinds?(): void;
 }
+
+/** A real-world example the user's coding agent found, as the page shows it. */
+export interface ShownFind {
+  readonly title: string;
+  /** Its source page. */
+  readonly url: string;
+  /** One line on what's worth borrowing. */
+  readonly why: string;
+  /** Its picture, saved by the host, at an address the page can load; absent when there's none. */
+  readonly image?: string;
+}
+
+/** "Find more": the pages already shown, to skip, and the finds the user liked, to find more like. */
+export interface MoreFinds {
+  readonly seen: readonly string[];
+  readonly liked: readonly ShownFind[];
+}
+
+/** Searches the web with the user's coding agent; the signal cancels it. */
+export type FindInspiration = (
+  query: string,
+  signal: AbortSignal,
+  more?: MoreFinds,
+) => Promise<readonly ShownFind[]>;

@@ -340,12 +340,21 @@ describe("the local API", () => {
 
   it("searches with your agent, answers with its finds, and stops it when the page stops waiting", async () => {
     const { post, call, findInspiration, workspace } = await servedWorkspace();
-    const find = { title: "Ganjifa cards", url: "https://example.com/ganjifa", why: "Painted borders." };
+    const find = {
+      title: "Calm onboarding",
+      url: "https://example.com/onboarding",
+      why: "One question per screen.",
+    };
     findInspiration.mockResolvedValueOnce([find]);
     const found = await post("/api/find", { query: "  onboarding screens " });
     expect(found.status).toBe(202);
     expect(await found.json()).toEqual([find]);
-    expect(findInspiration).toHaveBeenLastCalledWith("onboarding screens", expect.any(AbortSignal));
+    expect(findInspiration).toHaveBeenLastCalledWith(
+      "onboarding screens",
+      expect.any(AbortSignal),
+      undefined,
+    );
+    expect(found.headers.get("content-security-policy")).toContain("img-src 'self' data:;");
 
     findInspiration.mockRejectedValueOnce(new Error("codex couldn't search."));
     expect((await post("/api/find", { query: "cards" })).status).toBe(409);

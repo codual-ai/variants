@@ -117,6 +117,32 @@ describe("VariantsWorkspace", () => {
     expect(composer).toHaveTextContent("Select a section");
     expect(within(composer).queryByRole("button", { name: /select/i })).not.toBeInTheDocument();
     expect(composer).not.toHaveTextContent("Whole screen");
+    expect(keepLine().parentElement).toHaveTextContent(/^Select a section·Changing:/);
+  });
+
+  it("says what an ask covers on the line under the box, beside what it changes", () => {
+    renderWorkspace();
+    expect(keepLine().parentElement).toHaveTextContent(
+      "Whole screen·Changing: Design direction, Colors & type. Change what’s fixed",
+    );
+  });
+
+  it("lets a long section name shrink on the line under the box, keeping its ×", async () => {
+    const { user } = renderWorkspace();
+    await user.click(screen.getByRole("button", { name: /^Selector/ }));
+    await user.click(screen.getByRole("button", { name: "Select Plans" }));
+    const clear = screen.getByRole("button", { name: "Back to the whole screen" });
+    expect(clear).toHaveClass("shrink-0");
+    expect(clear.parentElement).toHaveClass("min-w-0", "max-w-1/2");
+    expect(clear.parentElement).not.toHaveClass("shrink-0");
+  });
+
+  it("cuts a long branch name short inside the Current card, with the full name on hover", () => {
+    renderWorkspace();
+    const tree = screen.getByRole("complementary", { name: "Variants" });
+    const branch = within(tree).getByTitle("variants/original");
+    expect(branch).toHaveClass("truncate");
+    expect(branch.parentElement).toHaveClass("min-w-0");
   });
 
   it("deselects a part from its label on the phone, by clicking it again, or with the scope chip's ×", async () => {

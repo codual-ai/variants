@@ -1,11 +1,5 @@
-import {
-  IMAGE_RULE,
-  type Keep,
-  MAX_REFERENCES,
-  type Reference,
-  type Selection,
-} from "@codual/variants-core/browser";
-import { ArrowUp, ChevronDown, MousePointer2, Pin, X } from "lucide-react";
+import { IMAGE_RULE, type Keep, type Reference, type Selection } from "@codual/variants-core/browser";
+import { ArrowUp, ChevronDown, MousePointer2, Pin, Sparkles, X } from "lucide-react";
 import { ToggleGroup } from "radix-ui";
 import {
   type ClipboardEvent,
@@ -27,7 +21,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "../ui/dropdown-menu.js";
-import { AddReference, imageReferences, ReferenceChips } from "./references.js";
+import { AddReference, type AskReferences, imageReferences, ReferenceChips } from "./references.js";
 
 const COUNTS = [1, 2, 3, 4, 5] as const;
 const ASK_MODES: readonly { readonly value: AskMode; readonly label: string }[] = [
@@ -58,6 +52,11 @@ interface ComposerProps {
   /** Asks with the typed text and the references added to it. */
   readonly onAsk: (text: string, references: readonly Reference[]) => void;
   readonly onOpenFixed: () => void;
+  readonly askReferences: AskReferences;
+  /** Opens Find inspiration; without it, the user's coding agent can't search and there's no ✨. */
+  readonly onFindInspiration?: () => void;
+  /** Where focus goes back to when Find inspiration closes. */
+  readonly findButtonRef: RefObject<HTMLButtonElement | null>;
   /** What shows above the box: why the last action failed, and the selected variant's row. */
   readonly children?: ReactNode;
 }
@@ -76,24 +75,18 @@ export function Composer(props: ComposerProps) {
     onAsk,
     onOpenFixed,
   } = props;
+  const { references, reading, room, isFull, add, addWhileReading, removeWhere, clear } = props.askReferences;
   const [text, setText] = useState("");
-  const [references, setReferences] = useState<readonly Reference[]>([]);
-  const [reading, setReading] = useState(0);
   const [isRefused, setRefused] = useState(false);
-  const add = (more: readonly Reference[]) =>
-    setReferences((current) => [...current, ...more].slice(0, MAX_REFERENCES));
   const addFiles = (list: FileList) => {
-    const files = [...list].slice(0, Math.max(MAX_REFERENCES - references.length - reading, 0));
+    const files = [...list].slice(0, room);
     setRefused(files.length < list.length);
     if (files.length === 0) return;
-    setReading((count) => count + files.length);
-    void imageReferences(files)
+    void addWhileReading(files.length, imageReferences(files))
       .then((read) => {
-        add(read);
         if (read.length < files.length) setRefused(true);
       })
-      .catch(() => setRefused(true))
-      .finally(() => setReading((count) => count - files.length));
+      .catch(() => setRefused(true));
   };
   const addPastedOrDropped = (event: ClipboardEvent | DragEvent) => {
     const files = "clipboardData" in event ? event.clipboardData.files : event.dataTransfer.files;
@@ -107,9 +100,12 @@ export function Composer(props: ComposerProps) {
   const send = (event?: FormEvent) => {
     event?.preventDefault();
     if (!canSend) return;
-    onAsk(typed, references);
+    onAsk(
+      typed,
+      references.map(({ note: _note, ...reference }) => reference),
+    );
     setText("");
-    setReferences([]);
+    clear();
     setRefused(false);
   };
   const sendOnEnter = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -126,10 +122,7 @@ export function Composer(props: ComposerProps) {
       className="overflow-hidden rounded-xl border border-border bg-background shadow-variants-sm focus-within:ring-2 focus-within:ring-ring"
     >
       {props.children}
-      <ReferenceChips
-        references={references}
-        onRemove={(index) => setReferences((current) => current.filter((_, at) => at !== index))}
-      />
+      <ReferenceChips references={references} onRemove={(index) => removeWhere((_, at) => at === index)} />
       {isRefused && (
         <p role="alert" className="px-3 pt-2 text-xs text-muted-foreground">
           {IMAGE_RULE}
@@ -147,38 +140,18 @@ export function Composer(props: ComposerProps) {
         className="block h-11 w-full resize-none bg-transparent px-3 pt-3 pb-1 text-sm leading-normal outline-none placeholder:truncate placeholder:text-variants-subtle"
       />
       <div className="flex items-center gap-1 px-2 pb-2">
-        <span
-          className={cn(
-            "inline-flex h-8 min-w-0 items-center gap-1.5 rounded-md border px-2 text-xs font-medium whitespace-nowrap",
-            isSelecting
-              ? "border-dashed border-variants-selection text-variants-selection"
-              : "border-border bg-muted",
-          )}
-        >
-          {isSelecting ? (
-            <>
-              <MousePointer2 aria-hidden className="size-3.5 shrink-0" />
-              <span className="truncate">Select a section</span>
-            </>
-          ) : (
-            <span className="truncate">{scope}</span>
-          )}
-          {selection.kind === "part" && !isSelecting && (
-            <button
-              type="button"
-              aria-label={`Back to the ${props.wholeScope.toLowerCase()}`}
-              onClick={onClearPart}
-              className={cn("cursor-pointer rounded text-muted-foreground hover:text-foreground", FOCUS_RING)}
-            >
-              <X aria-hidden className="size-3.5" />
-            </button>
-          )}
-        </span>
-        <AddReference
-          isFull={references.length + reading >= MAX_REFERENCES}
-          onAdd={(reference) => add([reference])}
-          onFiles={addFiles}
-        />
+        <AddReference isFull={isFull} onAdd={(reference) => add([reference])} onFiles={addFiles} />
+        {props.onFindInspiration !== undefined && (
+          <Button
+            ref={props.findButtonRef}
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Find inspiration"
+            onClick={props.onFindInspiration}
+          >
+            <Sparkles aria-hidden />
+          </Button>
+        )}
         <ToggleGroup.Root
           type="single"
           aria-label="Explore or Refine"
@@ -207,24 +180,55 @@ export function Composer(props: ComposerProps) {
           <ArrowUp aria-hidden />
         </Button>
       </div>
-      <button
-        type="button"
-        onClick={onOpenFixed}
-        className={cn(
-          "flex w-full cursor-pointer items-center gap-1.5 border-t border-border px-3 py-2 text-left text-xs leading-normal text-muted-foreground hover:bg-accent",
-          FOCUS_RING,
-        )}
-      >
-        <Pin aria-hidden className="size-3.5 shrink-0" />
-        {props.unavailable !== null ? (
-          <span>{props.unavailable}</span>
-        ) : (
-          <span>
-            Changing: <span className="text-foreground">{changing}</span>
-          </span>
-        )}
-        <span className="sr-only">{". Change what’s fixed"}</span>
-      </button>
+      <div className="flex items-center gap-1.5 border-t border-border px-3 text-xs leading-normal text-muted-foreground">
+        <span
+          className={cn(
+            "inline-flex max-w-1/2 min-w-0 items-center gap-1 font-medium whitespace-nowrap",
+            isSelecting ? "text-variants-selection" : "text-foreground",
+          )}
+        >
+          {isSelecting ? (
+            <>
+              <MousePointer2 aria-hidden className="size-3.5 shrink-0" />
+              <span className="truncate">Select a section</span>
+            </>
+          ) : (
+            <span className="truncate">{scope}</span>
+          )}
+          {selection.kind === "part" && !isSelecting && (
+            <button
+              type="button"
+              aria-label={`Back to the ${props.wholeScope.toLowerCase()}`}
+              onClick={onClearPart}
+              className={cn(
+                "shrink-0 cursor-pointer rounded text-muted-foreground hover:text-foreground",
+                FOCUS_RING,
+              )}
+            >
+              <X aria-hidden className="size-3.5" />
+            </button>
+          )}
+        </span>
+        <span aria-hidden>·</span>
+        <button
+          type="button"
+          onClick={onOpenFixed}
+          className={cn(
+            "-mr-3 flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 py-2 pr-3 text-left hover:text-foreground",
+            FOCUS_RING,
+          )}
+        >
+          <Pin aria-hidden className="size-3.5 shrink-0" />
+          {props.unavailable !== null ? (
+            <span>{props.unavailable}</span>
+          ) : (
+            <span className="truncate">
+              Changing: <span className="text-foreground">{changing}</span>
+            </span>
+          )}
+          <span className="sr-only">{". Change what’s fixed"}</span>
+        </button>
+      </div>
     </form>
   );
 }

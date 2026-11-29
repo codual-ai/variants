@@ -11,6 +11,7 @@ import {
   cursor,
   designlaneFacts,
   findInspiration,
+  type MoreFinds,
   pruneRuns,
   runsFolderFor,
 } from "@codual/variants-runner";
@@ -132,8 +133,13 @@ async function main() {
       skill,
     }),
     ...(agent.adapter.search !== undefined && {
-      findInspiration: (query: string, signal: AbortSignal) =>
-        findInspiration(query, { adapter: agent.adapter, workDir: path.join(workDir, "finds"), signal }),
+      findInspiration: (query: string, signal: AbortSignal, more?: MoreFinds) =>
+        findInspiration(query, {
+          adapter: agent.adapter,
+          workDir: path.join(workDir, "finds"),
+          signal,
+          more,
+        }),
     }),
     project: { name: path.basename(repo), agent: agent.label },
   });

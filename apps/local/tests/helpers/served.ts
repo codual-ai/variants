@@ -1,11 +1,12 @@
 import { realpath } from "node:fs/promises";
 import path from "node:path";
 import type { Find } from "@codual/variants-core";
-import type { AppFacts } from "@codual/variants-runner";
+import type { AppFacts, MoreFinds } from "@codual/variants-runner";
 import { afterEach, vi } from "vitest";
 import { tempDir, tempRepo, writeFiles } from "../../../../packages/runner/tests/helpers/repo.js";
 import { type Snapshot, snapshotSchema } from "../../src/api.js";
 import type { StartRun } from "../../src/server/ask-run.js";
+import type { FindPictures } from "../../src/server/find-pictures.js";
 import { serveWorkspace } from "../../src/server/http.js";
 import { Previews } from "../../src/server/previews.js";
 import { Store } from "../../src/server/store.js";
@@ -33,7 +34,9 @@ export async function openWorkspace(
 ) {
   const { renderer, jobs } = fakeRenderer();
   const runs = fakeRuns(app.repo);
-  const findInspiration = vi.fn(async (_query: string, _signal: AbortSignal): Promise<Find[]> => []);
+  const findInspiration = vi.fn(
+    async (_query: string, _signal: AbortSignal, _more?: MoreFinds): Promise<Find[]> => [],
+  );
   const workspace = await Workspace.create({
     repo: app.repo,
     workDir,
@@ -65,7 +68,7 @@ export function snapshotWhere(
 }
 
 /** The workspace served on a free port, with a client signed in to it. */
-export async function servedWorkspace(facts?: AppFacts, startRun?: StartRun) {
+export async function servedWorkspace(facts?: AppFacts, startRun?: StartRun, pictures?: FindPictures) {
   const app = await appRepo();
   const workDir = await tempDir();
   const opened = await openWorkspace(app, workDir, facts, startRun);
@@ -76,6 +79,7 @@ export async function servedWorkspace(facts?: AppFacts, startRun?: StartRun) {
     clientDir,
     previewsDir: path.join(workDir, "previews"),
     port: 0,
+    ...(pictures !== undefined && { pictures }),
   });
   closing.push(() => server.close());
   const signedIn = await fetch(server.url, { redirect: "manual" });
