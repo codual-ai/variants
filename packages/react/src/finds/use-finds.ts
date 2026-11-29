@@ -1,18 +1,38 @@
 import { useEffect, useRef, useState } from "react";
 import type { MoreFinds, ShownFind, VariantsSource } from "../types.js";
 
-// The most recent pages "Find more" asks to skip, well within what a search request takes.
+// "Find more" skips the most recent pages shown, as many as keep its request well under the host's 64 KiB limit.
 const MAX_SKIPPED = 200;
+const MAX_MORE_BYTES = 48_000;
 
-/** No search, one going, one that failed, or what it found. */
-export type Search = null | "searching" | "failed" | readonly ShownFind[];
+const bytesOf = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).length;
+
+/** The newest pages that fit in a "Find more" request beside the liked finds. */
+function skippedPages(seen: readonly string[], liked: readonly ShownFind[]): string[] {
+  let left = MAX_MORE_BYTES - bytesOf(liked);
+  const kept: string[] = [];
+  for (const url of seen.slice(-MAX_SKIPPED).reverse()) {
+    left -= bytesOf(url) + 1;
+    if (left < 0) break;
+    kept.push(url);
+  }
+  return kept.reverse();
+}
+
+export type Search =
+  | { readonly kind: "idle" }
+  | { readonly kind: "searching" }
+  | { readonly kind: "failed" }
+  | { readonly kind: "found"; readonly finds: readonly ShownFind[] };
+
+const IDLE: Search = { kind: "idle" };
 
 /**
  * Searches for inspiration, one at a time: a new one cancels the last. "Find more" keeps the liked finds pinned
  * and searches again, skipping every page shown since the first search.
  */
 export function useFinds(source: Pick<VariantsSource, "find" | "clearFinds">) {
-  const [search, setSearch] = useState<Search>(null);
+  const [search, setSearch] = useState<Search>(IDLE);
   const [pinned, setPinned] = useState<readonly ShownFind[]>([]);
   const [query, setQuery] = useState("");
   const [isMore, setMore] = useState(false);
@@ -33,19 +53,22 @@ export function useFinds(source: Pick<VariantsSource, "find" | "clearFinds">) {
     if (source.find === undefined) return;
     stop();
     setQuery(next);
-    setSearch("searching");
+    setSearch({ kind: "searching" });
     const controller = new AbortController();
     running.current = controller;
     const settle = (result: Search) => {
       if (running.current !== controller) return;
-      if (typeof result !== "string" && result !== null)
-        for (const each of result) seen.current.add(each.url);
+      if (result.kind === "found") for (const find of result.finds) seen.current.add(find.url);
       setSearch(result);
     };
-    source.find(next, controller.signal, more).then(settle, () => settle("failed"));
+    source.find(next, controller.signal, more).then(
+      (finds) => settle({ kind: "found", finds }),
+      () => settle({ kind: "failed" }),
+    );
   };
   return {
     search,
+    /** The finds liked before "Find more", shown above what it finds. */
     pinned,
     query,
     /** Whether the last search was "Find more". */
@@ -59,17 +82,17 @@ export function useFinds(source: Pick<VariantsSource, "find" | "clearFinds">) {
     more: (liked: readonly ShownFind[]) => {
       setPinned(liked);
       setMore(true);
-      run(query, { seen: [...seen.current].slice(-MAX_SKIPPED), liked });
+      run(query, { seen: skippedPages([...seen.current], liked), liked });
     },
     cancel: () => {
       stop();
-      setSearch(null);
+      setSearch(IDLE);
       if (pinned.length === 0) source.clearFinds?.();
     },
     /** Ends it all, as when the gallery closes: the host lets go of every picture. */
     close: () => {
       stop();
-      setSearch(null);
+      setSearch(IDLE);
       setPinned([]);
       setMore(false);
       seen.current.clear();

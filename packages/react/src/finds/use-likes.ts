@@ -1,19 +1,12 @@
-import { MAX_REFERENCES } from "@codual/variants-core/browser";
 import { useState } from "react";
-import { type AddedReference, imageReferences, SAVED_AS_LINK } from "../asks/references.js";
+import {
+  type AddedReference,
+  type AskReferences,
+  imageReferences,
+  SAVED_AS_LINK,
+} from "../asks/references.js";
 import type { ShownFind } from "../types.js";
-import type { FindState } from "./find-card.js";
-
-interface Likes {
-  readonly references: readonly AddedReference[];
-  /** Images the ask box is still reading, which take up places too. */
-  readonly reading: number;
-  readonly onReferencesChange: (
-    change: (current: readonly AddedReference[]) => readonly AddedReference[],
-  ) => void;
-  /** A liked picture being added counts as reading, so the ask waits for it. */
-  readonly onReadingChange: (change: (count: number) => number) => void;
-}
+import type { FindState, FindStatus } from "./find-card.js";
 
 const isFrom = (reference: AddedReference, find: ShownFind) =>
   reference.kind === "link" ? reference.url === find.url : reference.source === find.url;
@@ -33,33 +26,27 @@ async function referenceOf(find: ShownFind): Promise<AddedReference> {
 }
 
 /** What ♥ does for each find, and which finds are in the ask. */
-export function useLikes({ references, reading, onReferencesChange, onReadingChange }: Likes) {
+export function useLikes({ references, isFull, addWhileReading, removeWhere }: AskReferences) {
   const [saving, setSaving] = useState<ReadonlySet<string>>(new Set());
-  const like = (find: ShownFind) => {
+  const add = (find: ShownFind) => {
     setSaving((current) => new Set(current).add(find.url));
-    onReadingChange((count) => count + 1);
-    void referenceOf(find)
-      .then((reference) => onReferencesChange((current) => [...current, reference].slice(0, MAX_REFERENCES)))
-      .finally(() => {
-        setSaving((current) => new Set([...current].filter((url) => url !== find.url)));
-        onReadingChange((count) => count - 1);
-      });
+    const read = referenceOf(find).then((reference) => [reference]);
+    void addWhileReading(1, read).finally(() =>
+      setSaving((current) => new Set([...current].filter((url) => url !== find.url))),
+    );
   };
-  const isIn = (find: ShownFind) => references.some((reference) => isFrom(reference, find));
+  const statusOf = (find: ShownFind): FindStatus => {
+    if (saving.has(find.url)) return "saving";
+    if (references.some((reference) => isFrom(reference, find))) return "added";
+    return "absent";
+  };
   /** In the ask, or on its way there. */
-  const isLiked = (find: ShownFind) => isIn(find) || saving.has(find.url);
-  const stateOf = (find: ShownFind): FindState => {
-    const isSaving = saving.has(find.url);
-    const isAdded = isIn(find);
-    return {
-      isAdded: isAdded || isSaving,
-      isSaving,
-      isFull: references.length + reading >= MAX_REFERENCES,
-      onToggle: () =>
-        isAdded
-          ? onReferencesChange((current) => current.filter((reference) => !isFrom(reference, find)))
-          : like(find),
-    };
-  };
+  const isLiked = (find: ShownFind) => statusOf(find) !== "absent";
+  const stateOf = (find: ShownFind): FindState => ({
+    status: statusOf(find),
+    isFull,
+    onToggle: () =>
+      statusOf(find) === "added" ? removeWhere((reference) => isFrom(reference, find)) : add(find),
+  });
   return { stateOf, isLiked };
 }

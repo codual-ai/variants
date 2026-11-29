@@ -161,6 +161,22 @@ describe("find inspiration", () => {
     expect(find.mock.lastCall?.[2]?.seen).toEqual([...finds, ...more].map((each) => each.url));
   });
 
+  it("skips only the newest pages that keep Find more's request well under the host's limit", async () => {
+    const many = Array.from({ length: 40 }, (_, n) => ({
+      ...deck(n),
+      url: `https://example.com/${"a".repeat(2_000)}/${n}`,
+    }));
+    const { user, find } = renderWithFind(async () => many);
+    await search(user);
+    await screen.findByRole("list", { name: "Finds" });
+    await user.click(screen.getByRole("button", { name: "Find more" }));
+    const seen = find.mock.lastCall?.[2]?.seen ?? [];
+    expect(seen.length).toBeGreaterThan(10);
+    expect(seen.length).toBeLessThan(many.length);
+    expect(seen).toEqual(many.slice(-seen.length).map((each) => each.url));
+    expect(JSON.stringify(find.mock.lastCall?.[2]).length).toBeLessThan(48_000);
+  });
+
   it("waits for a liked picture still on its way: the ask can't be sent, and Find more keeps it", async () => {
     let release = () => {};
     vi.stubGlobal(

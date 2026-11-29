@@ -4,7 +4,7 @@ import { scopeLabel } from "../ask-summary.js";
 import { AsksPanel } from "../asks/asks-panel.js";
 import { Composer } from "../asks/composer.js";
 import { FirstRun } from "../asks/first-run.js";
-import type { AddedReference } from "../asks/references.js";
+import { useAskReferences } from "../asks/references.js";
 import { InspirationGallery } from "../finds/inspiration-gallery.js";
 import { useFinds } from "../finds/use-finds.js";
 import { QUICK_ASKS, type QuickAsk } from "../fixed.js";
@@ -63,8 +63,7 @@ export function VariantsWorkspace({ source, theme, onThemeChange, className }: V
   const [isTreeOpen, setTreeOpen] = useState(false);
   const [askMode, setAskMode] = useState<AskMode>("explore");
   const [count, setCount] = useState(DEFAULT_COUNT);
-  const [references, setReferences] = useState<readonly AddedReference[]>([]);
-  const [reading, setReading] = useState(0);
+  const askReferences = useAskReferences();
   const [isFinding, setFinding] = useState(false);
   const finds = useFinds(source);
   const root = useRef<HTMLDivElement>(null);
@@ -245,10 +244,7 @@ export function VariantsWorkspace({ source, theme, onThemeChange, className }: V
                 ask({ text, fixed, selection, mode: askMode, quickAsk: null, references })
               }
               onOpenFixed={() => setFixedOpen(true)}
-              references={references}
-              onReferencesChange={setReferences}
-              reading={reading}
-              onReadingChange={setReading}
+              askReferences={askReferences}
               findButtonRef={findButton}
               {...(source.find !== undefined && {
                 onFindInspiration: () => {
@@ -282,10 +278,7 @@ export function VariantsWorkspace({ source, theme, onThemeChange, className }: V
           {isFinding && (
             <InspirationGallery
               finds={finds}
-              references={references}
-              reading={reading}
-              onReferencesChange={setReferences}
-              onReadingChange={setReading}
+              askReferences={askReferences}
               onClose={() => {
                 finds.close();
                 setFinding(false);

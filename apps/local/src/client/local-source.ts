@@ -1,6 +1,7 @@
 import type { VariantsSnapshot, VariantsSource } from "@codual/variants-react";
 import { API, PAGE_STREAM, REFUSED, snapshotSchema } from "../api.js";
 import { findFor } from "./find-source.js";
+import { postJson } from "./http.js";
 
 const LOST = "Lost the connection to Codual. Start it again in your terminal, then reload this page.";
 const NOT_SIGNED_IN = "Open the link Codual printed in your terminal to see your app here.";
@@ -31,7 +32,6 @@ export function connectSource(): Promise<VariantsSource> {
 }
 
 function sourceFrom(first: VariantsSnapshot, page: string, canFind: boolean) {
-  const find = findFor(canFind);
   let current = first;
   const listeners = new Set<() => void>();
   const publish = (next: VariantsSnapshot) => {
@@ -41,11 +41,7 @@ function sourceFrom(first: VariantsSnapshot, page: string, canFind: boolean) {
   const fail = (error: string) => publish({ ...current, error });
   let viewed: { screen: string; variant: string } | undefined;
   const post = (url: string, body: unknown) => {
-    fetch(url, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
-    })
+    postJson(url, body)
       .then(async (response) => {
         // A refused action's reason arrives in a snapshot, in order with the others; only other failures show here.
         if (!response.ok && response.status !== REFUSED) fail(await response.text());
@@ -67,7 +63,7 @@ function sourceFrom(first: VariantsSnapshot, page: string, canFind: boolean) {
       post(API.view, { page, screen, variant });
     },
     fix: (aspect, isFixed) => post(API.fixed, { aspect, fixed: isFixed }),
-    ...find,
+    ...findFor(canFind),
   };
   const viewAgain = () => {
     if (viewed !== undefined) source.view(viewed.screen, viewed.variant);

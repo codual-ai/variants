@@ -1,11 +1,11 @@
 import { ArrowUp, LoaderCircle, Search as SearchIcon, X } from "lucide-react";
 import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
-import type { AddedReference } from "../asks/references.js";
+import type { AskReferences } from "../asks/references.js";
 import { Badge } from "../ui/badge.js";
 import { Button } from "../ui/button.js";
 import { cn } from "../ui/cn.js";
 import { FindCard } from "./find-card.js";
-import type { Finds } from "./use-finds.js";
+import type { Finds, Search } from "./use-finds.js";
 import { useLikes } from "./use-likes.js";
 
 const BOARD = "columns-[13rem] gap-4";
@@ -14,42 +14,39 @@ const SKELETONS = [180, 260, 210, 300, 160, 240, 280, 200];
 
 interface InspirationGalleryProps {
   readonly finds: Finds;
-  readonly references: readonly AddedReference[];
-  /** Images the ask box is still reading, which take up places too. */
-  readonly reading: number;
-  readonly onReferencesChange: (
-    change: (current: readonly AddedReference[]) => readonly AddedReference[],
-  ) => void;
-  readonly onReadingChange: (change: (count: number) => number) => void;
+  readonly askReferences: AskReferences;
   readonly onClose: () => void;
   readonly className?: string;
 }
 
 /** Find inspiration's board of finds, over the phone and the tree: ♥ adds a find's picture to the ask. */
-export function InspirationGallery({ finds, onClose, className, ...likes }: InspirationGalleryProps) {
+export function InspirationGallery({ finds, askReferences, onClose, className }: InspirationGalleryProps) {
   const [query, setQuery] = useState(finds.query);
   const field = useRef<HTMLInputElement>(null);
   useEffect(() => field.current?.focus(), []);
-  const { stateOf, isLiked } = useLikes(likes);
+  const { stateOf, isLiked } = useLikes(askReferences);
   const typed = query.trim();
-  const { search: result, pinned } = finds;
-  const isShown = typed === finds.query && result !== null && result !== "failed";
-  const search = (event: FormEvent) => {
+  const { search, pinned } = finds;
+  const shown = [...pinned, ...(search.kind === "found" ? search.finds : [])];
+  const isSearching = search.kind === "searching";
+  const isAlreadyShown = typed === finds.query && (isSearching || search.kind === "found");
+  const startSearch = (event: FormEvent) => {
     event.preventDefault();
-    if (typed !== "" && !isShown) finds.start(typed);
+    if (typed !== "" && !isAlreadyShown) finds.start(typed);
   };
   const cancel = () => {
     finds.cancel();
     field.current?.focus();
+  };
+  const findMore = () => {
+    if (!isSearching) finds.more(shown.filter(isLiked));
   };
   const closeOnEscape = (event: KeyboardEvent) => {
     if (event.key !== "Escape") return;
     event.preventDefault();
     onClose();
   };
-  const batch = typeof result === "object" && result !== null ? result : [];
-  const shown = [...pinned, ...batch];
-  const inAsk = likes.references.length;
+  const inAsk = askReferences.references.length;
 
   return (
     <section
@@ -59,7 +56,7 @@ export function InspirationGallery({ finds, onClose, className, ...likes }: Insp
     >
       <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border px-4">
         <search className="min-w-0 flex-1">
-          <form onSubmit={search} className="relative">
+          <form onSubmit={startSearch} className="relative">
             <SearchIcon
               aria-hidden
               className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
@@ -77,7 +74,7 @@ export function InspirationGallery({ finds, onClose, className, ...likes }: Insp
               type="submit"
               size="icon-sm"
               aria-label="Find"
-              disabled={typed === "" || isShown}
+              disabled={typed === "" || isAlreadyShown}
               className="absolute top-1/2 right-1 size-7 -translate-y-1/2 rounded-full"
             >
               <ArrowUp aria-hidden />
@@ -99,54 +96,16 @@ export function InspirationGallery({ finds, onClose, className, ...likes }: Insp
         )}
         {/* Always there, so screen readers hear how each search ends. */}
         <div role="status" className="text-sm text-muted-foreground">
-          {result === "searching" ? (
-            <p className="my-4 flex items-center gap-2">
-              <LoaderCircle aria-hidden className="size-4 motion-safe:animate-spin" />
-              Finding inspiration…
-              <Button variant="outline" size="sm" className="h-7 px-2 text-xs" onClick={cancel}>
-                Cancel
-              </Button>
-            </p>
-          ) : batch === result && batch.length === 0 ? (
-            <p className="my-4">Your coding agent found nothing for that. Try different words.</p>
-          ) : (
-            batch.length > 0 && (
-              <p className="sr-only">
-                Found {batch.length} {batch.length === 1 ? "example" : "examples"}.
-              </p>
-            )
-          )}
+          <SearchStatus search={search} onCancel={cancel} />
         </div>
-        {result === "searching" ? (
-          <ul aria-hidden className={BOARD}>
-            {SKELETONS.map((height) => (
-              <li
-                key={height}
-                style={{ height }}
-                className="variants-shimmer mb-4 break-inside-avoid rounded-xl"
-              />
-            ))}
-          </ul>
-        ) : result === "failed" ? (
-          <p role="alert" className="my-4 text-sm text-muted-foreground">
-            Your coding agent couldn’t search the web just now. Try again in a moment.
-          </p>
-        ) : (
-          result === null &&
-          shown.length === 0 && (
-            <p className="text-sm text-muted-foreground">
-              Describe what you’re looking for, and your coding agent finds real examples to borrow style
-              from.
-            </p>
-          )
-        )}
+        <BoardMessage search={search} isBoardEmpty={shown.length === 0} />
         {(shown.length > 0 || finds.isMore) && (
           <div className="flex justify-center py-4">
             {/* Stays while its search runs, so focus doesn't fall back to the page. */}
             <Button
               variant="outline"
-              aria-disabled={result === "searching" || undefined}
-              onClick={() => result !== "searching" && finds.more(shown.filter(isLiked))}
+              aria-disabled={isSearching || undefined}
+              onClick={findMore}
               className="aria-disabled:cursor-default aria-disabled:opacity-45"
             >
               Find more
@@ -156,4 +115,60 @@ export function InspirationGallery({ finds, onClose, className, ...likes }: Insp
       </div>
     </section>
   );
+}
+
+/** What the status line says: that a search is going, that it found nothing, or, to screen readers, how many. */
+function SearchStatus({ search, onCancel }: { readonly search: Search; readonly onCancel: () => void }) {
+  if (search.kind === "searching") {
+    return (
+      <p className="my-4 flex items-center gap-2">
+        <LoaderCircle aria-hidden className="size-4 motion-safe:animate-spin" />
+        Finding inspiration…
+        <Button variant="outline" size="sm" className="h-7 px-2 text-xs" onClick={onCancel}>
+          Cancel
+        </Button>
+      </p>
+    );
+  }
+  if (search.kind !== "found") return null;
+  const count = search.finds.length;
+  if (count === 0)
+    return <p className="my-4">Your coding agent found nothing for that. Try different words.</p>;
+  return (
+    <p className="sr-only">
+      Found {count} {count === 1 ? "example" : "examples"}.
+    </p>
+  );
+}
+
+/** What shows under the board: placeholder tiles while searching, why a search failed, or how to start. */
+function BoardMessage({ search, isBoardEmpty }: { readonly search: Search; readonly isBoardEmpty: boolean }) {
+  if (search.kind === "searching") {
+    return (
+      <ul aria-hidden className={BOARD}>
+        {SKELETONS.map((height) => (
+          <li
+            key={height}
+            style={{ height }}
+            className="variants-shimmer mb-4 break-inside-avoid rounded-xl"
+          />
+        ))}
+      </ul>
+    );
+  }
+  if (search.kind === "failed") {
+    return (
+      <p role="alert" className="my-4 text-sm text-muted-foreground">
+        Your coding agent couldn’t search the web just now. Try again in a moment.
+      </p>
+    );
+  }
+  if (search.kind === "idle" && isBoardEmpty) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        Describe what you’re looking for, and your coding agent finds real examples to borrow style from.
+      </p>
+    );
+  }
+  return null;
 }

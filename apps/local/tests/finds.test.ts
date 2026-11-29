@@ -3,12 +3,8 @@ import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { tempDir } from "../../../packages/runner/tests/helpers/repo.js";
 import { findFor } from "../src/client/find-source.js";
-import {
-  downloadPicture,
-  FindPictures,
-  isPublicAddress,
-  MAX_PICTURES_BYTES,
-} from "../src/server/find-pictures.js";
+import { downloadPicture, isPublicAddress } from "../src/server/download-picture.js";
+import { FindPictures, MAX_PICTURES_BYTES } from "../src/server/find-pictures.js";
 import { appRepo, openWorkspace, servedWorkspace } from "./helpers/served.js";
 
 const never = new AbortController().signal;

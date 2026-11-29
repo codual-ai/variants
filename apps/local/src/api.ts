@@ -30,9 +30,9 @@ export const API = {
 } as const;
 
 const MIN_EXPLORE = 1;
+const MAX_EXPLORE = 5;
 // Enough for every page a long session of "Find more" shows.
 const MAX_SEEN = 500;
-const MAX_EXPLORE = 5;
 
 const modeSchema = z.enum(["screen", "flow"]);
 const askModeSchema = z.enum(["explore", "refine"]);

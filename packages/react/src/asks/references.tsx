@@ -1,6 +1,7 @@
 import {
   imageTypeOfBase64,
   MAX_REFERENCE_BYTES,
+  MAX_REFERENCES,
   type Reference,
   referenceSchema,
 } from "@codual/variants-core/browser";
@@ -18,7 +19,42 @@ export const SAVED_AS_LINK = "Saved as a link";
 /** A reference in the ask box, with a quiet note on its chip; only the reference is sent. */
 export type AddedReference = Reference & { readonly note?: string };
 
-const hostOf = (url: string) => new URL(url).hostname.replace(/^www\./, "");
+/**
+ * The references added to the ask, kept by the workspace so both the ask box and Find inspiration add to them.
+ * Images still being read take up places too, and hold the ask until they're in.
+ */
+export function useAskReferences() {
+  const [references, setReferences] = useState<readonly AddedReference[]>([]);
+  const [reading, setReading] = useState(0);
+  const room = Math.max(MAX_REFERENCES - references.length - reading, 0);
+  const add = (more: readonly AddedReference[]) =>
+    setReferences((current) => [...current, ...more].slice(0, MAX_REFERENCES));
+  /** Counts `count` images as reading until `read` settles, then adds what it read; resolves with that. */
+  const addWhileReading = (count: number, read: Promise<readonly AddedReference[]>) => {
+    setReading((current) => current + count);
+    return read
+      .then((more) => {
+        add(more);
+        return more;
+      })
+      .finally(() => setReading((current) => current - count));
+  };
+  return {
+    references,
+    reading,
+    room,
+    isFull: room === 0,
+    add,
+    addWhileReading,
+    removeWhere: (isRemoved: (reference: AddedReference, index: number) => boolean) =>
+      setReferences((current) => current.filter((reference, index) => !isRemoved(reference, index))),
+    clear: () => setReferences([]),
+  };
+}
+
+export type AskReferences = ReturnType<typeof useAskReferences>;
+
+export const hostOf = (url: string) => new URL(url).hostname.replace(/^www\./, "");
 
 const base64Of = (file: Blob) =>
   new Promise<string>((resolve, reject) => {

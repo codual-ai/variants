@@ -152,6 +152,17 @@ async function route(
   send(response, 202, "application/json", JSON.stringify(result ?? null));
 }
 
+/** Searches, steering the agent by the liked finds' words, then saves the pictures, keeping the liked ones'. */
+// Not async, so a bad body throws here and answers 400 rather than counting as a refusal.
+function findAndSave(workspace: Workspace, body: unknown, signal: AbortSignal, pictures: FindPictures) {
+  const { query, more } = findRequestSchema.parse(body);
+  const steer =
+    more === undefined
+      ? undefined
+      : { seen: more.seen, liked: more.liked.map(({ title, why }) => ({ title, why })) };
+  return workspace.find(query, signal, steer).then((finds) => pictures.save(finds, signal, more?.liked));
+}
+
 // Actions answer once they're done or refused (an ask once its run has started); progress reaches the page in
 // later snapshots.
 const ACTIONS = new Map<
@@ -160,15 +171,7 @@ const ACTIONS = new Map<
 >([
   [API.open, (workspace, body) => workspace.open(openRequestSchema.parse(body).screen)],
   [API.ask, (workspace, body) => workspace.ask(askRequestSchema.parse(body))],
-  [
-    API.find,
-    (workspace, body, signal, pictures) => {
-      const { query, more } = findRequestSchema.parse(body);
-      const liked = more?.liked ?? [];
-      const steer = more && { seen: more.seen, liked: liked.map(({ title, why }) => ({ title, why })) };
-      return workspace.find(query, signal, steer).then((finds) => pictures.save(finds, signal, liked));
-    },
-  ],
+  [API.find, findAndSave],
   [API.clearFinds, async (_workspace, _body, _signal, pictures) => pictures.clear()],
   [API.pick, (workspace, body) => workspace.pick(variantRequestSchema.parse(body).variant)],
   [API.use, (workspace, body) => workspace.use(variantRequestSchema.parse(body).variant)],

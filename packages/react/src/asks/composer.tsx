@@ -1,10 +1,4 @@
-import {
-  IMAGE_RULE,
-  type Keep,
-  MAX_REFERENCES,
-  type Reference,
-  type Selection,
-} from "@codual/variants-core/browser";
+import { IMAGE_RULE, type Keep, type Reference, type Selection } from "@codual/variants-core/browser";
 import { ArrowUp, ChevronDown, MousePointer2, Pin, Sparkles, X } from "lucide-react";
 import { ToggleGroup } from "radix-ui";
 import {
@@ -14,7 +8,6 @@ import {
   type KeyboardEvent,
   type ReactNode,
   type RefObject,
-  type SetStateAction,
   useState,
 } from "react";
 import { changingOf } from "../ask-summary.js";
@@ -28,7 +21,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "../ui/dropdown-menu.js";
-import { type AddedReference, AddReference, imageReferences, ReferenceChips } from "./references.js";
+import { AddReference, type AskReferences, imageReferences, ReferenceChips } from "./references.js";
 
 const COUNTS = [1, 2, 3, 4, 5] as const;
 const ASK_MODES: readonly { readonly value: AskMode; readonly label: string }[] = [
@@ -59,12 +52,7 @@ interface ComposerProps {
   /** Asks with the typed text and the references added to it. */
   readonly onAsk: (text: string, references: readonly Reference[]) => void;
   readonly onOpenFixed: () => void;
-  /** The references added to the ask, kept by the workspace so Find inspiration can add to them too. */
-  readonly references: readonly AddedReference[];
-  readonly onReferencesChange: (change: SetStateAction<readonly AddedReference[]>) => void;
-  /** How many added images are still being read. */
-  readonly reading: number;
-  readonly onReadingChange: (change: SetStateAction<number>) => void;
+  readonly askReferences: AskReferences;
   /** Opens Find inspiration; without it, the user's coding agent can't search and there's no ✨. */
   readonly onFindInspiration?: () => void;
   /** Where focus goes back to when Find inspiration closes. */
@@ -86,28 +74,19 @@ export function Composer(props: ComposerProps) {
     onClearPart,
     onAsk,
     onOpenFixed,
-    references,
-    onReferencesChange: setReferences,
-    reading,
-    onReadingChange: setReading,
   } = props;
+  const { references, reading, room, isFull, add, addWhileReading, removeWhere, clear } = props.askReferences;
   const [text, setText] = useState("");
   const [isRefused, setRefused] = useState(false);
-  const isFull = references.length + reading >= MAX_REFERENCES;
-  const add = (more: readonly Reference[]) =>
-    setReferences((current) => [...current, ...more].slice(0, MAX_REFERENCES));
   const addFiles = (list: FileList) => {
-    const files = [...list].slice(0, Math.max(MAX_REFERENCES - references.length - reading, 0));
+    const files = [...list].slice(0, room);
     setRefused(files.length < list.length);
     if (files.length === 0) return;
-    setReading((count) => count + files.length);
-    void imageReferences(files)
+    void addWhileReading(files.length, imageReferences(files))
       .then((read) => {
-        add(read);
         if (read.length < files.length) setRefused(true);
       })
-      .catch(() => setRefused(true))
-      .finally(() => setReading((count) => count - files.length));
+      .catch(() => setRefused(true));
   };
   const addPastedOrDropped = (event: ClipboardEvent | DragEvent) => {
     const files = "clipboardData" in event ? event.clipboardData.files : event.dataTransfer.files;
@@ -126,7 +105,7 @@ export function Composer(props: ComposerProps) {
       references.map(({ note: _note, ...reference }) => reference),
     );
     setText("");
-    setReferences([]);
+    clear();
     setRefused(false);
   };
   const sendOnEnter = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -143,10 +122,7 @@ export function Composer(props: ComposerProps) {
       className="overflow-hidden rounded-xl border border-border bg-background shadow-variants-sm focus-within:ring-2 focus-within:ring-ring"
     >
       {props.children}
-      <ReferenceChips
-        references={references}
-        onRemove={(index) => setReferences((current) => current.filter((_, at) => at !== index))}
-      />
+      <ReferenceChips references={references} onRemove={(index) => removeWhere((_, at) => at === index)} />
       {isRefused && (
         <p role="alert" className="px-3 pt-2 text-xs text-muted-foreground">
           {IMAGE_RULE}
