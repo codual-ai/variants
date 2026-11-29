@@ -13,6 +13,7 @@ import {
   type RendererHooks,
   SIMULATOR_BUSY,
 } from "../src/server/previews.js";
+import { SavedReferences } from "../src/server/saved-references.js";
 import { Store } from "../src/server/store.js";
 import { Workspace } from "../src/server/workspace.js";
 import { explore, fakeFacts, fakeRenderer, fakeRuns, SCREEN_FILE } from "./helpers/fakes.js";
@@ -121,6 +122,7 @@ describe("previews that never finished", () => {
       factsProvider: { readApp: async () => fakeFacts() },
       store: new Store(workDir),
       previews: new Previews(() => slow, path.join(workDir, "previews")),
+      references: new SavedReferences(path.join(workDir, "references")),
       startRun: runs.startRun,
       project: { name: "sample", agent: "Coding agent" },
       previewTries: { delaysMs: [] },
@@ -176,6 +178,7 @@ describe("previews that never finished", () => {
       factsProvider: { readApp: async () => fakeFacts() },
       store: new Store(workDir),
       previews,
+      references: new SavedReferences(path.join(workDir, "references")),
       startRun: fakeRuns(app.repo).startRun,
       project: { name: "sample", agent: "Coding agent" },
       // The budget now also covers reading the code, so it leaves room for that before the render hangs.

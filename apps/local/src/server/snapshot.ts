@@ -1,6 +1,6 @@
 import type { Platform, Tree, Variant } from "@codual/variants-core";
 import { type AppFacts, type ScreenSummary, unreadableLayoutMessage } from "@codual/variants-runner";
-import { API, type PreviewPhase, type Snapshot, type SuggestionRecord } from "../api.js";
+import { API, type PreviewPhase, type SavedReference, type Snapshot, type SuggestionRecord } from "../api.js";
 import type { ScreenState, VariantView, WorkspaceState } from "./store.js";
 
 /** The original screen's id in every variants tree. */
@@ -112,7 +112,11 @@ export function snapshotOf(input: SnapshotInput): Snapshot {
     tree: { ...input.tree, variants },
     viewing: input.viewing,
     details,
-    asks: screenState.asks.map((ask) => ({ ...ask, variants: ask.variants.filter((id) => kept.has(id)) })),
+    asks: screenState.asks.map(({ references, ...ask }) => ({
+      ...ask,
+      variants: ask.variants.filter((id) => kept.has(id)),
+      ...(references !== undefined && { references: references.map(shownReference) }),
+    })),
     fixed: screenState.fixed,
     used:
       screenState.used === null
@@ -142,4 +146,11 @@ function previewOf(
   if (view?.image != null) return { preview: { phase: "ready" } };
   if (variant.status.state === "drafting") return {};
   return { preview: { phase: "failed", reason: view?.previewReason ?? "" } };
+}
+
+/** A saved reference as the page gets it: an image at the address this server serves it from. */
+function shownReference(reference: SavedReference) {
+  if (reference.kind === "link") return reference;
+  const { file, ...rest } = reference;
+  return { ...rest, src: `${API.references}${file}` };
 }

@@ -94,7 +94,14 @@ export interface Ask {
   readonly seconds: number | null;
   /** When it was asked, in ms since the epoch, when the source says. */
   readonly startedAt?: number;
+  /** The references it was sent with, as kept by the source; asks made before they were kept don't have them. */
+  readonly references?: readonly ShownReference[];
 }
+
+/** A reference an ask was sent with, as the page shows it: an image at an address it can load, or a link. */
+export type ShownReference =
+  | { readonly kind: "image"; readonly src: string; readonly source?: string }
+  | { readonly kind: "link"; readonly url: string };
 
 /** A starting ask offered before the first one: its words, and what stays fixed and the mode that fit them. */
 export interface Suggestion {

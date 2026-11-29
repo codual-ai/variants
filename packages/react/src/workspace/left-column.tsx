@@ -6,6 +6,7 @@ import { versionsOf } from "../tree/versions.js";
 import type { ActionOutcome } from "../types.js";
 import { previewStatus } from "../variant-state.js";
 import { askingOf } from "./asking.js";
+import { roundActionsOf } from "./retry.js";
 import type { ShownView } from "./shown-view.js";
 import { roundmatesOf, siblingsOf } from "./siblings.js";
 import type { WorkspaceModel } from "./use-workspace-model.js";
@@ -39,6 +40,7 @@ export function LeftColumn({ model, view, onOpenFixed }: LeftColumnProps) {
       base={base.id}
       onPreview={model.preview}
       stop={asking.stop}
+      roundActions={roundActionsOf(model, view)}
       actions={
         <VariantActions
           variant={shown}

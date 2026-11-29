@@ -36,5 +36,6 @@ export {
   type VariantStatus,
   variantSchema,
   variantStatusSchema,
+  webUrlSchema,
 } from "./browser.js";
 export { resolveInside } from "./resolve-inside.js";

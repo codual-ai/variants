@@ -1,4 +1,4 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { gitIn } from "../../../packages/runner/tests/helpers/repo.js";
@@ -409,8 +409,9 @@ describe("the local API", () => {
     expect((await post("/api/nothing", {})).status).toBe(404);
   });
 
-  it("takes up to 4 reference images or links with an ask and hands them to its run", async () => {
-    const { post, runs } = await servedWorkspace();
+  it("takes up to 4 reference images or links with an ask, hands them to its run, and keeps them for later", async () => {
+    const { post, call, runs, snapshots, workDir } = await servedWorkspace();
+    const stream = await snapshots();
     const image = { kind: "image", data: Buffer.from("\xff\xd8\xff\xe0jpg", "latin1").toString("base64") };
     const link = { kind: "link", url: "https://example.com" };
     const notImage = { kind: "image", data: Buffer.from("<svg></svg>").toString("base64") };
@@ -420,6 +421,23 @@ describe("the local API", () => {
     expect((await post("/api/ask", { ...explore(2), references: [notImage] })).status).toBe(400);
     expect((await post("/api/ask", { ...explore(2), references: [image, link] })).status).toBe(202);
     expect(runs[0]?.request.references).toEqual([image, link]);
+    const asked = await stream.until((snapshot) => snapshot.asks.length === 1);
+    const [saved, savedLink] = asked.asks[0]?.references ?? [];
+    expect(savedLink).toEqual(link);
+    expect(JSON.stringify(asked.asks[0])).not.toContain(image.data);
+    const src = saved?.kind === "image" ? saved.src : "";
+    expect(src).toMatch(/^\/api\/references\/[0-9a-f]{64}\.jpeg$/);
+    const served = await call(src);
+    expect(served.headers.get("content-type")).toBe("image/jpeg");
+    expect(Buffer.from(await served.arrayBuffer()).toString("base64")).toBe(image.data);
+    expect(await readdir(path.join(workDir, "references"))).toEqual([src.split("/").at(-1)]);
+  });
+
+  it("serves only saved reference images, by their content's name", async () => {
+    const { call } = await servedWorkspace();
+    expect((await call(`/api/references/${"a".repeat(64)}.png`)).status).toBe(404);
+    expect((await call("/api/references/..%2Fworkspace.json")).status).toBe(404);
+    expect((await call("/api/references/../workspace.json")).status).toBe(404);
   });
 
   it("searches with your agent, answers with its finds, and stops it when the page stops waiting", async () => {

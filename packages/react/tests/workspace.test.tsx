@@ -277,7 +277,7 @@ describe("VariantsWorkspace", () => {
     const { source, user } = renderWorkspace();
     await user.click(card("Dark premium"));
     await user.click(screen.getByRole("button", { name: "Variant options" }));
-    await user.click(screen.getByRole("menuitem", { name: "Draw preview again" }));
+    await user.click(screen.getByRole("menuitem", { name: "Redraw preview" }));
     expect(source.retryPreview).toHaveBeenCalledWith("dark");
   });
 
@@ -384,7 +384,7 @@ describe("VariantsWorkspace", () => {
     expect(within(details).getByRole("heading", { name: "Your current screen" })).toBeVisible();
     await user.click(card("Dark premium"));
     expect(within(details).getByRole("heading", { name: "Dark premium" })).toBeVisible();
-    expect(details).toHaveTextContent("Round 1 · More like this");
+    expect(within(details).getByRole("region", { name: "Round 1 ask" })).toHaveTextContent("More like this");
     expect(details).toHaveTextContent("from Current");
     expect(details).toHaveTextContent("near-black with gold accents");
     expect(details).toHaveTextContent("Kept your layout, text and journey");

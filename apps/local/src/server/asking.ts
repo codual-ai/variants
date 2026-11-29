@@ -23,6 +23,7 @@ import {
 } from "./preview-retries.js";
 import { type Previews, RENDER_VERSION } from "./previews.js";
 import { branchCommit, changedFiles, headCommit } from "./repo.js";
+import type { SavedReferences } from "./saved-references.js";
 import { emptyView, freshScreen, usable } from "./screen-state.js";
 import { platformOf, ROOT_ID } from "./snapshot.js";
 import { endingOf, type ScreenState, type VariantView, type WorkspaceState } from "./store.js";
@@ -44,6 +45,8 @@ export interface AskingOptions {
   factsCommit: string;
   factsProvider: FactsProvider;
   previews: Previews;
+  /** Where each ask's references are kept, for Retry and Edit. */
+  references: SavedReferences;
   startRun: StartRun;
   state: WorkspaceState;
   branch: string;
@@ -164,6 +167,7 @@ export class Asking {
       count,
       references,
     };
+    const saved = await this.options.references.save(references ?? []);
     // Started now, so the agent's first preview doesn't wait for the simulator to boot.
     void this.options.previews.ready(platform);
     const preview = (drafted: FileChanges) => this.#preview(screen, baseCommit, drafted);
@@ -189,6 +193,7 @@ export class Asking {
       count,
       seconds: null,
       startedAt: Date.now(),
+      references: saved,
     });
     const live: LiveAsk = {
       screen,

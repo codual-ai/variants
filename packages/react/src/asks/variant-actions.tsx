@@ -282,9 +282,7 @@ function VariantOptions({
             </a>
           </DropdownMenuItem>
         )}
-        {onRedraw !== undefined && (
-          <DropdownMenuItem onSelect={onRedraw}>Draw preview again</DropdownMenuItem>
-        )}
+        {onRedraw !== undefined && <DropdownMenuItem onSelect={onRedraw}>Redraw preview</DropdownMenuItem>}
         <DropdownMenuItem
           onSelect={(event) => {
             // Stays open so "Copied" shows.

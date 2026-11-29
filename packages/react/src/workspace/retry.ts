@@ -1,0 +1,149 @@
+import type { Keep } from "@codual/variants-core/browser";
+import { quickAskNote, quickPreset } from "../asks/ask-draft.js";
+import { WAIT_OR_STOP } from "../asks/composer.js";
+import type { RoundActions } from "../asks/round-message.js";
+import { loadReferences } from "../asks/saved-references.js";
+import { ASPECT_ORDER } from "../fixed.js";
+import type { ActionOutcome, Ask, AskRequest, VariantsSource } from "../types.js";
+import { type BeforeEdit, type Editing, sameKeep } from "./editing.js";
+import type { ShownView } from "./shown-view.js";
+import type { WorkspaceModel } from "./use-workspace-model.js";
+
+const IMAGES_NOT_SAVED = "This round's images weren't saved";
+const IMAGES_GONE = "Codual can't find this round's images any more. Edit it to add them again.";
+
+/**
+ * The ask that repeats a round, without its references: the same words, starting point, Fixed, mode, count and
+ * section. A round saved before its count was kept asks for as many as it made.
+ */
+function repeatOf(ask: Ask): AskRequest {
+  const base = {
+    text: ask.text,
+    quickAsk: ask.quickAsk,
+    from: ask.from,
+    selection: ask.selection,
+    keep: ask.keep,
+  };
+  if (ask.mode === "refine") return { ...base, mode: "refine" };
+  return { ...base, mode: "explore", count: ask.count ?? ask.variants.length };
+}
+
+/** Sends the repeat with the round's kept references, or refuses when its images can't be loaded. */
+async function sendRepeat(source: VariantsSource, ask: Ask) {
+  const request = repeatOf(ask);
+  const { references, missing } = await loadReferences(ask.references ?? []);
+  if (missing > 0) return { ok: false, reason: IMAGES_GONE } satisfies ActionOutcome;
+  return source.ask(references.length === 0 ? request : { ...request, references });
+}
+
+/** Each round's Retry, sent as a new round beside it, and Edit, which loads it into the ask box. */
+export function roundActionsOf(model: WorkspaceModel, view: ShownView) {
+  const { source, asks, pending } = model;
+  const isAsking = pending.isWaiting || asks.some((ask) => ask.seconds === null);
+  return (ask: Ask, round: string): RoundActions => ({
+    off: isAsking ? WAIT_OR_STOP : null,
+    note: ask.references === undefined ? IMAGES_NOT_SAVED : null,
+    onRetry: () => {
+      if (!isAsking) pending.run("ask", ask.from, () => sendRepeat(source, ask));
+    },
+    onEdit: () => {
+      if (!isAsking) editRound(model, view, ask, round);
+    },
+  });
+}
+
+/**
+ * Loads a round into the ask box: its words and references, mode, count, Fixed and section, continuing from its
+ * starting point. Cancel puts back what was there before the first Edit.
+ */
+function editRound(model: WorkspaceModel, view: ShownView, ask: Ask, round: string) {
+  model.editing?.loading.abort();
+  const before = model.editing?.before ?? boxBefore(model, view);
+  const loading = new AbortController();
+  continueFromRound(model, ask);
+  const fixed = fillBox(model, ask);
+  model.setEditing({ ask, round, before, fixed, missing: 0, loading });
+  loadIntoBox(model, ask, loading.signal);
+  model.focusComposer();
+}
+
+/** The ask box and workspace as they are now, for Cancel to put back. */
+function boxBefore({ snapshot, askBox, selector }: WorkspaceModel, view: ShownView): BeforeEdit {
+  return {
+    draft: askBox.draft.contents,
+    references: askBox.references.references,
+    mode: askBox.chosenMode,
+    count: askBox.count,
+    part: selector.part,
+    base: view.base.id,
+    shown: view.shown.id,
+    fixed: snapshot.fixed,
+  };
+}
+
+/** Continues from the round's starting point, shows it, and selects the round's section. */
+function continueFromRound({ source, selector, preview }: WorkspaceModel, ask: Ask) {
+  source.pick(ask.from);
+  preview(ask.from);
+  selector.choose(ask.selection.kind === "part" ? ask.selection : null);
+}
+
+/**
+ * Fills the box with the round's words, mode and count, and sets Fixed to the round's for a typed ask (a chip's ask
+ * carries its own). Returns the Fixed to send until the workspace shows it, or `null` when it already does.
+ */
+function fillBox({ source, snapshot, askBox }: WorkspaceModel, ask: Ask): Keep | null {
+  const { draft } = askBox;
+  askBox.changeMode(ask.mode);
+  const repeat = repeatOf(ask);
+  if (repeat.mode === "explore") askBox.setCount(repeat.count);
+  askBox.references.clear();
+  if (ask.quickAsk !== null) {
+    const preset = quickPreset(ask.quickAsk);
+    draft.restore({ text: quickAskNote(preset, ask.text), preset, typed: "" });
+    return null;
+  }
+  draft.restore({ text: ask.text, preset: null, typed: "" });
+  fixTo(source, snapshot.fixed, ask.keep);
+  return sameKeep(snapshot.fixed, ask.keep) ? null : ask.keep;
+}
+
+/** Puts the round's kept references in the box as they load, unless the edit ended or changed first. */
+function loadIntoBox(model: WorkspaceModel, ask: Ask, signal: AbortSignal) {
+  const kept = ask.references ?? [];
+  if (kept.length === 0) return;
+  const loading = loadReferences(kept, signal).then(({ references, missing }) => {
+    if (signal.aborted) return [];
+    if (missing > 0) model.setEditing(withMissing(ask, missing));
+    return references;
+  });
+  void model.askBox.references.addWhileReading(kept.length, loading);
+}
+
+const withMissing = (ask: Ask, missing: number) => (editing: Editing | null) =>
+  editing?.ask.id === ask.id ? { ...editing, missing } : editing;
+
+/** Puts the ask box and the workspace back as they were before Edit. */
+export function cancelEdit(model: WorkspaceModel, view: ShownView, editing: Editing) {
+  const { source, snapshot, askBox, selector } = model;
+  const { before } = editing;
+  editing.loading.abort();
+  askBox.changeMode(before.mode);
+  askBox.setCount(before.count);
+  askBox.draft.restore(before.draft);
+  askBox.references.clear();
+  askBox.references.add(before.references);
+  if (view.base.id !== before.base) source.pick(before.base);
+  model.preview(before.shown);
+  selector.choose(before.part);
+  fixTo(source, snapshot.fixed, before.fixed);
+  model.setEditing(null);
+  model.focusComposer();
+}
+
+/** Sets Fixed to `next`, freeing aspects before fixing others so it always leaves room to explore. */
+function fixTo(source: VariantsSource, current: Keep, next: Keep) {
+  const changed = ASPECT_ORDER.filter((aspect) => current[aspect] !== next[aspect]);
+  for (const aspect of changed.filter((each) => !next[each])) source.fix(aspect, false);
+  for (const aspect of changed.filter((each) => next[each])) source.fix(aspect, true);
+}

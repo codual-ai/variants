@@ -28,6 +28,14 @@ export const suggestionPreset = (suggestion: Suggestion): AskPreset => ({
   quickAsk: null,
 });
 
+/** Everything the box holds, to put back as it was. */
+export interface DraftContents {
+  readonly text: string;
+  readonly preset: AskPreset | null;
+  /** What was typed before the chip was filled in, which removing it puts back. */
+  readonly typed: string;
+}
+
 export interface AskDraft {
   readonly text: string;
   readonly setText: (text: string) => void;
@@ -39,6 +47,9 @@ export interface AskDraft {
   readonly unfill: () => void;
   /** Empties the box once an ask is sent. */
   readonly clear: () => void;
+  readonly contents: DraftContents;
+  /** Puts back what the box held, as when an edit is cancelled. */
+  readonly restore: (contents: DraftContents) => void;
 }
 
 /** What is in the ask box: the typed words, or a chip's ask filled in, which only sending starts. */
@@ -64,9 +75,24 @@ export function useAskDraft(): AskDraft {
       setText("");
       setTyped("");
     },
+    contents: { text, preset, typed },
+    restore: (contents) => {
+      setPreset(contents.preset);
+      setText(contents.text);
+      setTyped(contents.typed);
+    },
   };
 }
 
 /** The words a quick ask sends: its name, then the note typed with it, if any. */
 export const quickAskText = (preset: AskPreset, note: string) =>
   note === "" ? preset.text : `${preset.text}. ${note}`;
+
+/** What follows a quick ask's name in the words it sent: ". " before a note, or a line break before more. */
+const AFTER_NAME = /^(\. |\s+)/;
+
+/** What was sent with a quick ask besides its name, read back from the words it sent; "" when nothing was. */
+export function quickAskNote(preset: AskPreset, sent: string): string {
+  if (!sent.startsWith(preset.text)) return sent;
+  return sent.slice(preset.text.length).replace(AFTER_NAME, "");
+}

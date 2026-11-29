@@ -2,7 +2,7 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { DEFAULT_FIXED, keepSchema, leavesRoom, treeSchema, type Variant } from "@codual/variants-core";
 import { z } from "zod";
-import { askSchema, regionSchema } from "../api.js";
+import { regionSchema, savedAskSchema } from "../api.js";
 import { PREVIEW_FILE } from "./previews.js";
 
 const STATE_FILE = "workspace.json";
@@ -31,7 +31,7 @@ const screenStateSchema = z.strictObject({
   /** The commit the tree grows from: the user's HEAD at the first ask. */
   rootCommit: z.string().min(1),
   tree: treeSchema,
-  asks: z.array(askSchema),
+  asks: z.array(savedAskSchema),
   views: z.record(z.string(), viewSchema),
   used: z.string().min(1).nullable(),
   /** What stays fixed for the next ask; states saved before it was kept take the default, and ones saved with no
