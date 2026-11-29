@@ -106,8 +106,7 @@ function variantHost(host: Host, job: RenderJob, timeoutMs: number): VariantHost
 /** Installs and launches the latest build on the current simulator, unless it is already running there. */
 async function openApp(host: Host) {
   const app = appPath(host.root);
-  // The executable changes with every build that changed anything.
-  const build = (await stat(path.join(app, "VariantsHost"))).mtimeMs;
+  const build = await buildStamp(app);
   const { udid } = host.device;
   if (host.running?.udid === udid && host.running.build === build) return;
   // A fresh launch must not pick up the last request, which may be the one that crashed the app.
@@ -118,4 +117,15 @@ async function openApp(host: Host) {
     ...["-VariantsSignalURL", host.signals.url],
   ]);
   host.running = { udid, build };
+}
+
+/**
+ * When the app was last built: a build that changed code relinks the executable, and one that changed only the
+ * assets recompiles the catalog, which the host always has.
+ */
+async function buildStamp(app: string): Promise<number> {
+  const stamps = await Promise.all(
+    ["VariantsHost", "Assets.car"].map(async (name) => (await stat(path.join(app, name))).mtimeMs),
+  );
+  return Math.max(...stamps);
 }

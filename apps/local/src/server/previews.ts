@@ -9,11 +9,12 @@ import {
   createSwiftUIRenderer,
   type Renderer,
 } from "@codual/variants-render";
+import { type AssetFile, readAssets } from "./asset-catalogs.js";
 
 const MS_PER_SECOND = 1000;
 const NAME_LENGTH = 24;
 /** Bumped whenever the renderers draw the same code differently, so no older picture is reused. */
-const RENDER_VERSION = 4;
+const RENDER_VERSION = 5;
 /** A preview's file name, as `previewName` makes it: never a path. */
 export const PREVIEW_FILE = /^[0-9a-f]{24}\.png$/;
 
@@ -25,6 +26,8 @@ export interface PreviewJob {
   entry: string;
   component: string;
   files: Readonly<Record<string, string>>;
+  /** SwiftUI: the app's asset catalog files, read only when the preview is drawn. */
+  assets: readonly AssetFile[];
   device: string;
 }
 
@@ -32,9 +35,10 @@ export type Preview = { ok: true; file: string; seconds: number } | { ok: false;
 
 // A screen's code always looks the same, so the job names its picture: a variant previewed before it was accepted
 // is drawn once, even across restarts. The original of every screen is a variant named "original", so the variant can't.
-const previewName = ({ screen, entry, component, device, files }: PreviewJob) => {
+const previewName = ({ screen, entry, component, device, files, assets }: PreviewJob) => {
   const sorted = Object.entries(files).sort(([left], [right]) => left.localeCompare(right));
-  const key = JSON.stringify([RENDER_VERSION, screen, entry, component, device, sorted]);
+  const assetIdentities = assets.map((asset) => [asset.path, asset.size, asset.modifiedMs]);
+  const key = JSON.stringify([RENDER_VERSION, screen, entry, component, device, sorted, assetIdentities]);
   return createHash("sha256").update(key).digest("hex").slice(0, NAME_LENGTH);
 };
 
@@ -87,6 +91,7 @@ export class Previews {
         entry: job.entry,
         component: job.component,
         files: job.files,
+        assets: await readAssets(job.assets),
         variants: [{ id: name, files: {} }],
         device: job.device,
         appearance: "light",

@@ -208,5 +208,5 @@ function gitExitCode(error: unknown): unknown {
 
 const basenameOf = (rel: string) => path.posix.basename(rel).toLowerCase();
 
-const isAppFolder = (folder: string) => !NOT_APP_FOLDER.test(folder) && !TEST_FOLDER.test(folder);
+export const isAppFolder = (folder: string) => !NOT_APP_FOLDER.test(folder) && !TEST_FOLDER.test(folder);
 const isAppCode = (rel: string) => rel.endsWith(".swift") && rel.split("/").slice(0, -1).every(isAppFolder);

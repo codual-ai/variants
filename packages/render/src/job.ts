@@ -11,7 +11,7 @@ const MAX_PATH_CHARS = 500;
 const PATH_RULE = "file paths are relative, use forward slashes, and have no '.', '..' or hidden (dot) parts";
 
 /** A relative path inside the screen's files, with forward slashes, never climbing out. */
-const isRelativePath = (rel: string) =>
+export const isRelativePath = (rel: string) =>
   rel.length <= MAX_PATH_CHARS &&
   !rel.includes("\\") &&
   !rel.includes("\0") &&
@@ -39,6 +39,25 @@ const filesSchema = z.record(z.string(), z.string().max(MAX_FILE_CHARS)).superRe
   }
 });
 
+// A file inside an asset catalog folder, such as `App/Assets.xcassets/Logo.imageset/logo.png`.
+const IN_ASSET_CATALOG = /(?:^|\/)[^/]+\.xcassets\/./;
+
+const assetsSchema = z
+  .record(
+    z.string(),
+    z.custom<Uint8Array>((value) => value instanceof Uint8Array),
+  )
+  .superRefine((assets, context) => {
+    for (const rel of Object.keys(assets).filter(
+      (rel) => !isRelativePath(rel) || !IN_ASSET_CATALOG.test(rel),
+    )) {
+      context.addIssue({
+        code: "custom",
+        message: `${JSON.stringify(rel)}: assets are files in a .xcassets folder.`,
+      });
+    }
+  });
+
 export const appearanceSchema = z.enum(["light", "dark"]);
 
 export const variantInputSchema = z.strictObject({
@@ -58,6 +77,8 @@ export const renderJobSchema = z
     aliases: z
       .record(z.string().regex(ALIAS_PREFIX, "An alias is a prefix such as '@/'."), folderSchema)
       .default({}),
+    /** SwiftUI: the files of the app's asset catalogs, path to bytes, which the host app compiles as its own. */
+    assets: assetsSchema.default({}),
     variants: z.array(variantInputSchema).min(1).max(MAX_VARIANTS),
     /** A simulator device type, such as "iPhone 16". */
     device: z.string().min(1).max(100),

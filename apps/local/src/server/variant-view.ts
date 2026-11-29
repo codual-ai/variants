@@ -1,5 +1,6 @@
 import { COMPOSE_DEFAULT_DEVICE, DEFAULT_DEVICE } from "@codual/variants-render";
 import type { AppFacts, FileChanges, ScreenSummary } from "@codual/variants-runner";
+import { assetCatalogFiles } from "./asset-catalogs.js";
 import type { PreviewJob } from "./previews.js";
 import { changedFiles, fileAt } from "./repo.js";
 import { platformOf, regionsOf } from "./snapshot.js";
@@ -38,11 +39,12 @@ export async function variantCode(
     const text = drafted.has(file) ? (drafted.get(file) ?? undefined) : await fileAt(repo, commit, file);
     if (text !== undefined) files[file] = text;
   }
-  if (screen.framework === "swiftui")
-    Object.assign(files, await carriedSwift({ repo, commit, files, drafted }));
+  const isSwiftUI = screen.framework === "swiftui";
+  if (isSwiftUI) Object.assign(files, await carriedSwift({ repo, commit, files, drafted }));
+  const assets = isSwiftUI ? await assetCatalogFiles(repo, screen.file) : [];
   return {
     regions: regionsOf(facts.parts(screen.id)),
-    job: { screen: screen.id, platform: platformOf(screen), ...jobFor(screen, files) },
+    job: { screen: screen.id, platform: platformOf(screen), assets, ...jobFor(screen, files) },
   };
 }
 

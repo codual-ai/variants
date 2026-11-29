@@ -1,6 +1,7 @@
 import path from "node:path";
 import { syncFolder } from "../harness-folder.js";
 import type { RenderJob } from "../job.js";
+import { HOST_CATALOG, hostCatalogFiles } from "./asset-catalog.js";
 import {
   GENERATED_FILES,
   isSwiftIdentifier,
@@ -29,7 +30,7 @@ export interface Stubs {
 }
 
 /**
- * Builds every variant of the job into the host app in one incremental build, and returns the variants that
+ * Builds every variant of the job, and the job's asset catalogs, into the host app in one incremental build, and returns the variants that
  * didn't compile, by id, with their errors. A type or module the job doesn't carry is stubbed and the build
  * runs again; a variant that still fails is left out, so the others still render.
  */
@@ -44,6 +45,7 @@ export async function buildJob(
   const failures = new Map<string, string>();
   // Types the compiler reported missing in each variant; stubbed there even if it seems to declare them.
   const missing = new Map(job.variants.map((variant) => [variant.id, new Set<string>()]));
+  await syncFolder(path.join(root, HOST_CATALOG), hostCatalogFiles(job.assets));
   for (let round = 1; ; round += 1) {
     const modules = job.variants
       .filter((variant) => !failures.has(variant.id))
@@ -78,6 +80,7 @@ export async function buildJob(
 
 /** Builds the host app with no variants, so it is warm and a job only compiles its own modules. */
 export async function buildEmptyHost(root: string, signal: AbortSignal): Promise<void> {
+  await syncFolder(path.join(root, HOST_CATALOG), hostCatalogFiles({}));
   await syncFolder(path.join(root, PACKAGE_FOLDER), packageFiles([], new Set(), ""));
   const outcome = await xcodebuild(root, signal);
   if (!outcome.ok) throw harnessError(parseBuildErrors(outcome.output).other, outcome.output);
