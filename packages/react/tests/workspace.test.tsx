@@ -1,5 +1,6 @@
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { ActionOutcome } from "../src/types.js";
 import { NO_ANSWER } from "../src/workspace/pending-action.js";
 import { acmeSnapshot, fakeSource, variant } from "./helpers/acme.js";
 import { card, continueFrom, renderWorkspace } from "./helpers/render.js";
@@ -523,5 +524,28 @@ describe("an action that never shows", () => {
     await act(() => vi.advanceTimersByTimeAsync(60_000));
     expect(within(details()).getByRole("alert")).toHaveTextContent(NO_ANSWER);
     expect(within(details()).getByRole("button", { name: "Apply to code" })).toBeVisible();
+  });
+
+  it("never lets a late answer to an earlier action end or mark a later one", async () => {
+    const source = fakeSource();
+    let answerUse = (_said: ActionOutcome) => {};
+    source.source.use.mockReturnValue(
+      new Promise<ActionOutcome>((resolve) => {
+        answerUse = resolve;
+      }),
+    );
+    renderWorkspace(source);
+    fireEvent.click(card("Dark premium"));
+    fireEvent.click(within(details()).getByRole("button", { name: "Apply to code" }));
+    act(() =>
+      source.publish({
+        ...acmeSnapshot(),
+        used: { variant: "dark", diffUrl: "#d", files: 1, canUndo: true },
+      }),
+    );
+    fireEvent.click(within(details()).getByRole("button", { name: "Undo" }));
+    act(() => source.publish({ ...acmeSnapshot(), used: null }));
+    await act(async () => answerUse({ ok: false, reason: "Late refusal." }));
+    expect(within(details()).queryByRole("alert")).not.toBeInTheDocument();
   });
 });

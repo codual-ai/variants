@@ -27,6 +27,12 @@ interface Failure {
   readonly reason: string;
 }
 
+interface Tracked {
+  readonly pending: Pending | null;
+  /** Why the last action failed, kept until the next one. */
+  readonly failure: Failure | null;
+}
+
 /** What an action returns: how it went once the source can say, or nothing when it says only in snapshots. */
 type SentAction = Promise<ActionOutcome | undefined> | undefined;
 
@@ -50,33 +56,25 @@ export interface PendingAction {
  * keeps its reason until the next action.
  */
 export function usePendingAction(snapshot: VariantsSnapshot): PendingAction {
-  const [pending, setPending] = useState<Pending | null>(null);
-  const [failure, setFailure] = useState<Failure | null>(null);
-  /** Ends the action sent as `token` as failed, unless another took its place. */
-  const fail = (token: symbol, kind: PendingKind, target: string, reason: string) => {
-    setPending((current) => (current?.token === token ? null : current));
-    setFailure({ kind, target, reason });
-  };
+  // One state, so an action and its failure always change together.
+  const [{ pending, failure }, setTracked] = useState<Tracked>({ pending: null, failure: null });
   const outcome = pending === null ? "waiting" : outcomeOf(pending, snapshot);
   // Once the error showing when it was sent is cleared, the same words again are this action's own failure.
   const isErrorCleared = pending !== null && pending.since.error !== null && snapshot.error === null;
   if (pending !== null && outcome === "waiting" && isErrorCleared)
-    setPending({ ...pending, since: snapshot });
+    setTracked({ pending: { ...pending, since: snapshot }, failure });
   if (pending !== null && outcome !== "waiting") {
-    setPending(null);
-    if (outcome !== "done")
-      setFailure({ kind: pending.kind, target: pending.target, reason: outcome.failed });
+    const failed =
+      outcome === "done" ? null : { kind: pending.kind, target: pending.target, reason: outcome.failed };
+    setTracked({ pending: null, failure: failed });
   }
-  const { token, kind, target } = pending ?? {};
+  const token = pending?.token;
   useEffect(() => {
-    if (token === undefined || kind === undefined || target === undefined) return;
-    // Its time is up: it ends as failed, and the cleanup stops this once the action showed.
-    const timer = setTimeout(() => {
-      setPending(null);
-      setFailure({ kind, target, reason: NO_ANSWER });
-    }, PENDING_TIMEOUT_MS);
+    if (token === undefined) return;
+    // Its time is up: it ends as failed, unless it showed first.
+    const timer = setTimeout(() => setTracked(endedAs(token, NO_ANSWER)), PENDING_TIMEOUT_MS);
     return () => clearTimeout(timer);
-  }, [token, kind, target]);
+  }, [token]);
   return {
     isWaiting: pending !== null,
     isWaitingFor: (kind, target) =>
@@ -84,14 +82,17 @@ export function usePendingAction(snapshot: VariantsSnapshot): PendingAction {
     run: (kind, target, action) => {
       if (pending !== null) return false;
       const sent: Pending = { kind, target, since: snapshot, token: Symbol(kind) };
-      setFailure(null);
-      setPending(sent);
+      setTracked({ pending: sent, failure: null });
       void Promise.resolve(action()).then((said) => {
         if (said === undefined) return;
-        if (!said.ok) return fail(sent.token, kind, target, said.reason);
+        if (!said.ok) return setTracked(endedAs(sent.token, said.reason));
         const { askId } = said;
-        if (askId !== undefined)
-          setPending((current) => (current?.token === sent.token ? { ...current, askId } : current));
+        if (askId === undefined) return;
+        setTracked((tracked) =>
+          tracked.pending?.token === sent.token
+            ? { ...tracked, pending: { ...tracked.pending, askId } }
+            : tracked,
+        );
       });
       return true;
     },
@@ -104,6 +105,15 @@ export function usePendingAction(snapshot: VariantsSnapshot): PendingAction {
     askFailure: failure?.kind === "ask" && failure.reason !== snapshot.error ? failure.reason : null,
   };
 }
+
+/** Ends the action sent as `token` as failed, unless it already ended and another took its place. */
+const endedAs =
+  (token: symbol, reason: string) =>
+  (tracked: Tracked): Tracked => {
+    const current = tracked.pending;
+    if (current?.token !== token) return tracked;
+    return { pending: null, failure: { kind: current.kind, target: current.target, reason } };
+  };
 
 /**
  * How a pending action went, once a newer snapshot says: done, failed with why, or still waiting. Only an error

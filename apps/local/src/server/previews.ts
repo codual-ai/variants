@@ -82,6 +82,9 @@ export const rendererFor = (platform: Platform, hooks: Partial<RendererHooks> = 
  * each PNG in `dir`, where a later run finds it again. Each renderer takes jobs one at a time; SwiftUI and React
  * Native swap on the simulators. A renderer with nothing to draw for `IDLE_RELEASE_MS` stops, letting the simulator go.
  */
+/** Why a preview didn't start: the previews were stopped, or its renderer given up, while it waited its turn. */
+export const STOPPED_WHILE_WAITING = "The previews stopped before this one could start.";
+
 export class Previews {
   /** Each platform's renderer, with its start; a failed start is forgotten, so the next render tries again. */
   readonly #running = new Map<Platform, { renderer: Renderer; started: Promise<void> }>();
@@ -273,10 +276,17 @@ export class Previews {
       return running.renderer;
     }
     const renderer = this.createRenderer(platform, { onLockWait: () => this.#setBlocked(platform, true) });
-    const settled = Promise.all(this.#stopping);
+    // Given up or stopped while it waited its turn, it no longer belongs here, so it never starts untracked.
+    const ownsIt = () => {
+      if (this.#running.get(platform) !== entry) throw new Error(STOPPED_WHILE_WAITING);
+    };
     const entry = {
       renderer,
-      started: settled.then(() => this.#handOver(platform)).then(() => renderer.start()),
+      started: Promise.all(this.#stopping)
+        .then(ownsIt)
+        .then(() => this.#handOver(platform))
+        .then(ownsIt)
+        .then(() => renderer.start()),
     };
     this.#running.set(platform, entry);
     try {

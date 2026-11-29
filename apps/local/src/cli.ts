@@ -25,7 +25,7 @@ import { gitRoot } from "./server/repo.js";
 import { origin, SESSION_PATH } from "./server/security.js";
 import { Store } from "./server/store.js";
 import { Workspace } from "./server/workspace.js";
-import { claimServer, lockFileFor } from "./server-lock.js";
+import { claimServer, lockFileFor, releaseAfter } from "./server-lock.js";
 import { readSessionFile, removeSessionFile, sessionFileFor, writeSessionFile } from "./session-file.js";
 import { runSetup, SETUP_TOOLS } from "./setup/setup.js";
 import { PACKAGE } from "./setup/versions.js";
@@ -195,15 +195,10 @@ async function serve({ repo, sessionFile, flags, skill, release }: Serving) {
   for (const signal of ["SIGINT", "SIGTERM"] as const) {
     process.once(signal, () => {
       console.log("Stopping Codual…");
-      const stopping = [
-        workspace.close(),
-        server.close(),
-        removeSessionFile(sessionFile, server.session).finally(release),
-      ];
-      void Promise.allSettled(stopping)
-        .then((results) => {
-          for (const result of results)
-            if (result.status === "rejected") console.error(messageOf(result.reason));
+      const stopping = [workspace.close(), server.close(), removeSessionFile(sessionFile, server.session)];
+      void releaseAfter(stopping, release)
+        .then((failures) => {
+          for (const failure of failures) console.error(messageOf(failure));
         })
         .finally(() => process.exit(EXIT_CODES[signal]));
     });

@@ -1,6 +1,7 @@
-import { act, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { act, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { coverToPicture, dragFrame, MIN_AREA_PX } from "../src/stage/marquee.js";
+import { PictureFrame } from "../src/stage/picture-frame.js";
 import { versionsOf } from "../src/tree/versions.js";
 import type { Ask, VariantsSnapshot } from "../src/types.js";
 import { acmeSnapshot, fakeSource, variant } from "./helpers/acme.js";
@@ -202,5 +203,33 @@ describe("dragging out an area", () => {
     expect(dragFrame({ x: 10, y: 10 }, { x: 10 + MIN_AREA_PX - 1, y: 200 }, shown)).toBeNull();
     expect(dragFrame({ x: 10, y: 10 }, { x: 200, y: 10 + MIN_AREA_PX - 1 }, shown)).toBeNull();
     expect(dragFrame({ x: 190, y: 10 }, { x: 300, y: 200 }, shown)).toBeNull();
+  });
+});
+
+describe("an outline on a screenshot cropped to cover the screen", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("lays the outlines over the picture as it shows, with the picture's own shape", async () => {
+    vi.stubGlobal(
+      "Image",
+      class {
+        naturalWidth = 400;
+        naturalHeight = 800;
+        onload: (() => void) | null = null;
+        set src(_src: string) {
+          queueMicrotask(() => this.onload?.());
+        }
+      },
+    );
+    render(
+      <PictureFrame src="/tall.png">
+        <span data-testid="outline" />
+      </PictureFrame>,
+    );
+    const frame = screen.getByTestId("outline").parentElement;
+    await vi.waitFor(() => expect(frame).toHaveStyle({ aspectRatio: "0.5" }));
+    expect(frame).toHaveClass("min-w-full", "min-h-full");
   });
 });

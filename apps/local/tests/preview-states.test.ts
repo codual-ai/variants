@@ -250,6 +250,8 @@ describe("the simulator", () => {
     expect(isStopped).toBe(false);
     letGo();
     await Promise.all([stopped, drawing]);
+    // The renderer waiting its turn was stopped with the rest, so it never starts untracked.
+    expect(events.filter((event) => event === "started")).toHaveLength(1);
     expect(events.indexOf("stopped")).toBe(1);
   });
 

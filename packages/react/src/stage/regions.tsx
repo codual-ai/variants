@@ -1,11 +1,12 @@
 import type { Selection } from "@codual/variants-core/browser";
 import { X } from "lucide-react";
-import { type CSSProperties, useEffect, useState } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
 import { DRAWN_AREA } from "../asks/area-ask.js";
 import type { PreviewScreen, Rect, Region } from "../types.js";
 import { FOCUS_RING } from "../ui/button.js";
 import { cn } from "../ui/cn.js";
 import { AreaDrawer } from "./area-drawer.js";
+import { PictureFrame } from "./picture-frame.js";
 import { stackOrder } from "./stack-order.js";
 
 interface RegionsProps {
@@ -65,11 +66,14 @@ export function nameOf(region: Region, regions: readonly Region[]): string {
 export function Regions({ screen, isSelecting, selection, onSelect, onDraw }: RegionsProps) {
   const selectedId =
     selection?.kind === "part" && selection.screen === screen.id ? selection.part : undefined;
+  // Placed parts are fractions of the screenshot, so they sit on it as it shows, cropped to cover the screen.
+  const onPicture = (placed: ReactNode) =>
+    screen.image === null ? placed : <PictureFrame src={screen.image.src}>{placed}</PictureFrame>;
   if (!isSelecting) {
     const selected = screen.regions.find((each) => each.id === selectedId);
-    return selected === undefined ? null : (
-      <SelectedRegion region={selected} onClear={() => onSelect(null)} />
-    );
+    if (selected === undefined) return null;
+    const outline = <SelectedRegion region={selected} onClear={() => onSelect(null)} />;
+    return selected.rect === null ? outline : onPicture(outline);
   }
   const choice: ChoiceProps = {
     regions: screen.regions,
@@ -83,7 +87,11 @@ export function Regions({ screen, isSelecting, selection, onSelect, onDraw }: Re
         {screen.layoutNote}
       </p>
     ) : (
-      <PlacedRegions {...choice} hasList={screen.regions.some((region) => !isPlaced(region))} />
+      <PlacedRegions
+        {...choice}
+        hasList={screen.regions.some((region) => !isPlaced(region))}
+        onPicture={onPicture}
+      />
     );
   return screen.image === null ? parts : <AreaDrawer onDraw={onDraw}>{parts}</AreaDrawer>;
 }
@@ -97,7 +105,8 @@ function PlacedRegions({
   selectedId,
   onChoose,
   hasList,
-}: ChoiceProps & { readonly hasList: boolean }) {
+  onPicture,
+}: ChoiceProps & { readonly hasList: boolean; readonly onPicture: (placed: ReactNode) => ReactNode }) {
   const [hasMissed, setMissed] = useState(false);
   useEffect(() => {
     if (!hasMissed) return;
@@ -109,20 +118,22 @@ function PlacedRegions({
   return (
     <>
       <div aria-hidden onClick={() => setMissed(true)} className="absolute inset-0 cursor-crosshair" />
-      {stackOrder(placed).map((region) => (
-        <button
-          key={region.id}
-          type="button"
-          aria-label={`Select ${nameOf(region, regions)}`}
-          aria-pressed={region.id === selectedId}
-          onClick={() => onChoose(region)}
-          className={cn(
-            "absolute cursor-pointer rounded-md outline-none ring-variants-selection hover:ring-2 focus-visible:ring-2",
-            region.id === selectedId && SELECTED_OUTLINE,
-          )}
-          style={rectStyle(region.rect)}
-        />
-      ))}
+      {onPicture(
+        stackOrder(placed).map((region) => (
+          <button
+            key={region.id}
+            type="button"
+            aria-label={`Select ${nameOf(region, regions)}`}
+            aria-pressed={region.id === selectedId}
+            onClick={() => onChoose(region)}
+            className={cn(
+              "absolute cursor-pointer rounded-md outline-none ring-variants-selection hover:ring-2 focus-visible:ring-2",
+              region.id === selectedId && SELECTED_OUTLINE,
+            )}
+            style={rectStyle(region.rect)}
+          />
+        )),
+      )}
       <p
         role="status"
         className="pointer-events-none absolute inset-x-3 top-10 rounded-md bg-popover/95 px-2.5 py-1.5 text-center text-variants-meta text-popover-foreground shadow-variants-sm"
