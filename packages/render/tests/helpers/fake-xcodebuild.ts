@@ -10,7 +10,8 @@ afterEach(() => {
 });
 
 // A stand-in for `xcodebuild` that "compiles" each variant module the way Swift would report it: a missing
-// module, a call to a type no file declares, or a file containing BROKEN is an error with its full path.
+// module, a call to a type no file declares, a call missing the argument a type needs, or a file containing
+// BROKEN is an error with its full path.
 const XCODEBUILD = `#!/usr/bin/env node
 const fs = require("node:fs");
 const path = require("node:path");
@@ -29,6 +30,9 @@ const walk = (folder) => fs.readdirSync(folder, { withFileTypes: true }).flatMap
 for (const module of fs.readdirSync(sources).filter((name) => name.startsWith("VariantsVariant"))) {
   const files = walk(path.join(sources, module)).map((file) => [file, fs.readFileSync(file, "utf8")]);
   const declared = new Set(files.flatMap(([, text]) => [...text.matchAll(/^\\s*struct (\\w+)/gm)].map((m) => m[1])));
+  // A struct whose first line is a stored property with no default needs an argument.
+  const needs = new Map(files.flatMap(([, text]) =>
+    [...text.matchAll(/^\\s*struct (\\w+)[^{\\n]*\\{\\n\\s*(?:let|var) (\\w+): \\w+\\n/gm)].map((m) => [m[1], m[2]])));
   for (const [file, text] of files) {
     text.split("\\n").forEach((line, row) => {
       const at = file + ":" + (row + 1) + ":5: error: ";
@@ -39,6 +43,7 @@ for (const module of fs.readdirSync(sources).filter((name) => name.startsWith("V
       }
       for (const call of line.matchAll(/\\b([A-Z]\\w*)\\(\\)/g)) {
         if (!declared.has(call[1]) && !SWIFTUI.includes(call[1])) errors.push(at + "cannot find '" + call[1] + "' in scope");
+        else if (needs.has(call[1])) errors.push(at + "missing argument for parameter '" + needs.get(call[1]) + "' in call");
       }
       if (line.includes("BROKEN")) errors.push(at + "expected expression");
     });

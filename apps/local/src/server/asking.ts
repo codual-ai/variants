@@ -53,6 +53,8 @@ export class Asking {
   readonly #live: LiveAsk[] = [];
   /** Previews being read and rendered, which closing waits for. */
   readonly #showing = new Set<Promise<void>>();
+  /** Screen states whose current code is being drawn; a fresh state for the same screen is drawn again. */
+  readonly #drawingCurrent = new WeakSet<ScreenState>();
 
   constructor(private readonly options: AskingOptions) {}
 
@@ -124,9 +126,7 @@ export class Asking {
     this.#live.push(live);
     run.subscribe((event) => this.#onEvent(live, event));
     void run.done.then(() => this.#finish(live));
-    if ((screenState.views[ROOT_ID]?.image ?? null) === null) {
-      this.#show(screen, ROOT_ID, async () => screenState.rootCommit);
-    }
+    this.showCurrent(screen);
     return { id: run.id, variants };
   }
 
@@ -187,8 +187,18 @@ export class Asking {
     await live.run.close().catch(this.options.fail);
   }
 
+  /** Draws the screen's current code once, so the phone shows it as soon as the screen opens. */
+  showCurrent(screen: ScreenSummary) {
+    const screenState = this.#screenState(screen.id);
+    if ((screenState.views[ROOT_ID]?.image ?? null) !== null || this.#drawingCurrent.has(screenState)) return;
+    this.#drawingCurrent.add(screenState);
+    void this.#show(screen, ROOT_ID, async () => screenState.rootCommit).finally(() =>
+      this.#drawingCurrent.delete(screenState),
+    );
+  }
+
   /** Reads the variant's parts and renders its preview in the background; a preview that fails says why. */
-  #show(screen: ScreenSummary, variantId: string, commitOf: () => Promise<string>) {
+  #show(screen: ScreenSummary, variantId: string, commitOf: () => Promise<string>): Promise<void> {
     const { repo, facts, previews } = this.options;
     const screenState = this.#screenState(screen.id);
     const showing = (async () => {
@@ -205,6 +215,7 @@ export class Asking {
     })().catch(this.options.fail);
     this.#showing.add(showing);
     void showing.finally(() => this.#showing.delete(showing));
+    return showing;
   }
 
   /** A variant drawn from its files before it is accepted, for its agent to review; undefined with no renderer. */

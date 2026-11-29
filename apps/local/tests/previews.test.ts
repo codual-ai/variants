@@ -24,8 +24,8 @@ const SCREENS: Readonly<Record<ScreenSummary["framework"], ScreenSummary>> = {
 };
 
 /** The preview job for an app whose one screen is `screen`, read from a real commit. */
-async function jobOf(screen: ScreenSummary): Promise<PreviewJob> {
-  const { repo, baseCommit } = await tempRepo({ [screen.file]: "// the screen\n" });
+async function jobOf(screen: ScreenSummary, text = "// the screen\n", others = {}): Promise<PreviewJob> {
+  const { repo, baseCommit } = await tempRepo({ [screen.file]: text, ...others });
   const facts = { ...fakeFacts(), filesFor: () => [{ file: screen.file, why: "declaration" as const }] };
   const code = await variantCode({ repo, facts, screen, factsCommit: baseCommit, commit: baseCommit });
   return code.job;
@@ -67,6 +67,13 @@ describe("previews by framework", () => {
       files: { "App/Home.swift": "// the screen\n" },
       device: "iPhone 16",
     });
+  });
+
+  it("carries the app's files declaring the types a SwiftUI screen uses, so they aren't stubbed", async () => {
+    const screen = "struct HomeView: View { var session: Session }\n";
+    const session = "final class Session {}\n";
+    const job = await jobOf(SCREENS.swiftui, screen, { "App/Session.swift": session, "App/Other.swift": "" });
+    expect(job.files).toEqual({ "App/Home.swift": screen, "App/Session.swift": session });
   });
 
   it("renders a Compose screen's @Preview from its own file", async () => {

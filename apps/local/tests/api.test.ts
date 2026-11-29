@@ -1,7 +1,8 @@
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { gitIn } from "../../../packages/runner/tests/helpers/repo.js";
+import { Previews } from "../src/server/previews.js";
 import { entryFor } from "../src/server/variant-view.js";
 import { explore, fakeFacts, SCREEN_FILE, SCREEN_ID } from "./helpers/fakes.js";
 import { servedWorkspace } from "./helpers/served.js";
@@ -94,6 +95,39 @@ describe("the local API", () => {
     expect(asked.asks[0]).toMatchObject({ mode: "explore", variants: ["run1/1"] });
   });
 
+  it("draws the screen's current code as soon as it opens, before any ask", async () => {
+    const { snapshots } = await servedWorkspace();
+    const stream = await snapshots();
+    const shown = await stream.until(
+      (snapshot) => snapshot.details.original?.screens["react-native"]?.[0]?.image != null,
+    );
+    expect(shown.asks).toHaveLength(0);
+  });
+
+  it("draws the branch's new code when an ask starts the tree again while the first drawing is under way", async () => {
+    const { post, snapshots, renderer, app } = await servedWorkspace();
+    const render = renderer.render;
+    let release = () => {};
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    renderer.render = async function* (job) {
+      renderer.render = render;
+      await released;
+      yield* render(job);
+    };
+    const stream = await snapshots();
+    await writeFile(
+      path.join(app.repo, SCREEN_FILE),
+      "export default function PaywallScreen() { return 3; }\n",
+    );
+    gitIn(app.repo, "commit", "--quiet", "--all", "-m", "Change the screen");
+    await post("/api/ask", explore(1));
+    await stream.until((snapshot) => snapshot.asks.length === 1);
+    release();
+    await stream.until((snapshot) => snapshot.details.original?.screens["react-native"]?.[0]?.image != null);
+  });
+
   it("serves a rendered preview, and only previews it rendered", async () => {
     const { post, snapshots, runs, call, jobs } = await servedWorkspace();
     const stream = await snapshots();
@@ -152,8 +186,10 @@ describe("the local API", () => {
   });
 
   it("has no preview for the agent when the renderer can't start", async () => {
-    const { post, snapshots, runs, renderer } = await servedWorkspace();
-    vi.mocked(renderer.start).mockRejectedValue(new Error("No simulator."));
+    // The screen's preview starts the renderer as the workspace opens, so it has to fail from the start.
+    const ready = vi.spyOn(Previews.prototype, "ready").mockResolvedValue(false);
+    onTestFinished(() => ready.mockRestore());
+    const { post, snapshots, runs } = await servedWorkspace();
     const stream = await snapshots();
     await post("/api/ask", explore(1));
     await stream.until((snapshot) => snapshot.asks.length === 1);

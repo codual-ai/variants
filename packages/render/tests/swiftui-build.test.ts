@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { parseJob } from "../src/job.js";
 import { buildEmptyHost, buildJob } from "../src/swiftui/build-job.js";
 import { packageFiles, viewName } from "../src/swiftui/generated.js";
+import { codeOnly, previewBody, previewOf } from "../src/swiftui/swift-preview.js";
 import { parseBuildErrors } from "../src/swiftui/xcodebuild.js";
 import { acmeHabitsSwiftUIJob } from "./helpers/acme-habits.js";
 import { fakeXcodebuild } from "./helpers/fake-xcodebuild.js";
@@ -19,10 +20,16 @@ describe("the SwiftUI package", () => {
       [
         {
           id: "compact",
+          entry: "Screens/Paywall.swift",
           files: new Map([["Screens/Paywall.swift", "struct Paywall {}"]]),
           stubTypes: new Set(),
         },
-        { id: "midnight", files: new Map(), stubTypes: new Set(["StreakBadge"]) },
+        {
+          id: "midnight",
+          entry: "Screens/Paywall.swift",
+          files: new Map(),
+          stubTypes: new Set(["StreakBadge"]),
+        },
       ],
       new Set(["PaymentsKit"]),
       "Paywall",
@@ -44,6 +51,97 @@ describe("the SwiftUI package", () => {
     expect(viewName("Screens/Paywall.swift", "default")).toBe("Paywall");
     expect(viewName("Screens/Paywall.swift", "PaywallScreen")).toBe("PaywallScreen");
     expect(() => viewName("Screens/paywall-v2.swift", "default")).toThrow(/not a Swift type name/);
+  });
+});
+
+const ACCOUNT = `import SwiftUI
+
+struct Session {}
+
+struct AccountScreen: View {
+    var session: Session
+    var body: some View { Text("Account") }
+}
+`;
+
+describe("previews", () => {
+  it("build the view with the body of the file's first #Preview", () => {
+    const source = `${ACCOUNT}#Preview {\n    let session = Session()\n    AccountScreen(session: session)\n}\n#Preview { EmptyView() }\n`;
+    expect(previewBody(source, "AccountScreen")).toBe(
+      "\n    let session = Session()\n    AccountScreen(session: session)\n",
+    );
+  });
+
+  it("prefer the #Preview named after the view", () => {
+    const source = `${ACCOUNT}#Preview("Empty", traits: .sizeThatFitsLayout) { EmptyView() }\n#Preview("AccountScreen") { AccountScreen(session: Session()) }\n`;
+    expect(previewBody(source, "AccountScreen")).toBe(" AccountScreen(session: Session()) ");
+  });
+
+  it("read a PreviewProvider's previews through the provider, so its other members resolve", () => {
+    const source = `${ACCOUNT}struct AccountScreen_Previews: PreviewProvider {\n    static let session = Session()\n    static var previews: some View { AccountScreen(session: session) }\n}\n`;
+    expect(previewBody(source, "AccountScreen")).toBe(" AccountScreen_Previews.previews ");
+  });
+
+  it("skip braces and #Preview in strings and comments", () => {
+    const source = `${ACCOUNT}// #Preview { Broken() }
+/* #Preview { /* nested } */ Broken() } */
+#Preview {
+    Text("} #Preview {") // }
+    Text("""
+    }
+    """)
+}
+`;
+    expect(previewBody(source, "AccountScreen")).toBe(
+      '\n    Text("} #Preview {") // }\n    Text("""\n    }\n    """)\n',
+    );
+  });
+
+  it("skip raw strings, interpolations with quotes in them, and read one under #if DEBUG", () => {
+    expect(previewBody(`${ACCOUNT}#Preview { Text(#"a " } " b"#) }\n`, "AccountScreen")).toBe(
+      ' Text(#"a " } " b"#) ',
+    );
+    const interpolated = `${ACCOUNT}#if DEBUG\n#Preview { Text("\\(session.name ?? "}") x") }\n#endif\n`;
+    expect(previewBody(interpolated, "AccountScreen")).toBe(' Text("\\(session.name ?? "}") x") ');
+    expect(codeOnly('a("\\(b("c")) d") // e\n')).toBe("a(   b(   )    )     \n");
+  });
+
+  it("lift @Previewable state into the host, and can't use a UIKit preview", () => {
+    const stateful = `${ACCOUNT}#Preview {\n    @Previewable @State var count = 0\n    AccountScreen(session: Session())\n}\n`;
+    expect(previewOf(stateful, "AccountScreen")).toEqual({
+      state: ["@State var count = 0"],
+      body: "\n    AccountScreen(session: Session())\n",
+    });
+    const spread = `${ACCOUNT}#Preview {\n    @Previewable @State var items = [\n        1,\n    ]\n    EmptyView()\n}\n`;
+    expect(previewOf(spread, "AccountScreen")).toEqual({
+      unusable: "each @Previewable has to be one declaration on its own line",
+    });
+    const uikit = `${ACCOUNT}#Preview { UIHostingController(rootView: AccountScreen(session: Session())) }\n`;
+    expect(previewOf(uikit, "AccountScreen")).toEqual({
+      unusable: "it shows a UIKit view, which Codual can't draw yet",
+    });
+    expect(previewOf(ACCOUNT, "AccountScreen")).toBeUndefined();
+  });
+
+  it("render a host built from the preview, in a copy of the entry file, or else the view itself", () => {
+    const entry = "Screens/AccountScreen.swift";
+    const withPreview = `${ACCOUNT}#Preview { AccountScreen(session: Session()) }\n`;
+    const files = packageFiles(
+      [
+        { id: "previewed", entry, files: new Map([[entry, withPreview]]), stubTypes: new Set() },
+        { id: "plain", entry, files: new Map([[entry, ACCOUNT]]), stubTypes: new Set() },
+      ],
+      new Set(),
+      "AccountScreen",
+    );
+    expect(files.get(`Sources/VariantsVariant0/${entry}`)).toBe(
+      `${withPreview}\n\nstruct VariantsPreviewHost: View {\n    var body: some View { AccountScreen(session: Session()) }\n}\n`,
+    );
+    expect(files.get("Sources/VariantsVariant0/VariantsEntry.swift")).toContain(
+      "AnyView(VariantsPreviewHost())",
+    );
+    expect(files.get(`Sources/VariantsVariant1/${entry}`)).toBe(ACCOUNT);
+    expect(files.get("Sources/VariantsVariant1/VariantsEntry.swift")).toContain("AnyView(AccountScreen())");
   });
 });
 
@@ -131,6 +229,34 @@ describe("buildJob", () => {
     const failures = await buildJob(await tempDir(), job, noStubs(), signal);
     expect([...failures.values()][0]).toMatch(
       /VariantsEntry\.swift:\d+:5: cannot find 'PaywallScreen' in scope/,
+    );
+  });
+
+  it("builds a view that needs arguments from its #Preview, and asks for one when there is none", async () => {
+    await fakeXcodebuild();
+    const entry = "Screens/AccountScreen.swift";
+    const account = {
+      entry,
+      files: { [entry]: ACCOUNT },
+      variants: [
+        { id: "previewed", files: { [entry]: `${ACCOUNT}#Preview { AccountScreen(session: Session()) }\n` } },
+        { id: "plain", files: {} },
+        { id: "uikit", files: { [entry]: `${ACCOUNT}#Preview { UIViewController() }\n` } },
+      ],
+      device: "iPhone 16",
+      appearance: "light" as const,
+    };
+    expect(await buildJob(await tempDir(), parseJob(account), noStubs(), signal)).toEqual(
+      new Map([
+        [
+          "plain",
+          "Codual couldn't build AccountScreen without arguments; add a #Preview to its file so Codual knows how to show it.",
+        ],
+        [
+          "uikit",
+          "Codual couldn't use AccountScreen's #Preview; it shows a UIKit view, which Codual can't draw yet.",
+        ],
+      ]),
     );
   });
 

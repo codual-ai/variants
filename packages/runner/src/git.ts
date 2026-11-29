@@ -51,7 +51,10 @@ export function git(cwd: string, args: readonly string[], input = ""): Promise<s
       },
       (error, stdout, stderr) => {
         if (error === null) resolve(stdout);
-        else reject(new Error(`git ${commandName(args)} failed: ${stderr.trim() || error.message}`));
+        else
+          reject(
+            new Error(`git ${commandName(args)} failed: ${stderr.trim() || error.message}`, { cause: error }),
+          );
       },
     );
     // Git may exit before reading its input; its exit status, not the closed pipe, decides the result.
