@@ -170,6 +170,17 @@ describe("previews by framework", () => {
     expect(made.get("ios")?.jobs).toHaveLength(1);
   });
 
+  it("reuses a picture an earlier run kept, without starting a renderer", async () => {
+    const { previews } = await fakePreviews();
+    const swiftui = await jobOf(SCREENS.swiftui);
+    const first = await previews.render(swiftui);
+    await previews.stop();
+    const createRenderer = vi.fn(() => fakeRenderer().renderer);
+    const later = new Previews(createRenderer, previews.dir);
+    expect(await later.render(swiftui)).toMatchObject({ ok: true, file: first.ok && first.file });
+    expect(createRenderer).not.toHaveBeenCalled();
+  });
+
   it("stops nothing when nothing was previewed", async () => {
     const { previews, made } = await fakePreviews();
     await previews.stop();
