@@ -41,7 +41,7 @@ export async function variantCode(
   }
   const isSwiftUI = screen.framework === "swiftui";
   if (isSwiftUI) Object.assign(files, await carriedSwift({ repo, commit, files, drafted }));
-  const assets = isSwiftUI ? await assetCatalogFiles(repo, screen.file) : {};
+  const assets = isSwiftUI ? await assetCatalogFiles(repo, screen.file) : [];
   return {
     regions: regionsOf(facts.parts(screen.id)),
     job: { screen: screen.id, platform: platformOf(screen), assets, ...jobFor(screen, files) },

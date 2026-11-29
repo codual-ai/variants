@@ -1,5 +1,6 @@
-import { readFile, stat } from "node:fs/promises";
+import { lstat, readFile, realpath } from "node:fs/promises";
 import path from "node:path";
+import { isRelativePath } from "@codual/variants-render";
 import { git } from "@codual/variants-runner";
 import { LITERAL } from "./repo.js";
 import { isAppFolder } from "./swift-sources.js";
@@ -12,30 +13,62 @@ const LIST_FILES = ["ls-files", "-z", "--cached", "--others", "--exclude-standar
 const BYTES_PER_MB = 1024 * 1024;
 const MAX_ASSET_BYTES = 100 * BYTES_PER_MB;
 
+/** An asset file a preview carries: where it is, and its size and change time, which name its contents cheaply. */
+export interface AssetFile {
+  path: string;
+  location: string;
+  size: number;
+  modifiedMs: number;
+}
+
+// A file deleted since git listed it, or a broken or looping symlink on the way.
+const UNREACHABLE: ReadonlySet<unknown> = new Set(["ENOENT", "ELOOP"]);
+
 const skippedCatalogs = new Set<string>();
+// The bytes last read, shared by every render of the same assets, so only one copy is held.
+let lastRead: { key: string; bytes: Promise<Record<string, Uint8Array>> } | undefined;
 
 /**
- * The files of the app's asset catalogs, path to bytes, read from the working tree for a SwiftUI screen's
- * preview. Catalogs whose total would pass `maxBytes` are left out, with a message saying so.
+ * The files of the app's asset catalogs in the working tree, for a SwiftUI screen's preview. Catalogs whose
+ * total would pass `maxBytes` are left out, with a message saying so.
  */
 export async function assetCatalogFiles(
   repo: string,
   screenFile: string,
   maxBytes = MAX_ASSET_BYTES,
-): Promise<Record<string, Uint8Array>> {
-  const assets: Record<string, Uint8Array> = {};
+): Promise<AssetFile[]> {
+  const realRepo = await realpath(repo);
+  const assets: AssetFile[] = [];
   let total = 0;
   for (const [catalog, files] of appCatalogs(await appFiles(repo, appFolderOf(screenFile)))) {
-    const sizes = await existingFileSizes(repo, files);
-    const bytes = [...sizes.values()].reduce((sum, size) => sum + size, 0);
+    const found = await plainFiles(realRepo, files);
+    const bytes = found.reduce((sum, file) => sum + file.size, 0);
     if (total + bytes > maxBytes) {
       reportSkipped(repo, catalog, maxBytes);
       continue;
     }
     total += bytes;
-    for (const rel of sizes.keys()) assets[rel] = await readFile(path.join(repo, rel));
+    assets.push(...found);
   }
   return assets;
+}
+
+/** The assets' bytes, path to contents; the same assets asked for again share one read. */
+export function readAssets(files: readonly AssetFile[]): Promise<Record<string, Uint8Array>> {
+  const key = JSON.stringify(files);
+  if (lastRead?.key === key) return lastRead.bytes;
+  const read = { key, bytes: readAll(files) };
+  lastRead = read;
+  read.bytes.catch(() => {
+    if (lastRead === read) lastRead = undefined;
+  });
+  return read.bytes;
+}
+
+async function readAll(files: readonly AssetFile[]): Promise<Record<string, Uint8Array>> {
+  const bytes: Record<string, Uint8Array> = {};
+  for (const file of files) bytes[file.path] = await readFile(file.location);
+  return bytes;
 }
 
 /**
@@ -56,8 +89,12 @@ function appCatalogs(files: readonly string[]): Map<string, string[]> {
   return new Map([...catalogs].filter(holdsAssets).sort(([left], [right]) => left.localeCompare(right)));
 }
 
-/** The catalog folder a file is in, unless it is outside the app's own folders or in an app icon set. */
+/**
+ * The catalog folder a file is in, unless it is outside the app's own folders, in an app icon set, or a path a
+ * render job refuses (hidden, such as `.DS_Store`, or too long).
+ */
 function catalogOf(rel: string): string | undefined {
+  if (!isRelativePath(rel)) return undefined;
   const parts = rel.split("/");
   const end = parts.findIndex((part) => CATALOG_FOLDER.test(part)) + 1;
   if (end === 0 || end === parts.length) return undefined;
@@ -79,16 +116,22 @@ async function appFiles(repo: string, folder: string): Promise<string[]> {
   return out.split("\0").filter((rel) => rel !== "");
 }
 
-async function existingFileSizes(repo: string, files: readonly string[]): Promise<Map<string, number>> {
-  const sizes = new Map<string, number>();
+/** The files that are plain files in the working tree, reached through no symlink, so none leads elsewhere. */
+async function plainFiles(realRepo: string, files: readonly string[]): Promise<AssetFile[]> {
+  const found: AssetFile[] = [];
   for (const rel of files) {
-    try {
-      sizes.set(rel, (await stat(path.join(repo, rel))).size);
-    } catch (error) {
-      if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error;
-    }
+    const location = path.join(realRepo, rel);
+    const real = await realpath(location).catch(unreachableAsUndefined);
+    if (real !== location) continue;
+    const stats = await lstat(location);
+    if (stats.isFile()) found.push({ path: rel, location, size: stats.size, modifiedMs: stats.mtimeMs });
   }
-  return sizes;
+  return found;
+}
+
+function unreachableAsUndefined(error: unknown): undefined {
+  if (error instanceof Error && "code" in error && UNREACHABLE.has(error.code)) return undefined;
+  throw error;
 }
 
 function reportSkipped(repo: string, catalog: string, maxBytes: number) {

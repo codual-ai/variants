@@ -9,6 +9,7 @@ export {
 export {
   type Appearance,
   appearanceSchema,
+  isRelativePath,
   parseJob,
   type RenderJob,
   type RenderJobInput,

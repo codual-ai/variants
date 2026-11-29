@@ -5,14 +5,23 @@ import type { HarnessFiles } from "../harness-folder.js";
 export const HOST_CATALOG = "Host/Assets.xcassets";
 const CATALOG_FOLDER = /\.xcassets$/;
 const CONTENTS = "Contents.json";
-const GROUP_CONTENTS = `${JSON.stringify({ info: { author: "xcode", version: 1 } }, null, 2)}\n`;
+const XCODE_INFO = { author: "xcode", version: 1 };
+const GROUP_CONTENTS = `${JSON.stringify({ info: XCODE_INFO }, null, 2)}\n`;
+const HOST_COLOR = "VariantsHostColor.colorset/Contents.json";
+// Always compiled, so Assets.car is rewritten even for a job with no assets. It needs a value: a catalog that
+// compiles to nothing leaves the last job's Assets.car in place.
+const BLACK = { "color-space": "srgb", components: { red: "0", green: "0", blue: "0", alpha: "1" } };
+const HOST_COLOR_CONTENTS = `${JSON.stringify({ colors: [{ idiom: "universal", color: BLACK }], info: XCODE_INFO }, null, 2)}\n`;
 
 /**
  * The host catalog's files, path to contents: each of the app's catalogs becomes a group of its own, so its
  * assets keep their names and two catalogs never write over each other's files.
  */
 export function hostCatalogFiles(assets: Readonly<Record<string, Uint8Array>>): HarnessFiles {
-  const files = new Map<string, string | Uint8Array>([[CONTENTS, GROUP_CONTENTS]]);
+  const files = new Map<string, string | Uint8Array>([
+    [CONTENTS, GROUP_CONTENTS],
+    [HOST_COLOR, HOST_COLOR_CONTENTS],
+  ]);
   const groups = new Map<string, string>();
   const sorted = Object.entries(assets).sort(([left], [right]) => left.localeCompare(right));
   for (const [rel, bytes] of sorted) {

@@ -11,7 +11,7 @@ const MAX_PATH_CHARS = 500;
 const PATH_RULE = "file paths are relative, use forward slashes, and have no '.', '..' or hidden (dot) parts";
 
 /** A relative path inside the screen's files, with forward slashes, never climbing out. */
-const isRelativePath = (rel: string) =>
+export const isRelativePath = (rel: string) =>
   rel.length <= MAX_PATH_CHARS &&
   !rel.includes("\\") &&
   !rel.includes("\0") &&

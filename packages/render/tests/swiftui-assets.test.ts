@@ -25,12 +25,16 @@ describe("the host app's asset catalog", () => {
       "Catalog1/Contents.json",
       "Catalog1/Logo.imageset/logo.png",
       "Contents.json",
+      "VariantsHostColor.colorset/Contents.json",
     ]);
     expect(files.get("Catalog0/Contents.json")).toEqual(bytes("{}"));
   });
 
-  it("is empty but valid when the job carries no assets", () => {
-    expect([...hostCatalogFiles({}).keys()]).toEqual(["Contents.json"]);
+  it("still holds an asset when the job carries none, so the compiled catalog replaces an earlier job's", () => {
+    expect([...hostCatalogFiles({}).keys()]).toEqual([
+      "Contents.json",
+      "VariantsHostColor.colorset/Contents.json",
+    ]);
   });
 
   it("is written into the host app before the job builds, and refuses files outside a catalog", async () => {

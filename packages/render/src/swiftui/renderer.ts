@@ -2,7 +2,6 @@ import { stat } from "node:fs/promises";
 import path from "node:path";
 import { defaultCacheDir } from "../cache.js";
 import type { RenderJob, VariantInput } from "../job.js";
-import { isMissingFile } from "../missing-file.js";
 import type { VariantHost } from "../render-loop.js";
 import type { Renderer } from "../renderer.js";
 import { type SignalServer, startSignalServer } from "../signal-server.js";
@@ -122,16 +121,11 @@ async function openApp(host: Host) {
 
 /**
  * When the app was last built: a build that changed code relinks the executable, and one that changed only the
- * assets recompiles the catalog, which an empty catalog doesn't write.
+ * assets recompiles the catalog, which the host always has.
  */
 async function buildStamp(app: string): Promise<number> {
-  const executable = (await stat(path.join(app, "VariantsHost"))).mtimeMs;
-  const catalog = await stat(path.join(app, "Assets.car")).then(
-    (found) => found.mtimeMs,
-    (error: unknown) => {
-      if (isMissingFile(error)) return 0;
-      throw error;
-    },
+  const stamps = await Promise.all(
+    ["VariantsHost", "Assets.car"].map(async (name) => (await stat(path.join(app, name))).mtimeMs),
   );
-  return Math.max(executable, catalog);
+  return Math.max(...stamps);
 }

@@ -19,6 +19,12 @@ describe("syncFolder", () => {
     await expect(stat(path.join(folder, "screens/Old.tsx"))).rejects.toThrow(/ENOENT/);
   });
 
+  it("removes folders an earlier job left empty", async () => {
+    const folder = await tempDir({ "Catalog0/Cards/2C.imageset/2C.png": "card", "Contents.json": "{}" });
+    await syncFolder(folder, new Map([["Contents.json", "{}"]]));
+    await expect(stat(path.join(folder, "Catalog0"))).rejects.toThrow(/ENOENT/);
+  });
+
   it("leaves unchanged files untouched, so the file watcher only sees real changes", async () => {
     const folder = await tempDir({ "a.ts": "same" });
     const before = (await stat(path.join(folder, "a.ts"))).mtimeMs;

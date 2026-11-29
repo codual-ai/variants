@@ -1,4 +1,4 @@
-import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm, rmdir, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { resolveInside } from "@codual/variants-core";
 import { isMissingFile } from "./missing-file.js";
@@ -7,7 +7,7 @@ export type HarnessFiles = ReadonlyMap<string, string | Uint8Array>;
 
 /**
  * Makes `folder` hold exactly `files`: writes what changed and removes what a previous job or variant left
- * behind. Unchanged files are left alone, so a file watcher only sees real changes. Every path goes through
+ * behind, empty folders included. Unchanged files are left alone, so a file watcher only sees real changes. Every path goes through
  * `resolveInside`, so nothing is written or removed outside the folder.
  */
 export async function syncFolder(folder: string, files: HarnessFiles): Promise<void> {
@@ -20,6 +20,19 @@ export async function syncFolder(folder: string, files: HarnessFiles): Promise<v
   for (const rel of await filesUnder(folder)) {
     const target = resolveInside(folder, rel);
     if (!wanted.has(fileKey(target))) await rm(target, { force: true });
+  }
+  await removeEmptyFolders(folder);
+}
+
+/** Removes the folders under `folder` left empty, deepest first, so a parent emptied by its children goes too. */
+async function removeEmptyFolders(folder: string): Promise<void> {
+  const entries = await readdir(folder, { recursive: true, withFileTypes: true });
+  const folders = entries
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => path.join(entry.parentPath, entry.name))
+    .sort((left, right) => right.length - left.length);
+  for (const location of folders) {
+    if ((await readdir(location)).length === 0) await rmdir(location);
   }
 }
 

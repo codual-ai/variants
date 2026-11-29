@@ -162,18 +162,31 @@ describe("previews by framework", () => {
     expect(made.get("ios")?.jobs).toHaveLength(1);
   });
 
-  it("draws the same code again when its assets change, and hands the renderer the app's catalogs", async () => {
+  it("draws the same code again when an asset changes, handing the renderer the asset's bytes", async () => {
     const { previews, made } = await fakePreviews();
     const card = "App/Assets.xcassets/2C.imageset/2C.png";
     const swiftui = await jobOf(SCREENS.swiftui, "// the screen\n", { [card]: "card" });
-    expect(Object.keys(swiftui.assets)).toEqual([card]);
+    expect(swiftui.assets.map((asset) => asset.path)).toEqual([card]);
     const first = await previews.render(swiftui);
-    const redrawn = await previews.render({
-      ...swiftui,
-      assets: { [card]: new TextEncoder().encode("new") },
+    const [asset] = swiftui.assets;
+    const changed = asset === undefined ? [] : [{ ...asset, modifiedMs: asset.modifiedMs + 1 }];
+    expect(await previews.render({ ...swiftui, assets: changed })).not.toEqual(first);
+    const sent = made.get("ios")?.jobs.map((job) => new TextDecoder().decode(job.assets?.[card]));
+    expect(sent).toEqual(["card", "card"]);
+  });
+
+  it("reuses a kept picture without reading its assets", async () => {
+    const { previews } = await fakePreviews();
+    const card = "App/Assets.xcassets/2C.imageset/2C.png";
+    const swiftui = await jobOf(SCREENS.swiftui, "// the screen\n", { [card]: "card" });
+    const first = await previews.render(swiftui);
+    await previews.stop();
+    const unreadable = swiftui.assets.map((asset) => ({ ...asset, location: "/nowhere/2C.png" }));
+    const later = new Previews(() => fakeRenderer().renderer, previews.dir);
+    expect(await later.render({ ...swiftui, assets: unreadable })).toMatchObject({
+      ok: true,
+      file: first.ok && first.file,
     });
-    expect(redrawn).not.toEqual(first);
-    expect(made.get("ios")?.jobs.map((job) => Object.keys(job.assets ?? {}))).toEqual([[card], [card]]);
   });
 
   it("waits for the same code's preview while it is drawn, rather than drawing it again", async () => {
