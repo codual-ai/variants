@@ -178,7 +178,8 @@ describe("previews that never finished", () => {
       previews,
       startRun: fakeRuns(app.repo).startRun,
       project: { name: "sample", agent: "Coding agent" },
-      previewTries: { delaysMs: [], budgetMs: 50 },
+      // The budget now also covers reading the code, so it leaves room for that before the render hangs.
+      previewTries: { delaysMs: [], budgetMs: 1_000 },
     });
     try {
       const failed = await settledWhere(workspace, (snapshot) => phaseOf(snapshot, "original") === "failed");
