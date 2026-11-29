@@ -16,6 +16,7 @@ export {
   type Reference,
   referenceSchema,
   referencesSchema,
+  webUrlSchema,
 } from "./reference.js";
 export {
   type Hierarchy,

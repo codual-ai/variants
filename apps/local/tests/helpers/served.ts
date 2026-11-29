@@ -9,6 +9,7 @@ import type { StartRun } from "../../src/server/ask-run.js";
 import type { FindPictures } from "../../src/server/find-pictures.js";
 import { serveWorkspace } from "../../src/server/http.js";
 import { Previews } from "../../src/server/previews.js";
+import { SavedReferences } from "../../src/server/saved-references.js";
 import { Store } from "../../src/server/store.js";
 import { Workspace } from "../../src/server/workspace.js";
 import { fakeFacts, fakeRenderer, fakeRuns, SCREEN_FILE, SCREEN_ID, SCREEN_TEXT } from "./fakes.js";
@@ -44,6 +45,7 @@ export async function openWorkspace(
     factsProvider: { readApp: async () => facts },
     store: new Store(workDir),
     previews: new Previews(() => renderer, path.join(workDir, "previews")),
+    references: new SavedReferences(path.join(workDir, "references")),
     startRun: startRun ?? runs.startRun,
     findInspiration,
     project: { name: "sample", agent: "Coding agent" },

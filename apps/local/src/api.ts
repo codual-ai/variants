@@ -7,6 +7,7 @@ import {
   referencesSchema,
   selectionSchema,
   treeSchema,
+  webUrlSchema,
 } from "@codual/variants-core/browser";
 import { z } from "zod";
 
@@ -24,6 +25,7 @@ export const API = {
   find: "/api/find",
   clearFinds: "/api/find/clear",
   findPictures: "/api/finds/",
+  references: "/api/references/",
   fixed: "/api/fixed",
   view: "/api/view",
   retryPreview: "/api/preview/retry",
@@ -90,7 +92,34 @@ const variantDetailsSchema = z.strictObject({
   preview: previewPhaseSchema.exactOptional(),
 });
 
-export const askSchema = z.strictObject({
+const SAVED_IMAGE_NAME = "[0-9a-f]{64}\\.(png|jpeg|webp)";
+/** A saved image's file: the hash of its bytes and its type, so the same image is kept once. */
+export const SAVED_IMAGE_FILE = new RegExp(`^${SAVED_IMAGE_NAME}$`);
+const SHOWN_IMAGE = new RegExp(`^${API.references}${SAVED_IMAGE_NAME}$`);
+
+const linkReferenceSchema = z.strictObject({ kind: z.literal("link"), url: webUrlSchema });
+
+/** A reference as an ask keeps it: an image by its file in Codual's folder, named by its content, or a link. */
+export const savedReferenceSchema = z.discriminatedUnion("kind", [
+  z.strictObject({
+    kind: z.literal("image"),
+    file: z.string().regex(SAVED_IMAGE_FILE),
+    source: webUrlSchema.exactOptional(),
+  }),
+  linkReferenceSchema,
+]);
+
+/** A reference as the page gets it: an image at an address this server serves, or a link. */
+const shownReferenceSchema = z.discriminatedUnion("kind", [
+  z.strictObject({
+    kind: z.literal("image"),
+    src: z.string().regex(SHOWN_IMAGE),
+    source: webUrlSchema.exactOptional(),
+  }),
+  linkReferenceSchema,
+]);
+
+const askFields = {
   id: z.string().min(1),
   text: z.string().min(1),
   mode: askModeSchema,
@@ -109,6 +138,17 @@ export const askSchema = z.strictObject({
   seconds: z.number().nonnegative().nullable(),
   /** When it was asked, in ms since the epoch; asks saved before it was kept don't have it. */
   startedAt: z.number().nonnegative().exactOptional(),
+};
+
+/** An ask as it's saved; asks saved before references were kept don't have them. */
+export const savedAskSchema = z.strictObject({
+  ...askFields,
+  references: z.array(savedReferenceSchema).max(MAX_REFERENCES).exactOptional(),
+});
+
+export const askSchema = z.strictObject({
+  ...askFields,
+  references: z.array(shownReferenceSchema).max(MAX_REFERENCES).exactOptional(),
 });
 
 const appScreenSchema = z.discriminatedUnion("kind", [
@@ -212,6 +252,7 @@ export const findRequestSchema = z.strictObject({
 export const fixedRequestSchema = z.strictObject({ aspect: keepSchema.keyof(), fixed: z.boolean() });
 
 export type Snapshot = z.infer<typeof snapshotSchema>;
+export type SavedReference = z.infer<typeof savedReferenceSchema>;
 export type AskRequestBody = z.infer<typeof askRequestSchema>;
 export type StartedAsk = z.infer<typeof startedAskSchema>;
 export type RegionRecord = z.infer<typeof regionSchema>;

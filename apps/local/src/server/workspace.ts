@@ -7,6 +7,7 @@ import { Asking } from "./asking.js";
 import type { PreviewTries } from "./preview-retries.js";
 import type { Previews } from "./previews.js";
 import { branchCommit, currentBranch, headCommit, patch } from "./repo.js";
+import type { SavedReferences } from "./saved-references.js";
 import { canGrowFrom, openScreen, usable } from "./screen-state.js";
 import { layoutNoteOf, snapshotOf, unscannedNote } from "./snapshot.js";
 import { isRendered, type ScreenState, type Store, type WorkspaceState } from "./store.js";
@@ -23,6 +24,8 @@ export interface WorkspaceOptions {
   factsProvider: FactsProvider;
   store: Store;
   previews: Previews;
+  /** Where each ask's references are kept, for Retry and Edit. */
+  references: SavedReferences;
   startRun: StartRun;
   /** Asks the user's coding agent to search the web for examples to borrow style from; absent when it can't. */
   findInspiration?: (query: string, signal: AbortSignal, more?: MoreFinds) => Promise<Find[]>;
@@ -95,6 +98,9 @@ export class Workspace {
   };
 
   hasPreview = (file: string): boolean => isRendered(this.state, file);
+
+  /** An image an ask was sent with, by its saved file's name; undefined when there's none by that name. */
+  savedReference = (file: string) => this.options.references.read(file);
 
   open(screenId: string): Promise<void> {
     return this.#act(async () => {

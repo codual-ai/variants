@@ -22,6 +22,7 @@ import { agentRuns } from "./server/ask-run.js";
 import { serveWorkspace } from "./server/http.js";
 import { Previews, rendererFor } from "./server/previews.js";
 import { gitRoot } from "./server/repo.js";
+import { SavedReferences } from "./server/saved-references.js";
 import { origin, SESSION_PATH } from "./server/security.js";
 import { Store } from "./server/store.js";
 import { Workspace } from "./server/workspace.js";
@@ -164,6 +165,7 @@ async function serve({ repo, sessionFile, flags, skill, release }: Serving) {
     factsProvider: designlaneFacts,
     store: new Store(workDir),
     previews,
+    references: new SavedReferences(path.join(workDir, "references")),
     startRun: agentRuns({
       adapter: agent.adapter,
       allowUnsandboxedAgent: flags["allow-unsandboxed-agent"],

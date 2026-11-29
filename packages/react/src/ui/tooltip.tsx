@@ -3,11 +3,17 @@ import type { ReactNode } from "react";
 import { cn } from "./cn.js";
 import { MENU_SURFACE } from "./popover.js";
 
-/** A short note shown when its trigger is hovered or focused. */
-export function Tooltip({ content, children }: { readonly content: string; readonly children: ReactNode }) {
+/** A short note shown when its trigger is hovered or focused; none while `content` is `null`. */
+export function Tooltip({
+  content,
+  children,
+}: {
+  readonly content: string | null;
+  readonly children: ReactNode;
+}) {
   return (
     <TooltipPrimitive.Provider delayDuration={200}>
-      <TooltipPrimitive.Root>
+      <TooltipPrimitive.Root {...(content === null && { open: false })}>
         <TooltipPrimitive.Trigger asChild>{children}</TooltipPrimitive.Trigger>
         <TooltipPrimitive.Portal>
           <TooltipPrimitive.Content

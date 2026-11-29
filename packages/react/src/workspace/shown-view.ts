@@ -7,6 +7,8 @@ import { type SelectionState, shownPart } from "./use-selection.js";
 const MIN_FLOW_SCREENS = 2;
 /** Asks can't cover a flow yet: the Screen / Flow toggle stays hidden and every ask is about one screen. */
 export const IS_FLOW_ASKING_READY = false;
+/** How the ask box names your current screen as where an ask grows from. */
+export const CURRENT_SCREEN = "your current screen";
 
 interface ShownViewInput {
   readonly snapshot: VariantsSnapshot;
@@ -57,7 +59,7 @@ export function shownView({ snapshot, previewing, chosenPlatform, selector, mode
     selection: part ?? whole,
     whole,
     unavailable,
-    baseName: hasBase ? (details[base.id]?.name ?? base.id) : "your current screen",
+    baseName: hasBase ? (details[base.id]?.name ?? base.id) : CURRENT_SCREEN,
     screenName: open?.name ?? snapshot.screen,
   };
 }

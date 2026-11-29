@@ -5,13 +5,14 @@ import { useFinds } from "../finds/use-finds.js";
 import { withoutSkipped } from "../shown-asks.js";
 import type { Mode, VariantsSource } from "../types.js";
 import { useVariantsSnapshot } from "../use-variants.js";
+import { type Editing, sameKeep } from "./editing.js";
 import { usePendingAction } from "./pending-action.js";
 import { shownView } from "./shown-view.js";
 import { useSelection } from "./use-selection.js";
 
 /**
  * Everything the workspace's parts share: the source and its snapshot, what is on the phone, the Selector, the ask
- * box, the action waiting to show, and Find inspiration.
+ * box and the round being edited in it, the action waiting to show, and Find inspiration.
  */
 export function useWorkspaceModel(source: VariantsSource) {
   const snapshot = useVariantsSnapshot(source);
@@ -27,6 +28,10 @@ export function useWorkspaceModel(source: VariantsSource) {
   const finds = useFinds(source);
   const composerInput = useRef<HTMLTextAreaElement>(null);
   const findButton = useRef<HTMLButtonElement>(null);
+  const [editing, setEditing] = useState<Editing | null>(null);
+  // Once the workspace shows the round's Fixed, it no longer needs sending in its place.
+  if (editing?.fixed != null && sameKeep(editing.fixed, snapshot.fixed))
+    setEditing({ ...editing, fixed: null });
   return {
     source,
     snapshot,
@@ -40,6 +45,9 @@ export function useWorkspaceModel(source: VariantsSource) {
     askBox,
     pending,
     finds,
+    /** The round being edited in the ask box; `null` otherwise. */
+    editing,
+    setEditing,
     isFinding,
     setFinding,
     composerInput,

@@ -127,6 +127,11 @@ async function route(
       if (!workspace.hasPreview(file)) return notFound(response);
       return sendFile(response, resolveInside(options.previewsDir, file));
     }
+    if (url.pathname.startsWith(API.references)) {
+      const picture = await workspace.savedReference(url.pathname.slice(API.references.length));
+      if (picture === undefined) return notFound(response);
+      return send(response, 200, `image/${picture.type}`, picture.data);
+    }
     if (url.pathname.startsWith(API.findPictures)) {
       const picture = pictures.get(url.pathname.slice(API.findPictures.length));
       if (picture === undefined) return notFound(response);

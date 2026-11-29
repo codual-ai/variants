@@ -1,13 +1,14 @@
 import type { Tree, Variant } from "@codual/variants-core/browser";
 import { Check } from "lucide-react";
 import type { ReactNode } from "react";
-import { askText, quoted, roundLabel, sourceName } from "../ask-rounds.js";
+import { askText, roundLabel, sourceName } from "../ask-rounds.js";
 import { fixedReceipt } from "../ask-summary.js";
 import type { ShownAsk } from "../shown-asks.js";
 import { VersionList } from "../tree/version-list.js";
 import type { Versions } from "../tree/versions.js";
 import type { Ask, VariantDetails } from "../types.js";
 import { canPreview } from "../variant-state.js";
+import { type RoundActions, RoundMessage } from "./round-message.js";
 import { RunningStrip, type StopControl } from "./running-strip.js";
 
 /** Why a round came back short, in plain words that never say a variant failed. */
@@ -31,6 +32,8 @@ interface DetailsPanelProps {
   readonly stop: StopControl | null;
   /** What you can do with a variant: step through its round, Continue, Apply to code; shown under its name. */
   readonly actions: ReactNode;
+  /** A round's Retry and Edit, on its message. */
+  readonly roundActions: (ask: Ask, round: string) => RoundActions;
   /** What it shows for your current screen: an intro and asks to start from. */
   readonly current: ReactNode;
   /** The composer, docked at the bottom. */
@@ -67,11 +70,11 @@ export function DetailsPanel(props: DetailsPanelProps) {
 }
 
 /**
- * A variant's round and its ask (and why it came back short), its name with what you can do with it, its why, what it
+ * A variant's round as a message (its ask, references, and why it came back short), its name with what you can do with it, its why, what it
  * kept, and its versions when it was refined.
  */
 function VariantDetailsView(props: DetailsPanelProps) {
-  const { tree, details, asks, versions, shown, base, onPreview, actions } = props;
+  const { tree, details, asks, versions, shown, base, onPreview, actions, roundActions } = props;
   const design = versions.designOf.get(shown.id) ?? shown.id;
   const roundIndex = asks.findIndex((ask) => ask.variants.includes(design));
   const round = asks[roundIndex];
@@ -84,14 +87,15 @@ function VariantDetailsView(props: DetailsPanelProps) {
   return (
     <div className="flex flex-col gap-3">
       {round !== undefined && (
-        <div className="flex flex-col gap-1 text-variants-meta text-muted-foreground">
-          <p>
-            {roundLabel(asks, roundIndex)} ·{" "}
-            <span className="text-foreground">{quoted(askText(round), round.quickAsk === null)}</span>
-          </p>
-          <p>from {sourceName(round, details)}</p>
-          {round.ended !== undefined && <p className="pt-1">{ENDED_LINES[round.ended]}</p>}
-        </div>
+        <RoundMessage
+          round={roundLabel(asks, roundIndex)}
+          text={askText(round)}
+          isTyped={round.quickAsk === null}
+          references={round.references}
+          from={sourceName(round, details)}
+          ended={round.ended === undefined ? null : ENDED_LINES[round.ended]}
+          actions={roundActions(round, roundLabel(asks, roundIndex))}
+        />
       )}
       <h2 className="text-variants-title text-balance">
         {own?.name ?? (canPreview(shown) ? shown.id : "Drafting…")}

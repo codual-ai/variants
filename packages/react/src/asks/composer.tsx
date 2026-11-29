@@ -4,10 +4,11 @@ import { AskControls } from "./ask-controls.js";
 import { type AskDraft, quickPreset } from "./ask-draft.js";
 import { AskField } from "./ask-field.js";
 import { ChangingLine, type ChangingLineProps } from "./changing-line.js";
+import { EditingBar, type EditingControl } from "./editing-bar.js";
 import { QuickAskChips } from "./quick-ask-chips.js";
 import { type AskReferences, useReferenceInput } from "./references.js";
 
-const WAIT_OR_STOP = "Wait for this ask to finish, or stop it.";
+export const WAIT_OR_STOP = "Wait for this ask to finish, or stop it.";
 
 interface ComposerProps {
   /** What is in the box: typed words, or a chip's ask filled in. */
@@ -19,6 +20,8 @@ interface ComposerProps {
   /** The lines under the box: what the ask changes and what stays fixed. */
   readonly changes: Omit<ChangingLineProps, "unavailable">;
   readonly find: AskFind;
+  /** The round loaded into the box to edit and send again; `null` otherwise. */
+  readonly editing: EditingControl | null;
   readonly inputRef: RefObject<HTMLTextAreaElement | null>;
   /** Called when one of the box's controls takes focus, so the Selector steps aside. */
   readonly onControlFocus: () => void;
@@ -50,10 +53,11 @@ export function Composer(props: ComposerProps) {
     input.clearRefused();
   };
   const sendOnEnter = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key === "Escape" && draft.preset !== null) {
+    if (event.key === "Escape" && (draft.preset !== null || props.editing !== null)) {
       event.preventDefault();
       event.stopPropagation();
-      draft.unfill();
+      if (props.editing !== null) props.editing.onCancel();
+      else draft.unfill();
       return;
     }
     if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
@@ -62,6 +66,7 @@ export function Composer(props: ComposerProps) {
   };
   return (
     <>
+      {props.editing !== null && <EditingBar {...props.editing} />}
       {from.quickAsks.length > 0 && (
         <QuickAskChips
           quickAsks={from.quickAsks}

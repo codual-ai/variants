@@ -117,7 +117,9 @@ describe("going back to an earlier round", () => {
     expect(source.pick).toHaveBeenLastCalledWith("minimal");
     expect(askForm()).toHaveTextContent("Explore from Warm minimal");
     expect(within(details()).getByRole("heading", { name: "Warm minimal" })).toBeVisible();
-    expect(details()).toHaveTextContent("Round 1 · More like this");
+    expect(within(details()).getByRole("region", { name: "Round 1 ask" })).toHaveTextContent(
+      "More like this",
+    );
     expect(card("Warm minimal")).toHaveAccessibleName(/, continuing from this$/);
     expect(within(tree).getByRole("button", { name: /^Round 2 · “Bolder”/ })).toBeVisible();
   });
