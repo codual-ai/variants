@@ -6,10 +6,11 @@ import {
   referenceSchema,
 } from "@codual/variants-core/browser";
 import { ImagePlus, Link, X } from "lucide-react";
-import { type KeyboardEvent, useState } from "react";
+import { type ClipboardEvent, type DragEvent, type KeyboardEvent, type ReactNode, useState } from "react";
 import { Button, FOCUS_RING } from "../ui/button.js";
 import { cn } from "../ui/cn.js";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover.js";
+import { Tooltip } from "../ui/tooltip.js";
 
 const IMAGE_TYPES = "image/png,image/jpeg,image/webp";
 
@@ -54,6 +55,31 @@ export function useAskReferences() {
 
 export type AskReferences = ReturnType<typeof useAskReferences>;
 
+/**
+ * Pictures added to the ask box by choosing, pasting or dropping files: as many as there's room for, each read in
+ * before the ask can be sent, and whether any were refused for not being an image or past the limit.
+ */
+export function useReferenceInput({ room, addWhileReading }: AskReferences) {
+  const [isRefused, setRefused] = useState(false);
+  const addFiles = (list: FileList) => {
+    const files = [...list].slice(0, room);
+    setRefused(files.length < list.length);
+    if (files.length === 0) return;
+    void addWhileReading(files.length, imageReferences(files))
+      .then((read) => {
+        if (read.length < files.length) setRefused(true);
+      })
+      .catch(() => setRefused(true));
+  };
+  const addPastedOrDropped = (event: ClipboardEvent | DragEvent) => {
+    const files = "clipboardData" in event ? event.clipboardData.files : event.dataTransfer.files;
+    if (files.length === 0) return;
+    event.preventDefault();
+    addFiles(files);
+  };
+  return { isRefused, addFiles, addPastedOrDropped, clearRefused: () => setRefused(false) };
+}
+
 export const hostOf = (url: string) => new URL(url).hostname.replace(/^www\./, "");
 
 const base64Of = (file: Blob) =>
@@ -84,7 +110,7 @@ export function ReferenceChips({
 }) {
   if (references.length === 0) return null;
   return (
-    <ul aria-label="References" className="flex flex-wrap gap-1.5 px-3 pt-3">
+    <ul aria-label="References" className="flex flex-wrap gap-2 px-3 pt-3">
       {references.map((reference, index) => {
         const name = `Reference ${index + 1}`;
         return (
@@ -92,7 +118,7 @@ export function ReferenceChips({
             // Two references can be the same picture, so their place is what tells them apart.
             // biome-ignore lint/suspicious/noArrayIndexKey: references only get added at the end or removed.
             key={index}
-            className="inline-flex h-8 max-w-56 items-center gap-1 rounded-md border border-border bg-muted pr-1 pl-0.5 text-xs"
+            className="inline-flex h-8 max-w-56 items-center gap-1 rounded-md border border-border bg-muted pr-1 pl-1 text-variants-meta"
           >
             {reference.kind === "image" ? (
               <>
@@ -136,8 +162,11 @@ export function AddReference({
   isFull,
   onAdd,
   onFiles,
+  label,
 }: {
   readonly isFull: boolean;
+  /** What the button shows beside its icon; it is named "Add image" whatever it shows. */
+  readonly label: ReactNode;
   readonly onAdd: (reference: Reference) => void;
   readonly onFiles: (files: FileList) => void;
 }) {
@@ -157,13 +186,16 @@ export function AddReference({
   };
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon-sm" aria-label="Add a reference" disabled={isFull}>
-          <ImagePlus aria-hidden />
-        </Button>
-      </PopoverTrigger>
+      <Tooltip content="Add an image or a link to borrow from">
+        <PopoverTrigger asChild>
+          <Button variant="ghost" size="xs" aria-label="Add image" disabled={isFull}>
+            <ImagePlus aria-hidden />
+            {label}
+          </Button>
+        </PopoverTrigger>
+      </Tooltip>
       <PopoverContent className="grid w-64 gap-2 p-2">
-        <label className="flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-2 text-xs font-medium hover:bg-accent focus-within:ring-2 focus-within:ring-ring">
+        <label className="flex h-8 cursor-pointer items-center gap-2 rounded-md px-2 text-variants-meta font-medium hover:bg-accent focus-within:ring-2 focus-within:ring-ring">
           <ImagePlus aria-hidden className="size-3.5" />
           Choose an image
           <input
@@ -185,9 +217,9 @@ export function AddReference({
             value={url}
             onChange={(event) => setUrl(event.target.value)}
             onKeyDown={addOnEnter}
-            className="h-8 min-w-0 flex-1 rounded-md border border-border bg-background px-2 text-xs outline-none focus:ring-2 focus:ring-ring"
+            className="h-8 min-w-0 flex-1 rounded-md border border-border bg-background px-2 text-variants-meta outline-none focus:ring-2 focus:ring-ring"
           />
-          <Button size="sm" className="px-2 text-xs" disabled={!link.success} onClick={addLink}>
+          <Button size="sm" className="px-2 text-variants-meta" disabled={!link.success} onClick={addLink}>
             Add
           </Button>
         </div>

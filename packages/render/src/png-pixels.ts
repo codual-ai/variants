@@ -4,6 +4,16 @@ const SIGNATURE_BYTES = 8;
 const CHUNK_OVERHEAD = 12;
 const BYTES_PER_PIXEL: Readonly<Record<number, number>> = { 2: 3, 6: 4 };
 
+/** Where a PNG's header keeps its width, then its height, as 4-byte numbers. */
+const WIDTH_AT = 16;
+const HEIGHT_AT = 20;
+
+/** A PNG's width and height in pixels, read from its header. */
+export function pngSize(png: Uint8Array): { width: number; height: number } {
+  const view = new DataView(png.buffer, png.byteOffset, png.byteLength);
+  return { width: view.getUint32(WIDTH_AT), height: view.getUint32(HEIGHT_AT) };
+}
+
 /** A screenshot's pixels, row after row, with how many bytes each pixel takes. */
 export interface Pixels {
   width: number;

@@ -1,0 +1,52 @@
+import type { Platform } from "@codual/variants-core/browser";
+import { useRef, useState } from "react";
+import { useAskBox } from "../asks/use-ask-box.js";
+import { useFinds } from "../finds/use-finds.js";
+import { withoutSkipped } from "../shown-asks.js";
+import type { Mode, VariantsSource } from "../types.js";
+import { useVariantsSnapshot } from "../use-variants.js";
+import { usePendingAction } from "./pending-action.js";
+import { shownView } from "./shown-view.js";
+import { useSelection } from "./use-selection.js";
+
+/**
+ * Everything the workspace's parts share: the source and its snapshot, what is on the phone, the Selector, the ask
+ * box, the action waiting to show, and Find inspiration.
+ */
+export function useWorkspaceModel(source: VariantsSource) {
+  const snapshot = useVariantsSnapshot(source);
+  const [mode, setMode] = useState<Mode>(() =>
+    snapshot.project.screens.find((each) => each.id === snapshot.screen)?.kind === "flow" ? "flow" : "screen",
+  );
+  const [chosenPlatform, setPlatform] = useState<Platform>("ios");
+  const [previewing, setPreviewing] = useState<string | null>(null);
+  const [isFinding, setFinding] = useState(false);
+  const selector = useSelection();
+  const askBox = useAskBox();
+  const pending = usePendingAction(snapshot);
+  const finds = useFinds(source);
+  const composerInput = useRef<HTMLTextAreaElement>(null);
+  const findButton = useRef<HTMLButtonElement>(null);
+  return {
+    source,
+    snapshot,
+    asks: withoutSkipped(snapshot.asks, snapshot.tree),
+    view: shownView({ snapshot, previewing, chosenPlatform, selector, mode }),
+    mode,
+    setMode,
+    setPlatform,
+    preview: setPreviewing,
+    selector,
+    askBox,
+    pending,
+    finds,
+    isFinding,
+    setFinding,
+    composerInput,
+    findButton,
+    /** After an action that removes or disables the control it came from, focus goes to the ask box. */
+    focusComposer: () => composerInput.current?.focus(),
+  };
+}
+
+export type WorkspaceModel = ReturnType<typeof useWorkspaceModel>;

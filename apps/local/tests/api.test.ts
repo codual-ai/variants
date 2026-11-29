@@ -20,8 +20,8 @@ describe("the local API", () => {
     expect(first.screen).toBe(SCREEN_ID);
     expect(first.tree.variants.map((variant) => variant.id)).toEqual(["original"]);
     expect(first.details.original?.screens["react-native"]?.[0]?.regions).toEqual([
-      { id: "stack-v/text", label: "Build better habits", rect: null },
-      { id: "stack-v/lazy-list", label: "List", rect: null },
+      { id: "stack-v/text", label: "Build better habits", rect: null, inCode: true },
+      { id: "stack-v/lazy-list", label: "Middle area", rect: null, inCode: true },
     ]);
     expect(first.suggestions.map((suggestion) => suggestion.text)).toEqual([
       "Rewrite the headline",
@@ -196,6 +196,48 @@ describe("the local API", () => {
     expect(await runs[0]!.options.preview?.(new Map([[SCREEN_FILE, "export {};\n"]]))).toBeUndefined();
   });
 
+  it("shows a preview that keeps failing as missing, and draws it again when asked", async () => {
+    const failing = vi
+      .spyOn(Previews.prototype, "render")
+      .mockResolvedValue({ ok: false, error: "Another Codual process holds the simulator." });
+    const { post, snapshots } = await servedWorkspace();
+    const stream = await snapshots();
+    const failed = await stream.until((snapshot) => snapshot.details.original?.preview?.phase === "failed");
+    expect(failed.details.original?.preview).toEqual({
+      phase: "failed",
+      reason: "Another Codual process holds the simulator.",
+    });
+    failing.mockRestore();
+    await post("/api/preview/retry", { variant: "original" });
+    const drawn = await stream.until(
+      (snapshot) => snapshot.details.original?.screens["react-native"]?.[0]?.image != null,
+    );
+    expect(drawn.details.original?.preview).toEqual({ phase: "ready" });
+  });
+
+  it("draws a failed variant's preview again without showing it failed meanwhile, and refuses one not ready", async () => {
+    const failing = vi
+      .spyOn(Previews.prototype, "render")
+      .mockResolvedValue({ ok: false, error: "Simulator gone." });
+    const { post, snapshots, runs } = await servedWorkspace();
+    const stream = await snapshots();
+    await post("/api/ask", explore(2));
+    await stream.until((snapshot) => snapshot.asks.length === 1);
+    const refused = await post("/api/preview/retry", { variant: "run1/2" });
+    expect(refused.status).toBe(409);
+    await runs[0]!.accept(1, { [SCREEN_FILE]: "export default function PaywallScreen() { return 9; }\n" });
+    await stream.until((snapshot) => snapshot.details["run1/1"]?.preview?.phase === "failed");
+    failing.mockRestore();
+    await post("/api/preview/retry", { variant: "run1/1" });
+    const phases: (string | undefined)[] = [];
+    await stream.until((snapshot) => {
+      const preview = snapshot.details["run1/1"]?.preview;
+      phases.push(preview?.phase);
+      return preview?.phase === "ready";
+    });
+    expect(phases).not.toContain("failed");
+  });
+
   it("refines with one variant, from the variant shown", async () => {
     const { post, snapshots, runs, app } = await servedWorkspace();
     const stream = await snapshots();
@@ -203,6 +245,8 @@ describe("the local API", () => {
     await stream.until((snapshot) => snapshot.asks.length === 1);
     await runs[0]!.accept(1, { [SCREEN_FILE]: "export default function PaywallScreen() { return 3; }\n" });
     await stream.until((snapshot) => snapshot.tree.variants[1]?.status.state === "accepted");
+    runs[0]!.finish();
+    await stream.until((snapshot) => snapshot.asks[0]?.seconds !== null);
     await post("/api/ask", {
       ...explore(0),
       mode: "refine",
@@ -246,11 +290,46 @@ describe("the local API", () => {
     gitIn(app.repo, "checkout", "--", SCREEN_FILE);
     await post("/api/use", { variant: "run1/1" });
     const used = await stream.until((snapshot) => snapshot.used !== null);
-    expect(used.used).toEqual({ variant: "run1/1", diffUrl: "/api/diff?variant=run1%2F1" });
+    expect(used.used).toEqual({
+      variant: "run1/1",
+      diffUrl: "/api/diff?variant=run1%2F1",
+      files: 1,
+      canUndo: true,
+    });
     expect(await readFile(path.join(app.repo, SCREEN_FILE), "utf8")).toBe(variantText);
     expect(await (await call(used.used!.diffUrl)).text()).toContain(
       "+export default function PaywallScreen() { return 6; }",
     );
+  });
+
+  it("applies a second variant over the first one's uncommitted files, and Undo puts the first one back", async () => {
+    const { post, snapshots, runs, app } = await servedWorkspace();
+    const stream = await snapshots();
+    await post("/api/ask", explore(2));
+    await stream.until((snapshot) => snapshot.asks.length === 1);
+    const first = "export default function PaywallScreen() { return 'first'; }\n";
+    const second = "export default function PaywallScreen() { return 'second'; }\n";
+    await runs[0]!.accept(1, { [SCREEN_FILE]: first });
+    await runs[0]!.accept(2, { [SCREEN_FILE]: second });
+    const screen = () => readFile(path.join(app.repo, SCREEN_FILE), "utf8");
+    await post("/api/use", { variant: "run1/1" });
+    await stream.until((snapshot) => snapshot.used?.variant === "run1/1");
+
+    await post("/api/use", { variant: "run1/2" });
+    const replacing = await stream.until(
+      (snapshot) => snapshot.used?.variant === "run1/2" || snapshot.error !== null,
+    );
+    expect(replacing.error).toBeNull();
+    expect(replacing.used).toMatchObject({ variant: "run1/2", replaced: "run1/1", canUndo: true });
+    expect(await screen()).toBe(second);
+
+    await post("/api/use/undo", { variant: "run1/2" });
+    const undone = await stream.until(
+      (snapshot) => snapshot.used?.variant === "run1/1" || snapshot.error !== null,
+    );
+    expect(undone.error).toBeNull();
+    expect(undone.used).toMatchObject({ variant: "run1/1", canUndo: true });
+    expect(await screen()).toBe(first);
   });
 
   it("uses a variant, then a refine of it after you commit, and starts again from your branch", async () => {
@@ -267,6 +346,8 @@ describe("the local API", () => {
     );
     expect(first.error).toBeNull();
     gitIn(app.repo, "commit", "--quiet", "--all", "-m", "Use run1/1");
+    runs[0]!.finish();
+    await stream.until((snapshot) => snapshot.asks[0]?.seconds !== null);
 
     await post("/api/ask", {
       ...explore(0),

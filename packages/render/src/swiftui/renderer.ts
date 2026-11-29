@@ -28,6 +28,8 @@ export interface SwiftUIRendererOptions {
   cacheDir?: string;
   /** How long one variant may take to report it rendered, once built, before it counts as failed. */
   variantTimeoutMs?: number;
+  /** Told once, when another Codual process holds the simulators and this renderer starts waiting for them. */
+  onLockWait?: () => void;
 }
 
 interface Host extends SimulatorHost {
@@ -56,7 +58,11 @@ export function createSwiftUIRenderer(options: SwiftUIRendererOptions = {}): Ren
       openDevice: (host, deviceType) => bootDevice(cacheDir, deviceType, BUNDLE_ID, host.teardown),
       variantHost: (host, job) => variantHost(host, job, variantTimeoutMs),
     },
-    { cacheDir, device: options.device ?? DEFAULT_DEVICE },
+    {
+      cacheDir,
+      device: options.device ?? DEFAULT_DEVICE,
+      ...(options.onLockWait !== undefined && { onLockWait: options.onLockWait }),
+    },
   );
 }
 
@@ -93,7 +99,7 @@ function variantHost(host: Host, job: RenderJob, timeoutMs: number): VariantHost
       await openApp(host);
       const expectation = host.signals.expect(renderId, timeoutMs);
       host.signals.publish({ variant: variant.id, renderId });
-      await expectation.rendered.catch((error: unknown) => {
+      return expectation.rendered.catch((error: unknown) => {
         // The screen may have crashed the app, so the next variant launches it afresh.
         host.running = undefined;
         throw error;

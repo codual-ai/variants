@@ -9,6 +9,12 @@ export type ScreenImage =
   | { readonly kind: "sketch"; readonly src: string }
   | { readonly kind: "real"; readonly src: string; readonly seconds: number };
 
+/** A point, in pixels or in a layout's own units. */
+export interface Point {
+  readonly x: number;
+  readonly y: number;
+}
+
 /** A box on a screen, as fractions (0 to 1) of the screen's width and height. */
 export interface Rect {
   readonly x: number;
@@ -17,12 +23,15 @@ export interface Rect {
   readonly height: number;
 }
 
-/** A part of a screen, read from its code, that the Selector can pick. */
+/** A part of a screen the Selector can pick: one of its code parts, or an area of the rendered screen. */
 export interface Region {
   readonly id: string;
-  readonly label: string;
+  /** Its name, only when it's clear to the person; `null` for an area with none. */
+  readonly label: string | null;
   /** Where it is on the screen; `null` when only the code locates it, so the Selector lists it instead. */
   readonly rect: Rect | null;
+  /** Whether it's one of the screen's code parts; an ask about an area describes the area instead. */
+  readonly inCode: boolean;
 }
 
 export interface PreviewScreen {
@@ -38,6 +47,17 @@ export interface PreviewScreen {
 /** One platform's screens for a variant: one in Screen mode, the flow's screens in order in Flow mode. */
 export type PlatformScreens = Readonly<Partial<Record<Platform, readonly PreviewScreen[]>>>;
 
+/**
+ * Where a variant's preview is: waiting its turn (1 is next), being drawn since `startedAt` (ms since the epoch),
+ * held up while another Codual window uses the simulator, drawn, or failed with a short reason.
+ */
+export type PreviewPhase =
+  | { readonly phase: "waiting"; readonly position: number }
+  | { readonly phase: "drawing"; readonly startedAt: number }
+  | { readonly phase: "blocked"; readonly reason: string }
+  | { readonly phase: "ready" }
+  | { readonly phase: "failed"; readonly reason: string };
+
 export interface VariantDetails {
   readonly name: string;
   /** What the variant bets on, in the agent's one sentence; empty when it gave none. */
@@ -47,6 +67,8 @@ export interface VariantDetails {
   readonly screens: PlatformScreens;
   /** Seconds from the ask until the variant was ready; `null` before that. */
   readonly seconds: number | null;
+  /** Where its preview is; absent while it is drafting, or when the source doesn't say. */
+  readonly preview?: PreviewPhase;
 }
 
 /** Explore asks for several different variants; Refine makes one change to the variant being viewed. */
@@ -66,10 +88,12 @@ export interface Ask {
   readonly variants: readonly string[];
   /** How many variants were asked for; asks saved before replacements don't have it. */
   readonly count?: number;
-  /** Why it ended short of its count: out of replacements or time, or stopped before it was done. */
-  readonly ended?: "exhausted" | "interrupted";
+  /** Why it ended short of its count: out of replacements or time, cut off, or stopped by the user. */
+  readonly ended?: "exhausted" | "interrupted" | "stopped";
   /** Seconds until every variant settled; `null` while some are still going. */
   readonly seconds: number | null;
+  /** When it was asked, in ms since the epoch, when the source says. */
+  readonly startedAt?: number;
 }
 
 /** A starting ask offered before the first one: its words, and what stays fixed and the mode that fit them. */
@@ -119,8 +143,8 @@ export interface VariantsSnapshot {
   readonly viewing: string;
   readonly details: Readonly<Record<string, VariantDetails>>;
   readonly asks: readonly Ask[];
-  /** The variant the agent last applied to the project, once it confirms; `null` before that. */
-  readonly used: { readonly variant: string; readonly diffUrl: string } | null;
+  /** The variant last put into the project's files; `null` before that. */
+  readonly used: UsedVariant | null;
   /** What stays fixed on the open screen for the next ask, shared by everyone asking there. */
   readonly fixed: Keep;
   /** Asks to start from on the open screen, read from its code. */
@@ -129,18 +153,46 @@ export interface VariantsSnapshot {
   readonly error: string | null;
 }
 
+export interface UsedVariant {
+  readonly variant: string;
+  readonly diffUrl: string;
+  /** How many files it wrote, when the source remembers. */
+  readonly files?: number;
+  /** The variant it replaced in the code, which Undo puts back, when the source remembers. */
+  readonly replaced?: string;
+  /** Whether the source can still put those files back. */
+  readonly canUndo: boolean;
+}
+
+/**
+ * How an action went, once the source has taken it or refused it: done (an ask with the id of the ask it started),
+ * or refused, with why in a sentence.
+ */
+export type ActionOutcome =
+  | { readonly ok: true; readonly askId?: string }
+  | { readonly ok: false; readonly reason: string };
+
 /**
  * Where the workspace gets its data and sends its actions: the local app wires it to the runner and the
  * renderer. `snapshot()` returns the same object until something changes, then `subscribe` listeners run.
- * Actions report their progress and failures through later snapshots.
+ * Actions report their progress and failures through later snapshots; `ask`, `use`, `stop` and `undoUse` may also
+ * resolve with how they went, which the page then trusts over the snapshots.
  */
 export interface VariantsSource {
   subscribe(onChange: () => void): () => void;
   snapshot(): VariantsSnapshot;
   open(screenId: string): void;
-  ask(request: AskRequest): void;
+  ask(request: AskRequest): Promise<ActionOutcome> | undefined;
   pick(variantId: string): void;
-  use(variantId: string): void;
+  use(variantId: string): Promise<ActionOutcome> | undefined;
+  /** Draws a variant's preview again, after it failed. */
+  retryPreview?(variantId: string): void;
+  /** Where a variant's code changes can be read, as a patch, when the source can say. */
+  diffUrl?(variantId: string): string;
+  /** Stops an ask still running, keeping the variants that are ready. */
+  stop?(askId: string): Promise<ActionOutcome> | undefined;
+  /** Puts back the files the used variant wrote. */
+  undoUse?(variantId: string): Promise<ActionOutcome> | undefined;
   /** Says which variant the page shows, so asks from outside the page grow from it too. */
   view(screenId: string, variantId: string): void;
   /** Fixes or frees one aspect on the open screen; an ask sets all of them to its own too. */

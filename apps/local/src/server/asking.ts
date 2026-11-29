@@ -1,4 +1,6 @@
-import { leavesRoom, NO_ROOM, type Tree } from "@codual/variants-core";
+import { existsSync } from "node:fs";
+import path from "node:path";
+import { leavesRoom, NO_ROOM, type Tree, type Variant } from "@codual/variants-core";
 import type {
   AppFacts,
   FactsProvider,
@@ -7,17 +9,31 @@ import type {
   ScreenSummary,
   VariantPreview,
 } from "@codual/variants-runner";
-import type { AskRequestBody, StartedAsk } from "../api.js";
+import type { AskRequestBody, PreviewPhase, StartedAsk } from "../api.js";
 import type { AskRun, StartRun } from "./ask-run.js";
+import { placedRegions } from "./placed-regions.js";
+import { PreviewLine } from "./preview-line.js";
 import { drawOrder, PreviewQueue } from "./preview-queue.js";
-import type { Previews } from "./previews.js";
+import {
+  OUT_OF_TIME,
+  type PreviewTries,
+  renderWithRetries,
+  TOOK_TOO_LONG,
+  withinBudget,
+} from "./preview-retries.js";
+import { type Previews, RENDER_VERSION } from "./previews.js";
 import { branchCommit, changedFiles, headCommit } from "./repo.js";
 import { emptyView, freshScreen, usable } from "./screen-state.js";
 import { platformOf, ROOT_ID } from "./snapshot.js";
-import { endingOf, type ScreenState, type WorkspaceState } from "./store.js";
+import { endingOf, type ScreenState, type VariantView, type WorkspaceState } from "./store.js";
 import { variantCode } from "./variant-view.js";
 
 const MS_PER_SECOND = 1000;
+const MAX_REASON_LENGTH = 160;
+export const ONE_ASK_AT_A_TIME =
+  "An ask is already running on this screen. Stop it or wait for it to finish.";
+const SIMULATOR_HELD = "another Codual window is using it";
+const STOPPED_BY_YOU = "You stopped this ask.";
 
 export interface AskingOptions {
   repo: string;
@@ -35,6 +51,8 @@ export interface AskingOptions {
   changed: () => void;
   /** Called with whatever went wrong in the background. */
   fail: (error: unknown) => void;
+  /** How previews are tried; `RETRY_DELAYS_MS` and `PREVIEW_BUDGET_MS` by default. */
+  previewTries?: PreviewTries;
 }
 
 /** One ask being answered on a screen. */
@@ -46,6 +64,8 @@ interface LiveAsk {
   rejected: Set<string>;
   /** Lets the other screens' background drawing go on once this ask ends. */
   release: () => void;
+  /** Whether the user stopped it, after which its run's events change nothing. */
+  isStopped: boolean;
 }
 
 /**
@@ -60,8 +80,39 @@ export class Asking {
   readonly #drawingCurrent = new WeakMap<ScreenState, Promise<void>>();
   /** The project's other screens, drawn ahead so each shows at once when it opens. */
   readonly #ahead = new PreviewQueue((screenId) => this.#drawAhead(screenId));
+  /** The open screens' previews, drawn one at a time before any screen is drawn ahead. */
+  readonly #line: PreviewLine;
+  /** Screens whose ask is starting and not yet live, so a second ask can't start beside it. */
+  readonly #starting = new Set<string>();
+  /** Stopped asks whose agent is still stopping: their screen takes no new ask until it has, so the two never overlap. */
+  readonly #stopping = new Set<LiveAsk>();
+  readonly #stopWatching: () => void;
 
-  constructor(private readonly options: AskingOptions) {}
+  constructor(private readonly options: AskingOptions) {
+    this.#line = new PreviewLine(
+      () => this.#ahead.hold(),
+      () => options.changed(),
+    );
+    this.#stopWatching = options.previews.onChange(() => options.changed());
+  }
+
+  /** Whether an ask is starting or still being answered on the screen. */
+  isAsking(screenId: string): boolean {
+    const isOn = (ask: LiveAsk) => ask.screen.id === screenId;
+    return this.#starting.has(screenId) || this.#live.some(isOn) || [...this.#stopping].some(isOn);
+  }
+
+  /** Where a variant's preview is right now: waiting, drawing or held up; undefined when nothing is drawing it. */
+  previewPhase(screen: ScreenSummary, variantId: string): PreviewPhase | undefined {
+    const key = this.#keyOf(screen.id, variantId);
+    const position = this.#line.position(key);
+    if (position !== undefined) return { phase: "waiting", position };
+    const startedAt = this.#line.startedAt(key);
+    if (startedAt === undefined) return undefined;
+    if (this.options.previews.isBlocked(platformOf(screen)))
+      return { phase: "blocked", reason: SIMULATOR_HELD };
+    return { phase: "drawing", startedAt };
+  }
 
   /** The variants of the screen's live asks that Codual has turned a draft of down. */
   rejectedOn(screenId: string): ReadonlySet<string> {
@@ -81,6 +132,16 @@ export class Asking {
     const screens = body.selection.kind === "flow" ? body.selection.screens : [body.selection.screen];
     if (screens.some((id) => id !== screen.id)) throw new Error("Ask about the screen that's open.");
     if (!leavesRoom(body.keep)) throw new Error(NO_ROOM);
+    if (this.isAsking(screen.id)) throw new Error(ONE_ASK_AT_A_TIME);
+    this.#starting.add(screen.id);
+    try {
+      return await this.#start(screen, body);
+    } finally {
+      this.#starting.delete(screen.id);
+    }
+  }
+
+  async #start(screen: ScreenSummary, body: AskRequestBody): Promise<StartedAsk> {
     const screenState = await this.#current(screen, body.from);
     const tree = this.treeOf(screen.id);
     const from = tree.variants.find((variant) => variant.id === body.from);
@@ -112,7 +173,8 @@ export class Asking {
       facts: factsProvider,
       preview,
     });
-    screenState.fixed = keep;
+    // A quick ask's preset is for that ask alone; Fixed stays as the user set it.
+    if (quickAsk === null) screenState.fixed = keep;
     const variants = run.variants.map((variant) => variant.id);
     for (const id of variants) screenState.views[id] = emptyView();
     screenState.asks.push({
@@ -126,6 +188,7 @@ export class Asking {
       variants,
       count,
       seconds: null,
+      startedAt: Date.now(),
     });
     const live: LiveAsk = {
       screen,
@@ -133,6 +196,7 @@ export class Asking {
       started: Date.now(),
       rejected: new Set(),
       release: this.#ahead.hold(),
+      isStopped: false,
     };
     this.#live.push(live);
     run.subscribe((event) => this.#onEvent(live, event));
@@ -141,8 +205,20 @@ export class Asking {
     return { id: run.id, variants };
   }
 
+  /**
+   * Stops an ask still being answered: its agent stops, the variants ready so far stay, and the rest are left out.
+   */
+  async stop(screenId: string, askId: string): Promise<void> {
+    const live = this.#live.find((ask) => ask.run.id === askId && ask.screen.id === screenId);
+    if (live === undefined) throw new Error("That ask isn't running any more.");
+    live.isStopped = true;
+    await this.#finish(live);
+  }
+
   /** Stops every agent still drafting and removes the runs' worktrees, then waits for the previews under way. */
   async close() {
+    this.#stopWatching();
+    await this.#line.close();
     await this.#ahead.close();
     await Promise.all(this.#live.map(({ run }) => run.close()));
     await Promise.all(this.#showing);
@@ -164,7 +240,8 @@ export class Asking {
     return fresh;
   }
 
-  #onEvent({ screen, run, started, rejected }: LiveAsk, event: RunEvent) {
+  #onEvent({ screen, run, started, rejected, isStopped }: LiveAsk, event: RunEvent) {
+    if (isStopped) return;
     const id = `${run.id}/${event.variant}`;
     if (event.type === "rejected") rejected.add(id);
     if (event.type === "replacing") {
@@ -175,29 +252,30 @@ export class Asking {
     if (event.type === "accepted") {
       const view = this.#screenState(screen.id).views[id];
       if (view !== undefined) view.seconds = secondsSince(started);
-      this.#show(screen, id, () =>
-        branchCommit(this.options.repo, usable(this.treeOf(screen.id), id).branch),
-      );
+      void this.#showVariant(screen, id);
     }
     this.options.changed();
   }
 
   async #finish(live: LiveAsk) {
+    const index = this.#live.indexOf(live);
+    if (index === -1) return;
+    this.#live.splice(index, 1);
     const screenState = this.#screenState(live.screen.id);
     const ask = screenState.asks.find((each) => each.id === live.run.id);
+    // A stopped ask keeps the variants that were ready; the ones still drafting never finish.
+    const variants = live.isStopped ? live.run.variants.map(leftUnfinished) : live.run.variants;
     if (ask !== undefined) {
       ask.seconds = secondsSince(live.started);
-      const ended = endingOf(ask, live.run.variants);
+      const ended = live.isStopped ? stoppedEnding(ask, variants) : endingOf(ask, variants);
       if (ended !== undefined) ask.ended = ended;
     }
-    screenState.tree = {
-      ...screenState.tree,
-      variants: [...screenState.tree.variants, ...live.run.variants],
-    };
-    this.#live.splice(this.#live.indexOf(live), 1);
+    screenState.tree = { ...screenState.tree, variants: [...screenState.tree.variants, ...variants] };
     live.release();
+    if (live.isStopped) this.#stopping.add(live);
     this.options.changed();
     await live.run.close().catch(this.options.fail);
+    this.#stopping.delete(live);
   }
 
   /**
@@ -215,11 +293,54 @@ export class Asking {
     const screenState = this.#screenState(screen.id);
     const drawing = this.#drawingCurrent.get(screenState);
     if (drawing !== undefined) return drawing;
-    const showing = this.#show(screen, ROOT_ID, async () => screenState.rootCommit).finally(() =>
+    const showing = this.#show(screen, ROOT_ID, async () => screenState.rootCommit, "front").finally(() =>
       this.#drawingCurrent.delete(screenState),
     );
     this.#drawingCurrent.set(screenState, showing);
     return showing;
+  }
+
+  /**
+   * Draws again every ready variant of the screen with no picture to show (one cut off when Codual stopped, say),
+   * newest round first. A variant whose preview failed waits for "Try again".
+   */
+  redrawMissing(screen: ScreenSummary) {
+    const screenState = this.#screenState(screen.id);
+    const missing = this.treeOf(screen.id)
+      .variants.filter((variant) => variant.parent !== null && variant.status.state === "accepted")
+      .filter((variant) => this.#needsPicture(screenState.views[variant.id]))
+      .reverse();
+    for (const variant of missing) this.#showVariant(screen, variant.id);
+  }
+
+  /** Whether the view has no picture, or one an older version of the renderers drew. */
+  #needsPicture(view: VariantView | undefined): boolean {
+    if (view === undefined || view.previewFailed) return false;
+    if (view.image === null || view.image.drawnBy !== RENDER_VERSION) return true;
+    return !existsSync(path.join(this.options.previews.dir, view.image.file));
+  }
+
+  /** Draws a variant's preview again: after it failed for good, or afresh when the picture it has looks wrong. */
+  async retryPreview(screen: ScreenSummary, variantId: string): Promise<void> {
+    if (variantId === ROOT_ID) {
+      this.showCurrent(screen);
+      return;
+    }
+    usable(this.treeOf(screen.id), variantId);
+    const view = this.#screenState(screen.id).views[variantId];
+    const file = view?.image?.file;
+    // Forgotten first, so the new drawing never finds the old picture, nor has its own removed.
+    if (file !== undefined) await this.options.previews.forget(file);
+    // Lined up before the old picture is cleared, so the phone goes from it to "on the way", never to "failed".
+    void this.#showVariant(screen, variantId);
+    if (view !== undefined) view.image = null;
+    this.options.changed();
+  }
+
+  #showVariant(screen: ScreenSummary, variantId: string): Promise<void> {
+    return this.#show(screen, variantId, () =>
+      branchCommit(this.options.repo, usable(this.treeOf(screen.id), variantId).branch),
+    );
   }
 
   /** Draws a screen's current code into the previews alone; opening it then finds the picture kept. */
@@ -233,26 +354,69 @@ export class Asking {
     await previews.render(job);
   }
 
-  /** Reads the variant's parts and renders its preview in the background; a preview that fails says why. */
-  #show(screen: ScreenSummary, variantId: string, commitOf: () => Promise<string>): Promise<void> {
-    const { repo, facts, previews } = this.options;
+  /** Lines up the variant's preview; it settles once drawn or failed, and never throws. */
+  #show(
+    screen: ScreenSummary,
+    variantId: string,
+    commitOf: () => Promise<string>,
+    place: "front" | "back" = "back",
+  ): Promise<void> {
     const screenState = this.#screenState(screen.id);
-    const showing = (async () => {
-      const commit = await commitOf();
-      const code = await variantCode({ repo, facts, screen, factsCommit: this.options.factsCommit, commit });
-      const view = screenState.views[variantId] ?? emptyView();
-      screenState.views[variantId] = view;
-      view.regions = code.regions;
-      this.options.changed();
-      const preview = await previews.render(code.job);
-      if (!preview.ok) throw new Error(`Codual couldn't make a preview: ${preview.error}`);
-      // The same picture again keeps the time it first took to draw.
-      if (view.image?.file !== preview.file) view.image = { file: preview.file, seconds: preview.seconds };
-      this.options.changed();
-    })().catch(this.options.fail);
+    const view = screenState.views[variantId] ?? emptyView();
+    screenState.views[variantId] = view;
+    view.previewFailed = false;
+    view.previewReason = null;
+    const key = this.#keyOf(screen.id, variantId);
+    const showing = this.#line.add(key, () => this.#draw(screen, view, variantId, commitOf), place);
     this.#showing.add(showing);
     void showing.finally(() => this.#showing.delete(showing));
     return showing;
+  }
+
+  /**
+   * Reads the variant's parts and renders its preview, all within the preview's time; whatever goes wrong fails the
+   * preview, saying why. The line publishes the result once it moves on.
+   */
+  async #draw(screen: ScreenSummary, view: VariantView, variantId: string, commitOf: () => Promise<string>) {
+    const { delaysMs, budgetMs } = this.options.previewTries ?? {};
+    const drawn = await withinBudget(
+      (outOfTime) => this.#render(screen, view, variantId, commitOf, { delaysMs, signal: outOfTime }),
+      budgetMs,
+    ).catch((error: unknown) => failPreview(view, error instanceof Error ? error.message : String(error)));
+    if (drawn === OUT_OF_TIME) failPreview(view, TOOK_TOO_LONG);
+  }
+
+  /** Renders the variant's code into its view, writing nothing once time ran out, and letting its renderer go then. */
+  async #render(
+    screen: ScreenSummary,
+    view: VariantView,
+    variantId: string,
+    commitOf: () => Promise<string>,
+    tries: { delaysMs: readonly number[] | undefined; signal: AbortSignal },
+  ) {
+    const { repo, facts, previews } = this.options;
+    const commit = await commitOf();
+    const code = await variantCode({ repo, facts, screen, factsCommit: this.options.factsCommit, commit });
+    if (tries.signal.aborted) return;
+    // A renderer stuck past the preview's time is stopped, so the next preview starts afresh.
+    const giveUp = () => void previews.giveUp(code.job);
+    tries.signal.addEventListener("abort", giveUp, { once: true });
+    const preview = await renderWithRetries(() => previews.render(code.job), tries);
+    tries.signal.removeEventListener("abort", giveUp);
+    if (tries.signal.aborted) return;
+    view.regions = placedRegions(code.parts, preview.ok ? preview.elements : [], variantId);
+    if (!preview.ok) {
+      failPreview(view, preview.error);
+      return;
+    }
+    // The same picture again keeps the time it first took to draw.
+    const seconds = view.image?.file === preview.file ? view.image.seconds : preview.seconds;
+    view.image = { file: preview.file, seconds, drawnBy: RENDER_VERSION };
+  }
+
+  /** A preview's place in line: its screen, its variant, and the commit the screen's tree grows from. */
+  #keyOf(screenId: string, variantId: string): string {
+    return [screenId, variantId, this.options.state.screens[screenId]?.rootCommit ?? ""].join("\n");
   }
 
   /** A variant drawn from its files before it is accepted, for its agent to review; undefined with no renderer. */
@@ -276,3 +440,22 @@ export class Asking {
 }
 
 const secondsSince = (started: number) => Math.round((Date.now() - started) / MS_PER_SECOND);
+
+/** A failed preview, with the first line of why, cut short to fit under the phone. */
+function failPreview(view: VariantView, error: string) {
+  const [line = ""] = error.trim().split("\n");
+  view.previewFailed = true;
+  view.previewReason =
+    line.length > MAX_REASON_LENGTH ? `${line.slice(0, MAX_REASON_LENGTH - 1).trimEnd()}…` : line;
+}
+
+/** A variant still drafting when its ask was stopped, which never finishes. */
+const leftUnfinished = (variant: Variant): Variant =>
+  variant.status.state === "drafting"
+    ? { ...variant, status: { state: "failed", reason: STOPPED_BY_YOU } }
+    : variant;
+
+/** A stopped ask that made its count before it stopped ended as any other; one short of it was stopped. */
+function stoppedEnding(ask: ScreenState["asks"][number], variants: readonly Variant[]) {
+  return endingOf(ask, variants) === undefined ? undefined : ("stopped" as const);
+}

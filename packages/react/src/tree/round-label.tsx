@@ -1,59 +1,118 @@
-import { Sparkles } from "lucide-react";
-import type { Ask } from "../types.js";
-import { Badge } from "../ui/badge.js";
-import { ROOT_HEIGHT, type RoundsLayout } from "./round-layout.js";
+import type { Variant } from "@codual/variants-core/browser";
+import { ChevronDown, ChevronRight, LoaderCircle } from "lucide-react";
+import { quoted } from "../ask-rounds.js";
+import { namesLine } from "../ask-summary.js";
+import type { ShownAsk } from "../shown-asks.js";
+import type { VariantDetails } from "../types.js";
+import { FOCUS_RING } from "../ui/button.js";
+import { cn } from "../ui/cn.js";
+import { canPreview } from "../variant-state.js";
+import { FOLDED_HEIGHT, LABEL_HEIGHT } from "./round-layout.js";
 
-/** How far above its row a round's label sits, clear of the line it branches on. */
-const LABEL_RISE = 60;
-
-const PILL = "max-w-full bg-background";
-
-interface RoundLabelProps {
-  readonly ask: Ask;
-  readonly label: string;
-  readonly layout: RoundsLayout;
-  /** The first round sits centered under the original; later rounds sit above their own row. */
-  readonly isFirst: boolean;
+/** What a round's label says, in parts, so the ask can be cut short before anything else. */
+export interface RoundWords {
+  /** "Round 5", or "Refine". */
+  readonly round: string;
+  /** What was asked: "Design directions", or the typed ask. */
+  readonly text: string;
+  readonly isTyped: boolean;
+  /** The name of the variant it grew from. */
+  readonly from: string;
 }
+
+interface RoundRowProps {
+  readonly ask: ShownAsk;
+  readonly words: RoundWords;
+  readonly top: number;
+  readonly width: number;
+  readonly isOpen: boolean;
+  /** Whether a line runs to it from the card it grew from, which then names the source instead of the label. */
+  readonly hasLine: boolean;
+  readonly onToggle: () => void;
+  readonly variants: readonly Variant[];
+  readonly details: Readonly<Record<string, VariantDetails>>;
+}
+
+/** "1 of 3 ready" while a round is still being made; nothing once it is done. */
+const roundStatus = (ask: ShownAsk, variants: readonly Variant[]) =>
+  ask.seconds === null ? `${variants.filter(canPreview).length} of ${ask.wanted} ready` : "";
 
 /**
- * "R2 Same layout, new looks" on the line a round grows from; a typed ask is shown in quotes. Long asks are cut
- * short to fit the tree, with the full text on hover.
+ * A round's label, which folds and unfolds it: "Round 5 · Design directions · from Warm glow table".
+ * Folded, it is one short row that names its variants.
  */
-export function RoundLabel({ ask, label, layout, isFirst }: RoundLabelProps) {
-  const parent = layout.parents.get(ask.id);
-  if (parent === undefined) return null;
-  const text = ask.quickAsk === null ? `“${ask.text}”` : ask.text;
-  const pill = (
-    <Badge title={`${label} ${text}`} className={PILL}>
-      <span className="text-foreground">{label}</span>
-      <span className="truncate">{text}</span>
-    </Badge>
+export function RoundRow(props: RoundRowProps) {
+  const { ask, words, top, width, isOpen, hasLine, onToggle, variants, details } = props;
+  const status = roundStatus(ask, variants);
+  const from = `from ${words.from}`;
+  const full = [words.round, quoted(words.text, words.isTyped), from, status]
+    .filter((part) => part !== "")
+    .join(" · ");
+  const Chevron = isOpen ? ChevronDown : ChevronRight;
+  const names = namesLine(
+    variants.filter(canPreview).map((variant) => details[variant.id]?.name ?? variant.id),
   );
-  if (isFirst) {
-    return (
-      <div className="absolute inset-x-0 flex justify-center px-2" style={{ top: parent.y + 7 }}>
-        {pill}
-      </div>
-    );
-  }
-  const left = parent.x + 8;
-  const top = (layout.cards.get(ask.variants[0] ?? "")?.y ?? parent.y) - LABEL_RISE;
   return (
-    <div className="absolute flex" style={{ left, top, maxWidth: layout.width - left }}>
-      {pill}
-    </div>
+    <button
+      type="button"
+      aria-expanded={isOpen}
+      aria-label={full}
+      title={full}
+      onClick={onToggle}
+      style={isOpen ? { top, maxWidth: width, height: LABEL_HEIGHT } : { top, width, height: FOLDED_HEIGHT }}
+      className={cn(
+        "absolute left-0 flex cursor-pointer items-center gap-2 rounded-md text-left text-variants-meta text-muted-foreground hover:text-foreground",
+        isOpen ? "bg-background pr-2" : "border border-border bg-card px-2 hover:border-input",
+        FOCUS_RING,
+      )}
+    >
+      <Chevron aria-hidden className="size-3.5 shrink-0" />
+      <span className="flex min-w-0 flex-1 flex-col">
+        <LabelLine ask={ask} words={words} from={hasLine ? null : from} status={status} />
+        {!isOpen && names !== "" && <span className="truncate">{names}</span>}
+      </span>
+    </button>
   );
 }
 
-/** The pill on the dashed line before the first ask, centered on it and clear of where it branches. */
-export function FirstAskLabel() {
+interface LabelLineProps {
+  readonly ask: ShownAsk;
+  readonly words: RoundWords;
+  /** "from Warm glow table", or `null` when a line already shows it. */
+  readonly from: string | null;
+  readonly status: string;
+}
+
+/** The round, what was asked, where it grew from and its status; only the ask is ever cut short. */
+function LabelLine({ ask, words, from, status }: LabelLineProps) {
   return (
-    <div className="absolute inset-x-0 flex justify-center" style={{ top: ROOT_HEIGHT + 14 }}>
-      <Badge className={PILL}>
-        <Sparkles aria-hidden />
-        Your first ask
-      </Badge>
-    </div>
+    <span className="flex min-w-0 items-center gap-1 whitespace-nowrap">
+      <span className="shrink-0 font-medium text-foreground">{words.round}</span>
+      <Dot />
+      <span className="min-w-0 truncate">{quoted(words.text, words.isTyped)}</span>
+      {from !== null && (
+        <>
+          <Dot />
+          <span className="shrink-0">{from}</span>
+        </>
+      )}
+      {status !== "" && (
+        <>
+          <Dot />
+          <span className="inline-flex shrink-0 items-center gap-1">
+            {ask.seconds === null && (
+              <LoaderCircle aria-hidden className="size-3 animate-spin motion-reduce:hidden" />
+            )}
+            {status}
+          </span>
+        </>
+      )}
+    </span>
   );
 }
+
+const Dot = () => (
+  <span aria-hidden className="shrink-0">
+    ·
+  </span>
+);

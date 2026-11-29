@@ -1,12 +1,7 @@
 import type { Platform, Tree, Variant } from "@codual/variants-core";
-import {
-  type AppFacts,
-  type ScreenPartFacts,
-  type ScreenSummary,
-  unreadableLayoutMessage,
-} from "@codual/variants-runner";
-import { API, type RegionRecord, type Snapshot, type SuggestionRecord } from "../api.js";
-import type { ScreenState, WorkspaceState } from "./store.js";
+import { type AppFacts, type ScreenSummary, unreadableLayoutMessage } from "@codual/variants-runner";
+import { API, type PreviewPhase, type Snapshot, type SuggestionRecord } from "../api.js";
+import type { ScreenState, VariantView, WorkspaceState } from "./store.js";
 
 /** The original screen's id in every variants tree. */
 export const ROOT_ID = "original";
@@ -19,11 +14,6 @@ const PLATFORMS: Readonly<Record<ScreenSummary["framework"], Platform>> = {
 };
 
 export const platformOf = (screen: ScreenSummary): Platform => PLATFORMS[screen.framework];
-
-/** The Selector's regions for a screen's parts. The renderer doesn't place parts on the screen yet, so none has a rect. */
-export function regionsOf(parts: readonly ScreenPartFacts[]): RegionRecord[] {
-  return parts.map(({ id, label }) => ({ id, label, rect: null }));
-}
 
 /** Why the Selector has no parts for the screen, when Codual can't read its layout. */
 export function layoutNoteOf(facts: AppFacts, screen: string): string | undefined {
@@ -53,6 +43,13 @@ export interface SnapshotInput {
   viewing: string;
   /** Its variants Codual has turned a draft of down in an ask still being answered. */
   rejected: ReadonlySet<string>;
+  /** Where a variant's preview is while it waits or is drawn; undefined when nothing is drawing it. */
+  livePreview: (variantId: string) => PreviewPhase | undefined;
+  /**
+   * While this session remembers the used variant's use, so it can be undone: how many files it wrote, and the
+   * variant it replaced, if any.
+   */
+  lastUse: { files: number; replaced: string | undefined } | undefined;
   suggestions: SuggestionRecord[];
   /** Why the open screen's parts can't be picked, when its layout can't be read. */
   layoutNote: string | undefined;
@@ -95,6 +92,7 @@ export function snapshotOf(input: SnapshotInput): Snapshot {
           isFixing,
           screens: { [platform]: [shown] },
           seconds: view?.seconds ?? null,
+          ...previewOf(variant, view, input.livePreview(variant.id)),
         },
       ];
     }),
@@ -122,8 +120,26 @@ export function snapshotOf(input: SnapshotInput): Snapshot {
         : {
             variant: screenState.used,
             diffUrl: `${API.diff}?variant=${encodeURIComponent(screenState.used)}`,
+            ...(input.lastUse !== undefined && { files: input.lastUse.files }),
+            ...(input.lastUse?.replaced !== undefined && { replaced: input.lastUse.replaced }),
+            canUndo: input.lastUse !== undefined,
           },
     suggestions: input.suggestions,
     error: input.error,
   };
+}
+
+/**
+ * Where a variant's preview is: live while it waits or is drawn, else drawn or failed as saved. A ready variant with
+ * none of these has nothing drawing it, so it reads as failed and offers to try again, never as busy.
+ */
+function previewOf(
+  variant: Variant,
+  view: VariantView | undefined,
+  live: PreviewPhase | undefined,
+): { preview?: PreviewPhase } {
+  if (live !== undefined) return { preview: live };
+  if (view?.image != null) return { preview: { phase: "ready" } };
+  if (variant.status.state === "drafting") return {};
+  return { preview: { phase: "failed", reason: view?.previewReason ?? "" } };
 }

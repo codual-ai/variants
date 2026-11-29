@@ -6,7 +6,7 @@ user-invocable: false
 
 # Drafting variants with Codual Variants: the design direction method
 
-Codual asks for a number of variants of one selection: one to refine the variant the user is viewing, or one to
+Codual asks for a number of variants of one selection: one to refine the variant the user continues from, or one to
 five to explore (`mode` in the context says which). Every variant you explore is a different **design direction**
 (the `concept` field): one idea of how to answer the user's question on this screen, the kind of idea a real team
 would A/B test against the others.

@@ -26,6 +26,9 @@ export const API = {
   findPictures: "/api/finds/",
   fixed: "/api/fixed",
   view: "/api/view",
+  retryPreview: "/api/preview/retry",
+  stop: "/api/stop",
+  undoUse: "/api/use/undo",
   previews: "/api/previews/",
 } as const;
 
@@ -46,8 +49,11 @@ const rectSchema = z.strictObject({ x: z.number(), y: z.number(), width: z.numbe
 
 export const regionSchema = z.strictObject({
   id: z.string().min(1),
-  label: z.string().min(1),
+  /** A name only when it's clear to the person; `null` for an area with none. */
+  label: z.string().min(1).nullable(),
   rect: rectSchema.nullable(),
+  /** Whether it's one of the screen's code parts; an area isn't, so an ask about it describes the area instead. */
+  inCode: z.boolean().default(true),
 });
 
 const screenImageSchema = z.discriminatedUnion("kind", [
@@ -62,12 +68,26 @@ const previewScreenSchema = z.strictObject({
   layoutNote: z.string().min(1).exactOptional(),
 });
 
+/**
+ * Where a variant's preview is, live: waiting its turn, being drawn, held up by another Codual process on the
+ * simulator, drawn, or failed. Only drawn and failed are ever saved.
+ */
+export const previewPhaseSchema = z.discriminatedUnion("phase", [
+  z.strictObject({ phase: z.literal("waiting"), position: z.int().min(1) }),
+  z.strictObject({ phase: z.literal("drawing"), startedAt: z.number().nonnegative() }),
+  z.strictObject({ phase: z.literal("blocked"), reason: z.string().min(1) }),
+  z.strictObject({ phase: z.literal("ready") }),
+  z.strictObject({ phase: z.literal("failed"), reason: z.string() }),
+]);
+
 const variantDetailsSchema = z.strictObject({
   name: z.string(),
   summary: z.string(),
   isFixing: z.boolean(),
   screens: z.partialRecord(platformSchema, z.array(previewScreenSchema)),
   seconds: z.number().nonnegative().nullable(),
+  /** Where its preview is; absent while it is drafting, or when nothing is drawing it. */
+  preview: previewPhaseSchema.exactOptional(),
 });
 
 export const askSchema = z.strictObject({
@@ -82,11 +102,13 @@ export const askSchema = z.strictObject({
   /** How many variants were asked for; asks saved before replacements don't have it. */
   count: z.int().min(MIN_EXPLORE).max(MAX_EXPLORE).exactOptional(),
   /**
-   * Why the ask ended short of its count: no replacements or time were left ("exhausted"), or its agent or
-   * Codual stopped before it was done ("interrupted"). Absent when it wasn't short.
+   * Why the ask ended short of its count: no replacements or time were left ("exhausted"), its agent or Codual
+   * stopped before it was done ("interrupted"), or the user stopped it ("stopped"). Absent when it wasn't short.
    */
-  ended: z.enum(["exhausted", "interrupted"]).exactOptional(),
+  ended: z.enum(["exhausted", "interrupted", "stopped"]).exactOptional(),
   seconds: z.number().nonnegative().nullable(),
+  /** When it was asked, in ms since the epoch; asks saved before it was kept don't have it. */
+  startedAt: z.number().nonnegative().exactOptional(),
 });
 
 const appScreenSchema = z.discriminatedUnion("kind", [
@@ -115,7 +137,17 @@ export const snapshotSchema = z.strictObject({
   viewing: z.string().min(1),
   details: z.record(z.string(), variantDetailsSchema),
   asks: z.array(askSchema),
-  used: z.strictObject({ variant: z.string(), diffUrl: z.string() }).nullable(),
+  used: z
+    .strictObject({
+      variant: z.string(),
+      diffUrl: z.string(),
+      /** How many files it wrote, and whether it can still be undone, while this session remembers it. */
+      files: z.int().nonnegative().exactOptional(),
+      /** The variant it replaced in the code, which Undo puts back. */
+      replaced: z.string().exactOptional(),
+      canUndo: z.boolean(),
+    })
+    .nullable(),
   fixed: keepSchema,
   suggestions: z.array(suggestionSchema),
   error: z.string().nullable(),
@@ -150,6 +182,7 @@ export const startedAskSchema = z.strictObject({
 
 export const openRequestSchema = z.strictObject({ screen: z.string().min(1) });
 export const variantRequestSchema = z.strictObject({ variant: z.string().min(1) });
+export const stopRequestSchema = z.strictObject({ ask: z.string().min(1) });
 export const viewRequestSchema = z.strictObject({
   page: z.string().min(1).max(64),
   screen: z.string().min(1),
@@ -182,4 +215,5 @@ export type Snapshot = z.infer<typeof snapshotSchema>;
 export type AskRequestBody = z.infer<typeof askRequestSchema>;
 export type StartedAsk = z.infer<typeof startedAskSchema>;
 export type RegionRecord = z.infer<typeof regionSchema>;
+export type PreviewPhase = z.infer<typeof previewPhaseSchema>;
 export type SuggestionRecord = z.infer<typeof suggestionSchema>;

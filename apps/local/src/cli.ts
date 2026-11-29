@@ -17,15 +17,20 @@ import {
 } from "@codual/variants-runner";
 import { z } from "zod";
 import { serveChatTools } from "./chat/serve-chat-tools.js";
+import { connectWorkspace } from "./chat/workspace-client.js";
 import { agentRuns } from "./server/ask-run.js";
 import { serveWorkspace } from "./server/http.js";
 import { Previews, rendererFor } from "./server/previews.js";
 import { gitRoot } from "./server/repo.js";
+import { origin, SESSION_PATH } from "./server/security.js";
 import { Store } from "./server/store.js";
 import { Workspace } from "./server/workspace.js";
-import { removeSessionFile, sessionFileFor, writeSessionFile } from "./session-file.js";
+import { claimServer, lockFileFor, releaseAfter } from "./server-lock.js";
+import { readSessionFile, removeSessionFile, sessionFileFor, writeSessionFile } from "./session-file.js";
 import { runSetup, SETUP_TOOLS } from "./setup/setup.js";
 import { PACKAGE } from "./setup/versions.js";
+
+const RUNNING_CHECK_MS = 2_000;
 
 const HELP = `Explore real-code variants of your app's screens in your browser.
 
@@ -70,6 +75,11 @@ const flagsSchema = z
     error: "Cursor has no sandbox and can run any command as you; add --allow-unsandboxed-agent to use it.",
   });
 
+type Flags = z.infer<typeof flagsSchema>;
+
+const STARTING_ELSEWHERE =
+  "Codual is starting for this project in another terminal. Wait for its link, or stop it and try again.";
+
 const setupToolSchema = z.enum(SETUP_TOOLS, { error: "Use variants setup codex or variants setup cursor." });
 const packageSchema = z.object({ version: z.string() });
 
@@ -110,10 +120,37 @@ async function main() {
   const parsed = flagsSchema.safeParse(values);
   if (!parsed.success) throw new Error(parsed.error.issues.map((issue) => issue.message).join(" "));
   const flags = parsed.data;
-  const agent = AGENTS[flags.agent];
   const skill = await readOwn("./variants-skill.md");
 
   const repo = await gitRoot(process.cwd());
+  const sessionFile = sessionFileFor(repo);
+  // Claimed before anything starts, so two servers starting at once can't both run.
+  const release = await claimServer(lockFileFor(repo));
+  if (release === undefined) {
+    const running = await runningWorkspaceUrl(sessionFile);
+    if (running === undefined) throw new Error(STARTING_ELSEWHERE);
+    console.log(`Codual is already running for this project at ${running}`);
+    if (flags.open) openBrowser(running);
+    return;
+  }
+  await serve({ repo, sessionFile, flags, skill, release }).catch(async (error: unknown) => {
+    await release();
+    throw error;
+  });
+}
+
+interface Serving {
+  repo: string;
+  sessionFile: string;
+  flags: Flags;
+  skill: string;
+  /** Lets go of the project's server lock, as the server stops. */
+  release: () => Promise<void>;
+}
+
+/** Starts the workspace and its server on the project, until Ctrl+C or SIGTERM stops them. */
+async function serve({ repo, sessionFile, flags, skill, release }: Serving) {
+  const agent = AGENTS[flags.agent];
   await pruneRuns();
   console.log("Reading your app…");
   const facts = await designlaneFacts.readApp(repo);
@@ -149,7 +186,6 @@ async function main() {
     previewsDir,
     port: flags.port,
   });
-  const sessionFile = sessionFileFor(repo);
   await writeSessionFile(sessionFile, server.session).catch(async (error: unknown) => {
     await Promise.allSettled([workspace.close(), server.close()]);
     throw error;
@@ -160,10 +196,9 @@ async function main() {
     process.once(signal, () => {
       console.log("Stopping Codual…");
       const stopping = [workspace.close(), server.close(), removeSessionFile(sessionFile, server.session)];
-      void Promise.allSettled(stopping)
-        .then((results) => {
-          for (const result of results)
-            if (result.status === "rejected") console.error(messageOf(result.reason));
+      void releaseAfter(stopping, release)
+        .then((failures) => {
+          for (const failure of failures) console.error(messageOf(failure));
         })
         .finally(() => process.exit(EXIT_CODES[signal]));
     });
@@ -185,6 +220,16 @@ async function setup(tool: string | undefined, dryRun: boolean) {
       spec,
     }),
   );
+}
+
+/** The sign-in link of a workspace already running on the project, if its session file names one that answers. */
+async function runningWorkspaceUrl(sessionFile: string): Promise<string | undefined> {
+  const lookup = await readSessionFile(sessionFile);
+  if (!lookup.found) return undefined;
+  const connection = await connectWorkspace(lookup.session, RUNNING_CHECK_MS).catch(() => undefined);
+  if (connection === undefined) return undefined;
+  await connection.close();
+  return `${origin(lookup.session.port)}${SESSION_PATH}${lookup.session.token}`;
 }
 
 function openBrowser(url: string) {

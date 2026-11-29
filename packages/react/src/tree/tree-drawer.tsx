@@ -2,6 +2,7 @@ import { GitBranch, X } from "lucide-react";
 import { Dialog } from "radix-ui";
 import type { ReactNode } from "react";
 import { Button } from "../ui/button.js";
+import { WORKSPACE_LAYER } from "../ui/layer.js";
 
 interface TreeDrawerProps {
   readonly isOpen: boolean;
@@ -25,6 +26,7 @@ export function TreeDrawer({ isOpen, onOpenChange, children }: TreeDrawerProps) 
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Content
+          {...WORKSPACE_LAYER}
           aria-describedby={undefined}
           className="fixed inset-y-0 right-0 z-40 flex w-90 max-w-full text-foreground shadow-variants-lg outline-none"
         >

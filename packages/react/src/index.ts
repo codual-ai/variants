@@ -3,6 +3,7 @@
 export type { QuickAsk } from "./fixed.js";
 export type { Theme } from "./top-bar/top-bar.js";
 export type {
+  ActionOutcome,
   AppScreen,
   Ask,
   AskMode,
@@ -11,6 +12,7 @@ export type {
   Mode,
   MoreFinds,
   PlatformScreens,
+  PreviewPhase,
   PreviewScreen,
   Project,
   Rect,
@@ -18,6 +20,7 @@ export type {
   ScreenImage,
   ShownFind,
   Suggestion,
+  UsedVariant,
   VariantDetails,
   VariantsSnapshot,
   VariantsSource,

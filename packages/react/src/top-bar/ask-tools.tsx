@@ -1,8 +1,11 @@
 import { MousePointer2, Route, Smartphone } from "lucide-react";
 import { ToggleGroup } from "radix-ui";
+import { type ChoiceProps, ListedRegions } from "../stage/regions.js";
 import type { Mode } from "../types.js";
-import { Button, FOCUS_RING, Kbd } from "../ui/button.js";
+import { Button, SEGMENT, SEGMENTS } from "../ui/button.js";
 import { cn } from "../ui/cn.js";
+import { Kbd } from "../ui/kbd.js";
+import { Popover, PopoverAnchor, PopoverContent } from "../ui/popover.js";
 
 const MODES = [
   { value: "screen", label: "Screen", icon: Smartphone },
@@ -26,17 +29,10 @@ export function ModeToggle({
         const next = MODES.find((option) => option.value === value);
         if (next !== undefined) onModeChange(next.value);
       }}
-      className="inline-flex h-8 items-center gap-0.5 rounded-md bg-muted p-0.5"
+      className={SEGMENTS}
     >
       {MODES.map(({ value, label, icon: Icon }) => (
-        <ToggleGroup.Item
-          key={value}
-          value={value}
-          className={cn(
-            "inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-sm px-2.5 text-sm font-medium whitespace-nowrap text-muted-foreground hover:text-foreground data-[state=on]:bg-variants-raised data-[state=on]:text-foreground data-[state=on]:shadow-variants-sm",
-            FOCUS_RING,
-          )}
-        >
+        <ToggleGroup.Item key={value} value={value} className={cn(SEGMENT, "gap-2 px-3 text-variants-body")}>
           <Icon aria-hidden className="size-4" />
           <span className="@max-[1279px]/workspace:sr-only">{label}</span>
         </ToggleGroup.Item>
@@ -50,12 +46,44 @@ interface SelectorButtonProps {
   readonly onSelectingChange: (isSelecting: boolean) => void;
   /** While Find inspiration covers the phone, there's no section to select. */
   readonly disabled?: boolean;
+  /** The sections only the code locates, listed beside the button while selecting, so the phone stays clear. */
+  readonly sections: ChoiceProps;
 }
 
 /** Turns the Selector on and off; S does the same while focus is in the workspace. */
-export function SelectorButton({ isSelecting, onSelectingChange, disabled }: SelectorButtonProps) {
+export function SelectorButton({ isSelecting, onSelectingChange, disabled, sections }: SelectorButtonProps) {
+  const hasList = sections.regions.some((region) => region.rect === null);
+  return (
+    <Popover open={isSelecting && hasList} onOpenChange={(isOpen) => !isOpen && onSelectingChange(false)}>
+      <PopoverAnchor asChild>
+        <SelectorToggle
+          isSelecting={isSelecting}
+          onSelectingChange={onSelectingChange}
+          {...(disabled !== undefined && { disabled })}
+        />
+      </PopoverAnchor>
+      <PopoverContent
+        align="start"
+        className="w-60"
+        onOpenAutoFocus={(event) => event.preventDefault()}
+        onInteractOutside={(event) => event.preventDefault()}
+      >
+        <p className="px-3 pt-3 pb-1 text-variants-meta text-muted-foreground">Select a section</p>
+        <ListedRegions {...sections} />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function SelectorToggle({
+  isSelecting,
+  onSelectingChange,
+  disabled,
+  ...rest
+}: Omit<SelectorButtonProps, "sections">) {
   return (
     <Button
+      {...rest}
       variant="outline"
       size="sm"
       disabled={disabled}
@@ -66,7 +94,7 @@ export function SelectorButton({ isSelecting, onSelectingChange, disabled }: Sel
     >
       <MousePointer2 aria-hidden />
       Selector
-      <Kbd className="ml-0.5 @max-[1279px]/workspace:hidden">S</Kbd>
+      <Kbd keys="S" className="ml-1 @max-[1279px]/workspace:hidden" />
     </Button>
   );
 }

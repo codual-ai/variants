@@ -37,14 +37,19 @@ export interface SimulatorEngine<H extends SimulatorHost> {
  */
 export function createSimulatorRenderer<H extends SimulatorHost>(
   engine: SimulatorEngine<H>,
-  options: { cacheDir: string; device: string },
+  options: { cacheDir: string; device: string; onLockWait?: () => void },
 ): Renderer {
   return warmRenderer<H>({
     platform: engine.platform,
     async start(teardown) {
       if (process.platform !== "darwin")
         throw new Error("iOS rendering needs macOS with Xcode's simulators.");
-      await teardown.add(await lockSimulators(options.cacheDir, { signal: teardown.signal }));
+      await teardown.add(
+        await lockSimulators(options.cacheDir, {
+          signal: teardown.signal,
+          ...(options.onLockWait !== undefined && { onWait: options.onLockWait }),
+        }),
+      );
       return engine.start(options.device, teardown);
     },
     async *render(running, job) {

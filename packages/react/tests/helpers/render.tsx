@@ -1,5 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
-import { userEvent } from "@testing-library/user-event";
+import { type UserEvent, userEvent } from "@testing-library/user-event";
 import { vi } from "vitest";
 import { VariantsWorkspace } from "../../src/workspace/variants-workspace.js";
 import { fakeSource } from "./acme.js";
@@ -10,8 +10,16 @@ export function renderWorkspace(source = fakeSource()) {
   return { ...source, user: userEvent.setup() };
 }
 
-/** A variant's card in the tree, by the start of its name. */
+/** A variant's card in the tree, by its name, which follows its round: "Round 1, Dark premium, 1 of 2". */
 export const card = (name: string) =>
   within(screen.getByRole("list", { name: "Variants tree" })).getByRole("button", {
-    name: new RegExp(`^${name}`),
+    name: new RegExp(`^[^,]+, ${name},`),
   });
+
+/** Shows a variant on the phone and continues from it, so the next ask grows from it. */
+export async function continueFrom(user: UserEvent, name: string) {
+  await user.click(card(name));
+  await user.click(
+    within(screen.getByRole("complementary", { name: "Details" })).getByRole("button", { name: "Continue" }),
+  );
+}

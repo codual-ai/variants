@@ -13,6 +13,7 @@ import {
   openRequestSchema,
   PAGE_STREAM,
   REFUSED,
+  stopRequestSchema,
   variantRequestSchema,
   viewRequestSchema,
 } from "../api.js";
@@ -175,6 +176,12 @@ const ACTIONS = new Map<
   [API.clearFinds, async (_workspace, _body, _signal, pictures) => pictures.clear()],
   [API.pick, (workspace, body) => workspace.pick(variantRequestSchema.parse(body).variant)],
   [API.use, (workspace, body) => workspace.use(variantRequestSchema.parse(body).variant)],
+  [API.undoUse, (workspace, body) => workspace.undoUse(variantRequestSchema.parse(body).variant)],
+  [API.stop, (workspace, body) => workspace.stop(stopRequestSchema.parse(body).ask)],
+  [
+    API.retryPreview,
+    async (workspace, body) => workspace.retryPreview(variantRequestSchema.parse(body).variant),
+  ],
   [
     API.fixed,
     (workspace, body) => {

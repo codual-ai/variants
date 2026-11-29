@@ -15,11 +15,11 @@ describe("VariantsWorkspace focus", () => {
     expect(askBox()).toHaveFocus();
   });
 
-  it("moves focus to the ask box after Use this one", async () => {
+  it("keeps focus on Apply to code while it works", async () => {
     const { user } = renderWorkspace();
     await user.click(card("Dark premium"));
-    await user.click(screen.getByRole("button", { name: "Use this one" }));
-    expect(askBox()).toHaveFocus();
+    await user.click(screen.getByRole("button", { name: "Apply to code" }));
+    expect(screen.getByRole("button", { name: "Applying…" })).toHaveFocus();
   });
 
   it("moves focus to the ask box after starting from a suggestion", async () => {
@@ -53,7 +53,7 @@ describe("VariantsWorkspace long names", () => {
     );
     expect(screen.getAllByTitle(long).length).toBeGreaterThanOrEqual(2);
     expect(screen.getByTitle(`variants/${long}`)).toBeVisible();
-    expect(screen.getByTitle(`Round 1 “${long}”`)).toBeVisible();
+    expect(screen.getByTitle(`Round 1 · “${long}” · from Current`)).toBeVisible();
   });
 
   it("says when no screen matches the search", async () => {

@@ -8,7 +8,7 @@ describe("saveResult", () => {
   it("writes a rendered variant's PNG", async () => {
     const out = await tempDir();
     const file = await saveResult(
-      { variantId: "compact", png: Uint8Array.from([137, 80]), durationMs: 1 },
+      { variantId: "compact", png: Uint8Array.from([137, 80]), durationMs: 1, elements: [] },
       out,
     );
     expect(file).toBe(path.join(out, "compact.png"));

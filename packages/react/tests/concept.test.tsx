@@ -2,7 +2,7 @@ import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { ASPECTS } from "../src/fixed.js";
 import { acmeSnapshot, fakeSource } from "./helpers/acme.js";
-import { card, renderWorkspace } from "./helpers/render.js";
+import { card, continueFrom, renderWorkspace } from "./helpers/render.js";
 
 describe("Concept as a Fixed aspect", () => {
   it("lists Design direction first in Fixed, worded for the selection", async () => {
@@ -24,9 +24,11 @@ describe("Concept as a Fixed aspect", () => {
 
   it("offers design directions, or more like this, on the selected variant", async () => {
     const { source, user } = renderWorkspace();
-    await user.click(card("Dark premium"));
+    await continueFrom(user, "Dark premium");
     expect(screen.queryByRole("button", { name: "New looks" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Design directions" }));
+    expect(source.ask).not.toHaveBeenCalled();
+    await user.keyboard("{Enter}");
     expect(source.ask).toHaveBeenLastCalledWith(
       expect.objectContaining({
         quickAsk: "new-concepts",
@@ -35,23 +37,14 @@ describe("Concept as a Fixed aspect", () => {
     );
   });
 
-  it("offers the same two quick asks for a flow", async () => {
-    const { source, user } = renderWorkspace();
-    await user.click(card("Dark premium"));
-    await user.click(screen.getByRole("radio", { name: "Flow" }));
-    expect(screen.getByRole("button", { name: "Design directions" })).toBeVisible();
-    await user.click(screen.getByRole("button", { name: "More like this" }));
-    expect(source.ask).toHaveBeenLastCalledWith(
-      expect.objectContaining({ quickAsk: "new-designs", text: "More like this" }),
-    );
-  });
-
-  it("says a fixed design direction is kept in the ask's receipt", () => {
+  it("says a fixed design direction was kept, in the variant's details", async () => {
     const snapshot = acmeSnapshot();
     const keep = { concept: true, layout: false, look: false, text: true, journey: true };
     const asks = snapshot.asks.map((ask) => ({ ...ask, keep }));
-    renderWorkspace(fakeSource({ ...snapshot, asks }));
-    const entry = screen.getByRole("region", { name: "Same layout, new looks" });
-    expect(entry).toHaveTextContent("Kept your design direction, text and journey");
+    const { user } = renderWorkspace(fakeSource({ ...snapshot, asks }));
+    await user.click(card("Dark premium"));
+    expect(screen.getByRole("complementary", { name: "Details" })).toHaveTextContent(
+      "Kept your design direction, text and journey",
+    );
   });
 });

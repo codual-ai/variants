@@ -1,8 +1,8 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { VariantsWorkspace } from "../src/workspace/variants-workspace.js";
-import { acmeSnapshot, fakeSource } from "./helpers/acme.js";
+import { fakeSource } from "./helpers/acme.js";
 import { card, renderWorkspace } from "./helpers/render.js";
 
 const selector = () => screen.getByRole("button", { name: /^Selector/ });
@@ -21,48 +21,44 @@ describe("VariantsWorkspace keyboard", () => {
     expect(card("Dark premium")).toHaveFocus();
   });
 
-  it("toggles the Selector with S only while focus is inside the workspace, and Escape leaves it", async () => {
+  it("toggles the Selector with S before anything has focus, but not while typing, and Escape leaves it", async () => {
     const user = userEvent.setup();
-    render(
-      <>
-        <button type="button">Outside</button>
-        <VariantsWorkspace source={fakeSource().source} theme="light" onThemeChange={vi.fn()} />
-      </>,
-    );
-    await user.click(screen.getByRole("button", { name: "Outside" }));
-    await user.keyboard("s");
-    expect(selector()).toHaveAttribute("aria-pressed", "false");
-
-    await user.click(screen.getByRole("button", { name: /^Fixed:/ }));
-    await user.keyboard("{Escape}");
+    render(<VariantsWorkspace source={fakeSource().source} theme="light" onThemeChange={vi.fn()} />);
     await user.keyboard("s");
     expect(selector()).toHaveAttribute("aria-pressed", "true");
     await user.keyboard("{Escape}");
     expect(selector()).toHaveAttribute("aria-pressed", "false");
+
+    await user.click(screen.getByRole("textbox", { name: /ask/i }));
+    await user.keyboard("s");
+    expect(selector()).toHaveAttribute("aria-pressed", "false");
   });
 
-  it("keeps focus on an ask's header as it folds and unfolds", async () => {
-    const { user } = renderWorkspace();
-    const entry = screen.getByRole("region", { name: "Same layout, new looks" });
-    const header = within(entry).getByRole("button", { name: /^Same layout, new looks/ });
-    await user.click(header);
-    expect(header).toHaveAttribute("aria-expanded", "false");
-    expect(header).toHaveFocus();
-    expect(header).toHaveTextContent("Same layout, new looks· 2 variants · 41s");
-    await user.keyboard("{Enter}");
-    expect(header).toHaveAttribute("aria-expanded", "true");
+  it("opens the screen picker with ⌘K before anything has focus", async () => {
+    const user = userEvent.setup();
+    render(<VariantsWorkspace source={fakeSource().source} theme="light" onThemeChange={vi.fn()} />);
+    expect(document.activeElement).toBe(document.body);
+    await user.keyboard("{Meta>}k{/Meta}");
+    expect(await screen.findByRole("dialog", { name: "Screens and flows" })).toBeVisible();
   });
 
-  it("keeps a folded ask folded when a newer ask arrives", async () => {
-    const { publish, user } = renderWorkspace();
-    const header = () =>
-      within(screen.getByRole("region", { name: "Same layout, new looks" })).getByRole("button", {
-        name: /^Same layout, new looks/,
-      });
-    await user.click(header());
-    const before = acmeSnapshot();
-    const newer = { ...before.asks[0]!, id: "r2", text: "Bolder", variants: [] };
-    act(() => publish({ ...before, asks: [...before.asks, newer] }));
-    expect(header()).toHaveAttribute("aria-expanded", "false");
+  it("leaves ⌘K to another part of the page, and to a key press something else already handled", async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <input aria-label="Host editor" />
+        <VariantsWorkspace source={fakeSource().source} theme="light" onThemeChange={vi.fn()} />
+      </>,
+    );
+    await user.click(screen.getByRole("textbox", { name: "Host editor" }));
+    await user.keyboard("{Meta>}k{/Meta}");
+    expect(screen.queryByRole("dialog", { name: "Screens and flows" })).not.toBeInTheDocument();
+
+    await user.click(document.body);
+    const handled = (event: KeyboardEvent) => event.preventDefault();
+    window.addEventListener("keydown", handled, true);
+    await user.keyboard("{Meta>}k{/Meta}");
+    window.removeEventListener("keydown", handled, true);
+    expect(screen.queryByRole("dialog", { name: "Screens and flows" })).not.toBeInTheDocument();
   });
 });

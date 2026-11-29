@@ -9,15 +9,17 @@ export interface PhoneProps {
   /** The phone's height as a CSS length; everything else scales from it. */
   readonly height: string;
   readonly alt: string;
+  /** What shows while there is no picture; a blank screen by default. */
+  readonly placeholder?: ReactNode;
   readonly className?: string;
   readonly children?: ReactNode;
 }
 
 /**
  * A screen in a phone: an Android frame for Android, an iOS frame otherwise. A sketch gets a dashed outline and muted
- * colors, and a screen with nothing rendered yet shimmers while it is drawn.
+ * colors, and a screen with nothing rendered yet shows its placeholder.
  */
-export function Phone({ platform, image, height, alt, className, children }: PhoneProps) {
+export function Phone({ platform, image, height, alt, placeholder, className, children }: PhoneProps) {
   const isAndroid = platform === "android";
   const isSketch = image?.kind === "sketch";
   return (
@@ -40,7 +42,7 @@ export function Phone({ platform, image, height, alt, className, children }: Pho
         )}
       >
         {image === null ? (
-          <ScreenSkeleton look="drawing" className="size-full" />
+          (placeholder ?? <div aria-hidden className="size-full bg-muted" />)
         ) : (
           <img
             src={image.src}
@@ -53,31 +55,6 @@ export function Phone({ platform, image, height, alt, className, children }: Pho
         )}
         {children}
       </div>
-    </div>
-  );
-}
-
-/** How a skeleton's bars look: shimmering while the screen is drawn, or still where a screen will go. */
-const BAR_LOOKS = { drawing: "variants-shimmer", slot: "bg-border opacity-70" } as const;
-
-interface ScreenSkeletonProps {
-  readonly look: keyof typeof BAR_LOOKS;
-  readonly className: string;
-}
-
-/** Bars in the rough shape of a screen, for one that isn't drawn yet. */
-export function ScreenSkeleton({ look, className }: ScreenSkeletonProps) {
-  return (
-    <div aria-hidden className={cn("flex flex-col gap-[3.2%] px-[10%] pt-[12%] pb-[10%]", className)}>
-      {[
-        "mt-[22%] h-[5%] w-[38%]",
-        "h-[2.4%] w-[62%]",
-        "mt-[6%] h-[13%] w-full",
-        "h-[13%] w-full",
-        "mt-auto h-[7%] w-full",
-      ].map((size) => (
-        <i key={size} className={cn("block rounded-md", BAR_LOOKS[look], size)} />
-      ))}
     </div>
   );
 }

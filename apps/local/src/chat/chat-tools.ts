@@ -98,7 +98,8 @@ export function registerChatTools(server: McpServer, project: ProjectFinder, wai
     {
       description:
         "Whether a Codual Variants workspace is running for this project, and what it shows: the project's screens, the " +
-        "open screen with the variant open in Codual Variants (asks grow from it), its parts and what's fixed, and every " +
+        "open screen with the variant the user continues from (asks grow from it) and the one on the phone, its parts and " +
+        "what's fixed, and every " +
         "variant's state.",
       inputSchema: z.strictObject({}),
     },
@@ -133,8 +134,9 @@ function statusOf(snapshot: Snapshot, page: string) {
     screens: snapshot.project.screens.map(({ id, name, kind }) => ({ id, name, kind })),
     open: {
       screen: snapshot.screen,
+      base: { id: snapshot.tree.current, name: nameOf(snapshot, snapshot.tree.current) },
       viewing: { id: snapshot.viewing, name: nameOf(snapshot, snapshot.viewing) },
-      parts: partsOf(snapshot, snapshot.viewing),
+      parts: partsOf(snapshot, snapshot.tree.current),
       fixed: ASPECTS.filter((aspect) => snapshot.fixed[aspect]),
     },
     variants: snapshot.tree.variants.map(({ id, status }) => ({
@@ -151,12 +153,14 @@ const nameOf = (snapshot: Snapshot, variant: string) => snapshot.details[variant
 const partsOf = (snapshot: Snapshot, variant: string) =>
   Object.values(snapshot.details[variant]?.screens ?? {})
     .flat()
-    .flatMap((screen) => screen.regions.map(({ id, label }) => ({ id, label })));
+    .flatMap((screen) =>
+      screen.regions.filter((region) => region.inCode).map(({ id, label }) => ({ id, label })),
+    );
 
 async function ask(workspace: WorkspaceConnection, input: AskInput, root: string) {
   const opened = await openScreen(workspace, input.screen);
-  const from = input.from === undefined ? opened.viewing : variantNamed(opened, input.from);
-  // As the page does: every ask grows from the picked variant, so the one it starts from is picked first.
+  const from = input.from === undefined ? opened.tree.current : variantNamed(opened, input.from);
+  // As the page's Continue does: a variant the user names becomes the base before the ask grows from it.
   if (from !== opened.tree.current) await workspace.post(API.pick, { variant: from });
   const request = askRequestSchema.parse({
     ...requestFor(input, opened, from),
@@ -167,7 +171,7 @@ async function ask(workspace: WorkspaceConnection, input: AskInput, root: string
     throw new Error(ASK_TIMED_OUT);
   });
   const started = startedAskSchema.parse(answered);
-  const which = `"${nameOf(opened, from)}"${input.from === undefined ? ", the one on the phone in Codual Variants" : ""}`;
+  const which = `"${nameOf(opened, from)}"${input.from === undefined ? ", the one you continue from in Codual Variants" : ""}`;
   const asked =
     request.mode === "refine"
       ? `Asked to refine ${which}.`

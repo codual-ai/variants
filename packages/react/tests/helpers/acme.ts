@@ -23,7 +23,7 @@ function screen(name: string, kind: "sketch" | "real"): PreviewScreen {
   return {
     id: "paywall",
     image: kind === "real" ? { kind, src: `/${name}.jpg`, seconds: 3.6 } : { kind, src: `/${name}.jpg` },
-    regions: [{ id: "plans", label: "Plans", rect: { x: 0, y: 0.6, width: 1, height: 0.2 } }],
+    regions: [{ id: "plans", label: "Plans", rect: { x: 0, y: 0.6, width: 1, height: 0.2 }, inCode: true }],
   };
 }
 
@@ -73,7 +73,7 @@ export function acmeSnapshot(): VariantsSnapshot {
   };
   const ask: Ask = {
     id: "r1",
-    text: "Same layout, new looks",
+    text: "More like this",
     mode: "explore",
     quickAsk: "new-designs",
     from: "original",
@@ -122,9 +122,15 @@ export function fakeSource(first: VariantsSnapshot = acmeSnapshot()) {
     snapshot: () => current,
     open: vi.fn<VariantsSource["open"]>(),
     ask: vi.fn<VariantsSource["ask"]>(),
-    pick: vi.fn<VariantsSource["pick"]>(),
+    pick: vi.fn<VariantsSource["pick"]>((id) =>
+      publish({ ...current, tree: { ...current.tree, current: id } }),
+    ),
     use: vi.fn<VariantsSource["use"]>(),
     view: vi.fn<VariantsSource["view"]>(),
+    retryPreview: vi.fn<NonNullable<VariantsSource["retryPreview"]>>(),
+    stop: vi.fn<NonNullable<VariantsSource["stop"]>>(),
+    undoUse: vi.fn<NonNullable<VariantsSource["undoUse"]>>(),
+    diffUrl: vi.fn<NonNullable<VariantsSource["diffUrl"]>>((id) => `/diff/${id}`),
     fix: vi.fn<VariantsSource["fix"]>((aspect, isFixed) =>
       publish({ ...current, fixed: { ...current.fixed, [aspect]: isFixed } }),
     ),
