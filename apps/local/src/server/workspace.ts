@@ -67,7 +67,9 @@ export class Workspace {
     const [branch, factsCommit] = await Promise.all([currentBranch(options.repo), headCommit(options.repo)]);
     const screen = screenIn(options.facts, state.screen ?? "") ?? first;
     await openScreen({ ...options, state, screen, branch });
-    return new Workspace(options, state, branch, factsCommit);
+    const workspace = new Workspace(options, state, branch, factsCommit);
+    workspace.#asking.showCurrent(screen);
+    return workspace;
   }
 
   snapshot = (): Snapshot => this.#snapshot;
@@ -84,6 +86,7 @@ export class Workspace {
       const screen = screenIn(this.options.facts, screenId);
       if (screen === undefined) throw new Error("That screen isn't in the project.");
       await openScreen({ ...this.options, state: this.state, screen, branch: this.branch });
+      this.#asking.showCurrent(screen);
     });
   }
 

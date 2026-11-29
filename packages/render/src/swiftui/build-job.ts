@@ -9,12 +9,15 @@ import {
   packageFiles,
   viewName,
 } from "./generated.js";
+import { previewOf } from "./swift-preview.js";
 import { errorMessage, parseBuildErrors, xcodebuild } from "./xcodebuild.js";
 
 const SWIFT_FILE = /\.swift$/;
 // A missing type, or a missing name that reads as a type (`StreakBadge()`), and a missing module.
 const MISSING_TYPE = /^cannot find (?:type )?'([A-Z][A-Za-z0-9_]*)' in scope$/;
 const MISSING_MODULE = /^no such module '([A-Za-z_][A-Za-z0-9_]*)'$/;
+// The harness's own call to the view, when the view needs arguments and its file has no preview.
+const MISSING_ARGUMENTS = /^VariantsEntry\.swift:\d+:\d+: missing arguments? for parameters? /;
 const DECLARATION = /\b(?:struct|class|enum|protocol|actor|typealias)\s+([A-Za-z_][A-Za-z0-9_]*)/g;
 // Each round either learns a stub or drops a failing variant; this caps the slow case.
 const MAX_ROUNDS = 6;
@@ -45,7 +48,13 @@ export async function buildJob(
     const modules = job.variants
       .filter((variant) => !failures.has(variant.id))
       .map((variant) =>
-        modulePlan(variant.id, { ...job.files, ...variant.files }, stubs.types, missing.get(variant.id)),
+        modulePlan(
+          variant.id,
+          job.entry,
+          { ...job.files, ...variant.files },
+          stubs.types,
+          missing.get(variant.id),
+        ),
       );
     if (modules.length === 0) return failures;
     await syncFolder(path.join(root, PACKAGE_FOLDER), packageFiles(modules, stubs.modules, view));
@@ -61,7 +70,8 @@ export async function buildJob(
     if (learned && round < MAX_ROUNDS) continue;
     for (const [index, lines] of errors.byModule) {
       const module = modules[index];
-      if (module !== undefined) failures.set(module.id, errorMessage(lines));
+      if (module !== undefined)
+        failures.set(module.id, errorMessage(lines.map((line) => explain(line, view, module))));
     }
   }
 }
@@ -99,12 +109,22 @@ function learnStub(line: string, view: string, stubs: Stubs, missing: Set<string
   return false;
 }
 
+/** A compile error, or for the harness's own call to a view that needs arguments, what to do about it. */
+function explain(line: string, view: string, module: ModulePlan): string {
+  if (!MISSING_ARGUMENTS.test(line)) return line;
+  const preview = previewOf(module.files.get(module.entry) ?? "", view);
+  return preview !== undefined && "unusable" in preview
+    ? `Codual couldn't use ${view}'s #Preview; ${preview.unusable}.`
+    : `Codual couldn't build ${view} without arguments; add a #Preview to its file so Codual knows how to show it.`;
+}
+
 /**
  * One variant's module: its Swift files (nothing else compiles), and a stub for every stubbed type it
  * doesn't declare itself, since a type one job lacked may be among the next job's files.
  */
 function modulePlan(
   id: string,
+  entry: string,
   files: Readonly<Record<string, string>>,
   types: ReadonlySet<string>,
   missing: ReadonlySet<string> = new Set(),
@@ -114,7 +134,7 @@ function modulePlan(
     [...swift.values()].flatMap((text) => [...text.matchAll(DECLARATION)].map((m) => m[1])),
   );
   const carried = [...types].filter((name) => !declared.has(name));
-  return { id, files: swift, stubTypes: new Set([...carried, ...missing]) };
+  return { id, entry, files: swift, stubTypes: new Set([...carried, ...missing]) };
 }
 
 /** A job can't carry a file where the harness writes its own, or one would silently replace the other. */

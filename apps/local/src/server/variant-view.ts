@@ -4,6 +4,7 @@ import type { PreviewJob } from "./previews.js";
 import { changedFiles, fileAt } from "./repo.js";
 import { platformOf, regionsOf } from "./snapshot.js";
 import type { VariantView } from "./store.js";
+import { carriedSwift } from "./swift-sources.js";
 
 /** The React Native module the renderer starts from: it imports the screen's file and hands on its component. */
 const ENTRY = "variants-screen.tsx";
@@ -37,6 +38,8 @@ export async function variantCode(
     const text = drafted.has(file) ? (drafted.get(file) ?? undefined) : await fileAt(repo, commit, file);
     if (text !== undefined) files[file] = text;
   }
+  if (screen.framework === "swiftui")
+    Object.assign(files, await carriedSwift({ repo, commit, files, drafted }));
   return {
     regions: regionsOf(facts.parts(screen.id)),
     job: { screen: screen.id, platform: platformOf(screen), ...jobFor(screen, files) },

@@ -1,4 +1,5 @@
 import path from "node:path";
+import { previewOf } from "./swift-preview.js";
 
 // The host app links the `VariantsScreens` product of the local package in `Variants/`. Each variant compiles
 // as its own module, so variants can declare the same types and one build covers them all.
@@ -11,6 +12,8 @@ export const GENERATED_FILES: ReadonlySet<string> = new Set(
   [ENTRY_FILE, STUBS_FILE].map((name) => name.toLowerCase()),
 );
 const SWIFT_IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
+// Built from the entry's own preview, in a copy of the entry file, so the preview's private helpers resolve.
+const PREVIEW_HOST = "VariantsPreviewHost";
 
 export const variantModule = (index: number) => `VariantsVariant${index}`;
 export const variantFolder = (index: number) => path.posix.join("Sources", variantModule(index));
@@ -18,6 +21,8 @@ export const variantFolder = (index: number) => path.posix.join("Sources", varia
 /** What one variant module compiles: the screen's Swift files with the variant's on top, plus stubs. */
 export interface ModulePlan {
   id: string;
+  /** The screen's file, among `files`. */
+  entry: string;
   files: ReadonlyMap<string, string>;
   /** Types the screen uses that the job didn't carry. */
   stubTypes: ReadonlySet<string>;
@@ -42,7 +47,15 @@ export function packageFiles(
   modules.forEach((module, index) => {
     const folder = variantFolder(index);
     for (const [rel, text] of module.files) files.set(path.posix.join(folder, rel), text);
-    files.set(path.posix.join(folder, ENTRY_FILE), entryFile(view));
+    const source = module.files.get(module.entry);
+    const preview = source === undefined ? undefined : previewOf(source, view);
+    const hosted = preview !== undefined && "body" in preview;
+    if (source !== undefined && hosted) {
+      const state = preview.state.map((line) => `    ${line}\n`).join("");
+      const host = `\nstruct ${PREVIEW_HOST}: View {\n${state}    var body: some View {${preview.body}}\n}\n`;
+      files.set(path.posix.join(folder, module.entry), `${source}\n${host}`);
+    }
+    files.set(path.posix.join(folder, ENTRY_FILE), entryFile(hosted ? PREVIEW_HOST : view));
     if (module.stubTypes.size > 0)
       files.set(path.posix.join(folder, STUBS_FILE), stubsFile(module.stubTypes));
   });
