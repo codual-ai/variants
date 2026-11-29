@@ -1,11 +1,11 @@
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { gitIn } from "../../../packages/runner/tests/helpers/repo.js";
+import { gitIn, tempDir } from "../../../packages/runner/tests/helpers/repo.js";
 import { CHANGED_SINCE } from "../src/server/apply-variant.js";
 import { ONE_ASK_AT_A_TIME } from "../src/server/asking.js";
 import { explore, SCREEN_FILE, SCREEN_TEXT } from "./helpers/fakes.js";
-import { servedWorkspace } from "./helpers/served.js";
+import { appRepo, openWorkspace, servedWorkspace } from "./helpers/served.js";
 
 const VARIANT_TEXT = "export default function PaywallScreen() { return 'warm'; }\n";
 
@@ -48,6 +48,22 @@ describe("running one ask at a time", () => {
     await post("/api/fixed", { aspect: "look", fixed: false });
     const later = await stream.until((snapshot) => !snapshot.fixed.look);
     expect(later.tree.variants.map((variant) => variant.id)).toEqual(["original", "run1/1"]);
+  });
+
+  it("takes no new ask while a stopped one's agent is still stopping", async () => {
+    const { workspace, runs } = await openWorkspace(await appRepo(), await tempDir());
+    type Body = Parameters<typeof workspace.ask>[0];
+    await workspace.ask(explore(2) as Body);
+    let closed = () => {};
+    runs[0]!.close = () =>
+      new Promise<void>((resolve) => {
+        closed = resolve;
+      });
+    const stopping = workspace.stop("run1");
+    await expect(workspace.ask(explore(2) as Body)).rejects.toThrow(ONE_ASK_AT_A_TIME);
+    closed();
+    await stopping;
+    await expect(workspace.ask(explore(2) as Body)).resolves.toMatchObject({ id: "run2" });
   });
 
   it("refuses to stop an ask that isn't running", async () => {

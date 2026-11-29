@@ -1,11 +1,6 @@
-import type { Rect } from "../types.js";
+import type { Point, Rect } from "../types.js";
 
-export interface Point {
-  readonly x: number;
-  readonly y: number;
-}
-
-interface Size {
+export interface Size {
   readonly width: number;
   readonly height: number;
 }
@@ -38,3 +33,19 @@ export function dragFrame(start: Point, end: Point, shown: Size): Rect | null {
 /** Whether a press has moved far enough to be a drag rather than a click. */
 export const isDrag = (start: Point, end: Point) =>
   Math.hypot(end.x - start.x, end.y - start.y) >= DRAG_START_PX;
+
+/**
+ * A frame of the box a picture fills with `object-fit: cover` as a frame of the picture itself: the picture is scaled
+ * to cover the box and centered, so its overflowing edges are cut off. Clamped to the picture.
+ */
+export function coverToPicture(frame: Rect, box: Size, picture: Size): Rect {
+  const scale = Math.max(box.width / picture.width, box.height / picture.height);
+  const shown = { width: picture.width * scale, height: picture.height * scale };
+  const left = (box.width - shown.width) / 2;
+  const top = (box.height - shown.height) / 2;
+  const x = clamp((frame.x * box.width - left) / shown.width, 1);
+  const y = clamp((frame.y * box.height - top) / shown.height, 1);
+  const right = clamp(((frame.x + frame.width) * box.width - left) / shown.width, 1);
+  const bottom = clamp(((frame.y + frame.height) * box.height - top) / shown.height, 1);
+  return { x, y, width: right - x, height: bottom - y };
+}

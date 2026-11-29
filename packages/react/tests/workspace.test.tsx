@@ -1,5 +1,6 @@
-import { act, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { act, fireEvent, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { NO_ANSWER } from "../src/workspace/pending-action.js";
 import { acmeSnapshot, fakeSource, variant } from "./helpers/acme.js";
 import { card, continueFrom, renderWorkspace } from "./helpers/render.js";
 
@@ -489,5 +490,38 @@ describe("VariantsWorkspace", () => {
     expect(
       within(screen.getByRole("region", { name: "Preview" })).getByText("Preview in line"),
     ).toBeVisible();
+  });
+});
+
+describe("an action that never shows", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const details = () => screen.getByRole("complementary", { name: "Details" });
+
+  it("says why Apply to code was refused, from the source's own answer", async () => {
+    const source = fakeSource();
+    source.source.use.mockResolvedValue({ ok: false, reason: "Commit or stash them first." });
+    renderWorkspace(source);
+    fireEvent.click(card("Dark premium"));
+    fireEvent.click(within(details()).getByRole("button", { name: "Apply to code" }));
+    expect(await within(details()).findByRole("alert")).toHaveTextContent("Commit or stash them first.");
+    expect(within(details()).getByRole("button", { name: "Apply to code" })).not.toHaveAttribute(
+      "aria-disabled",
+    );
+  });
+
+  it("ends as failed once it has waited too long, so the page never stays busy", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const source = fakeSource();
+    source.source.use.mockReturnValue(new Promise(() => {}));
+    renderWorkspace(source);
+    fireEvent.click(card("Dark premium"));
+    fireEvent.click(within(details()).getByRole("button", { name: "Apply to code" }));
+    expect(within(details()).getByRole("button", { name: "Applying…" })).toBeVisible();
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(within(details()).getByRole("alert")).toHaveTextContent(NO_ANSWER);
+    expect(within(details()).getByRole("button", { name: "Apply to code" })).toBeVisible();
   });
 });

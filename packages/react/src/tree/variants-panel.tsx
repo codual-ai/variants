@@ -78,6 +78,8 @@ export function VariantsPanel(props: VariantsPanelProps) {
   const newest = rows.at(-1)?.id;
   const isOpen = (ask: ShownAsk) => chosen.get(ask.id) ?? (ask.id === newest || holdsPreview(ask));
   const layout = layoutRounds(root.id, rows, isOpen, versions);
+  // Tab reaches the tree on the card of the design on the phone, or on the root while that card isn't shown.
+  const tabStop = layout.cards.has(shownDesign) ? shownDesign : root.id;
   const variantsOf = (ask: ShownAsk) =>
     ask.variants.flatMap((id) => {
       const variant = byId.get(id);
@@ -141,6 +143,7 @@ export function VariantsPanel(props: VariantsPanelProps) {
             platform={platform}
             left={(layout.width - ROOT_WIDTH) / 2}
             isPreviewing={previewing === root.id}
+            isTabStop={tabStop === root.id}
             onPreview={onPreview}
           />
           {layout.rows.map(({ ask, top, isOpen: open }) => (
@@ -185,6 +188,7 @@ export function VariantsPanel(props: VariantsPanelProps) {
                   round={wordsOf(ask).round}
                   layout={layout}
                   path={path}
+                  tabStop={tabStop}
                   {...props}
                 />
               ));
@@ -238,10 +242,11 @@ type CardItemProps = VariantsPanelProps & {
   readonly round: string;
   readonly layout: RoundsLayout<ShownAsk>;
   readonly path: ReadonlySet<string>;
+  readonly tabStop: string;
 };
 
 /** A card in an open round; a folded round's cards aren't shown. */
-function CardItem({ variant, place, of, round, layout, path, ...props }: CardItemProps) {
+function CardItem({ variant, place, of, round, layout, path, tabStop, ...props }: CardItemProps) {
   const at = layout.cards.get(variant.id);
   if (at === undefined) return null;
   return (
@@ -256,6 +261,7 @@ function CardItem({ variant, place, of, round, layout, path, ...props }: CardIte
         of={of}
         isOnPath={path.has(variant.id)}
         isPreviewing={props.previewing === variant.id}
+        isTabStop={tabStop === variant.id}
         isBase={props.base === variant.id}
         onPreview={props.onPreview}
         onRetry={props.onRetryPreview}

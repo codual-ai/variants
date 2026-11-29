@@ -1,6 +1,7 @@
 import { Popover as PopoverPrimitive } from "radix-ui";
 import type { ComponentProps } from "react";
 import { cn } from "./cn.js";
+import { WORKSPACE_LAYER } from "./layer.js";
 
 export const Popover = PopoverPrimitive.Root;
 export const PopoverTrigger = PopoverPrimitive.Trigger;
@@ -18,6 +19,7 @@ export function PopoverContent({
   return (
     <PopoverPrimitive.Portal>
       <PopoverPrimitive.Content
+        {...WORKSPACE_LAYER}
         align={align}
         sideOffset={sideOffset}
         className={cn(MENU_SURFACE, className)}

@@ -41,4 +41,24 @@ describe("VariantsWorkspace keyboard", () => {
     await user.keyboard("{Meta>}k{/Meta}");
     expect(await screen.findByRole("dialog", { name: "Screens and flows" })).toBeVisible();
   });
+
+  it("leaves ⌘K to another part of the page, and to a key press something else already handled", async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <input aria-label="Host editor" />
+        <VariantsWorkspace source={fakeSource().source} theme="light" onThemeChange={vi.fn()} />
+      </>,
+    );
+    await user.click(screen.getByRole("textbox", { name: "Host editor" }));
+    await user.keyboard("{Meta>}k{/Meta}");
+    expect(screen.queryByRole("dialog", { name: "Screens and flows" })).not.toBeInTheDocument();
+
+    await user.click(document.body);
+    const handled = (event: KeyboardEvent) => event.preventDefault();
+    window.addEventListener("keydown", handled, true);
+    await user.keyboard("{Meta>}k{/Meta}");
+    window.removeEventListener("keydown", handled, true);
+    expect(screen.queryByRole("dialog", { name: "Screens and flows" })).not.toBeInTheDocument();
+  });
 });

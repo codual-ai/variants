@@ -3,6 +3,7 @@
 export type { QuickAsk } from "./fixed.js";
 export type { Theme } from "./top-bar/top-bar.js";
 export type {
+  ActionOutcome,
   AppScreen,
   Ask,
   AskMode,

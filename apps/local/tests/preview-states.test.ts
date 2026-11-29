@@ -123,7 +123,7 @@ describe("previews that never finished", () => {
       previews: new Previews(() => slow, path.join(workDir, "previews")),
       startRun: runs.startRun,
       project: { name: "sample", agent: "Coding agent" },
-      previewRetryDelaysMs: [],
+      previewTries: { delaysMs: [] },
     });
     try {
       const drawing = await settledWhere(
@@ -178,8 +178,7 @@ describe("previews that never finished", () => {
       previews,
       startRun: fakeRuns(app.repo).startRun,
       project: { name: "sample", agent: "Coding agent" },
-      previewRetryDelaysMs: [],
-      previewBudgetMs: 50,
+      previewTries: { delaysMs: [], budgetMs: 50 },
     });
     try {
       const failed = await settledWhere(workspace, (snapshot) => phaseOf(snapshot, "original") === "failed");
@@ -220,6 +219,37 @@ describe("the simulator", () => {
     expect((await previews.render(await jobFor("react-native"))).ok).toBe(true);
     expect(renderer.start).toHaveBeenCalledTimes(2);
     await previews.stop();
+  });
+
+  it("waits for the simulator to be let go before starting again, and before stopping", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const { renderer } = fakeRenderer();
+    const events: string[] = [];
+    let letGo = () => {};
+    const released = new Promise<void>((resolve) => {
+      letGo = resolve;
+    });
+    vi.mocked(renderer.stop).mockImplementation(async () => {
+      await released;
+      events.push("stopped");
+    });
+    vi.mocked(renderer.start).mockImplementation(async () => {
+      events.push("started");
+    });
+    const previews = new Previews(() => renderer, path.join(await tempDir(), "previews"), 90_000);
+    expect((await previews.render(await jobFor("react-native"))).ok).toBe(true);
+    await vi.advanceTimersByTimeAsync(90_000);
+    const drawing = previews.render(await jobFor("react-native"));
+    let isStopped = false;
+    const stopped = previews.stop().then(() => {
+      isStopped = true;
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(events).toEqual(["started"]);
+    expect(isStopped).toBe(false);
+    letGo();
+    await Promise.all([stopped, drawing]);
+    expect(events.indexOf("stopped")).toBe(1);
   });
 
   it("says it is waiting while another Codual window holds the simulator, then fails once without retrying", async () => {

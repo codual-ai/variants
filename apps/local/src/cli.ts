@@ -25,6 +25,7 @@ import { gitRoot } from "./server/repo.js";
 import { origin, SESSION_PATH } from "./server/security.js";
 import { Store } from "./server/store.js";
 import { Workspace } from "./server/workspace.js";
+import { claimServer, lockFileFor } from "./server-lock.js";
 import { readSessionFile, removeSessionFile, sessionFileFor, writeSessionFile } from "./session-file.js";
 import { runSetup, SETUP_TOOLS } from "./setup/setup.js";
 import { PACKAGE } from "./setup/versions.js";
@@ -74,6 +75,11 @@ const flagsSchema = z
     error: "Cursor has no sandbox and can run any command as you; add --allow-unsandboxed-agent to use it.",
   });
 
+type Flags = z.infer<typeof flagsSchema>;
+
+const STARTING_ELSEWHERE =
+  "Codual is starting for this project in another terminal. Wait for its link, or stop it and try again.";
+
 const setupToolSchema = z.enum(SETUP_TOOLS, { error: "Use variants setup codex or variants setup cursor." });
 const packageSchema = z.object({ version: z.string() });
 
@@ -114,17 +120,37 @@ async function main() {
   const parsed = flagsSchema.safeParse(values);
   if (!parsed.success) throw new Error(parsed.error.issues.map((issue) => issue.message).join(" "));
   const flags = parsed.data;
-  const agent = AGENTS[flags.agent];
   const skill = await readOwn("./variants-skill.md");
 
   const repo = await gitRoot(process.cwd());
   const sessionFile = sessionFileFor(repo);
-  const running = await runningWorkspaceUrl(sessionFile);
-  if (running !== undefined) {
+  // Claimed before anything starts, so two servers starting at once can't both run.
+  const release = await claimServer(lockFileFor(repo));
+  if (release === undefined) {
+    const running = await runningWorkspaceUrl(sessionFile);
+    if (running === undefined) throw new Error(STARTING_ELSEWHERE);
     console.log(`Codual is already running for this project at ${running}`);
     if (flags.open) openBrowser(running);
     return;
   }
+  await serve({ repo, sessionFile, flags, skill, release }).catch(async (error: unknown) => {
+    await release();
+    throw error;
+  });
+}
+
+interface Serving {
+  repo: string;
+  sessionFile: string;
+  flags: Flags;
+  skill: string;
+  /** Lets go of the project's server lock, as the server stops. */
+  release: () => Promise<void>;
+}
+
+/** Starts the workspace and its server on the project, until Ctrl+C or SIGTERM stops them. */
+async function serve({ repo, sessionFile, flags, skill, release }: Serving) {
+  const agent = AGENTS[flags.agent];
   await pruneRuns();
   console.log("Reading your app…");
   const facts = await designlaneFacts.readApp(repo);
@@ -169,7 +195,11 @@ async function main() {
   for (const signal of ["SIGINT", "SIGTERM"] as const) {
     process.once(signal, () => {
       console.log("Stopping Codual…");
-      const stopping = [workspace.close(), server.close(), removeSessionFile(sessionFile, server.session)];
+      const stopping = [
+        workspace.close(),
+        server.close(),
+        removeSessionFile(sessionFile, server.session).finally(release),
+      ];
       void Promise.allSettled(stopping)
         .then((results) => {
           for (const result of results)

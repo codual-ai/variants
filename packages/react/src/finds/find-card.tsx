@@ -6,6 +6,7 @@ import { hostOf } from "../asks/references.js";
 import type { ShownFind } from "../types.js";
 import { Button, FOCUS_RING } from "../ui/button.js";
 import { cn } from "../ui/cn.js";
+import { WORKSPACE_LAYER } from "../ui/layer.js";
 import { Tooltip } from "../ui/tooltip.js";
 
 /** Whether a find is out of the ask, its picture on its way there, or in it. */
@@ -89,10 +90,7 @@ function FindHeart({
       onClick={() => {
         if (!isInert) state.onToggle();
       }}
-      className={cn(
-        "aria-disabled:cursor-default aria-disabled:opacity-60 aria-pressed:text-foreground",
-        !withLabel && "rounded-full shadow-variants-sm",
-      )}
+      className={cn("aria-pressed:text-foreground", !withLabel && "rounded-full shadow-variants-sm")}
     >
       <Heart aria-hidden className={cn(isPressed && "fill-current")} />
       {withLabel && "Add as a reference"}
@@ -112,6 +110,7 @@ function FindPreview({ find, state }: { readonly find: ShownFind; readonly state
     <Dialog.Portal>
       <Dialog.Overlay className="fixed inset-0 z-40 bg-black/50" />
       <Dialog.Content
+        {...WORKSPACE_LAYER}
         // Escape closes only the preview, not the gallery behind it.
         onKeyDown={(event) => {
           if (event.key === "Escape") event.stopPropagation();

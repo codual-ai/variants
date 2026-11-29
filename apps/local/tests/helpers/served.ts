@@ -47,7 +47,7 @@ export async function openWorkspace(
     startRun: startRun ?? runs.startRun,
     findInspiration,
     project: { name: "sample", agent: "Coding agent" },
-    previewRetryDelaysMs: [],
+    previewTries: { delaysMs: [] },
   });
   closing.push(() => workspace.close());
   return { workspace, renderer, jobs, findInspiration, ...runs };

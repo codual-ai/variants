@@ -14,7 +14,13 @@ import type { AskRun, StartRun } from "./ask-run.js";
 import { placedRegions } from "./placed-regions.js";
 import { PreviewLine } from "./preview-line.js";
 import { drawOrder, PreviewQueue } from "./preview-queue.js";
-import { renderWithRetries, TOOK_TOO_LONG } from "./preview-retries.js";
+import {
+  OUT_OF_TIME,
+  type PreviewTries,
+  renderWithRetries,
+  TOOK_TOO_LONG,
+  withinBudget,
+} from "./preview-retries.js";
 import { type Previews, RENDER_VERSION } from "./previews.js";
 import { branchCommit, changedFiles, headCommit } from "./repo.js";
 import { emptyView, freshScreen, usable } from "./screen-state.js";
@@ -45,10 +51,8 @@ export interface AskingOptions {
   changed: () => void;
   /** Called with whatever went wrong in the background. */
   fail: (error: unknown) => void;
-  /** How long to wait before each new try of a failed preview; `RETRY_DELAYS_MS` by default. */
-  previewRetryDelaysMs?: readonly number[];
-  /** How long one preview may take in all; `PREVIEW_BUDGET_MS` by default. */
-  previewBudgetMs?: number;
+  /** How previews are tried; `RETRY_DELAYS_MS` and `PREVIEW_BUDGET_MS` by default. */
+  previewTries?: PreviewTries;
 }
 
 /** One ask being answered on a screen. */
@@ -80,6 +84,8 @@ export class Asking {
   readonly #line: PreviewLine;
   /** Screens whose ask is starting and not yet live, so a second ask can't start beside it. */
   readonly #starting = new Set<string>();
+  /** Stopped asks whose agent is still stopping: their screen takes no new ask until it has, so the two never overlap. */
+  readonly #stopping = new Set<LiveAsk>();
   readonly #stopWatching: () => void;
 
   constructor(private readonly options: AskingOptions) {
@@ -92,7 +98,8 @@ export class Asking {
 
   /** Whether an ask is starting or still being answered on the screen. */
   isAsking(screenId: string): boolean {
-    return this.#starting.has(screenId) || this.#live.some((ask) => ask.screen.id === screenId);
+    const isOn = (ask: LiveAsk) => ask.screen.id === screenId;
+    return this.#starting.has(screenId) || this.#live.some(isOn) || [...this.#stopping].some(isOn);
   }
 
   /** Where a variant's preview is right now: waiting, drawing or held up; undefined when nothing is drawing it. */
@@ -265,8 +272,10 @@ export class Asking {
     }
     screenState.tree = { ...screenState.tree, variants: [...screenState.tree.variants, ...variants] };
     live.release();
+    if (live.isStopped) this.#stopping.add(live);
     this.options.changed();
     await live.run.close().catch(this.options.fail);
+    this.#stopping.delete(live);
   }
 
   /**
@@ -317,14 +326,15 @@ export class Asking {
       this.showCurrent(screen);
       return;
     }
+    usable(this.treeOf(screen.id), variantId);
     const view = this.#screenState(screen.id).views[variantId];
-    if (view?.image != null) {
-      const { file } = view.image;
-      view.image = null;
-      this.options.changed();
-      await this.options.previews.forget(file);
-    }
+    const file = view?.image?.file;
+    // Forgotten first, so the new drawing never finds the old picture, nor has its own removed.
+    if (file !== undefined) await this.options.previews.forget(file);
+    // Lined up before the old picture is cleared, so the phone goes from it to "on the way", never to "failed".
     void this.#showVariant(screen, variantId);
+    if (view !== undefined) view.image = null;
+    this.options.changed();
   }
 
   #showVariant(screen: ScreenSummary, variantId: string): Promise<void> {
@@ -364,32 +374,44 @@ export class Asking {
   }
 
   /**
-   * Reads the variant's parts and renders its preview; whatever goes wrong fails the preview, saying why. The line
-   * publishes the result once it moves on.
+   * Reads the variant's parts and renders its preview, all within the preview's time; whatever goes wrong fails the
+   * preview, saying why. The line publishes the result once it moves on.
    */
   async #draw(screen: ScreenSummary, view: VariantView, variantId: string, commitOf: () => Promise<string>) {
+    const { delaysMs, budgetMs } = this.options.previewTries ?? {};
+    const drawn = await withinBudget(
+      (outOfTime) => this.#render(screen, view, variantId, commitOf, { delaysMs, signal: outOfTime }),
+      budgetMs,
+    ).catch((error: unknown) => failPreview(view, error instanceof Error ? error.message : String(error)));
+    if (drawn === OUT_OF_TIME) failPreview(view, TOOK_TOO_LONG);
+  }
+
+  /** Renders the variant's code into its view, writing nothing once time ran out, and letting its renderer go then. */
+  async #render(
+    screen: ScreenSummary,
+    view: VariantView,
+    variantId: string,
+    commitOf: () => Promise<string>,
+    tries: { delaysMs: readonly number[] | undefined; signal: AbortSignal },
+  ) {
     const { repo, facts, previews } = this.options;
-    try {
-      const commit = await commitOf();
-      const code = await variantCode({ repo, facts, screen, factsCommit: this.options.factsCommit, commit });
-      const preview = await renderWithRetries(() => previews.render(code.job), {
-        ...(this.options.previewRetryDelaysMs !== undefined && {
-          delaysMs: this.options.previewRetryDelaysMs,
-        }),
-        ...(this.options.previewBudgetMs !== undefined && { budgetMs: this.options.previewBudgetMs }),
-      });
-      view.regions = placedRegions(code.parts, preview.ok ? preview.elements : [], variantId);
-      if (!preview.ok) {
-        if (preview.error === TOOK_TOO_LONG) await previews.giveUp(code.job);
-        failPreview(view, preview.error);
-        return;
-      }
-      // The same picture again keeps the time it first took to draw.
-      const seconds = view.image?.file === preview.file ? view.image.seconds : preview.seconds;
-      view.image = { file: preview.file, seconds, drawnBy: RENDER_VERSION };
-    } catch (error) {
-      failPreview(view, error instanceof Error ? error.message : String(error));
+    const commit = await commitOf();
+    const code = await variantCode({ repo, facts, screen, factsCommit: this.options.factsCommit, commit });
+    if (tries.signal.aborted) return;
+    // A renderer stuck past the preview's time is stopped, so the next preview starts afresh.
+    const giveUp = () => void previews.giveUp(code.job);
+    tries.signal.addEventListener("abort", giveUp, { once: true });
+    const preview = await renderWithRetries(() => previews.render(code.job), tries);
+    tries.signal.removeEventListener("abort", giveUp);
+    if (tries.signal.aborted) return;
+    view.regions = placedRegions(code.parts, preview.ok ? preview.elements : [], variantId);
+    if (!preview.ok) {
+      failPreview(view, preview.error);
+      return;
     }
+    // The same picture again keeps the time it first took to draw.
+    const seconds = view.image?.file === preview.file ? view.image.seconds : preview.seconds;
+    view.image = { file: preview.file, seconds, drawnBy: RENDER_VERSION };
   }
 
   /** A preview's place in line: its screen, its variant, and the commit the screen's tree grows from. */

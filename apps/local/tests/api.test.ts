@@ -215,6 +215,29 @@ describe("the local API", () => {
     expect(drawn.details.original?.preview).toEqual({ phase: "ready" });
   });
 
+  it("draws a failed variant's preview again without showing it failed meanwhile, and refuses one not ready", async () => {
+    const failing = vi
+      .spyOn(Previews.prototype, "render")
+      .mockResolvedValue({ ok: false, error: "Simulator gone." });
+    const { post, snapshots, runs } = await servedWorkspace();
+    const stream = await snapshots();
+    await post("/api/ask", explore(2));
+    await stream.until((snapshot) => snapshot.asks.length === 1);
+    const refused = await post("/api/preview/retry", { variant: "run1/2" });
+    expect(refused.status).toBe(409);
+    await runs[0]!.accept(1, { [SCREEN_FILE]: "export default function PaywallScreen() { return 9; }\n" });
+    await stream.until((snapshot) => snapshot.details["run1/1"]?.preview?.phase === "failed");
+    failing.mockRestore();
+    await post("/api/preview/retry", { variant: "run1/1" });
+    const phases: (string | undefined)[] = [];
+    await stream.until((snapshot) => {
+      const preview = snapshot.details["run1/1"]?.preview;
+      phases.push(preview?.phase);
+      return preview?.phase === "ready";
+    });
+    expect(phases).not.toContain("failed");
+  });
+
   it("refines with one variant, from the variant shown", async () => {
     const { post, snapshots, runs, app } = await servedWorkspace();
     const stream = await snapshots();

@@ -13,7 +13,7 @@ const SELECT_A_SECTION = "Select a section";
 const CHANGES = "Changes";
 const STAYS = "Stays the same";
 
-interface ChangingLineProps {
+export interface ChangingLineProps {
   /** Why asking isn't possible right now, shown instead of what an ask changes; `null` when it is. */
   readonly unavailable: string | null;
   readonly selection: Selection;

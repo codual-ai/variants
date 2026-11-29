@@ -20,10 +20,10 @@ interface VersionListProps {
   readonly onPreview: (variantId: string) => void;
 }
 
-/** "v1 Original · v2 Bigger score badges · v3 …", a design's versions: each shows that version on the phone. */
+/** "v1 · v2 Bigger score badges · v3 …", a design's versions: each shows that version on the phone. */
 export function VersionList(props: VersionListProps) {
   const { design, versions, byId, previewing, base, onPreview } = props;
-  const lines = [{ id: design.id, number: 1, text: "Original" }, ...versions];
+  const lines = [{ id: design.id, number: 1, text: "" }, ...versions];
   return (
     <ul
       aria-label="Versions"
@@ -40,8 +40,8 @@ export function VersionList(props: VersionListProps) {
               type="button"
               aria-pressed={previewing === line.id}
               aria-disabled={!isReady || undefined}
-              aria-label={`v${line.number}, ${line.text}${isBase ? CONTINUING : ""}`}
-              title={line.text}
+              aria-label={`v${line.number}${line.text === "" ? "" : `, ${line.text}`}${isBase ? CONTINUING : ""}`}
+              title={line.text === "" ? undefined : line.text}
               onClick={() => isReady && onPreview(line.id)}
               style={{ height: VERSION_LINE }}
               className={cn(

@@ -102,12 +102,7 @@ export function InspirationGallery({ finds, askReferences, onClose, className }:
         {(shown.length > 0 || finds.isMore) && (
           <div className="flex justify-center py-4">
             {/* Stays while its search runs, so focus doesn't fall back to the page. */}
-            <Button
-              variant="outline"
-              aria-disabled={isSearching || undefined}
-              onClick={findMore}
-              className="aria-disabled:cursor-default aria-disabled:opacity-45"
-            >
+            <Button variant="outline" aria-disabled={isSearching || undefined} onClick={findMore}>
               Find more
             </Button>
           </div>

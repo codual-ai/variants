@@ -1,4 +1,4 @@
-import type { Ask } from "../types.js";
+import type { Ask, Point } from "../types.js";
 import type { Versions } from "./versions.js";
 
 export const CARD_WIDTH = 104;
@@ -22,11 +22,6 @@ const BRANCH_RISE = 10;
 export const VERSION_LINE = 20;
 const VERSIONS_GAP = 6;
 const NO_VERSIONS: Versions = { of: new Map(), designOf: new Map() };
-
-export interface Point {
-  readonly x: number;
-  readonly y: number;
-}
 
 /** One round's row: where it starts, whether it shows its cards, and where its label goes. */
 export interface RoundRow<A extends Ask = Ask> {

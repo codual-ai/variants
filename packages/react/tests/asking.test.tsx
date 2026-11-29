@@ -19,6 +19,18 @@ function running(): VariantsSnapshot {
 }
 
 describe("quick asks fill the box", () => {
+  it("drops the chip's ask on switching to Refine, so Refine is what is sent", async () => {
+    const { source, user } = renderWorkspace();
+    await continueFrom(user, "Dark premium");
+    await user.click(screen.getByRole("button", { name: "Design directions" }));
+    await user.click(screen.getByRole("radio", { name: "Refine" }));
+    expect(screen.queryByRole("button", { name: "Remove Design directions" })).not.toBeInTheDocument();
+    await user.type(askBox(), "Bigger price{Enter}");
+    expect(source.ask).toHaveBeenCalledWith(
+      expect.objectContaining({ text: "Bigger price", mode: "refine", quickAsk: null }),
+    );
+  });
+
   it("are offered only for a variant, and fill the box, which Escape empties again", async () => {
     const { source, user } = renderWorkspace();
     expect(screen.queryByRole("button", { name: "Design directions" })).not.toBeInTheDocument();

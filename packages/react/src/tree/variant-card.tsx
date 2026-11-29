@@ -2,12 +2,12 @@ import type { Platform, Variant } from "@codual/variants-core/browser";
 import { Check, RotateCw } from "lucide-react";
 import { Phone } from "../stage/phone.js";
 import { PreviewPlaceholder, statusLabel } from "../stage/preview-placeholder.js";
-import type { VariantDetails } from "../types.js";
+import type { Point, VariantDetails } from "../types.js";
 import { Button, FOCUS_RING } from "../ui/button.js";
 import { cn } from "../ui/cn.js";
 import { Tooltip } from "../ui/tooltip.js";
 import { type PreviewStatus, previewStatus } from "../variant-state.js";
-import { CARD_WIDTH, type Point, ROOT_HEIGHT, ROOT_WIDTH, THUMB_HEIGHT } from "./round-layout.js";
+import { CARD_WIDTH, ROOT_HEIGHT, ROOT_WIDTH, THUMB_HEIGHT } from "./round-layout.js";
 
 /** How a card or version says, for screen readers, that the next ask grows from it. */
 export const CONTINUING = ", continuing from this";
@@ -23,6 +23,8 @@ interface VariantCardProps {
   readonly of: number;
   readonly isOnPath: boolean;
   readonly isPreviewing: boolean;
+  /** Whether Tab reaches the tree on it: the card of the design on the phone, or the root when that isn't shown. */
+  readonly isTabStop: boolean;
   /** Whether the next ask grows from it. */
   readonly isBase: boolean;
   readonly onPreview: (variantId: string) => void;
@@ -51,7 +53,8 @@ const describe = (name: string, details: VariantDetails | undefined) =>
  * A failed preview has its own Try again beside the card's button, never inside it.
  */
 export function VariantCard(props: VariantCardProps) {
-  const { variant, details, platform, at, isOnPath, isPreviewing, isBase, onPreview, onRetry } = props;
+  const { variant, details, platform, at, isOnPath, isPreviewing, isTabStop, isBase, onPreview, onRetry } =
+    props;
   const status = previewStatus(variant, details, platform);
   const name = details?.name ?? variant.id;
   const continuing = isBase ? CONTINUING : "";
@@ -75,7 +78,7 @@ export function VariantCard(props: VariantCardProps) {
           aria-label={label}
           aria-pressed={isPreviewing}
           aria-disabled={isDrafting || undefined}
-          tabIndex={isPreviewing ? 0 : -1}
+          tabIndex={isTabStop ? 0 : -1}
           data-variant={variant.id}
           onClick={() => !isDrafting && onPreview(variant.id)}
           className={cn("block w-full cursor-pointer rounded-lg px-1 pt-1 text-left", FOCUS_RING)}
@@ -115,16 +118,25 @@ interface RootCardProps {
   readonly platform: Platform;
   readonly left: number;
   readonly isPreviewing: boolean;
+  readonly isTabStop: boolean;
   readonly onPreview: (variantId: string) => void;
 }
 
 /** The app as it is in the code, at the top of the tree. */
-export function RootCard({ variant, details, platform, left, isPreviewing, onPreview }: RootCardProps) {
+export function RootCard({
+  variant,
+  details,
+  platform,
+  left,
+  isPreviewing,
+  isTabStop,
+  onPreview,
+}: RootCardProps) {
   return (
     <button
       type="button"
       aria-pressed={isPreviewing}
-      tabIndex={isPreviewing ? 0 : -1}
+      tabIndex={isTabStop ? 0 : -1}
       data-variant={variant.id}
       onClick={() => onPreview(variant.id)}
       style={{ left, top: 0, width: ROOT_WIDTH, height: ROOT_HEIGHT }}

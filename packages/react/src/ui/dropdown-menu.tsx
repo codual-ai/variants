@@ -1,6 +1,7 @@
 import { DropdownMenu as MenuPrimitive } from "radix-ui";
 import type { ComponentProps } from "react";
 import { cn } from "./cn.js";
+import { WORKSPACE_LAYER } from "./layer.js";
 import { MENU_SURFACE } from "./popover.js";
 
 export const DropdownMenu = MenuPrimitive.Root;
@@ -16,6 +17,7 @@ export function DropdownMenuContent({
   return (
     <MenuPrimitive.Portal>
       <MenuPrimitive.Content
+        {...WORKSPACE_LAYER}
         align={align}
         sideOffset={sideOffset}
         className={cn(MENU_SURFACE, "p-1", className)}

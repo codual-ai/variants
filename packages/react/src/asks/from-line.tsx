@@ -1,0 +1,77 @@
+import { ChevronDown } from "lucide-react";
+import { variantCount } from "../ask-summary.js";
+import type { AskMode } from "../types.js";
+import { FOCUS_RING } from "../ui/button.js";
+import { cn } from "../ui/cn.js";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "../ui/dropdown-menu.js";
+
+const COUNTS = [1, 2, 3, 4, 5] as const;
+
+export interface FromLineProps {
+  readonly askMode: AskMode;
+  readonly fromName: string;
+  readonly count: number;
+  readonly onCountChange: (count: number) => void;
+}
+
+/** What the next ask grows from: "Explore from Warm glow table · 3 variants", or "Refine Warm glow table". */
+export function FromLine({ askMode, fromName, count, onCountChange }: FromLineProps) {
+  return (
+    <div className="flex h-8 min-w-0 items-center gap-1 px-3 pt-2 text-variants-meta text-muted-foreground">
+      <span className="min-w-0 truncate">
+        {askMode === "refine" ? "Refine " : "Explore from "}
+        <span className="font-medium text-foreground">{fromName}</span>
+      </span>
+      {askMode === "explore" && (
+        <>
+          <span aria-hidden>·</span>
+          <CountMenu count={count} onCountChange={onCountChange} />
+        </>
+      )}
+    </div>
+  );
+}
+
+function CountMenu({
+  count,
+  onCountChange,
+}: {
+  readonly count: number;
+  readonly onCountChange: (count: number) => void;
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label={`Variants per ask: ${count}`}
+        className={cn(
+          "inline-flex h-6 shrink-0 cursor-pointer items-center gap-1 rounded-md px-1 text-variants-meta font-medium whitespace-nowrap text-foreground hover:bg-accent",
+          FOCUS_RING,
+        )}
+      >
+        {variantCount(count)}
+        <ChevronDown aria-hidden className="size-3.5 text-muted-foreground" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent className="w-28">
+        <DropdownMenuRadioGroup
+          value={String(count)}
+          onValueChange={(value) => {
+            const next = COUNTS.find((option) => String(option) === value);
+            if (next !== undefined) onCountChange(next);
+          }}
+        >
+          {COUNTS.map((option) => (
+            <DropdownMenuRadioItem key={option} value={String(option)}>
+              {variantCount(option)}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}

@@ -3,7 +3,7 @@ import { readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { gitIn, tempDir, writeFiles } from "../../../packages/runner/tests/helpers/repo.js";
-import { applyVariant, undoVariant } from "../src/server/apply-variant.js";
+import { applyVariant, CHANGED_SINCE, undoVariant } from "../src/server/apply-variant.js";
 import { SCREEN_FILE, SCREEN_TEXT } from "./helpers/fakes.js";
 import { appRepo } from "./helpers/served.js";
 
@@ -109,6 +109,23 @@ describe("using a variant", () => {
     });
     expect(await read(app.repo, SCREEN_FILE)).toBe(VARIANT_TEXT);
     expect(existsSync(path.join(app.repo, NEW_FILE))).toBe(true);
+  });
+
+  it("won't undo a second variant over a file only the first one wrote, edited by hand since", async () => {
+    const app = await withVariant();
+    expect(await applyVariant(app.request)).toMatchObject({ ok: true });
+    const secondText = "export default function PaywallScreen() { return 'second'; }\n";
+    const second = await variantOf(app, "variants/run1/2", { [SCREEN_FILE]: secondText });
+    const replacing = await applyVariant({ ...app.request, commit: second, earlier: app.request.commit });
+    if (!replacing.ok) throw new Error(replacing.reason);
+    await writeFile(path.join(app.repo, NEW_FILE), "mine\n");
+    const replaced = { commit: app.request.commit, files: replacing.replaced };
+    expect(await undoVariant({ repo: app.repo, commit: second, files: [SCREEN_FILE], replaced })).toEqual({
+      ok: false,
+      reason: CHANGED_SINCE,
+    });
+    expect(await read(app.repo, NEW_FILE)).toBe("mine\n");
+    expect(await read(app.repo, SCREEN_FILE)).toBe(secondText);
   });
 
   it("refuses a second variant when the first one's files were edited by hand since", async () => {

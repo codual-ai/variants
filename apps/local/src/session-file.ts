@@ -78,5 +78,6 @@ function isPrivate(stats: { isFile(): boolean; mode: number; uid: number }): boo
   return stats.uid === process.getuid() && (stats.mode & GROUP_OR_OTHER) === 0;
 }
 
-const isCode = (error: unknown, code: string) =>
+/** Whether `error` is a Node error with this code, such as "ENOENT". */
+export const isCode = (error: unknown, code: string) =>
   error instanceof Error && "code" in error && error.code === code;

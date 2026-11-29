@@ -108,6 +108,8 @@ describe("a tree of several rounds", () => {
     await user.click(first);
     expect(first).toHaveAttribute("aria-expanded", "false");
     expect(within(tree).queryByRole("button", { name: /, Dark premium,/ })).not.toBeInTheDocument();
+    // With its card folded away, Tab still reaches the tree, on the root.
+    expect(within(tree).getByRole("button", { name: /^Current/ })).toHaveAttribute("tabindex", "0");
     expect(
       within(screen.getByRole("region", { name: "Preview" })).getByRole("img", { name: "Dark premium" }),
     ).toBeVisible();

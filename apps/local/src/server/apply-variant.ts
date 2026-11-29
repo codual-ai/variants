@@ -91,8 +91,9 @@ interface UsedFiles {
 
 /**
  * Puts the files a used variant wrote back as they were before it: as they are in the branch, removing any it added,
- * then the files of the variant it `replaced` as that one wrote them. Refuses, touching nothing, when any of them no
- * longer holds what the variant wrote.
+ * then the files of the variant it `replaced` as that one wrote them. Refuses, touching nothing, when any file it
+ * would write changed since: one of its own no longer holding what it wrote, or one only the replaced variant wrote
+ * no longer as it is in the branch.
  */
 export async function undoVariant({
   repo,
@@ -100,14 +101,17 @@ export async function undoVariant({
   files,
   replaced,
 }: UsedFiles & { repo: string; replaced?: UsedFiles }): Promise<{ ok: true } | Refused> {
-  if ((await unchangedSince(repo, commit, files)).length < files.length)
-    return { ok: false, reason: CHANGED_SINCE };
+  const replacedOnly = replaced?.files.filter((rel) => !files.includes(rel)) ?? [];
+  const isOwnUnchanged = (await unchangedSince(repo, commit, files)).length === files.length;
+  const isReplacedUnchanged =
+    (await unchangedSince(repo, "HEAD", replacedOnly)).length === replacedOnly.length;
+  if (!isOwnUnchanged || !isReplacedUnchanged) return { ok: false, reason: CHANGED_SINCE };
   await putBack(repo, files);
   if (replaced !== undefined) await writeFrom(repo, replaced.commit, replaced.files);
   return { ok: true };
 }
 
-/** The files that still hold what the variant at `commit` wrote: its version, or none where it has none. */
+/** The files that still hold what `commit` has: its version, or none where it has none. */
 async function unchangedSince(repo: string, commit: string, files: readonly string[]): Promise<string[]> {
   if (files.length === 0) return [];
   const written = await objectsAt(repo, commit, files);

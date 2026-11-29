@@ -1,5 +1,5 @@
-import type { VariantsSnapshot, VariantsSource } from "@codual/variants-react";
-import { API, PAGE_STREAM, REFUSED, snapshotSchema } from "../api.js";
+import type { ActionOutcome, VariantsSnapshot, VariantsSource } from "@codual/variants-react";
+import { API, PAGE_STREAM, REFUSED, snapshotSchema, startedAskSchema } from "../api.js";
 import { findFor } from "./find-source.js";
 import { postJson } from "./http.js";
 
@@ -40,14 +40,33 @@ function sourceFrom(first: VariantsSnapshot, page: string, canFind: boolean) {
   };
   const fail = (error: string) => publish({ ...current, error });
   let viewed: { screen: string; variant: string } | undefined;
-  const post = (url: string, body: unknown) => {
+  /**
+   * Posts an action and resolves with how it went, read from the answer by `done` when it was taken; a refused
+   * action's reason also arrives in a snapshot, in order with the others, so only other failures are shown here.
+   */
+  const send = (
+    url: string,
+    body: unknown,
+    done: (response: Response) => Promise<ActionOutcome> = async () => ({ ok: true }),
+  ): Promise<ActionOutcome> =>
     postJson(url, body)
-      .then(async (response) => {
-        // A refused action's reason arrives in a snapshot, in order with the others; only other failures show here.
-        if (!response.ok && response.status !== REFUSED) fail(await response.text());
+      .then(async (response): Promise<ActionOutcome> => {
+        if (response.ok) return done(response);
+        const reason = await response.text();
+        if (response.status !== REFUSED) fail(reason);
+        return { ok: false, reason };
       })
-      .catch(() => fail(LOST));
-  };
+      .catch(() => {
+        fail(LOST);
+        return { ok: false, reason: LOST };
+      });
+  const post = (url: string, body: unknown) => void send(url, body);
+  /** Asks, resolving with the id of the ask it started. */
+  const ask = (request: unknown) =>
+    send(API.ask, request, async (response) => ({
+      ok: true,
+      askId: startedAskSchema.parse(await response.json()).id,
+    }));
   const source: VariantsSource = {
     subscribe: (onChange) => {
       listeners.add(onChange);
@@ -55,13 +74,13 @@ function sourceFrom(first: VariantsSnapshot, page: string, canFind: boolean) {
     },
     snapshot: () => current,
     open: (screen) => post(API.open, { screen }),
-    ask: (request) => post(API.ask, request),
+    ask,
     pick: (variant) => post(API.pick, { variant }),
-    use: (variant) => post(API.use, { variant }),
+    use: (variant) => send(API.use, { variant }),
     retryPreview: (variant) => post(API.retryPreview, { variant }),
     diffUrl: (variant) => `${API.diff}?variant=${encodeURIComponent(variant)}`,
-    stop: (ask) => post(API.stop, { ask }),
-    undoUse: (variant) => post(API.undoUse, { variant }),
+    stop: (askId) => send(API.stop, { ask: askId }),
+    undoUse: (variant) => send(API.undoUse, { variant }),
     view: (screen, variant) => {
       viewed = { screen, variant };
       post(API.view, { page, screen, variant });

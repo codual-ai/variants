@@ -107,18 +107,28 @@ const isBusy = (action: VariantAction, kind: "use" | "undo") =>
 function ContinueChip({ variant, isBase, onContinue }: VariantActionsProps) {
   if (isBase) {
     return (
-      <Button variant="outline" aria-disabled className={cn(CHIP, "shrink-0 cursor-default opacity-60")}>
+      <Button variant="outline" aria-disabled className={cn(CHIP, "shrink-0")}>
         <Check aria-hidden />
         Continuing from this
       </Button>
     );
   }
-  const isReady = canPreview(variant);
+  return <ContinueButton isReady={canPreview(variant)} onContinue={onContinue} />;
+}
+
+/** "Continue", which makes the variant on the phone the base; it waits for a variant still being drafted. */
+export function ContinueButton({
+  isReady,
+  onContinue,
+}: {
+  readonly isReady: boolean;
+  readonly onContinue: () => void;
+}) {
   const chip = (
     <Button
       aria-disabled={!isReady || undefined}
       onClick={() => isReady && onContinue()}
-      className={cn(CHIP, "shrink-0", !isReady && "cursor-default opacity-45 hover:bg-primary")}
+      className={cn(CHIP, "shrink-0 self-start")}
     >
       Continue
     </Button>
@@ -179,11 +189,7 @@ function ApplyChip({ status, action, onUse }: VariantActionsProps) {
       onClick={() => {
         if (!isWaiting && !isUsing) onUse();
       }}
-      className={cn(
-        CHIP,
-        "shrink-0",
-        (isWaiting || isUsing) && "cursor-default opacity-45 hover:bg-background",
-      )}
+      className={cn(CHIP, "shrink-0")}
     >
       {isUsing && <LoaderCircle aria-hidden className="animate-spin" />}
       {isUsing ? "Applying…" : "Apply to code"}

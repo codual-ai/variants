@@ -9,6 +9,12 @@ export type ScreenImage =
   | { readonly kind: "sketch"; readonly src: string }
   | { readonly kind: "real"; readonly src: string; readonly seconds: number };
 
+/** A point, in pixels or in a layout's own units. */
+export interface Point {
+  readonly x: number;
+  readonly y: number;
+}
+
 /** A box on a screen, as fractions (0 to 1) of the screen's width and height. */
 export interface Rect {
   readonly x: number;
@@ -159,25 +165,34 @@ export interface UsedVariant {
 }
 
 /**
+ * How an action went, once the source has taken it or refused it: done (an ask with the id of the ask it started),
+ * or refused, with why in a sentence.
+ */
+export type ActionOutcome =
+  | { readonly ok: true; readonly askId?: string }
+  | { readonly ok: false; readonly reason: string };
+
+/**
  * Where the workspace gets its data and sends its actions: the local app wires it to the runner and the
  * renderer. `snapshot()` returns the same object until something changes, then `subscribe` listeners run.
- * Actions report their progress and failures through later snapshots.
+ * Actions report their progress and failures through later snapshots; `ask`, `use`, `stop` and `undoUse` may also
+ * resolve with how they went, which the page then trusts over the snapshots.
  */
 export interface VariantsSource {
   subscribe(onChange: () => void): () => void;
   snapshot(): VariantsSnapshot;
   open(screenId: string): void;
-  ask(request: AskRequest): void;
+  ask(request: AskRequest): Promise<ActionOutcome> | undefined;
   pick(variantId: string): void;
-  use(variantId: string): void;
+  use(variantId: string): Promise<ActionOutcome> | undefined;
   /** Draws a variant's preview again, after it failed. */
   retryPreview?(variantId: string): void;
   /** Where a variant's code changes can be read, as a patch, when the source can say. */
   diffUrl?(variantId: string): string;
   /** Stops an ask still running, keeping the variants that are ready. */
-  stop?(askId: string): void;
+  stop?(askId: string): Promise<ActionOutcome> | undefined;
   /** Puts back the files the used variant wrote. */
-  undoUse?(variantId: string): void;
+  undoUse?(variantId: string): Promise<ActionOutcome> | undefined;
   /** Says which variant the page shows, so asks from outside the page grow from it too. */
   view(screenId: string, variantId: string): void;
   /** Fixes or frees one aspect on the open screen; an ask sets all of them to its own too. */

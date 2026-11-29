@@ -1,6 +1,6 @@
 import { act, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { dragFrame, MIN_AREA_PX } from "../src/stage/marquee.js";
+import { coverToPicture, dragFrame, MIN_AREA_PX } from "../src/stage/marquee.js";
 import { versionsOf } from "../src/tree/versions.js";
 import type { Ask, VariantsSnapshot } from "../src/types.js";
 import { acmeSnapshot, fakeSource, variant } from "./helpers/acme.js";
@@ -55,6 +55,17 @@ describe("Continue and Apply to code", () => {
     expect(askForm()).toHaveTextContent("Explore from Dark premium");
     await user.type(screen.getByRole("textbox", { name: "Your ask" }), "Bolder{Enter}");
     expect(source.ask).toHaveBeenCalledWith(expect.objectContaining({ from: "dark", mode: "explore" }));
+  });
+
+  it("offers Continue on your current screen while asks grow from a variant", async () => {
+    const { source, user } = renderWorkspace();
+    await continueFrom(user, "Dark premium");
+    const tree = screen.getByRole("complementary", { name: "Variants" });
+    await user.click(within(tree).getByRole("button", { name: /^Current/ }));
+    expect(details()).toHaveTextContent("Asks explore from Dark premium.");
+    await user.click(within(details()).getByRole("button", { name: "Continue" }));
+    expect(source.pick).toHaveBeenLastCalledWith("original");
+    expect(details()).toHaveTextContent("What should we try on Paywall?");
   });
 
   it("keeps the base from the source, so a reload continues from it", () => {
@@ -147,7 +158,7 @@ describe("Refine versions", () => {
       within(versions)
         .getAllByRole("button")
         .map((each) => each.textContent),
-    ).toEqual(["v1Original", "v2Bigger badges", "v3Softer glow"]);
+    ).toEqual(["v1", "v2Bigger badges", "v3Softer glow"]);
     await user.click(within(versions).getByRole("button", { name: /^v3/ }));
     expect(within(details()).getByRole("heading", { name: "Dark premium, softer glow" })).toBeVisible();
     expect(
@@ -175,6 +186,16 @@ describe("dragging out an area", () => {
       width: 0.5,
       height: 0.1,
     });
+  });
+
+  it("maps a frame of the screen to the screenshot cropped to cover it", () => {
+    // A 400×800 screenshot covering a 200×300 screen: scaled by ½ to 200×400, its top and bottom 50px cut off.
+    const frame = { x: 0, y: 0, width: 1, height: 1 / 3 };
+    const mapped = coverToPicture(frame, { width: 200, height: 300 }, { width: 400, height: 800 });
+    expect(mapped.x).toBe(0);
+    expect(mapped.y).toBeCloseTo(0.125);
+    expect(mapped.width).toBe(1);
+    expect(mapped.height).toBeCloseTo(0.25);
   });
 
   it("ignores an area smaller than the minimum either way", () => {

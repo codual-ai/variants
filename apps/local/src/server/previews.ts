@@ -90,6 +90,8 @@ export class Previews {
   /** How many renders each platform has under way, and the timer that stops it once it has none. */
   readonly #busy = new Map<Platform, number>();
   readonly #idle = new Map<Platform, ReturnType<typeof setTimeout>>();
+  /** The renderers still stopping, which a new start or `stop()` waits for, so they never overlap. */
+  readonly #stopping = new Set<Promise<void>>();
   /** The platforms whose renderer waits for another Codual process to let the simulators go. */
   readonly #blocked = new Set<Platform>();
   readonly #listeners = new Set<() => void>();
@@ -143,7 +145,7 @@ export class Previews {
     if (running === undefined) return;
     this.#running.delete(job.platform);
     this.#setBlocked(job.platform, false);
-    await running.renderer.stop().catch(() => undefined);
+    await this.#stopRenderer(running.renderer);
   }
 
   #claim(platform: Platform) {
@@ -168,7 +170,15 @@ export class Previews {
     const running = this.#running.get(platform);
     if (running === undefined || (this.#busy.get(platform) ?? 0) > 0) return;
     this.#running.delete(platform);
-    await running.renderer.stop().catch(() => undefined);
+    await this.#stopRenderer(running.renderer);
+  }
+
+  /** Stops a renderer, tracked until it has, so nothing starts on its simulators while it lets them go. */
+  #stopRenderer(renderer: Renderer): Promise<void> {
+    const stopping = renderer.stop().catch(() => undefined);
+    this.#stopping.add(stopping);
+    void stopping.finally(() => this.#stopping.delete(stopping));
+    return stopping;
   }
 
   #setBlocked(platform: Platform, isBlocked: boolean) {
@@ -253,7 +263,7 @@ export class Previews {
     this.#idle.clear();
     this.#running.clear();
     this.#drawn.clear();
-    await Promise.all(running.map(({ renderer }) => renderer.stop()));
+    await Promise.all([...running.map(({ renderer }) => renderer.stop()), ...this.#stopping]);
   }
 
   async #start(platform: Platform): Promise<Renderer> {
@@ -263,7 +273,11 @@ export class Previews {
       return running.renderer;
     }
     const renderer = this.createRenderer(platform, { onLockWait: () => this.#setBlocked(platform, true) });
-    const entry = { renderer, started: this.#handOver(platform).then(() => renderer.start()) };
+    const settled = Promise.all(this.#stopping);
+    const entry = {
+      renderer,
+      started: settled.then(() => this.#handOver(platform)).then(() => renderer.start()),
+    };
     this.#running.set(platform, entry);
     try {
       await entry.started;
@@ -282,7 +296,7 @@ export class Previews {
     for (const [other, { renderer }] of this.#running) {
       if (other === platform || !ON_SIMULATOR.has(other)) continue;
       this.#running.delete(other);
-      await renderer.stop();
+      await this.#stopRenderer(renderer);
     }
   }
 }

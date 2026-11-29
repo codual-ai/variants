@@ -4,6 +4,7 @@ import type { AskRequestBody, Snapshot, StartedAsk, SuggestionRecord } from "../
 import { applyVariant, undoVariant } from "./apply-variant.js";
 import type { StartRun } from "./ask-run.js";
 import { Asking } from "./asking.js";
+import type { PreviewTries } from "./preview-retries.js";
 import type { Previews } from "./previews.js";
 import { branchCommit, currentBranch, headCommit, patch } from "./repo.js";
 import { canGrowFrom, openScreen, usable } from "./screen-state.js";
@@ -26,10 +27,8 @@ export interface WorkspaceOptions {
   /** Asks the user's coding agent to search the web for examples to borrow style from; absent when it can't. */
   findInspiration?: (query: string, signal: AbortSignal, more?: MoreFinds) => Promise<Find[]>;
   project: { name: string; agent: string };
-  /** How long to wait before each new try of a failed preview; `RETRY_DELAYS_MS` by default. */
-  previewRetryDelaysMs?: readonly number[];
-  /** How long one preview may take in all; `PREVIEW_BUDGET_MS` by default. */
-  previewBudgetMs?: number;
+  /** How previews are tried; `RETRY_DELAYS_MS` and `PREVIEW_BUDGET_MS` by default. */
+  previewTries?: PreviewTries;
 }
 
 /** The variant used last this session, with the files it wrote, so it can be undone. */
@@ -193,19 +192,21 @@ export class Workspace {
   }
 
   use(variantId: string): Promise<void> {
-    // One at a time, so a second use sees the files the first one wrote, and replaces them.
-    const using = this.#using.then(() => this.#use(variantId));
-    this.#using = using.catch(() => undefined);
-    return this.#act(() => using);
+    return this.#serially(() => this.#use(variantId));
   }
 
   /**
    * Puts back the files the last used variant wrote, as they are in the branch, while none of them changed since.
    */
   undoUse(variantId: string): Promise<void> {
-    const undoing = this.#using.then(() => this.#undoUse(variantId));
-    this.#using = undoing.catch(() => undefined);
-    return this.#act(() => undoing);
+    return this.#serially(() => this.#undoUse(variantId));
+  }
+
+  /** Uses and undoes one at a time, so each sees the files the one before wrote. */
+  #serially(work: () => Promise<void>): Promise<void> {
+    const working = this.#using.then(work);
+    this.#using = working.catch(() => undefined);
+    return this.#act(() => working);
   }
 
   /** The patch a variant of the open screen makes to the code its tree grew from. */

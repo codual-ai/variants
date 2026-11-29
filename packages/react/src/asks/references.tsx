@@ -6,7 +6,7 @@ import {
   referenceSchema,
 } from "@codual/variants-core/browser";
 import { ImagePlus, Link, X } from "lucide-react";
-import { type KeyboardEvent, type ReactNode, useState } from "react";
+import { type ClipboardEvent, type DragEvent, type KeyboardEvent, type ReactNode, useState } from "react";
 import { Button, FOCUS_RING } from "../ui/button.js";
 import { cn } from "../ui/cn.js";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover.js";
@@ -54,6 +54,31 @@ export function useAskReferences() {
 }
 
 export type AskReferences = ReturnType<typeof useAskReferences>;
+
+/**
+ * Pictures added to the ask box by choosing, pasting or dropping files: as many as there's room for, each read in
+ * before the ask can be sent, and whether any were refused for not being an image or past the limit.
+ */
+export function useReferenceInput({ room, addWhileReading }: AskReferences) {
+  const [isRefused, setRefused] = useState(false);
+  const addFiles = (list: FileList) => {
+    const files = [...list].slice(0, room);
+    setRefused(files.length < list.length);
+    if (files.length === 0) return;
+    void addWhileReading(files.length, imageReferences(files))
+      .then((read) => {
+        if (read.length < files.length) setRefused(true);
+      })
+      .catch(() => setRefused(true));
+  };
+  const addPastedOrDropped = (event: ClipboardEvent | DragEvent) => {
+    const files = "clipboardData" in event ? event.clipboardData.files : event.dataTransfer.files;
+    if (files.length === 0) return;
+    event.preventDefault();
+    addFiles(files);
+  };
+  return { isRefused, addFiles, addPastedOrDropped, clearRefused: () => setRefused(false) };
+}
 
 export const hostOf = (url: string) => new URL(url).hostname.replace(/^www\./, "");
 
