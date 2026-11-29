@@ -47,19 +47,23 @@ export function packageFiles(
   modules.forEach((module, index) => {
     const folder = variantFolder(index);
     for (const [rel, text] of module.files) files.set(path.posix.join(folder, rel), text);
-    const source = module.files.get(module.entry);
-    const preview = source === undefined ? undefined : previewOf(source, view);
-    const hosted = preview !== undefined && "body" in preview;
-    if (source !== undefined && hosted) {
-      const state = preview.state.map((line) => `    ${line}\n`).join("");
-      const host = `\nstruct ${PREVIEW_HOST}: View {\n${state}    var body: some View {${preview.body}}\n}\n`;
-      files.set(path.posix.join(folder, module.entry), `${source}\n${host}`);
-    }
-    files.set(path.posix.join(folder, ENTRY_FILE), entryFile(hosted ? PREVIEW_HOST : view));
+    const hosted = withPreviewHost(module, view);
+    if (hosted !== undefined) files.set(path.posix.join(folder, module.entry), hosted);
+    files.set(path.posix.join(folder, ENTRY_FILE), entryFile(hosted === undefined ? view : PREVIEW_HOST));
     if (module.stubTypes.size > 0)
       files.set(path.posix.join(folder, STUBS_FILE), stubsFile(module.stubTypes));
   });
   return files;
+}
+
+/** The entry file with a host view built from its preview appended, when it has a preview Codual can use. */
+function withPreviewHost(module: ModulePlan, view: string): string | undefined {
+  const source = module.files.get(module.entry);
+  if (source === undefined) return undefined;
+  const preview = previewOf(source, view);
+  if (preview === undefined || "unusable" in preview) return undefined;
+  const state = preview.state.map((line) => `    ${line}\n`).join("");
+  return `${source}\n\nstruct ${PREVIEW_HOST}: View {\n${state}    var body: some View {${preview.body}}\n}\n`;
 }
 
 /** The view type a job renders: its `component`, or for "default", the type named after the entry file. */

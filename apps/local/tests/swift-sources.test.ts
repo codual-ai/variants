@@ -84,6 +84,14 @@ describe("the Swift files a preview carries", () => {
     expect(Object.keys(await carried(files))).toEqual(["App/Model/Session.swift"]);
   });
 
+  it("take a top-level declaration over one nested in another type", async () => {
+    const files = {
+      "App/Account/Settings.swift": "struct Settings {\n    final class Session {}\n}\n",
+      "App/Model/Session.swift": "final class Session {}\n",
+    };
+    expect(Object.keys(await carried(files))).toEqual(["App/Model/Session.swift"]);
+  });
+
   it("ignore declarations in comments and strings", async () => {
     const files = {
       "App/Notes.swift": '// struct Session lives here\nlet note = "enum Haptics"\n',

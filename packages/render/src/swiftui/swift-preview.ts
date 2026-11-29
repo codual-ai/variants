@@ -1,9 +1,13 @@
 const PREVIEW = /#Preview\b/g;
-const PREVIEW_PROVIDER = /\bstatic\s+var\s+previews\s*:\s*some\s+View\s*\{/;
+// Its conformance may follow other ones, but not the opening brace.
+const PREVIEW_PROVIDER = /\bstruct\s+([A-Za-z_][A-Za-z0-9_]*)\s*:[^{]*\bPreviewProvider\b/;
+// The preview's name is its first argument, when that is a plain string literal.
 const PREVIEW_NAME = /^\(\s*"((?:[^"\\\n]|\\.)*)"/;
 const HAS_PREVIEW = /#Preview\b|\bPreviewProvider\b/;
 const UIKIT_VIEW = /\bUI\w*(?:View|Controller)\b/;
 const PREVIEWABLE = /^\s*@Previewable\s+/;
+const WHITESPACE = /\s/;
+const CLOSING_BRACKET: Readonly<Record<string, string>> = { "(": ")", "{": "}" };
 
 /** A preview Codual builds its host from: state it lifts into the host, and the body. Or why it can't use it. */
 export type Preview = { state: string[]; body: string } | { unusable: string };
@@ -16,70 +20,89 @@ export function previewOf(source: string, view: string): Preview | undefined {
   const body = previewBody(source, view);
   if (body === undefined)
     return HAS_PREVIEW.test(codeOnly(source)) ? { unusable: "its braces don't close" } : undefined;
-  const code = codeOnly(body).split("\n");
-  if (code.some((line) => UIKIT_VIEW.test(line)))
-    return { unusable: "it shows a UIKit view, which Codual can't draw yet" };
+  const code = codeOnly(body);
+  if (UIKIT_VIEW.test(code)) return { unusable: "it shows a UIKit view, which Codual can't draw yet" };
+  // `codeOnly` keeps every newline, so its lines pair with the body's.
+  const codeLines = code.split("\n");
   const state: string[] = [];
   const kept: string[] = [];
   for (const [index, line] of body.split("\n").entries()) {
-    const lineCode = code[index] ?? "";
+    const lineCode = codeLines[index] ?? "";
     if (!PREVIEWABLE.test(lineCode)) kept.push(line);
-    else if (lineCode.includes(";") || !balanced(lineCode))
+    else if (lineCode.includes(";") || !isBalanced(lineCode))
       return { unusable: "each @Previewable has to be one declaration on its own line" };
     else state.push(line.replace(PREVIEWABLE, "").trim());
   }
   return { state, body: kept.join("\n") };
 }
 
-const balanced = (code: string) =>
-  ["()", "[]", "{}"].every(
-    ([open, close]) => code.split(open ?? "").length === code.split(close ?? "").length,
-  );
+const countOf = (code: string, char: string) => code.split(char).length - 1;
+
+const isBalanced = (code: string) =>
+  ["()", "[]", "{}"].every((pair) => countOf(code, pair.charAt(0)) === countOf(code, pair.charAt(1)));
 
 /**
  * How the file's previews build the view: the body of the `#Preview` named after it, else the first one, else
- * a `PreviewProvider`'s `previews`. Undefined when the file has none.
+ * a `PreviewProvider`'s `previews`, read through the provider so its other members resolve. Undefined when the file
+ * has none.
  */
 export function previewBody(source: string, view: string): string | undefined {
   const code = codeOnly(source);
   const previews = [...code.matchAll(PREVIEW)].flatMap((match) => {
-    let at = skipSpace(code, match.index + match[0].length);
-    let name: string | undefined;
-    if (code[at] === "(") {
-      const close = closing(code, at);
-      if (close === -1) return [];
-      name = PREVIEW_NAME.exec(source.slice(at, close))?.[1];
-      at = skipSpace(code, close + 1);
-    }
-    const body = blockAt(source, code, at);
-    return body === undefined ? [] : [{ name, body }];
+    const preview = previewAfter(source, code, match.index + match[0].length);
+    return preview === undefined ? [] : [preview];
   });
   const preview = previews.find(({ name }) => name === view) ?? previews[0];
   if (preview !== undefined) return preview.body;
   const provider = PREVIEW_PROVIDER.exec(code);
-  return provider === null ? undefined : blockAt(source, code, provider.index + provider[0].length - 1);
+  return provider?.[1] === undefined ? undefined : ` ${provider[1]}.previews `;
+}
+
+type FoundPreview = { name: string | undefined; body: string };
+
+/** The name and body of the `#Preview` whose arguments, if any, start at `at`. */
+function previewAfter(source: string, code: string, at: number): FoundPreview | undefined {
+  let bodyStart = skipSpace(code, at);
+  let name: string | undefined;
+  if (code[bodyStart] === "(") {
+    const argumentsEnd = closingBracket(code, bodyStart);
+    if (argumentsEnd === undefined) return undefined;
+    name = PREVIEW_NAME.exec(source.slice(bodyStart, argumentsEnd))?.[1];
+    bodyStart = skipSpace(code, argumentsEnd + 1);
+  }
+  const body = blockAt(source, code, bodyStart);
+  return body === undefined ? undefined : { name, body };
 }
 
 /** The text inside the braces opening at `at`, if they open and close there. */
 function blockAt(source: string, code: string, at: number): string | undefined {
   if (code[at] !== "{") return undefined;
-  const close = closing(code, at);
-  return close === -1 ? undefined : source.slice(at + 1, close);
+  const close = closingBracket(code, at);
+  return close === undefined ? undefined : source.slice(at + 1, close);
 }
 
-const skipSpace = (code: string, at: number) => at + (/^\s*/.exec(code.slice(at))?.[0].length ?? 0);
+function skipSpace(code: string, at: number): number {
+  let index = at;
+  while (index < code.length && WHITESPACE.test(code.charAt(index))) index += 1;
+  return index;
+}
 
-/** The index of the bracket closing the one at `open`, or -1. */
-function closing(code: string, open: number): number {
-  const pairs: Record<string, string> = { "(": ")", "{": "}" };
-  const close = pairs[code[open] ?? ""];
+/** The index of the bracket closing the `(` or `{` at `open`, if it closes. */
+function closingBracket(code: string, open: number): number | undefined {
+  const opener = code.charAt(open);
+  const closer = CLOSING_BRACKET[opener];
   let depth = 0;
   for (let index = open; index < code.length; index += 1) {
-    if (code[index] === code[open]) depth += 1;
-    else if (code[index] === close && --depth === 0) return index;
+    if (code[index] === opener) depth += 1;
+    else if (code[index] === closer) {
+      depth -= 1;
+      if (depth === 0) return index;
+    }
   }
-  return -1;
+  return undefined;
 }
+
+type Blank = (from: number, to: number) => void;
 
 /**
  * The source with comments (Swift's nest) and string literals blanked out, every offset kept, so neither is read as
@@ -87,79 +110,92 @@ function closing(code: string, open: number): number {
  */
 export function codeOnly(source: string): string {
   const chars = source.split("");
-  const blank = (from: number, to: number) => {
+  const blank: Blank = (from, to) => {
     for (let index = from; index < to; index += 1) if (chars[index] !== "\n") chars[index] = " ";
   };
-  readCode(source, 0, false, blank);
+  // A stray `)` ends a read, as it would an interpolation; reading resumes after it.
+  for (let at = 0; at < source.length; ) at = codeEnd(source, at, blank);
   return chars.join("");
 }
 
-type Blank = (from: number, to: number) => void;
-const STRING_START = /(#*)("""|")/y;
-
-/** Reads code from `at`; in an interpolation, up to and past the `)` closing it. Returns where it stopped. */
-function readCode(source: string, at: number, interpolation: boolean, blank: Blank): number {
-  let depth = 0;
+/** Blanks the comments and strings in the code from `at`, up to and past an unopened `)`; returns where it ends. */
+function codeEnd(source: string, at: number, blank: Blank): number {
+  let openParens = 0;
   let index = at;
   while (index < source.length) {
-    STRING_START.lastIndex = index;
-    const string = source[index] === '"' || source[index] === "#" ? STRING_START.exec(source) : null;
-    if (source.startsWith("//", index)) {
-      const end = source.indexOf("\n", index);
-      blank(index, end === -1 ? source.length : end);
-      index = end === -1 ? source.length : end;
-    } else if (source.startsWith("/*", index)) {
-      const end = commentEnd(source, index);
-      blank(index, end);
-      index = end;
-    } else if (string !== null) {
-      index = readString(source, index, string[1]?.length ?? 0, string[2] ?? '"', blank);
-    } else {
-      if (interpolation && source[index] === "(") depth += 1;
-      else if (interpolation && source[index] === ")" && depth-- === 0) return index + 1;
-      index += 1;
+    const commentEnd = lineCommentEnd(source, index) ?? blockCommentEnd(source, index);
+    if (commentEnd !== undefined) {
+      blank(index, commentEnd);
+      index = commentEnd;
+      continue;
     }
+    const opening = stringOpening(source, index);
+    if (opening !== undefined) {
+      index = stringEnd(source, index, opening, blank);
+      continue;
+    }
+    if (source[index] === ")") {
+      if (openParens === 0) return index + 1;
+      openParens -= 1;
+    }
+    if (source[index] === "(") openParens += 1;
+    index += 1;
   }
   return index;
+}
+
+function lineCommentEnd(source: string, at: number): number | undefined {
+  if (!source.startsWith("//", at)) return undefined;
+  const end = source.indexOf("\n", at);
+  return end === -1 ? source.length : end;
+}
+
+function blockCommentEnd(source: string, at: number): number | undefined {
+  if (!source.startsWith("/*", at)) return undefined;
+  let openComments = 0;
+  let index = at;
+  while (index < source.length) {
+    if (source.startsWith("/*", index)) {
+      openComments += 1;
+      index += 2;
+    } else if (source.startsWith("*/", index)) {
+      openComments -= 1;
+      index += 2;
+      if (openComments === 0) return index;
+    } else index += 1;
+  }
+  return source.length;
+}
+
+/** The `#`s opening a raw string, which its closing quote and its escapes repeat, and its quote. */
+type StringOpening = { hashes: string; quote: '"' | '"""' };
+
+function stringOpening(source: string, at: number): StringOpening | undefined {
+  let quoteAt = at;
+  while (source[quoteAt] === "#") quoteAt += 1;
+  if (source[quoteAt] !== '"') return undefined;
+  return { hashes: source.slice(at, quoteAt), quote: source.startsWith('"""', quoteAt) ? '"""' : '"' };
 }
 
 /** Blanks the string literal at `at`, but not the code of its interpolations, and returns where it ends. */
-function readString(source: string, at: number, hashes: number, quote: string, blank: Blank): number {
-  const close = quote + "#".repeat(hashes);
-  const escapeMark = `\\${"#".repeat(hashes)}`;
-  let from = at;
-  let index = at + hashes + quote.length;
-  while (index < source.length) {
-    if (source.startsWith(close, index)) {
-      blank(from, index + close.length);
-      return index + close.length;
-    }
+function stringEnd(source: string, at: number, { hashes, quote }: StringOpening, blank: Blank): number {
+  const close = quote + hashes;
+  const escapeMark = `\\${hashes}`;
+  let textStart = at;
+  let index = at + hashes.length + quote.length;
+  while (index < source.length && !source.startsWith(close, index)) {
     if (quote === '"' && source[index] === "\n") break;
-    if (source.startsWith(escapeMark, index)) {
-      const next = index + escapeMark.length;
-      if (source[next] === "(") {
-        blank(from, next + 1);
-        const end = readCode(source, next + 1, true, blank);
-        blank(end - 1, end);
-        from = end;
-        index = end;
-      } else index = next + 1;
-    } else index += 1;
-  }
-  blank(from, index);
-  return index;
-}
-
-function commentEnd(source: string, start: number): number {
-  let depth = 0;
-  for (let index = start; index < source.length; index += 1) {
-    if (source.startsWith("/*", index)) {
-      depth += 1;
-      index += 1;
-    } else if (source.startsWith("*/", index)) {
-      index += 1;
-      if (--depth === 0) return index + 1;
+    if (!source.startsWith(escapeMark, index)) index += 1;
+    else if (source[index + escapeMark.length] !== "(") index += escapeMark.length + 1;
+    else {
+      const interpolation = index + escapeMark.length + 1;
+      blank(textStart, interpolation);
+      index = codeEnd(source, interpolation, blank);
+      // The interpolation's `)` is blanked with the text after it, as its `(` was.
+      textStart = index - 1;
     }
   }
-  return source.length;
+  const end = source.startsWith(close, index) ? index + close.length : index;
+  blank(textStart, end);
+  return end;
 }

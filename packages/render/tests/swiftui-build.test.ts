@@ -77,9 +77,9 @@ describe("previews", () => {
     expect(previewBody(source, "AccountScreen")).toBe(" AccountScreen(session: Session()) ");
   });
 
-  it("read a PreviewProvider's previews when there is no #Preview", () => {
-    const source = `${ACCOUNT}struct AccountScreen_Previews: PreviewProvider {\n    static var previews: some View { AccountScreen(session: Session()) }\n}\n`;
-    expect(previewBody(source, "AccountScreen")).toBe(" AccountScreen(session: Session()) ");
+  it("read a PreviewProvider's previews through the provider, so its other members resolve", () => {
+    const source = `${ACCOUNT}struct AccountScreen_Previews: PreviewProvider {\n    static let session = Session()\n    static var previews: some View { AccountScreen(session: session) }\n}\n`;
+    expect(previewBody(source, "AccountScreen")).toBe(" AccountScreen_Previews.previews ");
   });
 
   it("skip braces and #Preview in strings and comments", () => {
@@ -121,10 +121,6 @@ describe("previews", () => {
       unusable: "it shows a UIKit view, which Codual can't draw yet",
     });
     expect(previewOf(ACCOUNT, "AccountScreen")).toBeUndefined();
-  });
-
-  it("are none in a file without one", () => {
-    expect(previewBody(ACCOUNT, "AccountScreen")).toBeUndefined();
   });
 
   it("render a host built from the preview, in a copy of the entry file, or else the view itself", () => {
