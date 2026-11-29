@@ -5,9 +5,9 @@ import { findsIn, searchInstruction } from "../src/search.js";
 import { tempDir } from "./helpers/repo.js";
 
 const FIND = {
-  title: "Ganjifa cards",
-  url: "https://example.com/ganjifa",
-  why: "Round cards, painted borders.",
+  title: "Calm onboarding",
+  url: "https://example.com/onboarding",
+  why: "One question per screen.",
 };
 const instruction = searchInstruction("cards");
 
@@ -67,6 +67,20 @@ describe("finding inspiration", () => {
     await expect(fails('console.log("Nothing found.")')).rejects.toThrow("no finds");
     expect(() => findsIn("[not json]")).toThrow("no finds");
     expect(findsIn(`\n${JSON.stringify([{ ...FIND, why: "Uses [brackets]." }])}\n`)).toHaveLength(1);
+  });
+
+  it("finds more like the liked ones, skipping the pages already shown", async () => {
+    const more = { seen: [FIND.url], liked: [{ title: "Soft paywall", why: "A trial timeline." }] };
+    const steered = searchInstruction("cards", more);
+    expect(steered).toMatch(/16 to 24/);
+    expect(steered).toContain(`More like these, which the user liked: ${JSON.stringify(more.liked)}`);
+    expect(steered).toContain(`Skip these pages, already shown: ${JSON.stringify(more.seen)}`);
+    expect(searchInstruction("cards")).not.toContain("More like these");
+    const other = { ...FIND, url: "https://example.com/other" };
+    const script = `console.log(${JSON.stringify(JSON.stringify([FIND, other]))})`;
+    await expect(
+      findInspiration("cards", { adapter: searching(script), workDir: await tempDir(), more }),
+    ).resolves.toEqual([other]);
   });
 
   it("stops the agent when the search is cancelled", async () => {

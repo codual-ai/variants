@@ -46,12 +46,14 @@ export function RoundLabel({ ask, label, layout, isFirst }: RoundLabelProps) {
   );
 }
 
-/** The pill on the dashed line before the first ask. */
-export function FirstAskLabel({ width }: { readonly width: number }) {
+/** The pill on the dashed line before the first ask, centered on it and clear of where it branches. */
+export function FirstAskLabel() {
   return (
-    <Badge className={`absolute ${PILL}`} style={{ left: width / 2 + 8, top: ROOT_HEIGHT + 20 }}>
-      <Sparkles aria-hidden />
-      Your first ask
-    </Badge>
+    <div className="absolute inset-x-0 flex justify-center" style={{ top: ROOT_HEIGHT + 14 }}>
+      <Badge className={PILL}>
+        <Sparkles aria-hidden />
+        Your first ask
+      </Badge>
+    </div>
   );
 }

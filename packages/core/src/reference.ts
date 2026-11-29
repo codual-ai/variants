@@ -48,6 +48,8 @@ export const referenceSchema = z.discriminatedUnion("kind", [
         (data) => decodedLength(data) <= MAX_REFERENCE_BYTES && imageTypeOfBase64(data) !== undefined,
         IMAGE_RULE,
       ),
+    /** The page the image came from, such as a find's, so it's still credited. */
+    source: webUrlSchema.exactOptional(),
   }),
   z.strictObject({ kind: z.literal("link"), url: webUrlSchema }),
 ]);

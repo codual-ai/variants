@@ -1,5 +1,5 @@
 import { type Aspect, ancestors, type Find, leavesRoom, NO_ROOM, pick } from "@codual/variants-core";
-import type { AppFacts, FactsProvider, ScreenSummary } from "@codual/variants-runner";
+import type { AppFacts, FactsProvider, MoreFinds, ScreenSummary } from "@codual/variants-runner";
 import type { AskRequestBody, Snapshot, StartedAsk, SuggestionRecord } from "../api.js";
 import { applyVariant } from "./apply-variant.js";
 import type { StartRun } from "./ask-run.js";
@@ -24,7 +24,7 @@ export interface WorkspaceOptions {
   previews: Previews;
   startRun: StartRun;
   /** Asks the user's coding agent to search the web for examples to borrow style from; absent when it can't. */
-  findInspiration?: (query: string, signal: AbortSignal) => Promise<Find[]>;
+  findInspiration?: (query: string, signal: AbortSignal, more?: MoreFinds) => Promise<Find[]>;
   project: { name: string; agent: string };
 }
 
@@ -95,13 +95,13 @@ export class Workspace {
    * Searches outside the workspace's state, so a failed search tells only its page. One at a time: a new search,
    * or closing, stops the last.
    */
-  find(query: string, signal: AbortSignal): Promise<Find[]> {
+  find(query: string, signal: AbortSignal, more?: MoreFinds): Promise<Find[]> {
     const { findInspiration } = this.options;
     if (findInspiration === undefined) return Promise.reject(new Error("Your coding agent can't search."));
     this.#search?.abort();
     const search = new AbortController();
     this.#search = search;
-    const finding = findInspiration(query, AbortSignal.any([signal, search.signal]));
+    const finding = findInspiration(query, AbortSignal.any([signal, search.signal]), more);
     const settled = finding.then(
       () => undefined,
       () => undefined,

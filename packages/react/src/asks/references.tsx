@@ -1,6 +1,7 @@
 import {
   imageTypeOfBase64,
   MAX_REFERENCE_BYTES,
+  MAX_REFERENCES,
   type Reference,
   referenceSchema,
 } from "@codual/variants-core/browser";
@@ -12,7 +13,50 @@ import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover.js";
 
 const IMAGE_TYPES = "image/png,image/jpeg,image/webp";
 
-const base64Of = (file: File) =>
+/** Why a find's picture became a link instead. */
+export const SAVED_AS_LINK = "Saved as a link";
+
+/** A reference in the ask box, with a quiet note on its chip; only the reference is sent. */
+export type AddedReference = Reference & { readonly note?: string };
+
+/**
+ * The references added to the ask, kept by the workspace so both the ask box and Find inspiration add to them.
+ * Images still being read take up places too, and hold the ask until they're in.
+ */
+export function useAskReferences() {
+  const [references, setReferences] = useState<readonly AddedReference[]>([]);
+  const [reading, setReading] = useState(0);
+  const room = Math.max(MAX_REFERENCES - references.length - reading, 0);
+  const add = (more: readonly AddedReference[]) =>
+    setReferences((current) => [...current, ...more].slice(0, MAX_REFERENCES));
+  /** Counts `count` images as reading until `read` settles, then adds what it read; resolves with that. */
+  const addWhileReading = (count: number, read: Promise<readonly AddedReference[]>) => {
+    setReading((current) => current + count);
+    return read
+      .then((more) => {
+        add(more);
+        return more;
+      })
+      .finally(() => setReading((current) => current - count));
+  };
+  return {
+    references,
+    reading,
+    room,
+    isFull: room === 0,
+    add,
+    addWhileReading,
+    removeWhere: (isRemoved: (reference: AddedReference, index: number) => boolean) =>
+      setReferences((current) => current.filter((reference, index) => !isRemoved(reference, index))),
+    clear: () => setReferences([]),
+  };
+}
+
+export type AskReferences = ReturnType<typeof useAskReferences>;
+
+export const hostOf = (url: string) => new URL(url).hostname.replace(/^www\./, "");
+
+const base64Of = (file: Blob) =>
   new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result).split(",")[1] ?? "");
@@ -21,7 +65,7 @@ const base64Of = (file: File) =>
   });
 
 /** The files that are png, jpg or webp images (by their bytes) small enough to send, as references. */
-export async function imageReferences(files: readonly File[]): Promise<Reference[]> {
+export async function imageReferences(files: readonly Blob[]): Promise<Reference[]> {
   const small = files.filter((file) => file.size <= MAX_REFERENCE_BYTES);
   const data = await Promise.all(small.map(base64Of));
   return data.flatMap((each) => {
@@ -35,7 +79,7 @@ export function ReferenceChips({
   references,
   onRemove,
 }: {
-  readonly references: readonly Reference[];
+  readonly references: readonly AddedReference[];
   readonly onRemove: (index: number) => void;
 }) {
   if (references.length === 0) return null;
@@ -48,18 +92,28 @@ export function ReferenceChips({
             // Two references can be the same picture, so their place is what tells them apart.
             // biome-ignore lint/suspicious/noArrayIndexKey: references only get added at the end or removed.
             key={index}
-            className="inline-flex h-8 max-w-40 items-center gap-1 rounded-md border border-border bg-muted pr-1 pl-0.5 text-xs"
+            className="inline-flex h-8 max-w-56 items-center gap-1 rounded-md border border-border bg-muted pr-1 pl-0.5 text-xs"
           >
             {reference.kind === "image" ? (
-              <img
-                src={`data:image/${imageTypeOfBase64(reference.data)};base64,${reference.data}`}
-                alt={name}
-                className="size-7 rounded object-cover"
-              />
+              <>
+                <img
+                  src={`data:image/${imageTypeOfBase64(reference.data)};base64,${reference.data}`}
+                  alt={name}
+                  className="size-7 shrink-0 rounded object-cover"
+                />
+                {reference.source !== undefined && (
+                  <span title={reference.source} className="truncate">
+                    {hostOf(reference.source)}
+                  </span>
+                )}
+              </>
             ) : (
               <span title={reference.url} className="inline-flex min-w-0 items-center gap-1 pl-1">
                 <Link aria-hidden className="size-3.5 shrink-0" />
-                <span className="truncate">{new URL(reference.url).hostname}</span>
+                <span className="truncate">{hostOf(reference.url)}</span>
+                {reference.note !== undefined && (
+                  <span className="shrink-0 text-muted-foreground">· {reference.note}</span>
+                )}
               </span>
             )}
             <button

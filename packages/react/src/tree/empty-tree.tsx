@@ -21,7 +21,7 @@ export function EmptyTree({ width, count }: EmptyTreeProps) {
           d={`M${width / 2} ${ROOT_HEIGHT + 8} V${FIRST_ROW - 20} M${centers[0]} ${FIRST_ROW} V${FIRST_ROW - 20} H${centers.at(-1)} V${FIRST_ROW}`}
         />
       </svg>
-      <FirstAskLabel width={width} />
+      <FirstAskLabel />
       {slots.map((slot, index) => (
         <div
           key={slot}
