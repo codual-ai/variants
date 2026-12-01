@@ -29,8 +29,8 @@ Options: `--agent claude-code|codex` (Cursor only with `--allow-unsandboxed-agen
 - **Previews.** Each screen renders with its app's framework: SwiftUI and React Native on Codual's own iOS
   simulator, taking turns there, and Jetpack Compose on Android with no emulator. Each starts with its first
   preview; until it's ready the phone shows “Preview on the way…”.
-- **Continuing and applying.** "Continue" makes the variant on the phone the one your next asks grow from, kept
-  per screen. "Apply to code" writes the files the variant changed into your working tree, uncommitted,
+- **The phone and applying.** Your next ask grows from what's on the phone, which the ask box names. Each browser
+  window has its own phone; a screen opens on the one left in the window you used last. "Apply to code" writes the files the variant changed into your working tree, uncommitted,
   for you to review and commit. Applying another variant replaces one applied earlier and not committed, and
   Undo puts that one back. Codual refuses when any of those files has other uncommitted changes or changed in
   your branch in a way the variants didn't, and during a merge, rebase or cherry-pick; it never touches any other

@@ -15,9 +15,6 @@ import {
 } from "@codual/variants-core/browser";
 import { z } from "zod";
 
-/** The query naming a page's own event stream (`?page=<id>`): when its last stream closes, its view ends. */
-export const PAGE_STREAM = "page";
-
 /** The local API between the page and the server, checked on both ends; its shapes are `@codual/variants-react`'s. */
 export const API = {
   events: "/api/events",
@@ -31,7 +28,6 @@ export const API = {
   findPictures: "/api/finds/",
   references: "/api/references/",
   fixed: "/api/fixed",
-  view: "/api/view",
   rename: "/api/rename",
   retryPreview: "/api/preview/retry",
   stop: "/api/stop",
@@ -178,7 +174,6 @@ export const snapshotSchema = z.strictObject({
   }),
   screen: z.string().min(1),
   tree: treeSchema,
-  viewing: z.string().min(1),
   details: z.record(z.string(), variantDetailsSchema),
   asks: z.array(askSchema),
   used: z
@@ -229,11 +224,8 @@ export const startedAskSchema = z.strictObject({
 export const openRequestSchema = z.strictObject({ screen: z.string().min(1) });
 export const variantRequestSchema = z.strictObject({ variant: z.string().min(1) });
 export const stopRequestSchema = z.strictObject({ ask: z.string().min(1) });
-export const viewRequestSchema = z.strictObject({
-  page: z.string().min(1).max(64),
-  screen: z.string().min(1),
-  variant: z.string().min(1),
-});
+/** A variant put on a screen's phone. */
+export const pickRequestSchema = z.strictObject({ screen: z.string().min(1), variant: z.string().min(1) });
 
 /** A name the person gave a variant: one line, trimmed; empty for none. */
 const givenNameSchema = z

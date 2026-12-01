@@ -39,8 +39,6 @@ export interface SnapshotInput {
   screenState: ScreenState;
   /** The open screen's tree with the variants of asks still being answered. */
   tree: Tree;
-  /** The variant asks from outside the page grow from: the one the page shows, or the picked one. */
-  viewing: string;
   /** Its variants Codual has turned a draft of down in an ask still being answered. */
   rejected: ReadonlySet<string>;
   /** Where a variant's preview is while it waits or is drawn; undefined when nothing is drawing it. */
@@ -110,7 +108,6 @@ export function snapshotOf(input: SnapshotInput): Snapshot {
     },
     screen: screen.id,
     tree: { ...input.tree, variants },
-    viewing: input.viewing,
     details,
     asks: screenState.asks.map(({ references, ...ask }) => ({
       ...ask,

@@ -1,38 +1,43 @@
-import type { Platform, Selection } from "@codual/variants-core/browser";
+import type { Platform, Selection, Variant } from "@codual/variants-core/browser";
 import type { Mode, VariantsSnapshot } from "../types.js";
-import { shownAndBase } from "./shown-variant.js";
-import { type SelectionState, shownPart } from "./use-selection.js";
+import { canPreview } from "../variant-state.js";
+import type { SelectionState } from "./use-selection.js";
 
 // The core selection schema takes a flow of 2 to 6 screens.
 const MIN_FLOW_SCREENS = 2;
 /** Asks can't cover a flow yet: the Screen / Flow toggle stays hidden and every ask is about one screen. */
 export const IS_FLOW_ASKING_READY = false;
 /** How the ask box names your current screen as where an ask grows from. */
-export const CURRENT_SCREEN = "your current screen";
+const CURRENT_SCREEN = "your current screen";
+const NO_FLOW_SCREENS = "This flow has no screens to preview yet.";
+const STILL_DRAFTING = "Wait for this variant to be drafted, or show another one.";
 
 interface ShownViewInput {
   readonly snapshot: VariantsSnapshot;
-  readonly previewing: string | null;
+  /** The variant on the phone. */
+  readonly phone: string;
+  /** Where the round being edited started; `null` when none is. */
+  readonly editedFrom: string | null;
   readonly chosenPlatform: Platform;
   readonly selector: SelectionState;
   readonly mode: Mode;
 }
 
 /**
- * What the workspace shows and asks about: the variant on the phone and its platform and screen, the base asks grow
- * from, and what the next ask is about. `null` before the tree has a variant.
+ * What the workspace shows and asks about: the variant on the phone, and what the next ask grows from and is about.
+ * That is the variant on the phone, or where the round being edited started. `null` before the tree has a variant.
  */
-export function shownView({ snapshot, previewing, chosenPlatform, selector, mode }: ShownViewInput) {
+export function shownView({ snapshot, phone, editedFrom, chosenPlatform, selector, mode }: ShownViewInput) {
   const { tree, details, project } = snapshot;
-  const { shown, base } = shownAndBase(tree, details, previewing, chosenPlatform);
-  if (shown === undefined || base === undefined) return null;
-  const hasBase = base.parent !== null;
-  const isShownBase = shown.id === base.id;
-  const platform = shown.platforms.includes(chosenPlatform)
-    ? chosenPlatform
-    : (shown.platforms[0] ?? chosenPlatform);
-  const shownDetails = selector.withDrawn(details[shown.id], platform);
-  const screens = shownDetails?.screens[platform] ?? [];
+  const variantOf = (id: string) => tree.variants.find((variant) => variant.id === id);
+  const shown = variantOf(phone);
+  const from = editedFrom === null ? shown : variantOf(editedFrom);
+  if (shown === undefined || from === undefined) return null;
+  const isFromShown = from.id === shown.id;
+  const platform = platformFor(shown, chosenPlatform);
+  const fromPlatform = platformFor(from, chosenPlatform);
+  const fromDetails = selector.withDrawn(details[from.id], fromPlatform);
+  const screens = fromDetails?.screens[fromPlatform] ?? [];
   const screen = screens[0];
   const screenId = screen?.id ?? snapshot.screen;
   // With fewer screens than a flow needs, a whole-flow ask is about the one screen shown.
@@ -40,28 +45,36 @@ export function shownView({ snapshot, previewing, chosenPlatform, selector, mode
     mode === "flow" && IS_FLOW_ASKING_READY && screens.length >= MIN_FLOW_SCREENS
       ? { kind: "flow", screens: screens.map((each) => each.id) }
       : { kind: "screen", screen: screenId };
-  const part = shownPart(selector.part, screen, isShownBase);
+  const part = selector.partOn(from.id, screen);
   const open = project.screens.find((each) => each.id === snapshot.screen);
-  // A flow's id is not a screen, so with nothing drawn for a flow there is nothing to ask about yet.
-  const unavailable =
-    open?.kind === "flow" && screens.length === 0 ? "This flow has no screens to preview yet." : null;
   return {
     shown,
-    base,
-    hasBase,
-    isShownBase,
+    from,
+    /** Whether asks grow from the variant on the phone, so the Selector works on it. */
+    isFromShown,
+    /** What asks grow from, in words: a variant's name, or "your current screen". */
+    fromName: from.parent === null ? CURRENT_SCREEN : (details[from.id]?.name ?? from.id),
     platform,
-    shownDetails,
+    shownDetails: isFromShown ? fromDetails : details[shown.id],
     screen,
     screenId,
     regions: screen?.regions ?? [],
     part,
     selection: part ?? whole,
     whole,
-    unavailable,
-    baseName: hasBase ? (details[base.id]?.name ?? base.id) : CURRENT_SCREEN,
+    // A flow's id is not a screen, so with nothing drawn for a flow there is nothing to ask about yet.
+    unavailable: unavailable(from, open?.kind === "flow" && screens.length === 0),
     screenName: open?.name ?? snapshot.screen,
   };
 }
 
 export type ShownView = NonNullable<ReturnType<typeof shownView>>;
+
+const platformFor = ({ platforms }: Variant, chosen: Platform) =>
+  platforms.includes(chosen) ? chosen : (platforms[0] ?? chosen);
+
+/** Why asking isn't possible right now; `null` when it is. */
+function unavailable(from: Variant, isEmptyFlow: boolean): string | null {
+  if (isEmptyFlow) return NO_FLOW_SCREENS;
+  return canPreview(from) ? null : STILL_DRAFTING;
+}

@@ -22,9 +22,6 @@ interface VariantCardProps {
   readonly size: keyof typeof SIZES;
 }
 
-/** How a card says, for screen readers, that the next ask grows from it. */
-const CONTINUING = ", continuing from this";
-
 /** How a card's preview status is said after its name, for screen readers: ", preview on the way". */
 function spokenStatus(status: PreviewStatus): string {
   if (status.kind === "ready") return "";
@@ -48,11 +45,10 @@ const SIZES = {
  */
 export function VariantCard(props: VariantCardProps) {
   const { data, variant, label, group, place, isTabStop, size } = props;
-  const { platform, previewing, base, onPreview, onRetryPreview } = data;
+  const { platform, previewing, onPreview, onRetryPreview } = data;
   const details = data.details[variant.id];
   const status = previewStatus(variant, details, platform);
   const name = nameOf(data, variant.id);
-  const continuing = base === variant.id ? CONTINUING : "";
   const isOnPhone = previewing === variant.id;
   const isDrafting = status.kind === "drafting";
   const canRetry = status.kind === "failed" && onRetryPreview !== undefined;
@@ -67,7 +63,7 @@ export function VariantCard(props: VariantCardProps) {
       <Tooltip content={describe(name, details)}>
         <button
           type="button"
-          aria-label={`${group}, ${label}, ${place}${spokenStatus(status)}${continuing}`}
+          aria-label={`${group}, ${label}, ${place}${spokenStatus(status)}`}
           aria-pressed={isOnPhone}
           aria-disabled={isDrafting || undefined}
           tabIndex={isTabStop ? 0 : -1}

@@ -1,5 +1,5 @@
 import type { ActionOutcome, VariantsSnapshot, VariantsSource } from "@codual/variants-react";
-import { API, PAGE_STREAM, REFUSED, snapshotSchema, startedAskSchema } from "../api.js";
+import { API, REFUSED, snapshotSchema, startedAskSchema } from "../api.js";
 import { findFor } from "./find-source.js";
 import { postJson } from "./http.js";
 
@@ -12,15 +12,14 @@ const NOT_SIGNED_IN = "Open the link Codual printed in your terminal to see your
  */
 export function connectSource(): Promise<VariantsSource> {
   return new Promise((resolve, reject) => {
-    const page = crypto.randomUUID();
-    const events = new EventSource(`${API.events}?${PAGE_STREAM}=${page}`);
+    const events = new EventSource(API.events);
     let connected: ReturnType<typeof sourceFrom> | undefined;
-    // A reconnected stream is a new page to the server, so it hears again which variant this page shows.
-    events.onopen = () => connected?.viewAgain();
+    // What was said while the connection was lost never arrived.
+    events.onopen = () => connected?.sayAgain();
     events.onmessage = (message: MessageEvent<string>) => {
       const snapshot = snapshotSchema.parse(JSON.parse(message.data));
       if (connected !== undefined) return connected.publish(snapshot);
-      connected = sourceFrom(snapshot, page, snapshot.project.canFind);
+      connected = sourceFrom(snapshot, snapshot.project.canFind);
       resolve(connected.source);
     };
     events.onerror = () => {
@@ -31,7 +30,7 @@ export function connectSource(): Promise<VariantsSource> {
   });
 }
 
-function sourceFrom(first: VariantsSnapshot, page: string, canFind: boolean) {
+function sourceFrom(first: VariantsSnapshot, canFind: boolean) {
   let current = first;
   const listeners = new Set<() => void>();
   const publish = (next: VariantsSnapshot) => {
@@ -39,7 +38,6 @@ function sourceFrom(first: VariantsSnapshot, page: string, canFind: boolean) {
     for (const listener of listeners) listener();
   };
   const fail = (error: string) => publish({ ...current, error });
-  let viewed: { screen: string; variant: string } | undefined;
   /**
    * Posts an action and resolves with how it went, read from the answer by `done` when it was taken; a refused
    * action's reason also arrives in a snapshot, in order with the others, so only other failures are shown here.
@@ -67,6 +65,9 @@ function sourceFrom(first: VariantsSnapshot, page: string, canFind: boolean) {
       ok: true,
       askId: startedAskSchema.parse(await response.json()).id,
     }));
+  /** Picks go one at a time, so the last one sent is the last to arrive. */
+  let picking: Promise<unknown> = Promise.resolve();
+  let onPhone: { screen: string; variant: string } | undefined;
   const source: VariantsSource = {
     subscribe: (onChange) => {
       listeners.add(onChange);
@@ -75,22 +76,22 @@ function sourceFrom(first: VariantsSnapshot, page: string, canFind: boolean) {
     snapshot: () => current,
     open: (screen) => post(API.open, { screen }),
     ask,
-    pick: (variant) => post(API.pick, { variant }),
+    pick: (screen, variant) => {
+      onPhone = { screen, variant };
+      picking = picking.then(() => send(API.pick, { screen, variant }));
+    },
     use: (variant) => send(API.use, { variant }),
     retryPreview: (variant) => post(API.retryPreview, { variant }),
     diffUrl: (variant) => `${API.diff}?variant=${encodeURIComponent(variant)}`,
     stop: (askId) => send(API.stop, { ask: askId }),
     undoUse: (variant) => send(API.undoUse, { variant }),
     rename: (screen, variant, name) => send(API.rename, { screen, variant, name }),
-    view: (screen, variant) => {
-      viewed = { screen, variant };
-      post(API.view, { page, screen, variant });
-    },
     fix: (aspect, isFixed) => post(API.fixed, { aspect, fixed: isFixed }),
     ...findFor(canFind),
   };
-  const viewAgain = () => {
-    if (viewed !== undefined) source.view(viewed.screen, viewed.variant);
+  const sayAgain = () => {
+    // Only the window in use says what is on the phone.
+    if (onPhone !== undefined && document.hasFocus()) source.pick(onPhone.screen, onPhone.variant);
   };
-  return { source, publish, fail, viewAgain };
+  return { source, publish, fail, sayAgain };
 }

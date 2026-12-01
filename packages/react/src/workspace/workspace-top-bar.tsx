@@ -23,11 +23,12 @@ export function WorkspaceTopBar({ model, view, theme, onThemeChange, picker }: W
   const openScreen = (screen: AppScreen) => {
     source.open(screen.id);
     model.setMode(screen.kind);
-    model.preview(null);
-    selector.clear();
   };
   const selectPart = (regionId: string) => {
-    selector.choose(part?.part === regionId ? null : { kind: "part", screen: view.screenId, part: regionId });
+    selector.choose(
+      view.from.id,
+      part?.part === regionId ? null : { kind: "part", screen: view.screenId, part: regionId },
+    );
     model.focusComposer();
   };
   return (
@@ -58,7 +59,7 @@ export function WorkspaceTopBar({ model, view, theme, onThemeChange, picker }: W
       <SelectorButton
         isSelecting={selector.isSelecting}
         onSelectingChange={selector.setSelecting}
-        disabled={model.isFinding || !view.isShownBase}
+        disabled={model.isFinding || !view.isFromShown}
         sections={{
           regions: view.regions,
           selectedId: part?.part,

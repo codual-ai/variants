@@ -1,7 +1,7 @@
 import { act, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { NO_ANSWER } from "../src/workspace/pending-action.js";
-import { card, continueFrom, renderWorkspace } from "./helpers/render.js";
+import { card, renderWorkspace } from "./helpers/render.js";
 
 const heading = (name: string) =>
   within(screen.getByRole("heading", { name })).getByRole("button", { description: "Rename" });
@@ -13,7 +13,7 @@ const box = () => screen.getByRole("textbox", { name: "Variant name" });
 /** The workspace with Dark premium on the phone and its name open in the box, selected. */
 async function renaming() {
   const rendered = renderWorkspace();
-  await continueFrom(rendered.user, "Dark premium");
+  await rendered.user.click(card("Dark premium"));
   await rendered.user.click(heading("Dark premium"));
   return rendered;
 }
@@ -44,7 +44,7 @@ describe("renaming a variant", () => {
   it("isn't offered for your current screen, or a name the agent hasn't given", async () => {
     const { source, user, publish } = renderWorkspace();
     expect(screen.queryByTitle("Rename")).not.toBeInTheDocument();
-    await continueFrom(user, "Dark premium");
+    await user.click(card("Dark premium"));
     expect(screen.getAllByTitle("Rename")).toHaveLength(2);
     const { dark: _, ...unnamed } = source.snapshot().details;
     act(() => publish({ ...source.snapshot(), details: unnamed }));
@@ -95,16 +95,16 @@ describe("renaming a variant", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
-  it("renames from the ask box the variant it names, not the phone's, without sending the ask", async () => {
+  it("renames from the ask box the variant it names, without sending the ask", async () => {
     const { source, user } = await renaming();
-    await user.click(card("Warm minimal"));
+    await user.keyboard("{Escape}");
     await user.type(yourAsk(), "Bolder");
     await user.click(askName("Dark premium"));
     expect(askForm()).toContainElement(box());
     await user.keyboard("Cozy{Enter}");
     expect(source.rename.mock.calls).toEqual([["paywall", "dark", "Cozy"]]);
     expect(askName("Cozy")).toHaveFocus();
-    expect(heading("Warm minimal")).toBeVisible();
+    expect(heading("Cozy")).toBeVisible();
     expect(source.ask).not.toHaveBeenCalled();
     expect(yourAsk()).toHaveValue("Bolder");
   });

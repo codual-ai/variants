@@ -20,13 +20,12 @@ function running(): VariantsSnapshot {
 
 describe("the ask box", () => {
   it("drops a starter ask on switching to Refine, and puts back what was typed before it", async () => {
-    const { source, publish, user } = renderWorkspace();
+    const { source, user } = renderWorkspace();
     await user.type(askBox(), "Mine");
     await user.click(screen.getByRole("button", { name: "Try different layouts" }));
     expect(askBox()).toHaveValue("Try different layouts");
     expect(screen.getByRole("button", { name: "Remove Try different layouts" })).toBeVisible();
-    const base = acmeSnapshot();
-    act(() => publish({ ...base, tree: { ...base.tree, current: "dark" } }));
+    await user.click(card("Dark premium"));
     await user.click(screen.getByRole("radio", { name: "Refine" }));
     expect(screen.queryByRole("button", { name: /^Remove/ })).not.toBeInTheDocument();
     await user.type(askBox(), "{Enter}");

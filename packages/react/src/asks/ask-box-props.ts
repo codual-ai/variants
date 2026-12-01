@@ -7,16 +7,16 @@ import type { Renaming } from "./variant-name.js";
 /** Explore or Refine, and how many variants an Explore ask makes. */
 export interface AskModeControl {
   readonly askMode: AskMode;
-  /** Whether there is a base to refine; before you continue from a variant, only Explore. */
+  /** Whether the ask grows from a variant, which can be refined; your current screen only explores. */
   readonly canRefine: boolean;
   readonly onAskModeChange: (askMode: AskMode) => void;
   readonly count: number;
   readonly onCountChange: (count: number) => void;
 }
 
-/** What the next ask grows from: the base's name, and the box's hint. */
+/** What the next ask grows from, and the box's hint. */
 export interface AskFrom {
-  /** The base's name: a variant's, or "your current screen". */
+  /** A variant's name, or "your current screen". */
   readonly name: string;
   /** The variant, to rename; `null` for your current screen, or while its name can't be changed. */
   readonly renaming: Renaming | null;

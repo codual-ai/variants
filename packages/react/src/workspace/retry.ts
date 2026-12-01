@@ -65,14 +65,13 @@ export function roundActionsOf(model: WorkspaceModel, view: ShownView) {
 }
 
 /**
- * Loads a round into the ask box: its words and references, mode, count, Fixed and section, continuing from its
- * starting point. Cancel puts back what was there before the first Edit.
+ * Loads a round into the ask box: its words and references, mode, count, Fixed and section, with its starting point
+ * on the phone. Cancel puts back what was there before the first Edit.
  */
 function editRound(model: WorkspaceModel, view: ShownView, ask: ShownAsk) {
-  model.editing?.loading.abort();
   const before = model.editing?.before ?? boxBefore(model, view);
   const loading = new AbortController();
-  continueFromRound(model, ask);
+  showStart(model, ask);
   const fixed = fillBox(model, ask);
   model.setEditing({ ask, round: roundLabel(ask), before, fixed, missing: 0, loading });
   loadIntoBox(model, ask, loading.signal);
@@ -87,17 +86,15 @@ function boxBefore({ snapshot, askBox, selector }: WorkspaceModel, view: ShownVi
     mode: askBox.chosenMode,
     count: askBox.count,
     part: selector.part,
-    base: view.base.id,
     shown: view.shown.id,
     fixed: snapshot.fixed,
   };
 }
 
-/** Continues from the round's starting point, shows it, and selects the round's section. */
-function continueFromRound({ source, selector, preview }: WorkspaceModel, ask: Ask) {
-  source.pick(ask.from);
+/** Puts the round's starting point on the phone, with the round's section selected. */
+function showStart({ selector, preview }: WorkspaceModel, ask: Ask) {
   preview(ask.from);
-  selector.choose(ask.selection.kind === "part" ? ask.selection : null);
+  selector.choose(ask.from, ask.selection);
 }
 
 /**
@@ -138,18 +135,16 @@ const withMissing = (ask: Ask, missing: number) => (editing: Editing | null) =>
   editing?.ask.id === ask.id ? { ...editing, missing } : editing;
 
 /** Puts the ask box and the workspace back as they were before Edit. */
-export function cancelEdit(model: WorkspaceModel, view: ShownView, editing: Editing) {
+export function cancelEdit(model: WorkspaceModel, editing: Editing) {
   const { source, snapshot, askBox, selector } = model;
   const { before } = editing;
-  editing.loading.abort();
   askBox.changeMode(before.mode);
   askBox.setCount(before.count);
   askBox.draft.restore(before.draft);
   askBox.references.clear();
   askBox.references.add(before.references);
-  if (view.base.id !== before.base) source.pick(before.base);
   model.preview(before.shown);
-  selector.choose(before.part);
+  selector.restore(before.part);
   fixTo(source, snapshot.fixed, before.fixed);
   model.setEditing(null);
   model.focusComposer();

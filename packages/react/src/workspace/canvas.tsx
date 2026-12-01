@@ -9,6 +9,7 @@ import type { WorkspaceModel } from "./use-workspace-model.js";
 /** The canvas: the variant on the big phone, where the Selector picks a part or drags out an area. */
 export function Canvas({ model, view }: { readonly model: WorkspaceModel; readonly view: ShownView }) {
   const { selector } = model;
+  const { from } = view;
   return (
     <Stage
       bar={<VariantBar subject={barSubjectOf(model, view)} />}
@@ -16,13 +17,13 @@ export function Canvas({ model, view }: { readonly model: WorkspaceModel; readon
       details={view.shownDetails}
       platform={view.platform}
       isSelecting={selector.isSelecting}
-      selection={view.part}
+      selection={view.isFromShown ? view.part : null}
       onSelect={(next: Selection | null) => {
-        selector.choose(next);
+        selector.choose(from.id, next);
         model.focusComposer();
       }}
       onDraw={(frame: Rect) => {
-        selector.draw(view.screenId, frame);
+        selector.draw(from.id, view.screenId, frame);
         model.focusComposer();
       }}
     />

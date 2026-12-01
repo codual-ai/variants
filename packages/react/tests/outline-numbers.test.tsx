@@ -184,7 +184,9 @@ describe("the numbered tree", () => {
     expect(row("1.1.2")).toHaveAttribute("aria-setsize", "2");
     act(() => publish(workspaceOf([...INTERLEAVED, roundFrom("k", "b1")], "g1")));
     expect(numbersShown()).toEqual(["1", "1.1", "1.1.1", "1.1.2"]);
-    act(() => publish(workspaceOf([...INTERLEAVED, roundFrom("k", "b1")], "j1")));
+    act(() => screen.getByRole("button", { name: "Path only: turn off" }).click());
+    await user.click(contentOf("1.1.4")!);
+    await pickTreeOption(user, "menuitemcheckbox", "Path only");
     expect(numbersShown()).toEqual(["1", "1.1", "1.1.1", "1.1.2", "1.1.4"]);
     await user.click(contentOf("1.1")!);
     expect(numbersShown()).toEqual(["1", "1.1"]);

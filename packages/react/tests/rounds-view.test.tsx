@@ -124,9 +124,9 @@ describe("the selected round and the phone", () => {
     }
     expect(row("2")).toHaveAttribute("aria-selected", "true");
     expect(onPhone().getByRole("img", { name: "Look c1" })).toBeVisible();
-    // The base is as it was, and nothing starts.
-    expect(screen.getByRole("form", { name: "Ask for variants" })).toHaveTextContent("Explore from Look d1");
-    for (const action of [source.pick, source.ask, source.use, source.retryPreview, source.open])
+    // The next ask starts from it, and nothing starts.
+    expect(screen.getByRole("form", { name: "Ask for variants" })).toHaveTextContent("Explore from Look c1");
+    for (const action of [source.ask, source.use, source.retryPreview, source.open])
       expect(action).not.toHaveBeenCalled();
   });
 
@@ -174,13 +174,6 @@ describe("the selected round and the phone", () => {
     expect(section("Round 1")).toBeVisible();
   });
 
-  it("follows the phone when another window continues from a different round", () => {
-    const { publish } = renderWorkspace(fakeSource(fourRounds()));
-    act(() => publish(workspaceOf(FOUR_ROUNDS, "c1")));
-    expect(section("Round 2")).toBeVisible();
-    expect(row("2")).toHaveAttribute("aria-selected", "true");
-  });
-
   describe("with nothing to show yet", () => {
     const running = (variants: readonly string[]) =>
       workspaceOf(
@@ -188,20 +181,22 @@ describe("the selected round and the phone", () => {
         "a1",
       );
 
-    it("keeps the phone as it is, then shows its first variant once drawn while it is still selected", async () => {
+    it("keeps the phone as it is, after its first variant is drawn too, which selecting it again shows", async () => {
       const { publish, user } = renderWorkspace(fakeSource(running([])));
       await user.click(contentOf("3")!);
       expect(section("Round 3")).toBeVisible();
       expect(onPhone().getByRole("img", { name: "Look a1" })).toBeVisible();
       act(() => publish(running(["e1"])));
+      expect(onPhone().getByRole("img", { name: "Look a1" })).toBeVisible();
+      expect(section("Round 3")).toHaveTextContent("Look e1");
+      await user.click(contentOf("3")!);
       expect(onPhone().getByRole("img", { name: "Look e1" })).toBeVisible();
-      expect(row("3")).toHaveAttribute("aria-selected", "true");
     });
 
     it.each([
       ["the phone's own round is selected again", (user: UserEvent) => user.click(contentOf("1")!)],
       ["the phone steps within its round, and back", (user: UserEvent) => user.keyboard("][[")],
-    ])("no longer shows it once %s", async (_, leave) => {
+    ])("is no longer selected once %s", async (_, leave) => {
       const { publish, user } = renderWorkspace(fakeSource(running([])));
       await user.click(contentOf("3")!);
       await leave(user);
@@ -224,16 +219,6 @@ describe("the round section", () => {
     expect(onPhone().getByRole("img", { name: "Look a2" })).toBeVisible();
   });
 
-  it("marks no card as the base, which the ask box names while another variant is on the phone", async () => {
-    const snapshot = fourRounds();
-    const { user } = renderWorkspace(fakeSource({ ...snapshot, tree: { ...snapshot.tree, current: "a1" } }));
-    await user.click(card("Look a2"));
-    const base = card("Look a1");
-    expect(base).toHaveAccessibleName(/, continuing from this$/);
-    expect(base.parentElement?.querySelector(".lucide-check")).toBeNull();
-    expect(screen.getByRole("form", { name: "Ask for variants" })).toHaveTextContent("Explore from Look a1");
-  });
-
   it("says after the title how many variants an Explore has", async () => {
     const version = roundFrom("v", "a2", { mode: "refine" });
     const { user } = renderWorkspace(fakeSource(workspaceOf([...FOUR_ROUNDS, version], "a1")));
@@ -246,7 +231,7 @@ describe("the round section", () => {
     await user.click(contentOf("2")!);
     expect(within(section("Round 2")).getByRole("heading")).toHaveTextContent(/ · 1 variant$/);
     await user.click(currentRow());
-    expect(section("Your current screen")).not.toHaveTextContent(/\d variant/);
+    expect(section("Your current screen")).not.toHaveTextContent(/· \d variant/);
   });
 
   it("says a running round's progress in place of the count", () => {
@@ -542,7 +527,7 @@ describe("expanding a round", () => {
     expect(onPhone().getByRole("img", { name: "Look a1" })).toBeVisible();
     expect(within(section("Round 1")).getAllByRole("img", { name: "On phone" })).toHaveLength(1);
     expect(isTreeShown()).toBe(false);
-    for (const action of [source.pick, source.ask, source.use, source.retryPreview, source.open])
+    for (const action of [source.ask, source.use, source.retryPreview, source.open])
       expect(action).not.toHaveBeenCalled();
   });
 
@@ -554,12 +539,14 @@ describe("expanding a round", () => {
   });
 
   it("follows the phone to another round, and to your current screen, still expanded", async () => {
-    const { publish, user } = renderWorkspace(fakeSource(rounds()));
+    const { publish, user } = renderWorkspace(
+      fakeSource(workspaceOf([...FOUR_ROUNDS, roundFrom("e", "a1", { mode: "refine" })], "a1")),
+    );
     await user.click(expand());
-    act(() => publish(workspaceOf(FOUR_ROUNDS, "c1")));
-    expect(section("Round 2")).toBeVisible();
+    await user.click(versionCard("Look e1"));
+    expect(section("Round 1.2")).toBeVisible();
     expect(isTreeShown()).toBe(false);
-    act(() => publish(workspaceOf(FOUR_ROUNDS)));
+    act(() => publish({ ...workspaceOf([]), asks: FOUR_ROUNDS }));
     expect(section("Your current screen")).toBeVisible();
     await user.click(showRounds());
     expect(currentRow()).toHaveAttribute("aria-selected", "true");

@@ -5,7 +5,7 @@ import type { WorkspaceModel } from "./use-workspace-model.js";
 
 /**
  * The workspace's shortcuts, listened for on the whole page so they work before anything has focus: S for the
- * Selector on the base, Escape, ⌘K for the screen picker, and [ ] through the round on the phone.
+ * Selector, Escape, ⌘K for the screen picker, and [ ] through the round on the phone.
  */
 export function useWorkspaceShortcuts(
   { view, asks, snapshot, selector, isFinding, preview }: WorkspaceModel,
@@ -16,7 +16,7 @@ export function useWorkspaceShortcuts(
   const roundmates = shownId === undefined ? [] : roundmatesOf(asks, snapshot.tree, shownId);
   const onKeyDown = shortcutsHandler({
     root: () => root.current,
-    onSelector: () => !isFinding && view?.isShownBase === true && selector.setSelecting((on) => !on),
+    onSelector: () => !isFinding && view?.isFromShown === true && selector.setSelecting((on) => !on),
     onEscape: () => (selector.isSelecting ? selector.setSelecting(false) : selector.clear()),
     onPicker,
     onStep: (step) => {

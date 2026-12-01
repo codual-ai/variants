@@ -1,16 +1,12 @@
-import type { Variant } from "@codual/variants-core/browser";
-import { Check, CircleCheck, LoaderCircle } from "lucide-react";
+import { CircleCheck, LoaderCircle } from "lucide-react";
 import type { UsedVariant } from "../types.js";
 import { Button } from "../ui/button.js";
 import { LINK } from "../ui/link.js";
 import { Tooltip } from "../ui/tooltip.js";
-import { canPreview, type PreviewStatus } from "../variant-state.js";
+import type { PreviewStatus } from "../variant-state.js";
 
 const WAIT_FOR_PREVIEW = "Wait for the preview to apply it";
 const NO_PREVIEW = "No preview. Check the code changes before applying it.";
-const WAIT_TO_CONTINUE = "Wait for it to be drafted to continue from it";
-/** A button above the phone. */
-const BAR_BUTTON = "h-8 rounded-md px-3 text-variants-meta";
 
 /** What happened to the last Apply to code or Undo of the variant on the phone. */
 export type VariantAction =
@@ -23,46 +19,6 @@ export const replacesLine = (earlier: string) => `Replaces ${earlier}, applied e
 
 export const isBusy = (action: VariantAction, kind: "use" | "undo") =>
   action.kind === "busy" && action.action === kind;
-
-interface ContinueChipProps {
-  readonly variant: Variant;
-  /** Whether the next ask grows from it. */
-  readonly isBase: boolean;
-  readonly onContinue: () => void;
-}
-
-/** Continue, which makes the variant on the phone the one the next ask grows from; on that one, says so. */
-export function ContinueChip({ variant, isBase, onContinue }: ContinueChipProps) {
-  if (isBase) {
-    return (
-      <Button variant="outline" aria-disabled className={BAR_BUTTON}>
-        <Check aria-hidden />
-        Continuing from this
-      </Button>
-    );
-  }
-  return <ContinueButton isReady={canPreview(variant)} onContinue={onContinue} />;
-}
-
-/** "Continue", which makes the variant on the phone the base; it waits for a variant still being drafted. */
-export function ContinueButton({
-  isReady,
-  onContinue,
-}: {
-  readonly isReady: boolean;
-  readonly onContinue: () => void;
-}) {
-  const chip = (
-    <Button
-      aria-disabled={!isReady || undefined}
-      onClick={() => isReady && onContinue()}
-      className={BAR_BUTTON}
-    >
-      Continue
-    </Button>
-  );
-  return isReady ? chip : <Tooltip content={WAIT_TO_CONTINUE}>{chip}</Tooltip>;
-}
 
 /** Why Apply to code waits, or a note when the preview failed; nothing once it is ready. */
 function tipFor(status: PreviewStatus): string | undefined {
@@ -88,7 +44,7 @@ export function ApplyChip({ status, action, onUse }: ApplyChipProps) {
       onClick={() => {
         if (!isWaiting && !isUsing) onUse();
       }}
-      className={BAR_BUTTON}
+      className="h-8 rounded-md px-3 text-variants-meta"
     >
       {isUsing && <LoaderCircle aria-hidden className="animate-spin" />}
       {isUsing ? "Applying…" : "Apply to code"}

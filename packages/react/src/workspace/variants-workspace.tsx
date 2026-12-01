@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { InspirationGallery } from "../finds/inspiration-gallery.js";
 import { LeftPanel } from "../panel/left-panel.js";
 import type { Theme } from "../top-bar/top-bar.js";
@@ -28,11 +28,7 @@ export function VariantsWorkspace({ source, theme, onThemeChange, className }: V
   const [isPickerOpen, setPickerOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   useWorkspaceShortcuts(model, root, () => setPickerOpen((on) => !on));
-  // The chat hears which variant the page shows, to talk about it; its asks grow from the base, as the page's do.
   const shownId = view?.shown.id;
-  useEffect(() => {
-    if (shownId !== undefined) source.view(snapshot.screen, shownId);
-  }, [source, snapshot.screen, shownId]);
   const [visited, setVisited] = useState<readonly string[]>([]);
   if (shownId !== undefined && visited.at(-1) !== shownId)
     setVisited([...visited.filter((id) => id !== shownId), shownId]);

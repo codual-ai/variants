@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { lineage, type Outline, rowsAbove } from "./outline.js";
 
 /** The tree's first row, which stands for your current screen wherever a round id goes. */
@@ -78,14 +78,14 @@ function longestRun(rounds: readonly string[], fits: (round: string) => boolean)
 
 /**
  * What the tree shows: the selected round, which rounds are open, and Path only. The selected round is the phone's,
- * except one picked before it has anything to show: that one waits, and goes on the phone once it can, unless the
- * phone changes first. A new round only scrolls into view.
+ * except one picked before it has anything to show, until the phone changes: the phone never changes by itself. A new
+ * round only scrolls into view.
  */
 export function useOutlineView(input: OutlineViewInput): OutlineView {
   const { outline, previewing, phoneRound, variantFor, onPreview } = input;
   const newest = [...outline.rounds.keys()].at(-1) ?? null;
   const following = phoneRound ?? CURRENT_ROW;
-  const [waiting, setWaiting] = useState<string | null>(null);
+  const [empty, setEmpty] = useState<string | null>(null);
   const [opened, setOpened] = useState<ReadonlySet<string>>(
     () => new Set(lineage(outline, phoneRound ?? newest)),
   );
@@ -103,7 +103,7 @@ export function useOutlineView(input: OutlineViewInput): OutlineView {
   };
   const select = (round: string) => {
     const variant = variantFor(round);
-    setWaiting(variant === undefined ? round : null);
+    setEmpty(variant === undefined ? round : null);
     if (variant !== undefined) onPreview(variant);
     goTo(round);
   };
@@ -111,14 +111,10 @@ export function useOutlineView(input: OutlineViewInput): OutlineView {
   if (seen.previewing !== previewing || seen.newest !== newest) {
     const next = seen.newest !== newest && newest !== null ? newest : following;
     setSeen({ previewing, newest });
-    if (seen.previewing !== previewing) setWaiting(null);
+    if (seen.previewing !== previewing) setEmpty(null);
     if (reveal.round !== next) goTo(next);
   }
-  const ready = waiting === null ? undefined : variantFor(waiting);
-  useEffect(() => {
-    if (ready !== undefined) onPreview(ready);
-  }, [ready, onPreview]);
-  const selected = waiting !== null && outline.rounds.has(waiting) ? waiting : following;
+  const selected = empty !== null && outline.rounds.has(empty) ? empty : following;
   const onPath = new Set(lineage(outline, selected));
   const kept = new Set([...onPath, ...lineage(outline, phoneRound), ...lineage(outline, newest)]);
   const isOpen = (round: string) => opened.has(round);

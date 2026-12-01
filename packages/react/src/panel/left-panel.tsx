@@ -38,7 +38,6 @@ export function LeftPanel({ model, view, visited }: LeftPanelProps) {
         asks={asks}
         platform={view.platform}
         previewing={shown.id}
-        base={view.base.id}
         visited={visited}
         roundActions={roundActionsOf(model, view)}
         starters={{
@@ -46,7 +45,6 @@ export function LeftPanel({ model, view, visited }: LeftPanelProps) {
           count: model.askBox.count,
           suggestions: snapshot.suggestions,
           onSuggest: asking.suggest,
-          continuingFrom: view.hasBase ? view.baseName : null,
         }}
         onPreview={model.preview}
         onRetryPreview={source.retryPreview?.bind(source)}

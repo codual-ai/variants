@@ -147,9 +147,8 @@ export interface VariantsSnapshot {
   readonly project: Project;
   /** The id of the open screen or flow. */
   readonly screen: string;
+  /** The variants; its `current` is the one last put on a phone, in any window, which the screen opens on. */
   readonly tree: Tree;
-  /** The variant asks from outside the page grow from: the one a page shows, or the picked one. */
-  readonly viewing: string;
   readonly details: Readonly<Record<string, VariantDetails>>;
   readonly asks: readonly Ask[];
   /** The variant last put into the project's files; `null` before that. */
@@ -192,7 +191,8 @@ export interface VariantsSource {
   snapshot(): VariantsSnapshot;
   open(screenId: string): void;
   ask(request: AskRequest): Promise<ActionOutcome> | undefined;
-  pick(variantId: string): void;
+  /** Says which variant is on the phone, so asks from the chat grow from it too, and the screen opens on it again. */
+  pick(screenId: string, variantId: string): void;
   use(variantId: string): Promise<ActionOutcome> | undefined;
   /** Draws a variant's preview again, after it failed. */
   retryPreview?(variantId: string): void;
@@ -204,8 +204,6 @@ export interface VariantsSource {
   undoUse?(variantId: string): Promise<ActionOutcome> | undefined;
   /** Names a variant; an empty name gives back the agent's own. Resolves once it's taken, or with why it wasn't. */
   rename?(screenId: string, variantId: string, name: string): Promise<ActionOutcome>;
-  /** Says which variant the page shows, so asks from outside the page grow from it too. */
-  view(screenId: string, variantId: string): void;
   /** Fixes or frees one aspect on the open screen; an ask sets all of them to its own too. */
   fix(aspect: Aspect, isFixed: boolean): void;
   /** Asks the user's coding agent to search the web for examples to borrow style from; the signal cancels it. */

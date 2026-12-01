@@ -22,19 +22,10 @@ export interface StarterAsksProps {
   readonly count: number;
   readonly suggestions: readonly Suggestion[];
   readonly onSuggest: (suggestion: Suggestion) => void;
-  /** The name of the variant asks grow from; `null` while they grow from your current screen. */
-  readonly continuingFrom: string | null;
 }
 
-/** Asks to start from on your current screen; or, while asks grow from a variant, that Continue goes back to it. */
-export function StarterAsks({ screenName, count, suggestions, onSuggest, continuingFrom }: StarterAsksProps) {
-  if (continuingFrom !== null) {
-    return (
-      <p className="text-variants-body text-muted-foreground">
-        Asks explore from {continuingFrom}. Continue to explore from your current screen instead.
-      </p>
-    );
-  }
+/** Asks to start from on your current screen. */
+export function StarterAsks({ screenName, count, suggestions, onSuggest }: StarterAsksProps) {
   return (
     <div className="flex flex-col gap-3">
       <p className="text-variants-body text-muted-foreground">

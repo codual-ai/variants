@@ -20,14 +20,7 @@ import { versionsOf } from "./versions.js";
 interface RoundsViewProps
   extends Pick<
     TreeData,
-    | "details"
-    | "platform"
-    | "previewing"
-    | "base"
-    | "roundActions"
-    | "starters"
-    | "onPreview"
-    | "onRetryPreview"
+    "details" | "platform" | "previewing" | "roundActions" | "starters" | "onPreview" | "onRetryPreview"
   > {
   readonly tree: Tree;
   /** The asks with failed variants already left out. */

@@ -5,7 +5,7 @@ import { NEEDS_ROOM } from "../src/asks/lock-settings.js";
 import type { VariantsSnapshot } from "../src/types.js";
 import { acmeSnapshot, fakeSource, variant } from "./helpers/acme.js";
 import { lockChip } from "./helpers/ask-chips.js";
-import { card, continueFrom, preview, renderWorkspace } from "./helpers/render.js";
+import { card, preview, renderWorkspace } from "./helpers/render.js";
 
 const askBox = () => screen.getByRole("textbox", { name: "Your ask" });
 const round = () => screen.getByRole("region", { name: "Round 1" });
@@ -27,10 +27,10 @@ function askForThree(stage: "replacing" | "exhausted" | "interrupted") {
 describe("VariantsWorkspace asks", () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it("grows a typed ask from the variant continued from, and names it in the tree", async () => {
+  it("grows a typed ask from the variant on the phone, and names it in the tree", async () => {
     const { source, publish, user } = renderWorkspace();
-    await continueFrom(user, "Dark premium");
-    expect(source.pick).toHaveBeenCalledWith("dark");
+    await user.click(card("Dark premium"));
+    expect(source.pick).toHaveBeenCalledWith("paywall", "dark");
     await user.type(askBox(), "Bolder{Enter}");
     expect(source.ask).toHaveBeenCalledWith(expect.objectContaining({ text: "Bolder", from: "dark" }));
 

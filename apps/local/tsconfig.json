@@ -3,5 +3,5 @@
   // The tests reuse the runner's test helpers, so type checking reaches into that package.
   "compilerOptions": { "outDir": "dist", "rootDir": "../.." },
   "include": ["src", "tests"],
-  "exclude": ["src/client"]
+  "exclude": ["src/client", "tests/client"]
 }

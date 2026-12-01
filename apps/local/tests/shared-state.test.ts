@@ -10,21 +10,29 @@ describe("what stays fixed and what the page shows", () => {
     vi.restoreAllMocks();
   });
 
-  it("keeps Fixed and the variant the page shows for each screen apart", async () => {
+  it("keeps Fixed and the phone for each screen apart", async () => {
     const facts = fakeFacts();
     const [paywall] = facts.screens();
     const other = { ...paywall!, id: "react-native:src/Other.tsx#Other", name: "Other" };
-    const { post, snapshots, page } = await servedWorkspace({ ...facts, screens: () => [paywall!, other] });
+    const { post, pick, snapshots, runs, workspace } = await servedWorkspace({
+      ...facts,
+      screens: () => [paywall!, other],
+    });
     const stream = await snapshots();
+    await post("/api/ask", explore(2));
+    await runs[0]!.accept(1, { [SCREEN_FILE]: "export default function PaywallScreen() { return 9; }\n" });
     const free = { concept: false, layout: false, look: false, text: false, journey: false };
     for (const aspect of ["look", "text", "journey"]) await post("/api/fixed", { aspect, fixed: false });
-    const tab = await page("tab");
-    await tab.view("original");
     await post("/api/open", { screen: other.id });
     const opened = await stream.until((snapshot) => snapshot.screen === other.id);
     expect(opened.fixed).toEqual({ concept: false, layout: false, look: true, text: true, journey: true });
+    // Late: it's the phone of the screen it was put on, not of the one open now.
+    expect((await pick("run1/1")).status).toBe(202);
+    expect(workspace.snapshot().tree.current).toBe("original");
     await post("/api/open", { screen: SCREEN_ID });
-    expect((await stream.until((snapshot) => snapshot.screen === SCREEN_ID)).fixed).toEqual(free);
+    const back = await stream.until((snapshot) => snapshot.screen === SCREEN_ID);
+    expect(back.fixed).toEqual(free);
+    expect(back.tree.current).toBe("run1/1");
   });
 
   it("keeps Fixed per screen, set by the page or by an ask", async () => {
@@ -56,58 +64,17 @@ describe("what stays fixed and what the page shows", () => {
     expect((await stream.until((snapshot) => snapshot.error !== null)).fixed).toEqual(before);
   });
 
-  it("asks from outside the page grow from the variant the page shows, once it can grow", async () => {
-    const { post, snapshots, runs, page } = await servedWorkspace();
+  it("puts a variant on the phone without clearing why another action failed", async () => {
+    const { post, pick, snapshots, runs, workspace } = await servedWorkspace();
     const stream = await snapshots();
     await post("/api/ask", explore(2));
-    await stream.until((snapshot) => snapshot.asks.length === 1);
-    const tab = await page("tab");
-    await tab.view("run1/1");
-    expect((await stream.until((snapshot) => snapshot.error === null)).viewing).toBe("original");
     await runs[0]!.accept(1, { [SCREEN_FILE]: "export default function PaywallScreen() { return 9; }\n" });
-    await stream.until((snapshot) => snapshot.viewing === "run1/1");
-    expect((await tab.view("elsewhere")).status).toBe(409);
-    expect((await post("/api/view", { page: "unknown", screen: SCREEN_ID, variant: "run1/1" })).status).toBe(
-      409,
-    );
-  });
-
-  it("ignores a page's report about a screen that isn't open", async () => {
-    const { post, snapshots, runs, page } = await servedWorkspace();
-    const stream = await snapshots();
-    await post("/api/ask", explore(2));
-    await stream.until((snapshot) => snapshot.asks.length === 1);
-    await runs[0]!.accept(1, { [SCREEN_FILE]: "export default function PaywallScreen() { return 9; }\n" });
-    const tab = await page("tab");
-    expect((await tab.view("run1/1", "react-native:src/Gone.tsx#Gone")).status).toBe(202);
-    await post("/api/fixed", { aspect: "layout", fixed: true });
-    expect((await stream.until((snapshot) => snapshot.fixed.layout)).viewing).toBe("original");
-  });
-
-  it("follows the page that reported last, and the others once it closes", async () => {
-    const { post, snapshots, runs, page } = await servedWorkspace();
-    const stream = await snapshots();
-    await post("/api/ask", explore(2));
-    await stream.until((snapshot) => snapshot.asks.length === 1);
-    await runs[0]!.accept(1, { [SCREEN_FILE]: "export default function PaywallScreen() { return 1; }\n" });
-    await runs[0]!.accept(2, { [SCREEN_FILE]: "export default function PaywallScreen() { return 2; }\n" });
-    const [first, second] = [await page("first"), await page("second")];
-    await first.view("run1/1");
-    await second.view("run1/2");
-    await stream.until((snapshot) => snapshot.viewing === "run1/2");
-    await second.close();
-    await stream.until((snapshot) => snapshot.viewing === "run1/1");
-    await first.close();
-    expect((await stream.until((snapshot) => snapshot.viewing === "original")).tree.current).toBe("original");
-  });
-
-  it("saves nothing when a page leaves, even once the workspace has closed", async () => {
-    const { workspace } = await openWorkspace(await appRepo(), await tempDir());
-    const leave = workspace.pageOpened("tab");
-    await workspace.close();
-    const save = vi.spyOn(Store.prototype, "save");
-    leave();
-    expect(save).not.toHaveBeenCalled();
+    await post("/api/use", { variant: "nowhere" });
+    const { error } = await stream.until((snapshot) => snapshot.error !== null);
+    await pick("run1/1");
+    expect(workspace.snapshot()).toMatchObject({ error, tree: { current: "run1/1" } });
+    expect((await pick("elsewhere")).status).toBe(409);
+    expect((await pick("original", "react-native:src/Gone.tsx#Gone")).status).toBe(409);
   });
 });
 
@@ -190,7 +157,7 @@ describe("going back to an earlier round", () => {
     [SCREEN_FILE]: `export default function PaywallScreen() { return ${value}; }\n`,
   });
 
-  it("grows new rounds and versions from an older variant it continues from, keeping later rounds, after a reopen too", async () => {
+  it("grows new rounds and versions from an older variant put on the phone, keeping later rounds, after a reopen too", async () => {
     const app = await appRepo();
     const workDir = await tempDir();
     const { workspace, runs } = await openWorkspace(app, workDir);
@@ -208,16 +175,16 @@ describe("going back to an earlier round", () => {
     await runs[0]!.accept(2, screenCode(2));
     await workspace.stop("run1");
     await allDone();
-    // Round 2 grows from Round 1's first, and the base moves deeper, to Round 2's.
-    await workspace.pick("run1/1");
+    // Round 2 grows from Round 1's first, and the phone moves deeper, to Round 2's.
+    workspace.pick(SCREEN_ID, "run1/1");
     await workspace.ask({ ...explore(2), from: "run1/1" } as Body);
     await runs[1]!.accept(1, screenCode(3));
     runs[1]!.finish();
     await allDone();
-    await workspace.pick("run2/1");
+    workspace.pick(SCREEN_ID, "run2/1");
 
     // Back to Round 1's second, from the stopped round.
-    await workspace.pick("run1/2");
+    workspace.pick(SCREEN_ID, "run1/2");
     await workspace.ask({ ...explore(2), from: "run1/2" } as Body);
     expect(runs[2]?.request.baseCommit).toBe(branchOf("run1/2"));
     const explored = workspace.snapshot();

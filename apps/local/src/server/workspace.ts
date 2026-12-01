@@ -8,7 +8,7 @@ import type { PreviewTries } from "./preview-retries.js";
 import type { Previews } from "./previews.js";
 import { branchCommit, currentBranch, headCommit, patch } from "./repo.js";
 import type { SavedReferences } from "./saved-references.js";
-import { canGrowFrom, openScreen, usable } from "./screen-state.js";
+import { openScreen, usable } from "./screen-state.js";
 import { layoutNoteOf, snapshotOf, unscannedNote } from "./snapshot.js";
 import { isRendered, type ScreenState, type Store, type WorkspaceState } from "./store.js";
 import { screenSuggestions } from "./suggestions.js";
@@ -45,8 +45,8 @@ interface LastUse {
 }
 
 /**
- * The page's data and actions over the project: the open screen, its variants tree and asks, picking and using a
- * variant. Each change publishes a new snapshot and is saved.
+ * The page's data and actions over the project: the open screen, its variants tree and asks, putting a variant on
+ * the phone and using it. Each change publishes a new snapshot and is saved.
  */
 export class Workspace {
   readonly #listeners = new Set<() => void>();
@@ -60,8 +60,6 @@ export class Workspace {
   readonly #searches = new Set<Promise<void>>();
   #snapshot: Snapshot;
   #error: string | null = null;
-  /** The variant a page shows, by screen, while a page is open; kept for this session only. */
-  readonly #pages = new Map<string, PageView>();
   #lastUse: LastUse | undefined;
 
   private constructor(
@@ -141,50 +139,22 @@ export class Workspace {
     return finding;
   }
 
-  pick(variantId: string): Promise<void> {
-    return this.#act(async () => {
-      const { screen, state: screenState } = this.#open();
-      screenState.tree.current = pick(this.#asking.treeOf(screen.id), variantId).current;
-    });
+  /**
+   * Puts a variant on a screen's phone, as the window in use says: the chat's next ask grows from it, and the screen
+   * opens on it again.
+   */
+  pick(screenId: string, variantId: string) {
+    const { current } = pick(this.#asking.treeOf(screenId), variantId);
+    const screenState = this.state.screens[screenId];
+    if (screenState === undefined || screenState.tree.current === current) return;
+    screenState.tree.current = current;
+    this.#changed();
   }
 
   /** Draws a variant of the open screen again: after its preview failed, or afresh. */
   retryPreview(variantId: string): Promise<void> {
     const { screen } = this.#open();
     return this.#asking.retryPreview(screen, variantId);
-  }
-
-  /**
-   * Records the variant a connected page shows on `screenId`, as its latest report. A report about a screen that
-   * isn't open any more is out of date, so it's ignored.
-   */
-  view(pageId: string, screenId: string, variantId: string) {
-    const page = this.#pages.get(pageId);
-    if (page === undefined) throw new Error("This page lost its connection. Reload it.");
-    const { screen } = this.#open();
-    if (screenId !== screen.id) return;
-    if (!this.#asking.treeOf(screen.id).variants.some(({ id }) => id === variantId)) {
-      throw new Error("That variant is gone. Reload the page.");
-    }
-    page.viewed = variantId;
-    page.screen = screenId;
-    // Map order is report order, so the last entry is the page that reported last.
-    this.#pages.delete(pageId);
-    this.#pages.set(pageId, page);
-    this.#publish();
-  }
-
-  /** Counts one of a page's event streams until the returned function is called; its last one ends its view. */
-  pageOpened(pageId: string): () => void {
-    const page = this.#pages.get(pageId) ?? { streams: 0, screen: null, viewed: null };
-    page.streams += 1;
-    this.#pages.set(pageId, page);
-    return () => {
-      page.streams -= 1;
-      if (page.streams > 0) return;
-      this.#pages.delete(pageId);
-      this.#publish();
-    };
   }
 
   /** Fixes or frees one aspect on the open screen for the next ask. */
@@ -342,7 +312,6 @@ export class Workspace {
     this.#publish();
   }
 
-  // What pages show isn't saved, so a page reporting or leaving, even after close, writes nothing.
   #publish() {
     this.#snapshot = this.#build();
     for (const listener of this.#listeners) listener();
@@ -362,8 +331,6 @@ export class Workspace {
     const suggestions = this.#suggestions.get(screen.id) ?? screenSuggestions(this.options.facts, screen);
     this.#suggestions.set(screen.id, suggestions);
     const tree = this.#asking.treeOf(screen.id);
-    const reported = [...this.#pages.values()].findLast((page) => page.screen === screen.id)?.viewed;
-    const viewed = tree.variants.find((variant) => variant.id === reported);
     return snapshotOf({
       project: {
         ...this.options.project,
@@ -375,7 +342,6 @@ export class Workspace {
       screen,
       screenState,
       tree,
-      viewing: viewed !== undefined && canGrowFrom(viewed) ? viewed.id : tree.current,
       rejected: this.#asking.rejectedOn(screen.id),
       livePreview: (variantId) => this.#asking.previewPhase(screen, variantId),
       lastUse:
@@ -388,13 +354,6 @@ export class Workspace {
       error: this.#error,
     });
   }
-}
-
-/** One connected page: its open event streams, and the variant it last said it shows. */
-interface PageView {
-  streams: number;
-  screen: string | null;
-  viewed: string | null;
 }
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
