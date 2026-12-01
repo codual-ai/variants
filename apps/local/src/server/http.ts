@@ -13,6 +13,7 @@ import {
   openRequestSchema,
   PAGE_STREAM,
   REFUSED,
+  renameRequestSchema,
   stopRequestSchema,
   variantRequestSchema,
   viewRequestSchema,
@@ -199,6 +200,13 @@ const ACTIONS = new Map<
     async (workspace, body) => {
       const { page, screen, variant } = viewRequestSchema.parse(body);
       workspace.view(page, screen, variant);
+    },
+  ],
+  [
+    API.rename,
+    (workspace, body) => {
+      const { screen, variant, name } = renameRequestSchema.parse(body);
+      return workspace.rename(screen, variant, name);
     },
   ],
 ]);

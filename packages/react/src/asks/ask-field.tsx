@@ -34,12 +34,7 @@ export function AskField({
   const { preset } = draft;
   return (
     <>
-      <FromLine
-        askMode={mode.askMode}
-        fromName={from.name}
-        count={mode.count}
-        onCountChange={mode.onCountChange}
-      />
+      <FromLine askMode={mode.askMode} from={from} count={mode.count} onCountChange={mode.onCountChange} />
       {preset !== null && (
         <PresetTag
           label={preset.text}

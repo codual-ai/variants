@@ -197,6 +197,20 @@ export class Workspace {
     });
   }
 
+  /**
+   * Gives a variant the person's name, or the agent's own back when it's empty; a refusal tells only the page that
+   * asked.
+   */
+  async rename(screenId: string, variantId: string, name: string): Promise<void> {
+    const screenState = this.state.screens[screenId];
+    const variant = this.#asking.treeOf(screenId).variants.find(({ id }) => id === variantId);
+    if (screenState === undefined || variant === undefined) throw new Error("That variant is gone.");
+    if (variant.parent === null) throw new Error("Your current screen keeps its name.");
+    const { [variantId]: _replaced, ...others } = screenState.names;
+    screenState.names = name === "" ? others : { ...others, [variantId]: name };
+    this.#changed();
+  }
+
   use(variantId: string): Promise<void> {
     return this.#serially(() => this.#use(variantId));
   }

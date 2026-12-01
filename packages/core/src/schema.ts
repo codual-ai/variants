@@ -24,6 +24,9 @@ export const hierarchySchema = z.strictObject({
   order: hierarchyPart,
 });
 
+/** How long a name the person gives a variant may be. */
+export const MAX_VARIANT_NAME = 60;
+
 export const variantSchema = z.strictObject({
   id: z.string().min(1),
   parent: z.string().min(1).nullable(),

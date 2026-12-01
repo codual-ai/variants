@@ -10,6 +10,7 @@ import type { Ask, VariantDetails } from "../types.js";
 import { canPreview } from "../variant-state.js";
 import { type RoundActions, RoundMessage } from "./round-message.js";
 import { RunningStrip, type StopControl } from "./running-strip.js";
+import { type Renaming, VariantName } from "./variant-name.js";
 
 /** Why a round came back short, in plain words that never say a variant failed. */
 const ENDED_LINES: Readonly<Record<NonNullable<Ask["ended"]>, string>> = {
@@ -25,6 +26,8 @@ interface DetailsPanelProps {
   readonly versions: Versions;
   /** The variant on the phone, which the panel is about. */
   readonly shown: Variant;
+  /** The variant on the phone, to rename; `null` while its name can't be changed. */
+  readonly renaming: Renaming | null;
   readonly base: string;
   readonly onPreview: (variantId: string) => void;
   /** Stops the running ask; `null` when none runs or the source can't stop one. */
@@ -72,7 +75,7 @@ export function DetailsPanel(props: DetailsPanelProps) {
  * kept, and its versions when it was refined.
  */
 function VariantDetailsView(props: DetailsPanelProps) {
-  const { tree, details, asks, versions, shown, base, onPreview, actions, roundActions } = props;
+  const { tree, details, asks, versions, shown, renaming, base, onPreview, actions, roundActions } = props;
   const design = versions.designOf.get(shown.id) ?? shown.id;
   const round = asks.find((ask) => ask.variants.includes(design));
   const madeIt = asks.find((ask) => ask.variants.includes(shown.id));
@@ -95,7 +98,17 @@ function VariantDetailsView(props: DetailsPanelProps) {
         />
       )}
       <h2 className="text-variants-title text-balance">
-        {own?.name ?? (canPreview(shown) ? shown.id : "Drafting…")}
+        {renaming !== null && own !== undefined ? (
+          <VariantName
+            key={shown.id}
+            {...renaming}
+            name={own.name}
+            place="details"
+            className="-mx-1.5 px-1.5 text-balance wrap-anywhere"
+          />
+        ) : (
+          (own?.name ?? (canPreview(shown) ? shown.id : "Drafting…"))
+        )}
       </h2>
       {actions}
       {own?.summary ? <p className="text-variants-body text-muted-foreground">{own.summary}</p> : null}

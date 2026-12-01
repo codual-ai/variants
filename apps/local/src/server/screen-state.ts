@@ -50,7 +50,15 @@ export async function freshScreen(
   });
   const original = { ...emptyView(), regions: listedRegions(facts.parts(screen.id)) };
   const rootCommit = await headCommit(repo);
-  return { rootCommit, tree, asks: [], views: { [ROOT_ID]: original }, used: null, fixed: DEFAULT_FIXED };
+  return {
+    rootCommit,
+    tree,
+    asks: [],
+    views: { [ROOT_ID]: original },
+    used: null,
+    fixed: DEFAULT_FIXED,
+    names: {},
+  };
 }
 
 /** Whether new variants can grow from `variant`: the original, or one that passed its checks. */

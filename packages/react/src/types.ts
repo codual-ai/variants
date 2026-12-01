@@ -202,6 +202,8 @@ export interface VariantsSource {
   stop?(askId: string): Promise<ActionOutcome> | undefined;
   /** Puts back the files the used variant wrote. */
   undoUse?(variantId: string): Promise<ActionOutcome> | undefined;
+  /** Names a variant; an empty name gives back the agent's own. Resolves once it's taken, or with why it wasn't. */
+  rename?(screenId: string, variantId: string, name: string): Promise<ActionOutcome>;
   /** Says which variant the page shows, so asks from outside the page grow from it too. */
   view(screenId: string, variantId: string): void;
   /** Fixes or frees one aspect on the open screen; an ask sets all of them to its own too. */

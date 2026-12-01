@@ -2,7 +2,7 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { DEFAULT_FIXED, keepSchema, leavesRoom, treeSchema, type Variant } from "@codual/variants-core";
 import { z } from "zod";
-import { regionSchema, savedAskSchema } from "../api.js";
+import { namesSchema, regionSchema, savedAskSchema } from "../api.js";
 import { PREVIEW_FILE } from "./previews.js";
 
 const STATE_FILE = "workspace.json";
@@ -39,6 +39,8 @@ const screenStateSchema = z.strictObject({
   fixed: keepSchema
     .default(DEFAULT_FIXED)
     .transform((keep) => (leavesRoom(keep) ? keep : { ...keep, layout: false })),
+  /** Names the person gave variants, shown instead of the agent's; states saved before they were kept have none. */
+  names: namesSchema.default({}),
 });
 
 const stateSchema = z.strictObject({

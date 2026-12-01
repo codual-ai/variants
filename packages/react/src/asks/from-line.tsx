@@ -10,24 +10,36 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "../ui/dropdown-menu.js";
+import type { AskFrom } from "./ask-box-props.js";
+import { VariantName } from "./variant-name.js";
 
 const COUNTS = [1, 2, 3, 4, 5] as const;
 
 export interface FromLineProps {
   readonly askMode: AskMode;
-  readonly fromName: string;
+  readonly from: AskFrom;
   readonly count: number;
   readonly onCountChange: (count: number) => void;
 }
 
 /** What the next ask grows from: "Explore from Warm glow table · 3 variants", or "Refine Warm glow table". */
-export function FromLine({ askMode, fromName, count, onCountChange }: FromLineProps) {
+export function FromLine({ askMode, from, count, onCountChange }: FromLineProps) {
   return (
-    <div className="flex h-8 min-w-0 items-center gap-1 px-3 pt-2 text-variants-meta text-muted-foreground">
-      <span className="min-w-0 truncate">
-        {askMode === "refine" ? "Refine " : "Explore from "}
-        <span className="font-medium text-foreground">{fromName}</span>
-      </span>
+    <div className="flex h-8 min-w-0 items-center gap-1.5 px-3 pt-2 text-variants-meta text-muted-foreground">
+      <span className="shrink-0">{askMode === "refine" ? "Refine " : "Explore from "}</span>
+      {from.renaming === null ? (
+        <span className="min-w-0 truncate font-medium text-foreground">{from.name}</span>
+      ) : (
+        <span className="min-w-10 leading-6 font-medium text-foreground">
+          <VariantName
+            key={from.renaming.variant}
+            {...from.renaming}
+            name={from.name}
+            place="ask"
+            className="-mx-0.75 max-w-[calc(100%+0.375rem)] truncate px-0.75"
+          />
+        </span>
+      )}
       {askMode === "explore" && (
         <>
           <span aria-hidden>·</span>

@@ -8,6 +8,7 @@ import { useVariantsSnapshot } from "../use-variants.js";
 import { type Editing, sameKeep } from "./editing.js";
 import { usePendingAction } from "./pending-action.js";
 import { shownView } from "./shown-view.js";
+import { useNaming } from "./use-naming.js";
 import { useSelection } from "./use-selection.js";
 
 /**
@@ -26,6 +27,7 @@ export function useWorkspaceModel(source: VariantsSource) {
   const askBox = useAskBox();
   const pending = usePendingAction(snapshot);
   const finds = useFinds(source);
+  const naming = useNaming(source);
   const composerInput = useRef<HTMLTextAreaElement>(null);
   const findButton = useRef<HTMLButtonElement>(null);
   const [editing, setEditing] = useState<Editing | null>(null);
@@ -45,6 +47,8 @@ export function useWorkspaceModel(source: VariantsSource) {
     askBox,
     pending,
     finds,
+    /** The variants' names being changed; `null` when the source can't rename. */
+    naming,
     /** The round being edited in the ask box; `null` otherwise. */
     editing,
     setEditing,
