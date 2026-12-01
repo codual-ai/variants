@@ -40,7 +40,7 @@ describe("VariantsWorkspace asks", () => {
     );
     const tree = screen.getByRole("complementary", { name: "Variants" });
     expect(
-      within(tree).getByRole("button", { name: "Round 2 · “Bolder” · from Dark premium" }),
+      within(tree).getByRole("treeitem", { name: "Round 1.1 · “Bolder” · from Dark premium" }),
     ).toBeVisible();
   });
 
@@ -95,7 +95,7 @@ describe("VariantsWorkspace asks", () => {
     const { publish } = renderWorkspace();
     act(() => publish(askForThree("replacing")));
     expect(runningStrip()).toHaveTextContent("Making 3 variants · 2 of 3 ready");
-    expect(document.body).not.toHaveTextContent(/skip|Only/i);
+    expect(document.body).not.toHaveTextContent(/skip|Only \d/i);
   });
 
   it("ends an ask that came back short with what fits, and no failure text", async () => {

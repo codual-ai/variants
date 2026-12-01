@@ -1,6 +1,9 @@
 import { askText } from "../ask-rounds.js";
 import type { Ask } from "../types.js";
 
+/** How a card or version says, for screen readers, that the next ask grows from it. */
+export const CONTINUING = ", continuing from this";
+
 /** One Refine of a design: the variant it made, its number (2 for the first), and what was asked. */
 export interface Version {
   readonly id: string;

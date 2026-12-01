@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { InspirationGallery } from "../finds/inspiration-gallery.js";
 import type { Theme } from "../top-bar/top-bar.js";
-import { TreeDrawer } from "../tree/tree-drawer.js";
+import { TreeDrawer, TreeDrawerClose } from "../tree/tree-drawer.js";
 import { VariantsPanel } from "../tree/variants-panel.js";
 import type { VariantsSource } from "../types.js";
 import { cn } from "../ui/cn.js";
@@ -19,7 +19,7 @@ const WIDE_WORKSPACE = 1280;
 /** The Details column's width is set once, as a variable both layouts read. */
 const DETAILS_COLUMN = "[--details-column:clamp(340px,28vw,440px)]";
 const COLUMNS = {
-  wide: "grid-cols-[var(--details-column)_minmax(0,1fr)_360px]",
+  wide: "grid-cols-[var(--details-column)_minmax(0,1fr)_clamp(400px,33vw,480px)]",
   narrow: "grid-cols-[var(--details-column)_minmax(0,1fr)]",
 } as const;
 
@@ -48,7 +48,7 @@ export function VariantsWorkspace({ source, theme, onThemeChange, className }: V
     if (shownId !== undefined) source.view(snapshot.screen, shownId);
   }, [source, snapshot.screen, shownId]);
   if (view === null) return null;
-  const variantsPanel = (
+  const variantsPanel = (headerEnd?: ReactNode) => (
     <VariantsPanel
       tree={snapshot.tree}
       details={snapshot.details}
@@ -59,6 +59,7 @@ export function VariantsWorkspace({ source, theme, onThemeChange, className }: V
       onPreview={model.preview}
       onRetryPreview={source.retryPreview?.bind(source)}
       count={askBox.count}
+      headerEnd={headerEnd}
     />
   );
   const openFixed = () => {
@@ -82,7 +83,7 @@ export function VariantsWorkspace({ source, theme, onThemeChange, className }: V
           treeToggle={
             isWide ? null : (
               <TreeDrawer isOpen={isTreeOpen} onOpenChange={setTreeOpen}>
-                {variantsPanel}
+                {variantsPanel(<TreeDrawerClose />)}
               </TreeDrawer>
             )
           }
@@ -106,7 +107,7 @@ export function VariantsWorkspace({ source, theme, onThemeChange, className }: V
           {/* Hidden, not unmounted, while Find inspiration covers them, so they keep their place. */}
           <div hidden={model.isFinding} className="contents">
             <Canvas model={model} view={view} />
-            {isWide && <div className="flex min-h-0 min-w-0">{variantsPanel}</div>}
+            {isWide && <div className="flex min-h-0 min-w-0">{variantsPanel()}</div>}
           </div>
         </div>
       </div>

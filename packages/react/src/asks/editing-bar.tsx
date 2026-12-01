@@ -3,7 +3,7 @@ import { Button } from "../ui/button.js";
 
 /** The round being edited in the ask box, and how to stop editing it. */
 export interface EditingControl {
-  /** "Editing Round 2 · from Warm glow table". */
+  /** "Editing Round 1.1 · from Warm glow table". */
   readonly label: string;
   /** Why something of the round couldn't be put back, or `null`. */
   readonly note: string | null;
@@ -11,7 +11,7 @@ export interface EditingControl {
   readonly onCancel: () => void;
 }
 
-/** The slim bar above the ask box while a round is loaded into it: "Editing Round 2 · from Warm glow table · Cancel". */
+/** The slim bar above the ask box while a round is loaded into it: "Editing Round 1.1 · from Warm glow table · Cancel". */
 export function EditingBar({ label, note, onCancel }: EditingControl) {
   return (
     <section

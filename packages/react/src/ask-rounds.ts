@@ -1,18 +1,9 @@
 import { QUICK_ASKS } from "./fixed.js";
+import type { ShownAsk } from "./shown-asks.js";
 import type { Ask, VariantDetails } from "./types.js";
 
-/** Which Explore round an ask is (1 for the first), or `null` for a Refine ask, which has no round. */
-function roundNumber(asks: readonly Ask[], index: number): number | null {
-  const ask = asks[index];
-  if (ask === undefined || ask.mode === "refine") return null;
-  return asks.slice(0, index + 1).filter((each) => each.mode === "explore").length;
-}
-
-/** How an ask is named in the tree: "Round 2" for the second Explore ask, "Refine" for a change. */
-export function roundLabel(asks: readonly Ask[], index: number): string {
-  const round = roundNumber(asks, index);
-  return round === null ? "Refine" : `Round ${round}`;
-}
+/** How an ask is named everywhere a person sees it: "Round 1.2", or "Refine" for a new version of a design. */
+export const roundLabel = (ask: ShownAsk) => (ask.place === null ? "Refine" : `Round ${ask.place.number}`);
 
 /** What was asked, in words: a quick ask by its name, a typed one as typed. */
 export const askText = (ask: Ask) => (ask.quickAsk === null ? ask.text : QUICK_ASKS[ask.quickAsk].text);

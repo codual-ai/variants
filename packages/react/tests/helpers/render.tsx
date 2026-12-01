@@ -10,9 +10,9 @@ export function renderWorkspace(source = fakeSource()) {
   return { ...source, user: userEvent.setup() };
 }
 
-/** A variant's card in the tree, by its name, which follows its round: "Round 1, Dark premium, 1 of 2". */
+/** A variant's card in the selected round, by its name, which follows its round: "Round 1, Dark premium, 1 of 2". */
 export const card = (name: string) =>
-  within(screen.getByRole("list", { name: "Variants tree" })).getByRole("button", {
+  within(screen.getByRole("list", { name: "Round variants" })).getByRole("button", {
     name: new RegExp(`^[^,]+, ${name},`),
   });
 
@@ -22,4 +22,10 @@ export async function continueFrom(user: UserEvent, name: string) {
   await user.click(
     within(screen.getByRole("complementary", { name: "Details" })).getByRole("button", { name: "Continue" }),
   );
+}
+
+/** Picks an item of the variants header's ⋯ menu. */
+export async function pickTreeOption(user: UserEvent, role: "menuitem" | "menuitemcheckbox", name: string) {
+  await user.click(screen.getByRole("button", { name: "Tree options" }));
+  await user.click(screen.getByRole(role, { name }));
 }

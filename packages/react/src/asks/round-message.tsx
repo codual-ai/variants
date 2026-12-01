@@ -17,7 +17,7 @@ export interface RoundActions {
 }
 
 interface RoundMessageProps {
-  /** "Round 2". */
+  /** "Round 1.1". */
   readonly round: string;
   readonly text: string;
   readonly isTyped: boolean;

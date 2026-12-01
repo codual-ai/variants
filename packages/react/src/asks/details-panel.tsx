@@ -46,8 +46,7 @@ interface DetailsPanelProps {
  */
 export function DetailsPanel(props: DetailsPanelProps) {
   const { tree, asks, stop, children } = props;
-  const runningIndex = asks.findIndex((ask) => ask.seconds === null);
-  const running = asks[runningIndex];
+  const running = asks.find((ask) => ask.seconds === null);
   const isReady = (id: string) => tree.variants.some((variant) => variant.id === id && canPreview(variant));
   return (
     <aside aria-label="Details" className="flex min-h-0 min-w-0 flex-col border-r border-border bg-muted/40">
@@ -58,7 +57,7 @@ export function DetailsPanel(props: DetailsPanelProps) {
         {running !== undefined && (
           <RunningStrip
             ask={running}
-            round={roundLabel(asks, runningIndex)}
+            round={roundLabel(running)}
             ready={running.variants.filter(isReady).length}
             stop={stop}
           />
@@ -76,8 +75,7 @@ export function DetailsPanel(props: DetailsPanelProps) {
 function VariantDetailsView(props: DetailsPanelProps) {
   const { tree, details, asks, versions, shown, base, onPreview, actions, roundActions } = props;
   const design = versions.designOf.get(shown.id) ?? shown.id;
-  const roundIndex = asks.findIndex((ask) => ask.variants.includes(design));
-  const round = asks[roundIndex];
+  const round = asks.find((ask) => ask.variants.includes(design));
   const madeIt = asks.find((ask) => ask.variants.includes(shown.id));
   const own = details[shown.id];
   const receipt = madeIt === undefined ? null : fixedReceipt(madeIt.selection, madeIt.keep);
@@ -88,13 +86,13 @@ function VariantDetailsView(props: DetailsPanelProps) {
     <div className="flex flex-col gap-3">
       {round !== undefined && (
         <RoundMessage
-          round={roundLabel(asks, roundIndex)}
+          round={roundLabel(round)}
           text={askText(round)}
           isTyped={round.quickAsk === null}
           references={round.references}
           from={sourceName(round, details)}
           ended={round.ended === undefined ? null : ENDED_LINES[round.ended]}
-          actions={roundActions(round, roundLabel(asks, roundIndex))}
+          actions={roundActions(round, roundLabel(round))}
         />
       )}
       <h2 className="text-variants-title text-balance">
