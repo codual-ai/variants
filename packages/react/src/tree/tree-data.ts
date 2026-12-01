@@ -5,6 +5,7 @@ import type { ShownAsk } from "../shown-asks.js";
 import type { VariantDetails } from "../types.js";
 import { canPreview } from "../variant-state.js";
 import type { Outline } from "./outline.js";
+import type { Versions } from "./versions.js";
 
 /** What the tree and the round section share, worked out once per render of the column. */
 export interface TreeData {
@@ -16,11 +17,11 @@ export interface TreeData {
   readonly repeatedTitles: ReadonlySet<string>;
   /** Your current screen. */
   readonly root: Variant;
-  /** The round holding the design on the phone; `null` while it shows your current screen. */
+  /** The round that made the variant on the phone; `null` while it shows your current screen. */
   readonly phoneRound: string | null;
-  /** The variant on the phone, and the design it is a version of, or itself. */
+  /** The variant on the phone, and its design's versions; `null` when it has none. */
   readonly previewing: string;
-  readonly shownDesign: string;
+  readonly versions: Versions | null;
   /** The variant asks grow from. */
   readonly base: string;
   readonly onPreview: (variantId: string) => void;
@@ -31,29 +32,28 @@ export interface TreeData {
 /** What a finished round says when it made none. */
 export const NO_VARIANTS = "No variants";
 
+/** What a round asked, apart from every other's: a Refine's is of one variant. */
+const titleKey = (ask: ShownAsk) => `${ask.mode === "refine" ? ask.from : ""}\n${askText(ask)}`;
+
 /** What each round asked for that another round asked for too. */
 export function repeatedTitles(asks: readonly ShownAsk[]): ReadonlySet<string> {
   const seen = new Set<string>();
   const repeated = new Set<string>();
   for (const ask of asks) {
-    if (ask.place === null) continue;
-    const title = askText(ask);
+    const title = titleKey(ask);
     if (seen.has(title)) repeated.add(title);
     seen.add(title);
   }
   return repeated;
 }
 
-/** A round's variants that are still in the tree. */
-export const variantsOf = (data: TreeData, ask: ShownAsk): readonly Variant[] =>
-  ask.variants.flatMap((id) => {
-    const variant = data.byId.get(id);
-    return variant === undefined ? [] : [variant];
-  });
+/** These variants, or the ones still here. */
+export const variantsIn = (data: TreeData, ids: readonly string[]): readonly Variant[] =>
+  ids.flatMap((id) => data.byId.get(id) ?? []);
 
 /** The names of a round's variants that are ready. */
 const readyNames = (data: TreeData, ask: ShownAsk): readonly string[] =>
-  variantsOf(data, ask)
+  variantsIn(data, ask.variants)
     .filter(canPreview)
     .map((variant) => nameOf(data, variant.id));
 
@@ -63,18 +63,27 @@ export const roundStatus = (data: TreeData, ask: ShownAsk) =>
 
 export const nameOf = (data: TreeData, id: string) => data.details[id]?.name ?? id;
 
+/** What a round asked: a Refine's starts with what it refined, as in "Warm glow table: Make the glow warmer". */
+export const askTitle = (data: TreeData, ask: ShownAsk) => withRefined(data, ask, askText(ask));
+
+function withRefined(data: TreeData, { mode, from }: ShownAsk, words: string): string {
+  if (mode !== "refine") return words;
+  return `${from === data.root.id ? "Your current screen" : nameOf(data, from)}: ${words}`;
+}
+
 /** What tells a round's title from another's that asked the same: ": Big hand on a tray", or nothing. */
 function titleSuffix(data: TreeData, ask: ShownAsk): string {
-  const [first] = data.repeatedTitles.has(askText(ask)) ? readyNames(data, ask) : [];
+  const [first] = data.repeatedTitles.has(titleKey(ask)) ? readyNames(data, ask) : [];
   return first === undefined ? "" : `: ${first}`;
 }
 
 /** A round's title: what was asked, and its first ready variant's name when another round asked the same. */
-export const roundTitle = (data: TreeData, ask: ShownAsk) => `${askText(ask)}${titleSuffix(data, ask)}`;
+export const roundTitle = (data: TreeData, ask: ShownAsk) =>
+  `${askTitle(data, ask)}${titleSuffix(data, ask)}`;
 
 /** "from 1.1.2" on a round whose parent isn't the row it is nested under, so nothing else in the tree says it. */
 function originWords({ outline }: TreeData, { place }: ShownAsk): string {
-  if (place === null || place.parent === null || place.parent === place.under) return "";
+  if (place.parent === null || place.parent === place.under) return "";
   const parent = outline.rounds.get(place.parent)?.place.number;
   return parent === undefined ? "" : `from ${parent}`;
 }
@@ -91,9 +100,10 @@ export function rowWords(data: TreeData, ask: ShownAsk): string {
 
 /** A round in words, for screen readers and its tooltip: "Round 1.2 · “Calmer” · from Warm glow table · Nov 30, …". */
 export function roundWords(data: TreeData, ask: ShownAsk): string {
-  const title = `${quoted(askText(ask), ask.quickAsk === null)}${titleSuffix(data, ask)}`;
+  const words = quoted(askText(ask), ask.quickAsk === null);
+  const title = `${withRefined(data, ask, words)}${titleSuffix(data, ask)}`;
   const origin = originWords(data, ask);
-  const name = nameOf(data, ask.from);
-  const from = origin === "" ? `from ${name}` : `${origin} · ${name}`;
+  const name = ask.mode === "refine" ? "" : nameOf(data, ask.from);
+  const from = origin === "" && name !== "" ? `from ${name}` : joined(origin, name);
   return joined(roundLabel(ask), title, from, timeWords(ask), roundStatus(data, ask));
 }

@@ -122,9 +122,9 @@ interface RoundRowProps extends RowProps {
  */
 function RoundRow({ round, setPlace, ...props }: RoundRowProps) {
   const { data, view, tabStop } = props;
-  const entry = data.outline.rounds.get(round);
-  if (entry === undefined) return null;
-  const { ask, place } = entry;
+  const ask = data.outline.rounds.get(round);
+  if (ask === undefined) return null;
+  const { place } = ask;
   const hasRows = view.groupUnder(round).rounds.length > 0;
   const isOpen = hasRows && view.isOpen(round);
   const isOnPhone = data.phoneRound === round;
@@ -187,6 +187,6 @@ function RoundRow({ round, setPlace, ...props }: RoundRowProps) {
 
 /** " · led to Round 1.1.4" on a round the selected one grew from; nothing on any other. */
 function ledWords(data: TreeData, view: OutlineView, round: string): string {
-  const selected = data.outline.rounds.get(view.selected)?.ask;
+  const selected = data.outline.rounds.get(view.selected);
   return selected !== undefined && view.ledToSelected(round) ? ` · led to ${roundLabel(selected)}` : "";
 }

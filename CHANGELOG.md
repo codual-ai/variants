@@ -76,3 +76,6 @@ and versions follow [Semantic Versioning](https://semver.org/).
   and in chat, and is saved beside the agent's own; an empty one brings the agent's back.
 - An Explore makes 2 to 5 variants; only Refine makes 1. Rounds saved with 1 still show, and their Retry and Edit ask for
   2 and say so; a new Explore of 1 is refused from the page, the API, chat and `@codual/variants-runner`.
+- Every Refine is a round in the tree, under the round its variant came from. The versions of the variant on the phone
+  follow its round's cards. Some rounds' numbers shift once in sessions saved with Refines.
+- A long list in the tree hides one run of its older rounds, so its numbers skip only there.

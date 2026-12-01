@@ -36,7 +36,7 @@ describe("a round's cards", () => {
     const failed = { phase: "failed", reason: "" } as const;
     const { source, user } = renderWorkspace(fakeSource(withDetails({ preview: failed })));
     expect(card("Warm minimal")).toHaveAccessibleName(/, no preview$/);
-    await user.click(screen.getByRole("button", { name: "Try again: Warm minimal" }));
+    await user.click(screen.getByRole("button", { name: "Try again: Warm minimal, Round 1" }));
     expect(source.retryPreview).toHaveBeenCalledWith("minimal");
     expect(card("Warm minimal")).toHaveAttribute("aria-pressed", "false");
     const all = screen.getByRole("button", { name: "1 without a preview · Try again" });

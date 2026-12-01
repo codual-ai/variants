@@ -4,9 +4,14 @@ import { lineage, type Outline, rowsAbove } from "./outline.js";
 /** The tree's first row, which stands for your current screen wherever a round id goes. */
 export const CURRENT_ROW = "current";
 
-/** A longer group hides its older rounds, except those others grew from, the phone's and the selected one. */
+/**
+ * A longer group hides one run of its older rounds, so the numbers shown never skip without saying so: the longest
+ * with none that led to the phone, to the selected round or to the newest, which scrolls into view.
+ */
 const LONGEST_GROUP = 8;
 const NEWEST_SHOWN = 5;
+/** "Show 1 older" would take the place of the one row it hides. */
+const SHORTEST_RUN = 2;
 
 /** A row to scroll to, and whether focus moves to it: it does when the person asked to see it. */
 interface Reveal {
@@ -59,6 +64,18 @@ interface OutlineViewInput {
   readonly onPreview: (variantId: string) => void;
 }
 
+/** The longest run of neighbors that `fits`, the first when several are as long. */
+function longestRun(rounds: readonly string[], fits: (round: string) => boolean): readonly string[] {
+  let longest: readonly string[] = [];
+  let run: string[] = [];
+  for (const round of rounds) {
+    if (fits(round)) run.push(round);
+    else run = [];
+    if (run.length > longest.length) longest = run;
+  }
+  return longest;
+}
+
 /**
  * What the tree shows: the selected round, which rounds are open, and Path only. The selected round is the phone's,
  * except one picked before it has anything to show: that one waits, and goes on the phone once it can, unless the
@@ -103,15 +120,13 @@ export function useOutlineView(input: OutlineViewInput): OutlineView {
   }, [ready, onPreview]);
   const selected = waiting !== null && outline.rounds.has(waiting) ? waiting : following;
   const onPath = new Set(lineage(outline, selected));
+  const kept = new Set([...onPath, ...lineage(outline, phoneRound), ...lineage(outline, newest)]);
   const isOpen = (round: string) => opened.has(round);
   const groupUnder = (under: string | null): RowGroup => {
     const rounds = (outline.rowsUnder.get(under) ?? []).filter((round) => !isPathOnly || onPath.has(round));
     if (rounds.length <= LONGEST_GROUP || fullGroups.has(under)) return { rounds, older: new Set() };
-    // Every round on the path to the phone or the selected one has rounds grown from it, except those two.
-    const older = rounds
-      .slice(0, -NEWEST_SHOWN)
-      .filter((round) => !outline.childrenOf.has(round) && round !== phoneRound && round !== selected);
-    return { rounds, older: new Set(older) };
+    const older = longestRun(rounds.slice(0, -NEWEST_SHOWN), (round) => !kept.has(round));
+    return { rounds, older: new Set(older.length < SHORTEST_RUN ? [] : older) };
   };
   return {
     selected,

@@ -1,40 +1,23 @@
-import { askText } from "../ask-rounds.js";
-import type { Ask } from "../types.js";
-
-/** How a card or version says, for screen readers, that the next ask grows from it. */
-export const CONTINUING = ", continuing from this";
-
-/** One Refine of a design: the variant it made, its number (2 for the first), and what was asked. */
-export interface Version {
-  readonly id: string;
-  readonly number: number;
-  readonly text: string;
-}
+import type { ShownAsk } from "../shown-asks.js";
 
 export interface Versions {
-  /** Each design's Refines, in the order they were asked. */
-  readonly of: ReadonlyMap<string, readonly Version[]>;
-  /** The design each Refine's variant is a version of. */
-  readonly designOf: ReadonlyMap<string, string>;
+  /** The design itself, which its Refines, and theirs, grew from. */
+  readonly original: string;
+  /** Every variant those Refines made, in the order they were asked. */
+  readonly refined: readonly string[];
 }
 
 /**
- * Refines as versions (v2, v3) of the design they grew from, wherever in its versions they started. A Refine of the
- * current screen is no design's version, so it is a round of its own.
+ * The versions of the design `variant` is, or is a version of; `null` when it was never refined. Your current screen,
+ * `root`, is no design, so a Refine of it is one of its own.
  */
-export function versionsOf(root: string, asks: readonly Ask[]): Versions {
-  const of = new Map<string, Version[]>();
+export function versionsOf(variant: string, root: string, asks: readonly ShownAsk[]): Versions | null {
   const designOf = new Map<string, string>();
   for (const ask of asks) {
-    if (ask.mode !== "refine") continue;
-    const design = designOf.get(ask.from) ?? ask.from;
-    if (design === root) continue;
-    const list = of.get(design) ?? [];
-    for (const id of ask.variants) {
-      list.push({ id, number: list.length + 2, text: askText(ask) });
-      designOf.set(id, design);
-    }
-    of.set(design, list);
+    if (ask.mode !== "refine" || ask.from === root) continue;
+    for (const id of ask.variants) designOf.set(id, designOf.get(ask.from) ?? ask.from);
   }
-  return { of, designOf };
+  const original = designOf.get(variant) ?? variant;
+  const refined = [...designOf].filter(([, design]) => design === original).map(([id]) => id);
+  return refined.length === 0 ? null : { original, refined };
 }

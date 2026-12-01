@@ -8,18 +8,22 @@ import { cn } from "../ui/cn.js";
 import { Tooltip } from "../ui/tooltip.js";
 import { type PreviewStatus, previewStatus } from "../variant-state.js";
 import { nameOf, type TreeData } from "./tree-data.js";
-import { CONTINUING } from "./versions.js";
 
 interface VariantCardProps {
   readonly data: TreeData;
   readonly variant: Variant;
+  /** What it's called in its group: its name, or "Original". */
+  readonly label: string;
   /** Where it sits, for screen readers: "Round 2", "1 of 3". */
-  readonly round: string;
+  readonly group: string;
   readonly place: string;
-  /** Whether Tab reaches its round's cards on it. */
+  /** Whether Tab reaches its group's cards on it. */
   readonly isTabStop: boolean;
   readonly size: keyof typeof SIZES;
 }
+
+/** How a card says, for screen readers, that the next ask grows from it. */
+const CONTINUING = ", continuing from this";
 
 /** How a card's preview status is said after its name, for screen readers: ", preview on the way". */
 function spokenStatus(status: PreviewStatus): string {
@@ -39,17 +43,17 @@ const SIZES = {
 } as const;
 
 /**
- * One variant of a round: its first screen (or its preview status in words) and its name. Clicking it puts it on the
+ * One variant: its first screen (or its preview status in words) and its name. Clicking it puts it on the
  * phone; a failed preview has its own Try again.
  */
 export function VariantCard(props: VariantCardProps) {
-  const { data, variant, round, place, isTabStop, size } = props;
+  const { data, variant, label, group, place, isTabStop, size } = props;
   const { platform, previewing, base, onPreview, onRetryPreview } = data;
   const details = data.details[variant.id];
   const status = previewStatus(variant, details, platform);
   const name = nameOf(data, variant.id);
   const continuing = base === variant.id ? CONTINUING : "";
-  const isOnPhone = data.shownDesign === variant.id;
+  const isOnPhone = previewing === variant.id;
   const isDrafting = status.kind === "drafting";
   const canRetry = status.kind === "failed" && onRetryPreview !== undefined;
   return (
@@ -63,8 +67,8 @@ export function VariantCard(props: VariantCardProps) {
       <Tooltip content={describe(name, details)}>
         <button
           type="button"
-          aria-label={`${round}, ${name}, ${place}${spokenStatus(status)}${continuing}`}
-          aria-pressed={previewing === variant.id}
+          aria-label={`${group}, ${label}, ${place}${spokenStatus(status)}${continuing}`}
+          aria-pressed={isOnPhone}
           aria-disabled={isDrafting || undefined}
           tabIndex={isTabStop ? 0 : -1}
           data-variant={variant.id}
@@ -87,14 +91,14 @@ export function VariantCard(props: VariantCardProps) {
               }
             />
           </span>
-          <span className="mt-1.5 block truncate text-variants-meta font-medium">{name}</span>
+          <span className="mt-1.5 block truncate text-variants-meta font-medium">{label}</span>
         </button>
       </Tooltip>
       {canRetry && (
         <Button
           variant="outline"
           size="xs"
-          aria-label={`Try again: ${name}`}
+          aria-label={`Try again: ${name}, ${group}`}
           onClick={() => onRetryPreview(variant.id)}
           className="mt-1.5 self-start"
         >

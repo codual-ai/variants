@@ -2,44 +2,12 @@ import { act, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { coverToPicture, dragFrame, MIN_AREA_PX } from "../src/stage/marquee.js";
 import { PictureFrame } from "../src/stage/picture-frame.js";
-import { versionsOf } from "../src/tree/versions.js";
 import type { Ask, VariantsSnapshot } from "../src/types.js";
 import { acmeSnapshot, fakeSource, variant } from "./helpers/acme.js";
 import { card, continueFrom, renderWorkspace } from "./helpers/render.js";
 
 const details = () => screen.getByRole("complementary", { name: "Details" });
 const askForm = () => screen.getByRole("form", { name: "Ask for variants" });
-
-/** Acme continuing from Dark premium, refined twice: once from it, once from its first version. */
-function refined(): VariantsSnapshot {
-  const snapshot = acmeSnapshot();
-  const refine = (id: string, from: string, text: string, made: string): Ask => ({
-    ...snapshot.asks[0]!,
-    id,
-    from,
-    text,
-    mode: "refine",
-    quickAsk: null,
-    variants: [made],
-  });
-  return {
-    ...snapshot,
-    tree: {
-      current: "dark",
-      variants: [...snapshot.tree.variants, variant("dark-2", "dark"), variant("dark-3", "dark-2")],
-    },
-    details: {
-      ...snapshot.details,
-      "dark-2": { ...snapshot.details.dark!, name: "Dark premium, bigger badges" },
-      "dark-3": { ...snapshot.details.dark!, name: "Dark premium, softer glow" },
-    },
-    asks: [
-      ...snapshot.asks,
-      refine("f1", "dark", "Bigger badges", "dark-2"),
-      refine("f2", "dark-2", "Softer glow", "dark-3"),
-    ],
-  };
-}
 
 describe("Continue and Apply to code", () => {
   it("continues from the variant on the phone, which then says so, and asks grow from it", async () => {
@@ -140,36 +108,6 @@ describe("going back to an earlier round", () => {
       "Warm minimal is now in your codeReplaces Dark premium, applied earlier",
     );
     expect(within(details()).getByRole("button", { name: "Undo" })).toBeVisible();
-  });
-});
-
-describe("Refine versions", () => {
-  it("numbers a design's Refines as versions, wherever in its versions they started", () => {
-    const { of, designOf } = versionsOf("original", refined().asks);
-    expect(of.get("dark")?.map(({ id, number }) => [id, number])).toEqual([
-      ["dark-2", 2],
-      ["dark-3", 3],
-    ]);
-    expect(designOf.get("dark-3")).toBe("dark");
-  });
-
-  it("lists the versions in Details alone, with no row or card of their own", async () => {
-    const { user } = renderWorkspace(fakeSource(refined()));
-    const tree = screen.getByRole("complementary", { name: "Variants" });
-    expect(within(tree).queryByRole("button", { name: /^Refine · / })).not.toBeInTheDocument();
-    expect(tree).not.toHaveTextContent(/versions/);
-    expect(within(tree).queryByRole("list", { name: "Versions" })).not.toBeInTheDocument();
-    const versions = within(details()).getByRole("list", { name: "Versions" });
-    expect(
-      within(versions)
-        .getAllByRole("button")
-        .map((each) => each.textContent),
-    ).toEqual(["v1", "v2Bigger badges", "v3Softer glow"]);
-    await user.click(within(versions).getByRole("button", { name: /^v3/ }));
-    expect(within(details()).getByRole("heading", { name: "Dark premium, softer glow" })).toBeVisible();
-    expect(
-      within(within(details()).getByRole("list", { name: "Versions" })).getByRole("button", { name: /^v3/ }),
-    ).toHaveAttribute("aria-pressed", "true");
   });
 });
 

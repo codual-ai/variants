@@ -2,8 +2,6 @@ import { act, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { askedAt } from "../src/asked-at.js";
 import { withoutSkipped } from "../src/shown-asks.js";
-import { buildOutline } from "../src/tree/outline.js";
-import { versionsOf } from "../src/tree/versions.js";
 import type { VariantsSnapshot } from "../src/types.js";
 import { fakeSource, variant } from "./helpers/acme.js";
 import { card, pickTreeOption, renderWorkspace } from "./helpers/render.js";
@@ -20,7 +18,7 @@ import {
 } from "./helpers/rounds.js";
 
 const numbersOf = ({ asks, tree }: VariantsSnapshot) =>
-  Object.fromEntries(withoutSkipped(asks, tree).map((ask) => [ask.id, ask.place?.number ?? null]));
+  Object.fromEntries(withoutSkipped(asks, tree).map((ask) => [ask.id, ask.place.number]));
 
 describe("round numbers", () => {
   it("number each group in the order asked, with everything past 1.1 in one list", () => {
@@ -53,17 +51,21 @@ describe("round numbers", () => {
     expect(numbers).toMatchObject({ f: "1.1.1", i: "1.1.2", j: "3" });
   });
 
-  it("number a round grown from a version under its design's round, give a version none, and number a Refine of your current screen", () => {
+  it("count a Refine as a round like any other, under the variant it refined", () => {
+    const refine = { mode: "refine" } as const;
     const asks = [
       roundFrom("a", "original"),
-      roundFrom("v", "a1", { mode: "refine" }),
-      roundFrom("b", "v1"),
-      roundFrom("r", "original", { mode: "refine" }),
+      roundFrom("v", "a1", refine),
+      roundFrom("b", "a1"),
+      roundFrom("w", "v1", refine),
+      roundFrom("x", "w1", refine),
+      roundFrom("c", "x1"),
+      roundFrom("r", "original", refine),
     ];
-    const snapshot = workspaceOf(asks);
-    expect(numbersOf(snapshot)).toEqual({ a: "1", v: null, b: "1.1", r: "2" });
-    const outline = buildOutline(withoutSkipped(asks, snapshot.tree), versionsOf("original", asks));
-    expect(outline.roundOf.get("v1")).toBe("a");
+    const numbers = { a: "1", v: "1.1", b: "1.2", w: "1.1.1", x: "1.1.2", c: "1.1.3", r: "2" };
+    expect(numbersOf(workspaceOf(asks))).toEqual(numbers);
+    const empty = asks.map((ask) => (ask.id === "c" ? { ...ask, variants: [] } : ask));
+    expect(numbersOf(workspaceOf(empty))).toEqual(numbers);
   });
 });
 
@@ -147,6 +149,24 @@ describe("the numbered tree", () => {
     expect(within(row("4")).getByText("Calmer")).toBeVisible();
   });
 
+  it("titles a Refine with what it refined, and says where it grew from only when the rows above don't", () => {
+    const refine = { mode: "refine", text: "Warmer" } as const;
+    const startedAt = new Date(2026, 10, 30, 14, 11).getTime();
+    const asks = [
+      roundFrom("a", "original"),
+      roundFrom("v", "a1", refine),
+      roundFrom("w", "v1", refine),
+      roundFrom("x", "w1", { ...refine, startedAt }),
+      roundFrom("r", "original", refine),
+    ];
+    renderWorkspace(fakeSource(workspaceOf(asks, "x1")));
+    expect(contentOf("1.1")).toHaveTextContent("Look a1: Warmer");
+    expect(row("1.1")).toHaveAccessibleName("Round 1.1 · Look a1: “Warmer” · led to Round 1.1.2");
+    expect(contentOf("1.1.2")).toHaveTextContent(`Look w1: Warmerfrom 1.1.1 · ${askedAt(startedAt)}`);
+    expect(contentOf("2")).toHaveTextContent("Your current screen: Warmer");
+    expect(within(details()).getByRole("region", { name: "Round 1.1.2 ask" })).toHaveTextContent("“Warmer”");
+  });
+
   it("uses the same number in the section, Details, the ask box and the running strip", async () => {
     const running = roundFrom("k", "g1", { seconds: null, variants: [] });
     const { user, publish } = renderWorkspace(fakeSource(workspaceOf(INTERLEAVED)));
@@ -215,18 +235,44 @@ describe("a long group", () => {
     expect(numbersShown()).toContain("Show 5 older");
   });
 
-  it("keeps the rounds others grew from, and the phone's and selected rounds, with the rest behind one row", async () => {
-    const asks = [...longGroup(12).asks, roundFrom("k", "f2-1")].map((ask) =>
-      ask.id === "f6-" ? { ...ask, variants: [] } : ask,
-    );
+  const NEWEST = ["1.8", "1.9", "1.10", "1.11", "1.12"];
+
+  it("hides one run of rounds where they belong, rounds others grew from included, around the path to the phone", () => {
+    // f2 and f4 have rounds grown from them; only f2's is on the phone.
+    const { asks: group } = longGroup(12);
+    const asks = [...group.slice(0, -1), roundFrom("k", "f2-1"), roundFrom("m", "f4-1"), ...group.slice(-1)];
+    renderWorkspace(fakeSource(workspaceOf(asks, "k1")));
+    expect(numbersShown()).toEqual(["1", "1.1", "1.2", "1.2.1", "Show 5 older", ...NEWEST]);
+  });
+
+  it("shows a new round grown from an older one, with the phone elsewhere", () => {
+    const asks = Array.from({ length: 12 }, (_, index) => roundFrom(`t${index + 1}-`, "original"));
+    const { publish } = renderWorkspace(fakeSource(workspaceOf(asks, "t12-1")));
+    expect(numbersShown()).toEqual(["Show 7 older", "8", "9", "10", "11", "12"]);
+    const running = roundFrom("k", "t3-1", { variants: [], seconds: null });
+    act(() => publish(workspaceOf([...asks, running], "t12-1")));
+    const around = ["1", "2", "3", "3.1", "Show 4 older", "8", "9", "10", "11", "12"];
+    expect(numbersShown()).toEqual(around);
+    expect(row("12")).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("keeps the phone's round and the selected one", async () => {
+    const asks = longGroup(12).asks.map((ask) => (ask.id === "f6-" ? { ...ask, variants: [] } : ask));
     const { user } = renderWorkspace(fakeSource(workspaceOf(asks, "f4-1")));
-    const NEWEST = ["1.8", "1.9", "1.10", "1.11", "1.12"];
-    expect(numbersShown()).toEqual(["1", "Show 5 older", "1.2", "1.4", ...NEWEST]);
-    await user.click(within(tree()).getByRole("treeitem", { name: "Show 5 older" }));
+    expect(numbersShown()).toEqual(["1", "Show 3 older", "1.4", "1.5", "1.6", "1.7", ...NEWEST]);
     // With nothing to show, Round 1.6 is selected while the phone stays on Round 1.4.
     await user.click(contentOf("1.6")!);
+    expect(numbersShown()).toEqual(["1", "Show 3 older", "1.4", "1.5", "1.6", "1.7", ...NEWEST]);
+  });
+
+  it("hides no run of one", async () => {
+    const asks = longGroup(9).asks.map((ask) => (ask.id === "f4-" ? { ...ask, variants: [] } : ask));
+    const { user } = renderWorkspace(fakeSource(workspaceOf(asks, "f2-1")));
+    expect(numbersShown()).toEqual(["1", "1.1", "1.2", "Show 2 older", "1.5", "1.6", "1.7", "1.8", "1.9"]);
+    await user.click(within(tree()).getByRole("treeitem", { name: "Show 2 older" }));
+    await user.click(contentOf("1.4")!);
     await pickTreeOption(user, "menuitem", "Collapse all");
-    expect(numbersShown()).toEqual(["1", "Show 4 older", "1.2", "1.4", "1.6", ...NEWEST]);
+    expect(numbersShown()).not.toContainEqual(expect.stringContaining("older"));
   });
 
   it("moves focus to the selected row when a new round hides the row with focus", () => {

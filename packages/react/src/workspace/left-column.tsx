@@ -3,7 +3,6 @@ import { CurrentIntro } from "../asks/current-intro.js";
 import { DetailsPanel } from "../asks/details-panel.js";
 import { VariantActions } from "../asks/variant-actions.js";
 import { NameFailure } from "../asks/variant-name.js";
-import { versionsOf } from "../tree/versions.js";
 import type { ActionOutcome } from "../types.js";
 import { previewStatus } from "../variant-state.js";
 import { askingOf } from "./asking.js";
@@ -22,7 +21,7 @@ interface LeftColumnProps {
 export function LeftColumn({ model, view }: LeftColumnProps) {
   const { source, snapshot, asks, pending, naming } = model;
   const { tree, details } = snapshot;
-  const { shown, base, shownDetails, platform } = view;
+  const { shown, shownDetails, platform } = view;
   const asking = askingOf(model, view);
   const retryPreview = source.retryPreview?.bind(source);
   const undoUse = source.undoUse?.bind(source);
@@ -36,11 +35,8 @@ export function LeftColumn({ model, view }: LeftColumnProps) {
       tree={tree}
       details={details}
       asks={asks}
-      versions={versionsOf(tree.variants[0]?.id ?? "", asks)}
       shown={shown}
       renaming={renamingOf(naming, snapshot, shown.id)}
-      base={base.id}
-      onPreview={model.preview}
       stop={asking.stop}
       roundActions={roundActionsOf(model, view)}
       actions={
