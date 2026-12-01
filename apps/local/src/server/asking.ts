@@ -152,7 +152,7 @@ export class Asking {
     const { repo, workDir, factsProvider } = this.options;
     const baseCommit =
       from.parent === null ? screenState.rootCommit : await branchCommit(repo, usable(tree, from.id).branch);
-    const { text, mode, quickAsk, selection, keep, references } = body;
+    const { text, mode, quickAsk, selection, keep, keepOnce, references } = body;
     const count = mode === "explore" ? body.count : 1;
     const platform = platformOf(screen);
     const request = {
@@ -177,8 +177,8 @@ export class Asking {
       facts: factsProvider,
       preview,
     });
-    // A quick ask's preset is for that ask alone; Fixed stays as the user set it.
-    if (quickAsk === null) screenState.fixed = keep;
+    // A quick or starter ask's preset, or a Retry's, is for that ask alone; Fixed stays as the user set it.
+    if (quickAsk === null && keepOnce === undefined) screenState.fixed = keep;
     const variants = run.variants.map((variant) => variant.id);
     for (const id of variants) screenState.views[id] = emptyView();
     screenState.asks.push({

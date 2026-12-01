@@ -13,17 +13,22 @@ export function Tooltip({
 }) {
   return (
     <TooltipPrimitive.Provider delayDuration={200} disableHoverableContent>
-      <TooltipPrimitive.Root {...(content === null && { open: false })}>
+      <TooltipPrimitive.Root>
         <TooltipPrimitive.Trigger asChild>{children}</TooltipPrimitive.Trigger>
-        <TooltipPrimitive.Portal>
-          <TooltipPrimitive.Content
-            data-variants-note=""
-            sideOffset={6}
-            className={cn(MENU_SURFACE, "max-w-60 px-2.5 py-1.5 text-variants-meta text-popover-foreground")}
-          >
-            {content}
-          </TooltipPrimitive.Content>
-        </TooltipPrimitive.Portal>
+        {content !== null && (
+          <TooltipPrimitive.Portal>
+            <TooltipPrimitive.Content
+              data-variants-note=""
+              sideOffset={6}
+              className={cn(
+                MENU_SURFACE,
+                "max-w-60 px-2.5 py-1.5 text-variants-meta text-popover-foreground",
+              )}
+            >
+              {content}
+            </TooltipPrimitive.Content>
+          </TooltipPrimitive.Portal>
+        )}
       </TooltipPrimitive.Root>
     </TooltipPrimitive.Provider>
   );

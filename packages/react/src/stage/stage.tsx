@@ -22,6 +22,10 @@ const PHONE_HEIGHT = `min(
   calc((100cqw - 48px) * ${PHONE_ASPECT})
 )`;
 
+/** Outlines the phone while the ask box's whole-screen chip is pointed at. */
+const WHOLE_SCOPE_OUTLINE =
+  "outline-offset-4 outline-variants-selection group-has-[[data-whole-scope]:hover]/workspace:outline-2";
+
 export interface StageProps {
   readonly variant: Variant;
   readonly details: VariantDetails | undefined;
@@ -70,7 +74,7 @@ export function Stage({
           height={PHONE_HEIGHT}
           alt={shownName(variant, details)}
           placeholder={<PreviewPlaceholder status={status} size="phone" />}
-          className="shadow-variants-phone"
+          className={cn("shadow-variants-phone", WHOLE_SCOPE_OUTLINE)}
         >
           {screen !== undefined && <Regions screen={screen} {...selector} />}
         </Phone>

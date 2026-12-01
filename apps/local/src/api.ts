@@ -199,6 +199,8 @@ const askBase = {
   from: z.string().min(1),
   selection: selectionSchema,
   keep: keepSchema,
+  /** `keep` is for this ask alone, leaving what's locked as it was. */
+  keepOnce: z.literal(true).exactOptional(),
   references: referencesSchema.exactOptional(),
 };
 

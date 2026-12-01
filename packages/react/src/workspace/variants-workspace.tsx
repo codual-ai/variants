@@ -34,7 +34,6 @@ export interface VariantsWorkspaceProps {
 export function VariantsWorkspace({ source, theme, onThemeChange, className }: VariantsWorkspaceProps) {
   const model = useWorkspaceModel(source);
   const { snapshot, asks, view, askBox, finds } = model;
-  const [isFixedOpen, setFixedOpen] = useState(false);
   const [isPickerOpen, setPickerOpen] = useState(false);
   const [isTreeOpen, setTreeOpen] = useState(false);
   const [treeShare, setTreeShare] = useState<number | null>(null);
@@ -71,15 +70,13 @@ export function VariantsWorkspace({ source, theme, onThemeChange, className }: V
       headerEnd={headerEnd}
     />
   );
-  const openFixed = () => {
-    model.selector.setSelecting(false);
-    setFixedOpen(true);
-  };
-
   return (
     <div
       ref={root}
-      className={cn("@container/workspace h-full min-w-0 bg-background text-foreground", className)}
+      className={cn(
+        "group/workspace @container/workspace h-full min-w-0 bg-background text-foreground",
+        className,
+      )}
     >
       <NarrowNotice />
       <Announcer snapshot={snapshot} asks={asks} />
@@ -97,10 +94,9 @@ export function VariantsWorkspace({ source, theme, onThemeChange, className }: V
             )
           }
           picker={{ isOpen: isPickerOpen, onOpenChange: setPickerOpen }}
-          fixed={{ isOpen: isFixedOpen, onOpenChange: setFixedOpen }}
         />
         <div className={cn("grid min-h-0", DETAILS_COLUMN, isWide ? COLUMNS.wide : COLUMNS.narrow)}>
-          <LeftColumn model={model} view={view} onOpenFixed={openFixed} />
+          <LeftColumn model={model} view={view} />
           {model.isFinding && (
             <InspirationGallery
               finds={finds}

@@ -1,24 +1,25 @@
 import type { FormEvent, KeyboardEvent, ReactNode, RefObject } from "react";
 import type { AskFind, AskFrom, AskModeControl, AskSending } from "./ask-box-props.js";
+import { AskChips } from "./ask-chips.js";
 import { AskControls } from "./ask-controls.js";
-import { type AskDraft, quickPreset } from "./ask-draft.js";
+import type { AskDraft } from "./ask-draft.js";
 import { AskField } from "./ask-field.js";
-import { ChangingLine, type ChangingLineProps } from "./changing-line.js";
 import { EditingBar, type EditingControl } from "./editing-bar.js";
-import { QuickAskChips } from "./quick-ask-chips.js";
+import type { LockChipProps } from "./lock-chip.js";
 import { type AskReferences, useReferenceInput } from "./references.js";
+import type { ScopeChipProps } from "./scope-chip.js";
 
 export const WAIT_OR_STOP = "Wait for this ask to finish, or stop it.";
 
 interface ComposerProps {
-  /** What is in the box: typed words, or a chip's ask filled in. */
+  /** What is in the box: typed words, or a starter ask filled in. */
   readonly draft: AskDraft;
   readonly references: AskReferences;
   readonly mode: AskModeControl;
   readonly from: AskFrom;
   readonly sending: AskSending;
-  /** The lines under the box: what the ask changes and what stays fixed. */
-  readonly changes: Omit<ChangingLineProps, "unavailable">;
+  readonly scope: ScopeChipProps;
+  readonly lock: LockChipProps;
   readonly find: AskFind;
   /** The round loaded into the box to edit and send again; `null` otherwise. */
   readonly editing: EditingControl | null;
@@ -29,17 +30,16 @@ interface ComposerProps {
   readonly children?: ReactNode;
 }
 
-/** The one place to ask: the chips above, then what to ask, its controls, and what it changes and keeps. */
+/** The one place to ask: what to ask, its controls, and what it changes and locks. */
 export function Composer(props: ComposerProps) {
-  const { draft, references, mode, from, sending, changes } = props;
+  const { draft, references, mode, from, sending } = props;
   const input = useReferenceInput(references);
   const typed = draft.text.trim();
-  const isQuick = draft.preset !== null && draft.preset.quickAsk !== null;
   const canSend =
     sending.unavailable === null &&
     sending.running === null &&
     !sending.isSending &&
-    (typed !== "" || isQuick) &&
+    typed !== "" &&
     references.reading === 0;
   const send = (event?: FormEvent) => {
     event?.preventDefault();
@@ -67,17 +67,6 @@ export function Composer(props: ComposerProps) {
   return (
     <>
       {props.editing !== null && <EditingBar {...props.editing} />}
-      {from.quickAsks.length > 0 && (
-        <QuickAskChips
-          quickAsks={from.quickAsks}
-          fromName={from.name}
-          onFill={(quickAsk) => {
-            draft.fill(quickPreset(quickAsk));
-            mode.onAskModeChange("explore");
-            props.inputRef.current?.focus();
-          }}
-        />
-      )}
       <form
         aria-label="Ask for variants"
         onSubmit={send}
@@ -106,10 +95,11 @@ export function Composer(props: ComposerProps) {
           canSend={canSend}
           onControlFocus={props.onControlFocus}
         />
-        <ChangingLine
-          {...changes}
+        <AskChips
           unavailable={sending.unavailable ?? (sending.running === null ? null : WAIT_OR_STOP)}
-          fixed={draft.preset?.fixed ?? changes.fixed}
+          scope={props.scope}
+          lock={props.lock}
+          onControlFocus={props.onControlFocus}
         />
       </form>
     </>

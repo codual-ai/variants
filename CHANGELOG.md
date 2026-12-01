@@ -42,13 +42,13 @@ and versions follow [Semantic Versioning](https://semver.org/).
   run, within its first 10 minutes), which the agent plans with `plan_variants` by its `variant` number and
   submits, so an ask still makes the count asked for. The workspace never shows a failed variant: it shows progress
   toward the count and, when an ask runs out of replacements or time, that its variants are the ones that fit
-  what's fixed. One whose agent crashed or that Codual stopped says it stopped early.
+  what's locked. One whose agent crashed or that Codual stopped says it stopped early.
 - `@codual/variants-core/browser`: everything in `@codual/variants-core` except `resolveInside`, for code that runs in a browser.
 - `@codual/variants-react`: the Codual Variants workspace (`VariantsWorkspace`): asks with their progress and a composer, the
   variant on a phone with its platform and render state, and the variants tree, themed by the host app's CSS
   variables, fed by `VariantsSource`.
-- Fixed always leaves one of Layout, Colors & type and Text free, so an ask has room to explore: the menu won't
-  fix the last one, and the workspace refuses a Fixed or an ask without room, from the page or from chat.
+- One of Layout, Colors & type and Text always stays unlocked, so an ask has room to explore: the lock settings won't
+  lock the last one, and the workspace refuses locks or an ask without room, from the page or from chat.
 - `@codual/variants-runner`: `designlaneFacts`, which reads the app's screens, parts, token uses, layout, strings and links
   with Designlane's `designlane/read`; a variant may change only the screen's own file and the views it places.
 - `@codual/variants`: the `variants` command, which reads your app, serves the workspace on 127.0.0.1 behind a
@@ -70,4 +70,5 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - Find inspiration, in the workspace: ✨ in the ask box opens a board of finds over the phone and the tree. Codual
   saves each find's picture in memory for the board, never on disk, and only from public addresses; ♥ adds the
   picture to your ask, credited to its page; "Find more" keeps what you liked and finds more like it.
-- The ask box's toolbar is roomier: what an ask covers ("Whole screen", or the section) moved to the line under it.
+- The ask box shows what an ask changes ("Whole screen", or the section) and what it locks ("3 locked", with the
+  settings) as chips under it. "Fixed" in the top bar and the "Try:" chips are gone.

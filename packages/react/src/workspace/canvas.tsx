@@ -18,7 +18,7 @@ export function Canvas({ model, view }: { readonly model: WorkspaceModel; readon
       onPlatformChange={model.setPlatform}
       diffUrl={shown.parent === null ? undefined : source.diffUrl?.(shown.id)}
       isSelecting={selector.isSelecting}
-      selection={selector.part}
+      selection={view.part}
       onSelect={(next: Selection | null) => {
         selector.choose(next);
         model.focusComposer();

@@ -1,4 +1,4 @@
-import { QUICK_ASKS } from "./fixed.js";
+import { QUICK_ASK_NAMES } from "./fixed.js";
 import type { ShownAsk } from "./shown-asks.js";
 import type { Ask, VariantDetails } from "./types.js";
 
@@ -6,7 +6,7 @@ import type { Ask, VariantDetails } from "./types.js";
 export const roundLabel = (ask: ShownAsk) => (ask.place === null ? "Refine" : `Round ${ask.place.number}`);
 
 /** What was asked, in words: a quick ask by its name, a typed one as typed. */
-export const askText = (ask: Ask) => (ask.quickAsk === null ? ask.text : QUICK_ASKS[ask.quickAsk].text);
+export const askText = (ask: Ask) => (ask.quickAsk === null ? ask.text : QUICK_ASK_NAMES[ask.quickAsk]);
 
 /** The name of the variant an ask grew from, such as "Warm glow table" or "Current". */
 export const sourceName = (ask: Ask, details: Readonly<Record<string, VariantDetails>>) =>

@@ -8,7 +8,7 @@ For iOS (SwiftUI), Android (Jetpack Compose) and React Native, with your coding 
 
 ## Packages
 
-- [`@codual/variants-core`](packages/core): the variants tree, the Fixed check and the guard that keeps every write
+- [`@codual/variants-core`](packages/core): the variants tree, the check on what's locked and the guard that keeps every write
   inside the project.
 - [`@codual/variants-fingerprint`](packages/fingerprint): compares a screen's facts before and after a change, to tell
   what a variant changed: its layout, colors and type, text or user journey.
@@ -35,7 +35,7 @@ This repository is also a Claude Code plugin marketplace. In a Claude Code sessi
 ```
 
 Run `/variants:open`, or say “open Codual Variants”, to open the workspace on your project. Then ask Claude to “try 3
-paywall layouts”: the variants appear in the workspace, starting from the one on the phone and keeping what's Fixed.
+paywall layouts”: the variants appear in the workspace, starting from the one on the phone and keeping what's locked.
 To try a local build, set `VARIANTS_CLI` to its `apps/local` folder.
 
 ## In Codex and Cursor

@@ -14,7 +14,7 @@ Installed (`npm install -g @codual/variants`), the command is `variants`.
 `variants mcp` serves the chat tools over stdio, for the Codual Variants Claude Code plugin and for Codex and Cursor once
 `variants setup codex` or `variants setup cursor` has set them up in the project: `variants_status` reads what the
 running workspace shows, and `variants_ask` asks it for variants through the same local API as the page, from the
-variant on the phone, keeping what's Fixed.
+variant on the phone, keeping what's locked.
 
 Options: `--agent claude-code|codex` (Cursor only with `--allow-unsandboxed-agent`, since it has no sandbox),
 `--port <number>` (any free port by default) and `--no-open`. `variants --help` lists them.
@@ -68,7 +68,7 @@ Options: `--agent claude-code|codex` (Cursor only with `--allow-unsandboxed-agen
 - An ask replaces at most 6 variants, none after its first 10 minutes, and once it has replaced one its agent
   stops when those 10 minutes are up. An ask that
   runs out of replacements or time shows the variants it has and says they are the design directions that fit
-  what's fixed; one whose agent crashed or timed out, or that Codual stopped, says it stopped early.
+  what's locked; one whose agent crashed or timed out, or that Codual stopped, says it stopped early.
 - Flows aren't read yet: an ask covers one screen or one of its sections.
 - Codual reads the whole repository, from its top folder, and doesn't read import aliases such as `@/` for
   previews yet.

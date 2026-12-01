@@ -14,15 +14,14 @@ import type { WorkspaceModel } from "./use-workspace-model.js";
 interface LeftColumnProps {
   readonly model: WorkspaceModel;
   readonly view: ShownView;
-  readonly onOpenFixed: () => void;
 }
 
 /** The left column: Details for what the phone shows, with what you can do with it, then the ask box. */
-export function LeftColumn({ model, view, onOpenFixed }: LeftColumnProps) {
+export function LeftColumn({ model, view }: LeftColumnProps) {
   const { source, snapshot, asks, pending } = model;
   const { tree, details } = snapshot;
   const { shown, base, shownDetails, platform } = view;
-  const asking = askingOf(model, view, onOpenFixed);
+  const asking = askingOf(model, view);
   const retryPreview = source.retryPreview?.bind(source);
   const undoUse = source.undoUse?.bind(source);
   const act = (kind: "use" | "undo", run: (variantId: string) => Promise<ActionOutcome> | undefined) =>

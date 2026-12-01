@@ -13,8 +13,7 @@ import { RunningStrip, type StopControl } from "./running-strip.js";
 
 /** Why a round came back short, in plain words that never say a variant failed. */
 const ENDED_LINES: Readonly<Record<NonNullable<Ask["ended"]>, string>> = {
-  exhausted:
-    "These are the design directions that fit what you’ve fixed. Free something in Fixed to explore more.",
+  exhausted: "These are the design directions that fit what you’ve locked. Unlock something to explore more.",
   interrupted: "Stopped early. Ask again to continue.",
   stopped: "You stopped this ask. Ready variants are kept.",
 };

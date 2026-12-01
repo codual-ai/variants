@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { stackOrder } from "../src/stage/stack-order.js";
 import type { Region } from "../src/types.js";
 import { acmeSnapshot, fakeSource } from "./helpers/acme.js";
+import { scopeChip } from "./helpers/ask-chips.js";
 import { renderWorkspace } from "./helpers/render.js";
 
 const area: Region = {
@@ -27,10 +28,6 @@ function renderWithArea() {
 }
 
 const preview = () => screen.getByRole("region", { name: "Preview" });
-const changesLine = () =>
-  within(screen.getByRole("form", { name: "Ask for variants" }))
-    .getByText("Changes:")
-    .closest("p");
 
 describe("selecting on the screen", () => {
   it("draws the smallest region last, so the pointer lands on the smallest one under it", () => {
@@ -58,13 +55,11 @@ describe("selecting on the screen", () => {
     ]);
   });
 
-  it("shows a selected area in the ask box as its picture, named only when the name is clear", async () => {
+  it("names a selected area in the ask box only when its name is clear", async () => {
     const { user } = renderWithArea();
     await user.click(screen.getByRole("button", { name: /^Selector/ }));
     await user.click(within(preview()).getByRole("button", { name: "Select Bottom left area" }));
-    expect(within(changesLine()!).getByText("Selected area")).toHaveClass("sr-only");
-    expect(changesLine()?.querySelector("img")).not.toBeNull();
-    expect(within(changesLine()!).queryByText("area-2")).not.toBeInTheDocument();
+    expect(scopeChip()).toHaveTextContent(/^Changes: Selected area$/);
   });
 
   it("asks about an area as the whole screen, saying which area may change", async () => {
@@ -114,8 +109,8 @@ describe("selecting on the screen", () => {
     const { user } = renderWithArea();
     await user.click(screen.getByRole("button", { name: /^Selector/ }));
     await user.click(within(preview()).getByRole("button", { name: "Select Plans" }));
-    expect(changesLine()).toHaveTextContent(/^Changes: Plans/);
+    expect(scopeChip()).toHaveTextContent(/^Changes: Plans/);
     await user.keyboard("{Escape}");
-    expect(changesLine()).toHaveTextContent(/^Changes: Whole screen/);
+    expect(scopeChip()).toHaveTextContent(/^Changes: Whole screen/);
   });
 });

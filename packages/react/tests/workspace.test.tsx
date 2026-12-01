@@ -3,16 +3,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ActionOutcome } from "../src/types.js";
 import { NO_ANSWER } from "../src/workspace/pending-action.js";
 import { acmeSnapshot, fakeSource, variant } from "./helpers/acme.js";
+import { lockChip, scopeChip } from "./helpers/ask-chips.js";
 import { card, continueFrom, renderWorkspace } from "./helpers/render.js";
 
-const changingLine = () =>
-  within(screen.getByRole("form", { name: "Ask for variants" }))
-    .getByText("Changes:")
-    .closest("p");
-const WHOLE_SCREEN = /^Changes: Whole screen\s*Stays the same: Layout, Text, User journey$/;
-
 describe("VariantsWorkspace", () => {
-  it("tells the workspace which variant it shows, and what Fixed holds", async () => {
+  it("tells the workspace which variant it shows, and what is locked", async () => {
     const { source, user, publish } = renderWorkspace();
     expect(source.view).toHaveBeenLastCalledWith("paywall", "original");
     act(() => publish({ ...acmeSnapshot(), screen: "home" }));
@@ -21,7 +16,7 @@ describe("VariantsWorkspace", () => {
     await user.click(card("Dark premium"));
     expect(source.view).toHaveBeenLastCalledWith("paywall", "dark");
 
-    await user.click(screen.getByRole("button", { name: /^Fixed:/ }));
+    await user.click(lockChip());
     await user.click(screen.getByRole("switch", { name: /^Text/ }));
     expect(source.fix).toHaveBeenLastCalledWith("text", false);
   });
@@ -70,25 +65,6 @@ describe("VariantsWorkspace", () => {
     );
   });
 
-  it("keeps the last round's aspects, and Fixed's switches change what an ask may change", async () => {
-    const { user } = renderWorkspace();
-    expect(changingLine()).toHaveTextContent(WHOLE_SCREEN);
-
-    await user.click(screen.getByRole("button", { name: /^Fixed:/ }));
-    const text = screen.getByRole("switch", { name: /^Text/ });
-    expect(text).toBeChecked();
-    await user.click(text);
-    expect(changingLine()).toHaveTextContent(
-      /^Changes: Whole screen\s*Stays the same: Layout, User journey$/,
-    );
-
-    await user.keyboard("{Escape}");
-    expect(screen.queryByRole("dialog", { name: "Fixed" })).not.toBeInTheDocument();
-    const trigger = screen.getByRole("button", { name: "Fixed: Layout, User journey" });
-    expect(trigger).toHaveFocus();
-    expect(trigger).toHaveTextContent("Fixed· 2");
-  });
-
   it("asks about the whole screen with what was typed", async () => {
     const { source, user } = renderWorkspace();
     await user.type(screen.getByRole("textbox", { name: "Your ask" }), "Warmer colors{Enter}");
@@ -107,7 +83,8 @@ describe("VariantsWorkspace", () => {
     const { source, user } = renderWorkspace();
     await user.click(screen.getByRole("button", { name: /^Selector/ }));
     await user.click(screen.getByRole("button", { name: "Select Plans" }));
-    expect(changingLine()).toHaveTextContent(/^Changes: Plans\s*Stays the same: Layout, Text, User journey$/);
+    expect(scopeChip()).toHaveTextContent(/^Changes: Plans$/);
+    expect(lockChip()).toHaveAccessibleName("3 locked: Layout, Text, User journey");
     expect(screen.getByRole("button", { name: "Ask" })).toBeDisabled();
     await user.type(screen.getByRole("textbox", { name: "Your ask" }), "Make the plans simpler");
     await user.dblClick(screen.getByRole("button", { name: "Ask" }));
@@ -118,40 +95,6 @@ describe("VariantsWorkspace", () => {
         selection: { kind: "part", screen: "paywall", part: "plans" },
       }),
     );
-  });
-
-  it("shows one hint to select a part while the Selector is on, instead of the whole screen", async () => {
-    const { user } = renderWorkspace();
-    await user.click(screen.getByRole("button", { name: /^Selector/ }));
-    const composer = screen.getByRole("form", { name: /ask/i });
-    expect(composer).toHaveTextContent("Select a section");
-    expect(within(composer).queryByRole("button", { name: /select/i })).not.toBeInTheDocument();
-    expect(composer).not.toHaveTextContent("Whole screen");
-    expect(changingLine()).toHaveTextContent(/^Changes: Select a section\s*Stays the same:/);
-  });
-
-  it("says what an ask changes and what stays fixed in plain words, and opens Fixed from there", async () => {
-    const nothingFixed = { concept: false, layout: false, look: false, text: false, journey: false };
-    const { user } = renderWorkspace(fakeSource({ ...acmeSnapshot(), fixed: nothingFixed }));
-    expect(changingLine()).toHaveTextContent(/^Changes: Whole screen$/);
-    const changeFixed = screen.getByRole("button", { name: "Change what’s fixed" });
-    expect(changeFixed).toHaveAccessibleDescription("Changes: Whole screen");
-    await user.hover(changeFixed);
-    expect(await screen.findByRole("tooltip")).toHaveTextContent(
-      "Changes: Whole screen. Change what’s fixed.",
-    );
-    await user.click(changeFixed);
-    expect(screen.getByRole("dialog", { name: "Fixed" })).toBeVisible();
-  });
-
-  it("lets a long section name shrink on the line under the box, keeping its ×", async () => {
-    const { user } = renderWorkspace();
-    await user.click(screen.getByRole("button", { name: /^Selector/ }));
-    await user.click(screen.getByRole("button", { name: "Select Plans" }));
-    const clear = screen.getByRole("button", { name: "Back to the whole screen" });
-    expect(clear).toHaveClass("shrink-0");
-    expect(clear.parentElement).toHaveClass("min-w-0");
-    expect(clear.previousElementSibling).toHaveClass("truncate");
   });
 
   it("cuts a long branch name short inside the Current card, with the full name on hover", () => {
@@ -168,17 +111,17 @@ describe("VariantsWorkspace", () => {
     await user.click(screen.getByRole("button", { name: "Select Plans" }));
     await user.click(screen.getByRole("button", { name: /^Selector/ }));
     await user.click(screen.getByRole("button", { name: "Select Plans" }));
-    expect(changingLine()).toHaveTextContent(WHOLE_SCREEN);
+    expect(scopeChip()).toHaveTextContent(/^Changes: Whole screen$/);
 
     await user.click(screen.getByRole("button", { name: /^Selector/ }));
     await user.click(screen.getByRole("button", { name: "Select Plans" }));
     await user.click(screen.getByRole("button", { name: "Back to the whole screen" }));
-    expect(changingLine()).toHaveTextContent(WHOLE_SCREEN);
+    expect(scopeChip()).toHaveTextContent(/^Changes: Whole screen$/);
 
     await user.click(screen.getByRole("button", { name: /^Selector/ }));
     await user.click(screen.getByRole("button", { name: "Select Plans" }));
     await user.click(screen.getByRole("button", { name: "Deselect Plans" }));
-    expect(changingLine()).toHaveTextContent(WHOLE_SCREEN);
+    expect(scopeChip()).toHaveTextContent(/^Changes: Whole screen$/);
   });
 
   it("previews a variant from the tree", async () => {
@@ -321,45 +264,23 @@ describe("VariantsWorkspace", () => {
     expect(screen.queryByRole("button", { name: /^Dark premium/ })).not.toBeInTheDocument();
   });
 
-  it("fills the box from a quick ask, then sends its Fixed preset from the base", async () => {
-    const { source, user } = renderWorkspace();
-    await continueFrom(user, "Dark premium");
-    await user.click(screen.getByRole("button", { name: "More like this" }));
-    expect(source.ask).not.toHaveBeenCalled();
-    const box = screen.getByRole("textbox", { name: "Your ask" });
-    expect(box).toHaveFocus();
-    expect(box).toHaveValue("");
-    expect(screen.getByRole("form", { name: "Ask for variants" })).toHaveTextContent(
-      "Stays the same: Design direction, Text, User journey",
-    );
-    await user.keyboard("{Enter}");
-    expect(source.ask).toHaveBeenCalledTimes(1);
-    expect(source.pick).toHaveBeenCalledWith("dark");
-    expect(source.ask).toHaveBeenCalledWith(
-      expect.objectContaining({
-        text: "More like this",
-        quickAsk: "new-designs",
-        from: "dark",
-        keep: { concept: true, layout: false, look: false, text: true, journey: true },
-      }),
-    );
-  });
-
-  it("starts from a suggestion chip, with what stays fixed for it", async () => {
+  it("starts from a suggestion chip, with what it locks", async () => {
     const empty = acmeSnapshot();
     const { source, user } = renderWorkspace(
       fakeSource({ ...empty, tree: { ...empty.tree, variants: empty.tree.variants.slice(0, 1) }, asks: [] }),
     );
     expect(screen.getByText(/Your coding agent makes 3/)).toBeVisible();
-    await user.click(screen.getByRole("button", { name: "Try new colors & type" }));
+    await user.click(screen.getByRole("button", { name: "Try different layouts" }));
+    expect(lockChip()).toHaveAccessibleName("3 locked: Colors & type, Text, User journey");
     expect(source.ask).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Ask" }));
     expect(source.ask).toHaveBeenCalledWith(
       expect.objectContaining({
-        text: "Try new colors & type",
+        text: "Try different layouts",
         mode: "explore",
         count: 3,
-        keep: { concept: false, layout: true, look: false, text: true, journey: true },
+        keep: { concept: false, layout: false, look: true, text: true, journey: true },
+        keepOnce: true,
       }),
     );
   });

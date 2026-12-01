@@ -1,19 +1,15 @@
-import type { Reference } from "@codual/variants-core/browser";
-import { scopeLabel } from "../ask-summary.js";
+import type { Reference, Selection } from "@codual/variants-core/browser";
+import { partName, scopeLabel } from "../ask-summary.js";
 import { selectedAreaOf } from "../asks/area-ask.js";
-import { type AskPreset, suggestionPreset } from "../asks/ask-draft.js";
-import type { QuickAsk } from "../fixed.js";
-import type { Suggestion } from "../types.js";
+import type { AskMode, Region, Suggestion } from "../types.js";
 import { askTarget } from "./editing.js";
 import { cancelEdit } from "./retry.js";
 import { askFrom, boxAsk } from "./send-ask.js";
 import { CURRENT_SCREEN, type ShownView } from "./shown-view.js";
 import type { WorkspaceModel } from "./use-workspace-model.js";
 
-const QUICK_ASK_CHIPS: readonly QuickAsk[] = ["new-concepts", "new-designs"];
-
 /** The ask box's grouped props, and suggesting an ask, wired to the workspace. */
-export function askingOf(model: WorkspaceModel, view: ShownView, onOpenFixed: () => void) {
+export function askingOf(model: WorkspaceModel, view: ShownView) {
   const { source, snapshot, asks, askBox, pending, selector } = model;
   const { draft, count } = askBox;
   const { whole, regions } = view;
@@ -22,8 +18,8 @@ export function askingOf(model: WorkspaceModel, view: ShownView, onOpenFixed: ()
   // Refine changes the base itself, so there is nothing to refine before you continue from a variant.
   const askMode = hasBase ? askBox.chosenMode : "explore";
   const ask = askFrom({ source, from, count, screen: view.screen, whole });
-  const send = (text: string, references: readonly Reference[], preset: AskPreset | null) => {
-    const options = boxAsk({ text, references, preset }, { fixed, selection, whole, mode: askMode });
+  const send = (text: string, references: readonly Reference[], preset: Suggestion | null) => {
+    const options = boxAsk({ text, references, preset }, { fixed, selection, mode: askMode });
     if (!pending.run("ask", from, () => ask(options))) return;
     selector.choose(null);
     editing?.loading.abort();
@@ -39,14 +35,13 @@ export function askingOf(model: WorkspaceModel, view: ShownView, onOpenFixed: ()
           isStopping: pending.isWaitingFor("stop", running.id),
           onStop: () => void pending.run("stop", running.id, () => stopAsk(running.id)),
         };
-  const showsChips =
-    hasBase && editing === null && draft.text === "" && running === undefined && !pending.isWaitingFor("ask");
   return {
     stop,
     suggest: (suggestion: Suggestion) => {
       model.setMode(suggestion.mode);
       askBox.changeMode("explore");
-      draft.fill(suggestionPreset(suggestion));
+      selector.clear();
+      draft.fill(suggestion);
       model.focusComposer();
     },
     composer: {
@@ -61,8 +56,7 @@ export function askingOf(model: WorkspaceModel, view: ShownView, onOpenFixed: ()
       },
       from: {
         name: fromName,
-        quickAsks: showsChips ? QUICK_ASK_CHIPS : [],
-        placeholder: askMode === "refine" ? "What should change?" : "What should the variants try?",
+        placeholder: placeholderFor(askMode, selection, regions),
       },
       sending: {
         running: stop,
@@ -70,15 +64,25 @@ export function askingOf(model: WorkspaceModel, view: ShownView, onOpenFixed: ()
         unavailable: view.unavailable,
         onAsk: (text: string, references: readonly Reference[]) => send(text, references, draft.preset),
       },
-      changes: {
+      scope: {
         selection,
-        scope: scopeLabel(selection, regions),
-        wholeScope: scopeLabel(whole, regions),
-        fixed,
+        name: scopeLabel(selection, regions),
+        wholeName: scopeLabel(whole, regions),
         isSelecting: selector.isSelecting,
         area: selectedAreaOf(selection, view.screen),
-        onClearPart: selector.clear,
-        onOpenFixed,
+        onClearPart: () => {
+          selector.clear();
+          model.focusComposer();
+        },
+      },
+      lock: {
+        locked: draft.preset?.fixed ?? fixed,
+        settings: {
+          fixed: snapshot.fixed,
+          preset: draft.preset,
+          scope: selection.kind,
+          onFixedChange: source.fix,
+        },
       },
       find: {
         onOpen:
@@ -102,6 +106,13 @@ export function askingOf(model: WorkspaceModel, view: ShownView, onOpenFixed: ()
       onControlFocus: () => selector.setSelecting(false),
     },
   };
+}
+
+/** The box's hint: what to say about the section selected, or about the whole screen. */
+function placeholderFor(askMode: AskMode, selection: Selection, regions: readonly Region[]): string {
+  if (selection.kind === "part")
+    return `What should change in ${partName(selection, regions) ?? "the selected area"}?`;
+  return askMode === "refine" ? "What should change?" : "What should the variants try?";
 }
 
 /** "1 image couldn't be loaded", when some of the round's images couldn't be put back in the box. */

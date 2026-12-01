@@ -1,17 +1,10 @@
 import type { ReactNode } from "react";
 import { ModeToggle, SelectorButton } from "../top-bar/ask-tools.js";
-import { FixedControl } from "../top-bar/fixed-control.js";
 import { ScreenPicker } from "../top-bar/screen-picker.js";
 import { type Theme, TopBar } from "../top-bar/top-bar.js";
 import type { AppScreen } from "../types.js";
 import { IS_FLOW_ASKING_READY, type ShownView } from "./shown-view.js";
 import type { WorkspaceModel } from "./use-workspace-model.js";
-
-/** A popover the workspace opens from outside it as well: the picker with ⌘K, Fixed from the ask box. */
-export interface Opened {
-  readonly isOpen: boolean;
-  readonly onOpenChange: (isOpen: boolean) => void;
-}
 
 interface WorkspaceTopBarProps {
   readonly model: WorkspaceModel;
@@ -20,11 +13,11 @@ interface WorkspaceTopBarProps {
   readonly onThemeChange: (theme: Theme) => void;
   /** The tree's drawer toggle where the tree has no column; `null` where it has. */
   readonly treeToggle: ReactNode;
-  readonly picker: Opened;
-  readonly fixed: Opened;
+  /** Whether the screen picker is open, which ⌘K opens as well. */
+  readonly picker: { readonly isOpen: boolean; readonly onOpenChange: (isOpen: boolean) => void };
 }
 
-/** The top bar: the screen picker, then the Selector and Fixed for the next ask. */
+/** The top bar: the screen picker, then the Selector for the next ask. */
 export function WorkspaceTopBar({
   model,
   view,
@@ -32,7 +25,6 @@ export function WorkspaceTopBar({
   onThemeChange,
   treeToggle,
   picker,
-  fixed,
 }: WorkspaceTopBarProps) {
   const { source, snapshot, selector } = model;
   const { project } = snapshot;
@@ -74,13 +66,6 @@ export function WorkspaceTopBar({
           selectedId: part?.part,
           onChoose: (region) => selectPart(region.id),
         }}
-      />
-      <FixedControl
-        fixed={snapshot.fixed}
-        scope={view.selection.kind}
-        onFixedChange={source.fix}
-        isOpen={fixed.isOpen}
-        onOpenChange={fixed.onOpenChange}
       />
     </TopBar>
   );
