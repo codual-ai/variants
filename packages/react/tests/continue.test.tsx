@@ -4,7 +4,7 @@ import { coverToPicture, dragFrame, MIN_AREA_PX } from "../src/stage/marquee.js"
 import { PictureFrame } from "../src/stage/picture-frame.js";
 import type { Ask, VariantsSnapshot } from "../src/types.js";
 import { acmeSnapshot, fakeSource, variant } from "./helpers/acme.js";
-import { card, continueFrom, renderWorkspace } from "./helpers/render.js";
+import { card, continueFrom, preview, renderWorkspace } from "./helpers/render.js";
 
 const details = () => screen.getByRole("complementary", { name: "Details" });
 const askForm = () => screen.getByRole("form", { name: "Ask for variants" });
@@ -15,12 +15,12 @@ describe("Continue and Apply to code", () => {
     expect(screen.queryByRole("button", { name: /^Continu/ })).not.toBeInTheDocument();
     await continueFrom(user, "Dark premium");
     expect(source.pick).toHaveBeenCalledWith("dark");
-    expect(within(details()).getByRole("button", { name: "Continuing from this" })).toBeVisible();
-    expect(within(details()).getByRole("button", { name: "Apply to code" })).toBeVisible();
+    expect(within(preview()).getByRole("button", { name: "Continuing from this" })).toBeVisible();
+    expect(within(preview()).getByRole("button", { name: "Apply to code" })).toBeVisible();
     expect(card("Dark premium")).toHaveAccessibleName(/, continuing from this$/);
 
     await user.click(card("Warm minimal"));
-    expect(within(details()).getByRole("button", { name: "Continue" })).toBeVisible();
+    expect(within(preview()).getByRole("button", { name: "Continue" })).toBeVisible();
     expect(askForm()).toHaveTextContent("Explore from Dark premium");
     await user.type(screen.getByRole("textbox", { name: "Your ask" }), "Bolder{Enter}");
     expect(source.ask).toHaveBeenCalledWith(expect.objectContaining({ from: "dark", mode: "explore" }));
@@ -33,7 +33,7 @@ describe("Continue and Apply to code", () => {
     await user.click(within(tree).getByRole("treeitem", { name: "Your current screen" }));
     await user.click(card("Current"));
     expect(details()).toHaveTextContent("Asks explore from Dark premium.");
-    await user.click(within(details()).getByRole("button", { name: "Continue" }));
+    await user.click(within(preview()).getByRole("button", { name: "Continue" }));
     expect(source.pick).toHaveBeenLastCalledWith("original");
     expect(details()).toHaveTextContent("What should we try on Paywall?");
   });
@@ -85,7 +85,7 @@ describe("going back to an earlier round", () => {
     await continueFrom(user, "Warm minimal");
     expect(source.pick).toHaveBeenLastCalledWith("minimal");
     expect(askForm()).toHaveTextContent("Explore from Warm minimal");
-    expect(within(details()).getByRole("heading", { name: "Warm minimal" })).toBeVisible();
+    expect(within(preview()).getByRole("heading", { name: "Warm minimal" })).toBeVisible();
     expect(within(details()).getByRole("region", { name: "Round 1 ask" })).toHaveTextContent(
       "More like this",
     );
@@ -93,21 +93,38 @@ describe("going back to an earlier round", () => {
     expect(within(tree).getByRole("treeitem", { name: /^Round 1.1 · “Bolder”/ })).toBeVisible();
   });
 
+  it("says applying replaces another even when it was refused or has no preview", async () => {
+    const used = { variant: "dark", diffUrl: "#dark", files: 1, canUndo: true };
+    const snapshot = { ...acmeSnapshot(), used };
+    const { source, publish, user } = renderWorkspace(fakeSource(snapshot));
+    source.use.mockResolvedValue({ ok: false, reason: "Commit or stash them first." });
+    await user.click(card("Warm minimal"));
+    await user.click(within(preview()).getByRole("button", { name: "Apply to code" }));
+    expect(await within(preview()).findByRole("alert")).toHaveTextContent("Commit or stash them first.");
+    expect(preview()).toHaveTextContent("Replaces Dark premium, applied earlier");
+
+    const failed = { phase: "failed", reason: "The simulator took too long" } as const;
+    const minimal = { ...snapshot.details.minimal!, screens: {}, preview: failed };
+    act(() => publish({ ...snapshot, details: { ...snapshot.details, minimal } }));
+    expect(preview()).toHaveTextContent("No preview");
+    expect(preview()).toHaveTextContent("Replaces Dark premium, applied earlier");
+  });
+
   it("says applying replaces the variant already in your code, and says so after", async () => {
     const used = { variant: "dark", diffUrl: "#dark", files: 1, canUndo: true };
     const { publish, user } = renderWorkspace(fakeSource({ ...acmeSnapshot(), used }));
     await user.click(card("Warm minimal"));
-    expect(details()).toHaveTextContent("Replaces Dark premium, applied earlier");
+    expect(preview()).toHaveTextContent("Replaces Dark premium, applied earlier");
     act(() =>
       publish({
         ...acmeSnapshot(),
         used: { variant: "minimal", diffUrl: "#minimal", replaced: "dark", canUndo: true },
       }),
     );
-    expect(within(details()).getByRole("status")).toHaveTextContent(
+    expect(within(preview()).getByRole("status")).toHaveTextContent(
       "Warm minimal is now in your codeReplaces Dark premium, applied earlier",
     );
-    expect(within(details()).getByRole("button", { name: "Undo" })).toBeVisible();
+    expect(within(preview()).getByRole("button", { name: "Undo" })).toBeVisible();
   });
 });
 

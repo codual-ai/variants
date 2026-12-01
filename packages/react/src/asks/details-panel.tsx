@@ -8,7 +8,6 @@ import type { Ask, VariantDetails } from "../types.js";
 import { canPreview } from "../variant-state.js";
 import { type RoundActions, RoundMessage } from "./round-message.js";
 import { RunningStrip, type StopControl } from "./running-strip.js";
-import { type Renaming, VariantName } from "./variant-name.js";
 
 /** Why a round came back short, in plain words that never say a variant failed. */
 const ENDED_LINES: Readonly<Record<NonNullable<Ask["ended"]>, string>> = {
@@ -23,12 +22,10 @@ interface DetailsPanelProps {
   readonly asks: readonly ShownAsk[];
   /** The variant on the phone, which the panel is about. */
   readonly shown: Variant;
-  /** The variant on the phone, to rename; `null` while its name can't be changed. */
-  readonly renaming: Renaming | null;
   /** Stops the running ask; `null` when none runs or the source can't stop one. */
   readonly stop: StopControl | null;
-  /** What you can do with a variant: step through its round, Continue, Apply to code; shown under its name. */
-  readonly actions: ReactNode;
+  /** Steps through the round of the variant on the phone. */
+  readonly siblings: ReactNode;
   /** A round's Retry and Edit, on its message. */
   readonly roundActions: (ask: Ask, round: string) => RoundActions;
   /** What it shows for your current screen: an intro and asks to start from. */
@@ -38,8 +35,8 @@ interface DetailsPanelProps {
 }
 
 /**
- * The left column, about what the phone shows: the round a variant came from, its name and why, and what it kept; for
- * your current screen, an intro instead. The running ask and the ask box sit at the bottom.
+ * The left column, about what the phone shows: the round a variant came from and what it kept; for your current
+ * screen, an intro instead. The running ask and the ask box sit at the bottom.
  */
 export function DetailsPanel(props: DetailsPanelProps) {
   const { tree, asks, stop, children } = props;
@@ -66,13 +63,12 @@ export function DetailsPanel(props: DetailsPanelProps) {
 }
 
 /**
- * A variant's round as a message (its ask, references, and why it came back short), its name with what you can do with
- * it, its why, and what it kept.
+ * A variant's round as a message (its ask, references, and why it came back short), its place there, and what it
+ * kept.
  */
 function VariantDetailsView(props: DetailsPanelProps) {
-  const { details, asks, shown, renaming, actions, roundActions } = props;
+  const { details, asks, shown, siblings, roundActions } = props;
   const round = asks.find((ask) => ask.variants.includes(shown.id));
-  const own = details[shown.id];
   const receipt = round === undefined ? null : fixedReceipt(round.selection, round.keep);
   return (
     <div className="flex flex-col gap-3">
@@ -87,21 +83,7 @@ function VariantDetailsView(props: DetailsPanelProps) {
           actions={roundActions(round, roundLabel(round))}
         />
       )}
-      <h2 className="text-variants-title text-balance">
-        {renaming !== null && own !== undefined ? (
-          <VariantName
-            key={shown.id}
-            {...renaming}
-            name={own.name}
-            place="details"
-            className="-mx-1.5 px-1.5 text-balance wrap-anywhere"
-          />
-        ) : (
-          (own?.name ?? (canPreview(shown) ? shown.id : "Drafting…"))
-        )}
-      </h2>
-      {actions}
-      {own?.summary ? <p className="text-variants-body text-muted-foreground">{own.summary}</p> : null}
+      {siblings}
       {receipt !== null && (
         <p className="flex items-center gap-2 text-variants-meta text-muted-foreground">
           <Check aria-hidden className="size-3.5 shrink-0 text-variants-success" />

@@ -5,8 +5,8 @@ import { NO_ANSWER } from "./pending-action.js";
 /** How long a name may take to save before it counts as failed. */
 const SAVE_TIMEOUT_MS = 10_000;
 
-/** Where a name can be changed: in Details, or the ask box's top line. */
-export type NamePlace = "details" | "ask";
+/** Where a name can be changed: above the phone, or the ask box's top line. */
+export type NamePlace = "phone" | "ask";
 
 /** A variant's name being changed, until it's saved or left as it was. */
 export interface NameEdit {

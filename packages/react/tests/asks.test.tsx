@@ -5,7 +5,7 @@ import { NEEDS_ROOM } from "../src/asks/lock-settings.js";
 import type { VariantsSnapshot } from "../src/types.js";
 import { acmeSnapshot, fakeSource, variant } from "./helpers/acme.js";
 import { lockChip } from "./helpers/ask-chips.js";
-import { card, continueFrom, renderWorkspace } from "./helpers/render.js";
+import { card, continueFrom, preview, renderWorkspace } from "./helpers/render.js";
 
 const askBox = () => screen.getByRole("textbox", { name: "Your ask" });
 const detailsPanel = () => screen.getByRole("complementary", { name: "Details" });
@@ -141,7 +141,7 @@ describe("VariantsWorkspace asks", () => {
     const { user } = renderWorkspace(fakeSource({ ...base, tree }));
     await user.click(card("Warm minimal"));
     expect(card("Warm minimal")).toHaveAttribute("aria-pressed", "true");
-    expect(within(detailsPanel()).getByRole("heading", { name: "Warm minimal" })).toBeVisible();
+    expect(within(preview()).getByRole("heading", { name: "Warm minimal" })).toBeVisible();
   });
 
   it("copies the branch, and says when it can't", async () => {
@@ -150,13 +150,12 @@ describe("VariantsWorkspace asks", () => {
     // After user-event's setup, which puts in a clipboard of its own.
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
     await user.click(card("Dark premium"));
-    await user.click(screen.getByRole("button", { name: "Variant options" }));
-    const item = screen.getByRole("menuitem", { name: /Copy branch name/ });
-    await user.click(item);
+    const branch = screen.getByRole("button", { name: "Copy branch name: variants/dark" });
+    await user.click(branch);
     expect(writeText).toHaveBeenCalledWith("variants/dark");
-    expect(await within(item).findByText("Copied")).toBeVisible();
-    await user.click(item);
-    expect(await within(item).findByText("Can’t copy")).toBeVisible();
+    expect(await within(branch).findByText("Copied")).toBeVisible();
+    await user.click(branch);
+    expect(await within(branch).findByText("Can’t copy")).toBeVisible();
   });
 });
 

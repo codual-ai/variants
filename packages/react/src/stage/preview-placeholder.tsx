@@ -25,7 +25,7 @@ export function statusLabel(status: PreviewStatus): string {
   }
 }
 
-/** The line under the phone, which says a little more than the card: why it waits, or why it failed. */
+/** The line above or below the phone, which says a little more than the card: why it waits, or why it failed. */
 export function statusLine(status: PreviewStatus, isSlow: boolean): string {
   if (status.kind === "drawing" && isSlow) return "Taking longer than usual";
   if (status.kind === "blocked") return `Waiting for the simulator: ${status.reason}`;

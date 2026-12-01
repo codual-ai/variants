@@ -1,15 +1,12 @@
 import { Composer } from "../asks/composer.js";
 import { CurrentIntro } from "../asks/current-intro.js";
 import { DetailsPanel } from "../asks/details-panel.js";
-import { VariantActions } from "../asks/variant-actions.js";
+import { SiblingStepper } from "../asks/variant-actions.js";
 import { NameFailure } from "../asks/variant-name.js";
-import type { ActionOutcome } from "../types.js";
-import { previewStatus } from "../variant-state.js";
 import { askingOf } from "./asking.js";
 import { roundActionsOf } from "./retry.js";
 import type { ShownView } from "./shown-view.js";
 import { roundmatesOf, siblingsOf } from "./siblings.js";
-import { renamingOf } from "./use-naming.js";
 import type { WorkspaceModel } from "./use-workspace-model.js";
 
 interface LeftColumnProps {
@@ -17,54 +14,30 @@ interface LeftColumnProps {
   readonly view: ShownView;
 }
 
-/** The left column: Details for what the phone shows, with what you can do with it, then the ask box. */
+/** The left column: Details for what the phone shows, then the ask box. */
 export function LeftColumn({ model, view }: LeftColumnProps) {
-  const { source, snapshot, asks, pending, naming } = model;
+  const { snapshot, asks, pending, naming } = model;
   const { tree, details } = snapshot;
-  const { shown, shownDetails, platform } = view;
+  const { shown, shownDetails } = view;
   const asking = askingOf(model, view);
-  const retryPreview = source.retryPreview?.bind(source);
-  const undoUse = source.undoUse?.bind(source);
-  const act = (kind: "use" | "undo", run: (variantId: string) => Promise<ActionOutcome> | undefined) =>
-    pending.run(kind, shown.id, () => run(shown.id));
-  const action = pending.actionOf(shown.id);
-  const error = action.kind === "failed" ? null : (pending.askFailure ?? snapshot.error);
-  const roundmates = roundmatesOf(asks, tree, shown.id);
+  const error = pending.actionOf(shown.id).kind === "failed" ? null : (pending.askFailure ?? snapshot.error);
+  const siblings = siblingsOf(roundmatesOf(asks, tree, shown.id), shown.id, model.preview);
   return (
     <DetailsPanel
       tree={tree}
       details={details}
       asks={asks}
       shown={shown}
-      renaming={renamingOf(naming, snapshot, shown.id)}
       stop={asking.stop}
       roundActions={roundActionsOf(model, view)}
-      actions={
-        <VariantActions
-          variant={shown}
-          name={shownDetails?.name ?? shown.id}
-          nameOf={(id) => details[id]?.name ?? id}
-          status={previewStatus(shown, shownDetails, platform)}
-          used={snapshot.used}
-          action={action}
-          diffUrl={source.diffUrl?.(shown.id)}
-          onUse={() => act("use", (id) => source.use(id))}
-          isBase={view.isShownBase}
-          onContinue={() => source.pick(shown.id)}
-          onUndo={undoUse && (() => act("undo", undoUse))}
-          onRedraw={retryPreview && (() => retryPreview(shown.id))}
-          siblings={siblingsOf(roundmates, shown.id, model.preview)}
-        />
-      }
+      siblings={siblings && <SiblingStepper name={shownDetails?.name ?? shown.id} siblings={siblings} />}
       current={
         <CurrentIntro
           screenName={view.screenName}
           count={model.askBox.count}
           suggestions={snapshot.suggestions}
           onSuggest={asking.suggest}
-          continuing={
-            view.hasBase ? { baseName: view.baseName, onContinue: () => source.pick(shown.id) } : null
-          }
+          continuingFrom={view.hasBase ? view.baseName : null}
         />
       }
     >

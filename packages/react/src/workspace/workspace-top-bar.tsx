@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { PlatformMenu } from "../stage/platform-menu.js";
 import { ModeToggle, SelectorButton } from "../top-bar/ask-tools.js";
 import { ScreenPicker } from "../top-bar/screen-picker.js";
 import { type Theme, TopBar } from "../top-bar/top-bar.js";
@@ -17,7 +18,7 @@ interface WorkspaceTopBarProps {
   readonly picker: { readonly isOpen: boolean; readonly onOpenChange: (isOpen: boolean) => void };
 }
 
-/** The top bar: the screen picker, then the Selector for the next ask. */
+/** The top bar: the screen picker, the Selector for the next ask, then the platform. */
 export function WorkspaceTopBar({
   model,
   view,
@@ -53,6 +54,14 @@ export function WorkspaceTopBar({
           onOpen={openScreen}
           isOpen={picker.isOpen}
           onOpenChange={picker.onOpenChange}
+        />
+      }
+      platform={
+        <PlatformMenu
+          variant={view.shown}
+          details={view.shownDetails}
+          platform={view.platform}
+          onPlatformChange={model.setPlatform}
         />
       }
     >

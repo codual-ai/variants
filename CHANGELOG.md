@@ -72,10 +72,13 @@ and versions follow [Semantic Versioning](https://semver.org/).
   picture to your ask, credited to its page; "Find more" keeps what you liked and finds more like it.
 - The ask box shows what an ask changes ("Whole screen", or the section) and what it locks ("3 locked", with the
   settings) as chips under it. "Fixed" in the top bar and the "Try:" chips are gone.
-- Rename a variant: click its name in Details or in the ask box's top line. The name shows everywhere, in every window
+- Rename a variant: click its name above the phone or in the ask box's top line. The name shows everywhere, in every window
   and in chat, and is saved beside the agent's own; an empty one brings the agent's back.
 - An Explore makes 2 to 5 variants; only Refine makes 1. Rounds saved with 1 still show, and their Retry and Edit ask for
   2 and say so; a new Explore of 1 is refused from the page, the API, chat and `@codual/variants-runner`.
 - Every Refine is a round in the tree, under the round its variant came from. The versions of the variant on the phone
   follow its round's cards. Some rounds' numbers shift once in sessions saved with Refines.
+- The name, the why, Continue, Apply to code and the branch of the variant on the phone are above it, with what applying
+  did and why a preview failed; clicking the branch copies its name. The platform picker is in the top bar. The ⋯
+  variant options, with "Redraw preview", are gone.
 - A long list in the tree hides one run of its older rounds, so its numbers skip only there.

@@ -45,7 +45,7 @@ export interface PendingAction {
    * false, and nothing sent, while another is waiting.
    */
   readonly run: (kind: PendingKind, target: string, action: () => SentAction) => boolean;
-  /** What Details shows for the variant's Apply to code or Undo: working, why it failed, or nothing. */
+  /** What is said above the phone about the variant's Apply to code or Undo: working, why it failed, or nothing. */
   readonly actionOf: (variantId: string) => VariantAction;
   /** Why the last ask failed, when no snapshot says so; `null` otherwise. */
   readonly askFailure: string | null;
