@@ -1,5 +1,6 @@
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { EXPLORE_COUNT_RULE } from "@codual/variants-core";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { gitIn } from "../../../packages/runner/tests/helpers/repo.js";
 import { Previews } from "../src/server/previews.js";
@@ -86,15 +87,6 @@ describe("the local API", () => {
     expect(replaced.tree.variants.find((variant) => variant.id === "run1/3")?.status.state).toBe("drafting");
   });
 
-  it("explores with one variant, unlike a refine", async () => {
-    const { post, snapshots, runs } = await servedWorkspace();
-    const stream = await snapshots();
-    expect((await post("/api/ask", explore(1))).status).toBe(202);
-    const asked = await stream.until((snapshot) => snapshot.asks.length === 1);
-    expect(runs[0]?.request).toMatchObject({ mode: "explore", count: 1 });
-    expect(asked.asks[0]).toMatchObject({ mode: "explore", variants: ["run1/1"] });
-  });
-
   it("draws the screen's current code as soon as it opens, before any ask", async () => {
     const { snapshots } = await servedWorkspace();
     const stream = await snapshots();
@@ -122,7 +114,7 @@ describe("the local API", () => {
       "export default function PaywallScreen() { return 3; }\n",
     );
     gitIn(app.repo, "commit", "--quiet", "--all", "-m", "Change the screen");
-    await post("/api/ask", explore(1));
+    await post("/api/ask", explore(2));
     await stream.until((snapshot) => snapshot.asks.length === 1);
     release();
     await stream.until((snapshot) => snapshot.details.original?.screens["react-native"]?.[0]?.image != null);
@@ -160,7 +152,7 @@ describe("the local API", () => {
   it("previews a variant for its agent before it is accepted, and shows that same picture after", async () => {
     const { post, snapshots, runs, jobs } = await servedWorkspace();
     const stream = await snapshots();
-    await post("/api/ask", explore(1));
+    await post("/api/ask", explore(2));
     await stream.until((snapshot) => snapshot.details.original?.screens["react-native"]?.[0]?.image != null);
     const text = "export default function PaywallScreen() { return 9; }\n";
     const preview = await runs[0]!.options.preview?.(new Map([[SCREEN_FILE, text]]));
@@ -178,7 +170,7 @@ describe("the local API", () => {
       yield { variantId: job.variants[0]?.id ?? "", error: "Cannot find 'Plan' in scope" };
     };
     const stream = await snapshots();
-    await post("/api/ask", explore(1));
+    await post("/api/ask", explore(2));
     await stream.until((snapshot) => snapshot.asks.length === 1);
     expect(await runs[0]!.options.preview?.(new Map([[SCREEN_FILE, "export {};\n"]]))).toEqual({
       error: "Cannot find 'Plan' in scope",
@@ -191,7 +183,7 @@ describe("the local API", () => {
     onTestFinished(() => ready.mockRestore());
     const { post, snapshots, runs } = await servedWorkspace();
     const stream = await snapshots();
-    await post("/api/ask", explore(1));
+    await post("/api/ask", explore(2));
     await stream.until((snapshot) => snapshot.asks.length === 1);
     expect(await runs[0]!.options.preview?.(new Map([[SCREEN_FILE, "export {};\n"]]))).toBeUndefined();
   });
@@ -403,10 +395,16 @@ describe("the local API", () => {
 
   it("refuses a request it can't read", async () => {
     const { post } = await servedWorkspace();
-    expect((await post("/api/ask", { ...explore(9) })).status).toBe(400);
-    expect((await post("/api/ask", { ...explore(0) })).status).toBe(400);
     expect((await post("/api/open", { screen: "" })).status).toBe(400);
     expect((await post("/api/nothing", {})).status).toBe(404);
+  });
+
+  it.each([0, 1, 6])("refuses an explore of %i variants, saying how many it makes", async (count) => {
+    const { post, runs } = await servedWorkspace();
+    const refused = await post("/api/ask", explore(count));
+    expect(refused.status).toBe(400);
+    expect(await refused.text()).toBe(EXPLORE_COUNT_RULE);
+    expect(runs).toHaveLength(0);
   });
 
   it("takes up to 4 reference images or links with an ask, hands them to its run, and keeps them for later", async () => {

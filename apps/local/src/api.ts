@@ -1,9 +1,12 @@
 import {
+  EXPLORE_COUNT_RULE,
   findSchema,
   keepSchema,
+  MAX_EXPLORE,
   MAX_FINDS,
   MAX_REFERENCES,
   MAX_VARIANT_NAME,
+  MIN_EXPLORE,
   platformSchema,
   referencesSchema,
   selectionSchema,
@@ -36,8 +39,6 @@ export const API = {
   previews: "/api/previews/",
 } as const;
 
-const MIN_EXPLORE = 1;
-const MAX_EXPLORE = 5;
 // Enough for every page a long session of "Find more" shows.
 const MAX_SEEN = 500;
 
@@ -130,8 +131,9 @@ const askFields = {
   selection: selectionSchema,
   keep: keepSchema,
   variants: z.array(z.string().min(1)),
-  /** How many variants were asked for; asks saved before replacements don't have it. */
-  count: z.int().min(MIN_EXPLORE).max(MAX_EXPLORE).exactOptional(),
+  /** How many variants were asked for; 1 for a refine, and for explores saved when they could make 1. Asks saved
+   * before replacements don't have it. */
+  count: z.int().min(1).max(MAX_EXPLORE).exactOptional(),
   /**
    * Why the ask ended short of its count: no replacements or time were left ("exhausted"), its agent or Codual
    * stopped before it was done ("interrupted"), or the user stopped it ("stopped"). Absent when it wasn't short.
@@ -210,7 +212,7 @@ export const askRequestSchema = z.discriminatedUnion("mode", [
   z.strictObject({
     ...askBase,
     mode: z.literal("explore"),
-    count: z.int().min(MIN_EXPLORE).max(MAX_EXPLORE),
+    count: z.int().min(MIN_EXPLORE, EXPLORE_COUNT_RULE).max(MAX_EXPLORE, EXPLORE_COUNT_RULE),
   }),
   z.strictObject({ ...askBase, mode: z.literal("refine") }),
 ]);

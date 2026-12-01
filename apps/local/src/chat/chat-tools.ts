@@ -1,11 +1,14 @@
 import { readFile, stat } from "node:fs/promises";
 import {
   type Aspect,
+  EXPLORE_COUNT_RULE,
   IMAGE_RULE,
   type Keep,
   keepSchema,
+  MAX_EXPLORE,
   MAX_REFERENCE_BYTES,
   MAX_REFERENCES,
+  MIN_EXPLORE,
   type Reference,
   referenceSchema,
   resolveInside,
@@ -19,6 +22,7 @@ import { connectWorkspace, type WorkspaceConnection } from "./workspace-client.j
 
 const WAIT_MS = 60_000;
 const DEFAULT_COUNT = 3;
+const TOO_FEW = `${EXPLORE_COUNT_RULE} To make one change to one variant, use refine, with no count.`;
 const ASPECTS = keepSchema.keyof().options;
 const NOT_RUNNING =
   "No Codual Variants workspace is running for this project. Say “open Codual Variants” first.";
@@ -36,10 +40,10 @@ const askInputSchema = z
       .describe("explore drafts several directions; refine makes one change."),
     count: z
       .int()
-      .min(1)
-      .max(5)
+      .min(MIN_EXPLORE, TOO_FEW)
+      .max(MAX_EXPLORE, EXPLORE_COUNT_RULE)
       .optional()
-      .describe(`How many variants to explore (default ${DEFAULT_COUNT}).`),
+      .describe(`How many variants to explore, ${MIN_EXPLORE} to ${MAX_EXPLORE} (default ${DEFAULT_COUNT}).`),
     part: z
       .string()
       .min(1)

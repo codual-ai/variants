@@ -55,14 +55,15 @@ describe("VariantsWorkspace", () => {
     );
   });
 
-  it("explores one new direction when the count menu says 1", async () => {
-    const { source, user } = renderWorkspace();
+  it("offers 2 to 5 variants to explore", async () => {
+    const { user } = renderWorkspace();
     await user.click(screen.getByRole("button", { name: "Variants per ask: 3" }));
-    await user.click(screen.getByRole("menuitemradio", { name: "1 variant" }));
-    await user.type(screen.getByRole("textbox", { name: "Your ask" }), "Bolder{Enter}");
-    expect(source.ask).toHaveBeenCalledWith(
-      expect.objectContaining({ text: "Bolder", mode: "explore", count: 1 }),
-    );
+    expect(screen.getAllByRole("menuitemradio").map((option) => option.textContent)).toEqual([
+      "2 variants",
+      "3 variants",
+      "4 variants",
+      "5 variants",
+    ]);
   });
 
   it("asks about the whole screen with what was typed", async () => {

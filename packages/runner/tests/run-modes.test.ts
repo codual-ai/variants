@@ -4,10 +4,10 @@ import { direction, LAYOUT_PLAN, LAYOUTS, startRun, writeScreen, writeVariant } 
 import { BASE, factsOf, SCREEN_FILE, type Section } from "./helpers/screen.js";
 
 describe("explore and refine", () => {
-  it("explores one new direction, held to Explore's checks rather than a refine's", async () => {
-    const { run } = await startRun({ count: 1 });
-    expect(run.context()).toMatchObject({ mode: "explore", count: 1 });
-    expect(run.plan({ directions: LAYOUT_PLAN.directions.slice(0, 1) })).toEqual({ ok: true });
+  it("holds an explore's directions to its own checks rather than a refine's", async () => {
+    const { run } = await startRun({ count: 2 });
+    expect(run.context()).toMatchObject({ mode: "explore", count: 2 });
+    expect(run.plan({ directions: LAYOUT_PLAN.directions.slice(0, 2) })).toEqual({ ok: true });
     await writeScreen(
       run,
       1,
@@ -19,6 +19,10 @@ describe("explore and refine", () => {
     });
     await writeScreen(run, 1, LAYOUTS[1]);
     expect(await run.submit(1)).toEqual({ accepted: true });
+  });
+
+  it.each([1, 6])("refuses an explore of %i variants", async (count) => {
+    await expect(startRun({ count })).rejects.toThrow("Explore makes 2 to 5 variants.");
   });
 
   it("refuses a refine of more than one variant", async () => {
@@ -78,10 +82,6 @@ describe("the number of variants", () => {
       accepted: false,
       reasons: [expect.stringMatching(/^Colors & type is fixed/)],
     });
-  });
-
-  it("refuses more variants than a run can make", async () => {
-    await expect(startRun({ count: 6 })).rejects.toThrow();
   });
 });
 

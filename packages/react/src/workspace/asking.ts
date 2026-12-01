@@ -3,7 +3,7 @@ import { partName, scopeLabel } from "../ask-summary.js";
 import { selectedAreaOf } from "../asks/area-ask.js";
 import type { AskMode, Region, Suggestion } from "../types.js";
 import { askTarget } from "./editing.js";
-import { cancelEdit } from "./retry.js";
+import { cancelEdit, editingNotes } from "./retry.js";
 import { askFrom, boxAsk } from "./send-ask.js";
 import { CURRENT_SCREEN, type ShownView } from "./shown-view.js";
 import { renamingOf } from "./use-naming.js";
@@ -101,7 +101,7 @@ export function askingOf(model: WorkspaceModel, view: ShownView) {
           ? null
           : {
               label: `Editing ${editing.round} · from ${fromName}`,
-              note: missingNote(editing.missing),
+              notes: editingNotes(editing, askMode, count),
               onCancel: () => cancelEdit(model, view, editing),
             },
       inputRef: model.composerInput,
@@ -116,7 +116,3 @@ function placeholderFor(askMode: AskMode, selection: Selection, regions: readonl
     return `What should change in ${partName(selection, regions) ?? "the selected area"}?`;
   return askMode === "refine" ? "What should change?" : "What should the variants try?";
 }
-
-/** "1 image couldn't be loaded", when some of the round's images couldn't be put back in the box. */
-const missingNote = (missing: number) =>
-  missing === 0 ? null : `${missing === 1 ? "1 image" : `${missing} images`} couldn't be loaded`;

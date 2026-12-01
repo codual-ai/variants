@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { gitIn, tempDir, writeFiles } from "../../../packages/runner/tests/helpers/repo.js";
+import { snapshotSchema } from "../src/api.js";
 import { Store } from "../src/server/store.js";
 import { explore, fakeFacts, KEEP_TEXT, SCREEN_FILE, SCREEN_ID } from "./helpers/fakes.js";
 import { appRepo, openWorkspace, servedWorkspace, snapshotWhere } from "./helpers/served.js";
@@ -74,7 +75,7 @@ describe("what stays fixed and what the page shows", () => {
   it("ignores a page's report about a screen that isn't open", async () => {
     const { post, snapshots, runs, page } = await servedWorkspace();
     const stream = await snapshots();
-    await post("/api/ask", explore(1));
+    await post("/api/ask", explore(2));
     await stream.until((snapshot) => snapshot.asks.length === 1);
     await runs[0]!.accept(1, { [SCREEN_FILE]: "export default function PaywallScreen() { return 9; }\n" });
     const tab = await page("tab");
@@ -144,6 +145,16 @@ describe("reopening Codual", () => {
     expect((await new Store(dir).load()).screens.s?.fixed).toEqual({ ...fixed, layout: false });
   });
 
+  it("loads and shows a round saved when an explore could make 1", async () => {
+    const app = await appRepo();
+    const workDir = await tempDir();
+    const first = await openWorkspace(app, workDir);
+    await first.workspace.ask(explore(1) as Parameters<typeof first.workspace.ask>[0]);
+    await first.workspace.close();
+    const reopened = (await openWorkspace(app, workDir)).workspace.snapshot();
+    expect(snapshotSchema.parse(reopened).asks[0]).toMatchObject({ mode: "explore", count: 1 });
+  });
+
   it("reads a Fixed and an ask saved before concepts as leaving the concept free", async () => {
     const dir = await tempDir();
     const old = { layout: true, look: false, text: true, journey: true };
@@ -199,7 +210,7 @@ describe("going back to an earlier round", () => {
     await allDone();
     // Round 2 grows from Round 1's first, and the base moves deeper, to Round 2's.
     await workspace.pick("run1/1");
-    await workspace.ask({ ...explore(1), from: "run1/1" } as Body);
+    await workspace.ask({ ...explore(2), from: "run1/1" } as Body);
     await runs[1]!.accept(1, screenCode(3));
     runs[1]!.finish();
     await allDone();
@@ -207,7 +218,7 @@ describe("going back to an earlier round", () => {
 
     // Back to Round 1's second, from the stopped round.
     await workspace.pick("run1/2");
-    await workspace.ask({ ...explore(1), from: "run1/2" } as Body);
+    await workspace.ask({ ...explore(2), from: "run1/2" } as Body);
     expect(runs[2]?.request.baseCommit).toBe(branchOf("run1/2"));
     const explored = workspace.snapshot();
     expect(explored.tree.current).toBe("run1/2");

@@ -1,6 +1,6 @@
 # @codual/variants-runner
 
-Answers one ask with its variants: one to refine the variant being viewed, or one to five to explore. A run
+Answers one ask with its variants: one to refine the variant being viewed, or two to five to explore. A run
 gives each variant its own branch and git worktree from the base commit, starts your coding agent (Claude
 Code, Codex or Cursor) in the background, and checks every variant the agent submits: only the selection's
 screen files may change (plus new ones beside them), Keep must hold, a part selection must leave the rest of

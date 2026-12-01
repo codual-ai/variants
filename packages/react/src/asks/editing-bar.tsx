@@ -5,14 +5,14 @@ import { Button } from "../ui/button.js";
 export interface EditingControl {
   /** "Editing Round 1.1 · from Warm glow table". */
   readonly label: string;
-  /** Why something of the round couldn't be put back, or `null`. */
-  readonly note: string | null;
+  /** What of the round couldn't be put back as it was. */
+  readonly notes: readonly string[];
   /** Puts the box back as it was before; Escape does too. */
   readonly onCancel: () => void;
 }
 
 /** The slim bar above the ask box while a round is loaded into it: "Editing Round 1.1 · from Warm glow table · Cancel". */
-export function EditingBar({ label, note, onCancel }: EditingControl) {
+export function EditingBar({ label, notes, onCancel }: EditingControl) {
   return (
     <section
       aria-label="Editing a round"
@@ -20,7 +20,11 @@ export function EditingBar({ label, note, onCancel }: EditingControl) {
     >
       <Pencil aria-hidden className="size-3.5 shrink-0" />
       <span className="min-w-0 flex-1 truncate text-foreground">{label}</span>
-      {note !== null && <span className="basis-full">{note}</span>}
+      {notes.map((note) => (
+        <span key={note} className="basis-full">
+          {note}
+        </span>
+      ))}
       <Button variant="ghost" size="xs" onClick={onCancel} className="ml-auto shrink-0">
         Cancel
       </Button>

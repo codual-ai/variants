@@ -6,7 +6,7 @@ user-invocable: false
 
 # Drafting variants with Codual Variants: the design direction method
 
-Codual asks for a number of variants of one selection: one to refine the variant the user continues from, or one to
+Codual asks for a number of variants of one selection: one to refine the variant the user continues from, or two to
 five to explore (`mode` in the context says which). Every variant you explore is a different **design direction**
 (the `concept` field): one idea of how to answer the user's question on this screen, the kind of idea a real team
 would A/B test against the others.
@@ -56,7 +56,7 @@ Design direction fixed, or in a refine, keep the direction of `startsFrom`. A sa
 2. **Name the screen's job and the user's question** at this moment, from what the screen and app really do.
 3. **Pick the design directions.** With Design direction free ("Design directions"), exploring, pick `count`
    ideas that differ from each other, from `startsFrom` and from `earlierConcepts`, preferring those most likely
-   to move the screen's job; exploring with `count` 1 means one new direction. With Design direction fixed ("More
+   to move the screen's job. With Design direction fixed ("More
    like this"), every variant keeps the `concept` and `bet` of `startsFrom` (from the original, all share one
    direction): reuse its `concept` name, differ only in design within what isn't Fixed, and make each `bet` a
    design note on what the design changes, such as "Shows the plans side by side, with the same promise", never

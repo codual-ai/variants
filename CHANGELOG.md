@@ -74,3 +74,5 @@ and versions follow [Semantic Versioning](https://semver.org/).
   settings) as chips under it. "Fixed" in the top bar and the "Try:" chips are gone.
 - Rename a variant: click its name in Details or in the ask box's top line. The name shows everywhere, in every window
   and in chat, and is saved beside the agent's own; an empty one brings the agent's back.
+- An Explore makes 2 to 5 variants; only Refine makes 1. Rounds saved with 1 still show, and their Retry and Edit ask for
+  2 and say so; a new Explore of 1 is refused from the page, the API, chat and `@codual/variants-runner`.

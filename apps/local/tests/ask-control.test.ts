@@ -105,7 +105,7 @@ describe("undoing Use this one", () => {
   async function used() {
     const served = await servedWorkspace();
     const stream = await served.snapshots();
-    await served.post("/api/ask", explore(1));
+    await served.post("/api/ask", explore(2));
     await stream.until((snapshot) => snapshot.asks.length === 1);
     await served.runs[0]!.accept(1, { [SCREEN_FILE]: VARIANT_TEXT, "src/Added.tsx": "export {};\n" });
     await stream.until((snapshot) => snapshot.tree.variants[1]?.status.state === "accepted");

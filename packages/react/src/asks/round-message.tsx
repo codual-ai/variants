@@ -10,8 +10,8 @@ import { hostOf } from "./references.js";
 export interface RoundActions {
   /** Why Retry and Edit are off: an ask is running; `null` when they're on. */
   readonly off: string | null;
-  /** "This round's images weren't saved", for a round made before they were; else `null`. */
-  readonly note: string | null;
+  /** What Retry and Edit can't repeat exactly: images that weren't saved, or a count Explore no longer makes. */
+  readonly notes: readonly string[];
   readonly onRetry: () => void;
   readonly onEdit: () => void;
 }
@@ -51,7 +51,9 @@ export function RoundMessage({ round, text, isTyped, references, from, ended, ac
       <p className="text-variants-body text-foreground">{quoted(text, isTyped)}</p>
       {references !== undefined && references.length > 0 && <SentReferences references={references} />}
       <p>from {from}</p>
-      {actions.note !== null && <p>{actions.note}</p>}
+      {actions.notes.map((note) => (
+        <p key={note}>{note}</p>
+      ))}
       {ended !== null && <p>{ended}</p>}
     </section>
   );

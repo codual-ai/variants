@@ -40,7 +40,7 @@ async function savedWith(change: (view: { image: unknown }) => void) {
   const app = await appRepo();
   const workDir = await tempDir();
   const first = await openWorkspace(app, workDir);
-  await first.workspace.ask(askRequestSchema.parse(explore(1)));
+  await first.workspace.ask(askRequestSchema.parse(explore(2)));
   const drawn = snapshotWhere(first.workspace, (snapshot) => phaseOf(snapshot) === "ready");
   await first.runs[0]!.accept(1, { [SCREEN_FILE]: VARIANT_TEXT });
   await drawn;
@@ -136,7 +136,7 @@ describe("previews that never finished", () => {
         phase: "drawing",
         startedAt: expect.any(Number),
       });
-      await workspace.ask(askRequestSchema.parse(explore(1)));
+      await workspace.ask(askRequestSchema.parse(explore(2)));
       await runs.runs[0]!.accept(1, { [SCREEN_FILE]: VARIANT_TEXT });
       const waiting = await settledWhere(workspace, (snapshot) => phaseOf(snapshot) === "waiting");
       expect(waiting.details[VARIANT]?.preview).toEqual({ phase: "waiting", position: 1 });
