@@ -4,8 +4,6 @@ import type { ReactNode } from "react";
 import { askText, roundLabel, sourceName } from "../ask-rounds.js";
 import { fixedReceipt } from "../ask-summary.js";
 import type { ShownAsk } from "../shown-asks.js";
-import { VersionList } from "../tree/version-list.js";
-import type { Versions } from "../tree/versions.js";
 import type { Ask, VariantDetails } from "../types.js";
 import { canPreview } from "../variant-state.js";
 import { type RoundActions, RoundMessage } from "./round-message.js";
@@ -23,13 +21,10 @@ interface DetailsPanelProps {
   readonly tree: Tree;
   readonly details: Readonly<Record<string, VariantDetails>>;
   readonly asks: readonly ShownAsk[];
-  readonly versions: Versions;
   /** The variant on the phone, which the panel is about. */
   readonly shown: Variant;
   /** The variant on the phone, to rename; `null` while its name can't be changed. */
   readonly renaming: Renaming | null;
-  readonly base: string;
-  readonly onPreview: (variantId: string) => void;
   /** Stops the running ask; `null` when none runs or the source can't stop one. */
   readonly stop: StopControl | null;
   /** What you can do with a variant: step through its round, Continue, Apply to code; shown under its name. */
@@ -43,8 +38,8 @@ interface DetailsPanelProps {
 }
 
 /**
- * The left column, about what the phone shows: the round a variant came from, its name and why, what it kept and its
- * versions; for your current screen, an intro instead. The running ask and the ask box sit at the bottom.
+ * The left column, about what the phone shows: the round a variant came from, its name and why, and what it kept; for
+ * your current screen, an intro instead. The running ask and the ask box sit at the bottom.
  */
 export function DetailsPanel(props: DetailsPanelProps) {
   const { tree, asks, stop, children } = props;
@@ -71,19 +66,14 @@ export function DetailsPanel(props: DetailsPanelProps) {
 }
 
 /**
- * A variant's round as a message (its ask, references, and why it came back short), its name with what you can do with it, its why, what it
- * kept, and its versions when it was refined.
+ * A variant's round as a message (its ask, references, and why it came back short), its name with what you can do with
+ * it, its why, and what it kept.
  */
 function VariantDetailsView(props: DetailsPanelProps) {
-  const { tree, details, asks, versions, shown, renaming, base, onPreview, actions, roundActions } = props;
-  const design = versions.designOf.get(shown.id) ?? shown.id;
-  const round = asks.find((ask) => ask.variants.includes(design));
-  const madeIt = asks.find((ask) => ask.variants.includes(shown.id));
+  const { details, asks, shown, renaming, actions, roundActions } = props;
+  const round = asks.find((ask) => ask.variants.includes(shown.id));
   const own = details[shown.id];
-  const receipt = madeIt === undefined ? null : fixedReceipt(madeIt.selection, madeIt.keep);
-  const designVariant = tree.variants.find((variant) => variant.id === design);
-  const designVersions = versions.of.get(design) ?? [];
-  const byId = new Map(tree.variants.map((variant) => [variant.id, variant]));
+  const receipt = round === undefined ? null : fixedReceipt(round.selection, round.keep);
   return (
     <div className="flex flex-col gap-3">
       {round !== undefined && (
@@ -117,16 +107,6 @@ function VariantDetailsView(props: DetailsPanelProps) {
           <Check aria-hidden className="size-3.5 shrink-0 text-variants-success" />
           {receipt}
         </p>
-      )}
-      {designVariant !== undefined && designVersions.length > 0 && (
-        <VersionList
-          design={designVariant}
-          versions={designVersions}
-          byId={byId}
-          previewing={shown.id}
-          base={base}
-          onPreview={onPreview}
-        />
       )}
     </div>
   );

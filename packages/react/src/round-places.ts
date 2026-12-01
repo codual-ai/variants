@@ -1,4 +1,3 @@
-import { versionsOf } from "./tree/versions.js";
 import type { Ask } from "./types.js";
 
 /** Rounds indent this deep; anything grown further stays in the same list. */
@@ -15,33 +14,35 @@ export interface RoundPlace {
   readonly under: string | null;
 }
 
+/** An ask with its round's place. */
+export interface PlacedAsk extends Ask {
+  readonly place: RoundPlace;
+}
+
 /**
- * Every round's place, in the order they were asked. A place depends only on the asks before it, and counts asks
- * that failed or were stopped, so adding or losing variants never renumbers a round. A round whose parent isn't
- * among the asks before it is numbered as if it grew from your current screen.
+ * The asks with their rounds' places, in the order they were asked, Refines included. A place depends only on the asks
+ * before it, so adding or losing variants never renumbers a round. A round whose parent isn't among the asks before it
+ * is numbered as if it grew from your current screen.
  */
-export function roundPlaces(root: string, asks: readonly Ask[]): ReadonlyMap<string, RoundPlace> {
-  const versions = versionsOf(root, asks);
+export function withPlaces(asks: readonly Ask[]): readonly PlacedAsk[] {
   const places = new Map<string, RoundPlace>();
   const roundOf = new Map<string, string>();
   const counts = new Map<string | null, number>();
-  for (const ask of asks) {
-    const design = versions.designOf.get(ask.from) ?? ask.from;
-    const isVersion = ask.mode === "refine" && versions.of.has(design);
-    if (isVersion) continue;
-    const parent = roundOf.get(design) ?? null;
+  return asks.map((ask) => {
+    const parent = roundOf.get(ask.from) ?? null;
     const above = parent === null ? undefined : places.get(parent);
     const under = above?.level === DEEPEST_LEVEL ? above.under : parent;
     const count = (counts.get(under) ?? 0) + 1;
     counts.set(under, count);
     const holder = under === null ? undefined : places.get(under);
-    places.set(ask.id, {
+    const place = {
       number: holder === undefined ? `${count}` : `${holder.number}.${count}`,
       level: (holder?.level ?? 0) + 1,
       parent,
       under,
-    });
+    };
+    places.set(ask.id, place);
     for (const id of ask.variants) roundOf.set(id, ask.id);
-  }
-  return places;
+    return { ...ask, place };
+  });
 }

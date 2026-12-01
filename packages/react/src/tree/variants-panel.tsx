@@ -10,7 +10,7 @@ import { previewStatus } from "../variant-state.js";
 import { EmptyTree } from "./empty-tree.js";
 import { buildOutline } from "./outline.js";
 import { RoundSection } from "./round-section.js";
-import { repeatedTitles, type TreeData, variantsOf } from "./tree-data.js";
+import { repeatedTitles, type TreeData, variantsIn } from "./tree-data.js";
 import { PathOnlyChip, TreeOptions } from "./tree-options.js";
 import { TreeOutline } from "./tree-outline.js";
 import { TreeSplit } from "./tree-split.js";
@@ -49,10 +49,8 @@ const roundCount = (count: number) => (count === 1 ? "1 round" : `${count} round
 export function VariantsPanel(props: VariantsPanelProps) {
   const { tree, details, asks, platform, previewing, onPreview, onRetryPreview } = props;
   const [root] = tree.variants;
-  const versions = versionsOf(root?.id ?? "", asks);
-  const outline = buildOutline(asks, versions);
-  const shownDesign = versions.designOf.get(previewing) ?? previewing;
-  const phoneRound = outline.roundOf.get(shownDesign) ?? null;
+  const outline = buildOutline(asks);
+  const phoneRound = outline.roundOf.get(previewing) ?? null;
   const byId = new Map(tree.variants.map((variant) => [variant.id, variant]));
   const isDrawn = (id: string) => {
     const variant = byId.get(id);
@@ -63,7 +61,7 @@ export function VariantsPanel(props: VariantsPanelProps) {
     round === CURRENT_ROW
       ? root?.id
       : (props.visited.findLast((id) => outline.roundOf.get(id) === round) ??
-        outline.rounds.get(round)?.ask.variants.find(isDrawn));
+        outline.rounds.get(round)?.variants.find(isDrawn));
   const view = useOutlineView({ outline, previewing, phoneRound, variantFor, onPreview });
   if (root === undefined) return null;
   const data: TreeData = {
@@ -75,13 +73,13 @@ export function VariantsPanel(props: VariantsPanelProps) {
     root,
     phoneRound,
     previewing,
-    shownDesign,
+    versions: versionsOf(previewing, root.id, asks),
     base: props.base,
     onPreview,
     onRetryPreview,
   };
   const failed = asks
-    .flatMap((ask) => variantsOf(data, ask))
+    .flatMap((ask) => variantsIn(data, ask.variants))
     .filter((variant) => previewStatus(variant, details[variant.id], platform).kind === "failed");
 
   return (
@@ -98,7 +96,7 @@ export function VariantsPanel(props: VariantsPanelProps) {
       ) : (
         <TreeSplit
           tree={<TreeOutline data={data} view={view} />}
-          section={<RoundSection key={view.selected} data={data} view={view} />}
+          section={<RoundSection data={data} view={view} />}
           isExpanded={view.isExpanded}
           share={props.treeShare}
           onShareChange={props.onTreeShareChange}

@@ -64,4 +64,9 @@ export const numbersShown = () =>
   items()
     .slice(1)
     .map((item) => /^Round (\S+)/.exec(item.getAttribute("aria-label") ?? "")?.[1] ?? item.textContent);
+/** A version's card, by its name, or "Original", among the versions of the variant on the phone. */
+export const versionCard = (name: string) =>
+  within(screen.getByRole("list", { name: /^Versions of / })).getByRole("button", {
+    name: new RegExp(`, ${name}, \\d`),
+  });
 export const contentOf = (number: string) => row(number).querySelector("[data-row-content]");
