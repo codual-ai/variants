@@ -1,4 +1,4 @@
-import { hasRow, versionsOf } from "./tree/versions.js";
+import { versionsOf } from "./tree/versions.js";
 import type { Ask } from "./types.js";
 
 /** Rounds indent this deep; anything grown further stays in the same list. */
@@ -26,8 +26,9 @@ export function roundPlaces(root: string, asks: readonly Ask[]): ReadonlyMap<str
   const roundOf = new Map<string, string>();
   const counts = new Map<string | null, number>();
   for (const ask of asks) {
-    if (!hasRow(ask, root, versions)) continue;
     const design = versions.designOf.get(ask.from) ?? ask.from;
+    const isVersion = ask.mode === "refine" && versions.of.has(design);
+    if (isVersion) continue;
     const parent = roundOf.get(design) ?? null;
     const above = parent === null ? undefined : places.get(parent);
     const under = above?.level === DEEPEST_LEVEL ? above.under : parent;

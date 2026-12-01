@@ -1,11 +1,12 @@
 import type { Platform, Variant } from "@codual/variants-core/browser";
-import { askText, quoted, roundLabel, sourceName } from "../ask-rounds.js";
+import { askText, quoted, roundLabel } from "../ask-rounds.js";
 import type { ShownAsk } from "../shown-asks.js";
 import type { VariantDetails } from "../types.js";
 import { canPreview } from "../variant-state.js";
 import type { Outline } from "./outline.js";
+import type { Versions } from "./versions.js";
 
-/** What the tree and the round section read, worked out once per render of the column. */
+/** What the tree and the round section share, worked out once per render of the column. */
 export interface TreeData {
   readonly outline: Outline;
   readonly details: Readonly<Record<string, VariantDetails>>;
@@ -17,7 +18,19 @@ export interface TreeData {
   readonly root: Variant;
   /** The round holding the design on the phone; `null` while it shows your current screen. */
   readonly phoneRound: string | null;
+  readonly versions: Versions;
+  /** The variant on the phone, and the design it is a version of, or itself. */
+  readonly previewing: string;
+  readonly shownDesign: string;
+  /** The variant asks grow from. */
+  readonly base: string;
+  readonly onPreview: (variantId: string) => void;
+  /** Draws a variant's preview again; without it, failed previews offer nothing to do. */
+  readonly onRetryPreview: ((variantId: string) => void) | undefined;
 }
+
+/** What a finished round says when it made none. */
+export const NO_VARIANTS = "No variants";
 
 /** What each round asked for that another round asked for too. */
 export function repeatedTitles(asks: readonly ShownAsk[]): ReadonlySet<string> {
@@ -67,7 +80,7 @@ export const roundTitle = (data: TreeData, ask: ShownAsk) => `${askText(ask)}${t
 export function originWords(data: TreeData, ask: ShownAsk): string | null {
   if (ask.place === null || ask.place.parent === null) return null;
   const { parent, under } = ask.place;
-  const name = sourceName(ask, data.details);
+  const name = nameOf(data, ask.from);
   const number = data.outline.rounds.get(parent)?.place.number;
   return parent === under || number === undefined ? `from ${name}` : `from ${number} · ${name}`;
 }
@@ -75,6 +88,6 @@ export function originWords(data: TreeData, ask: ShownAsk): string | null {
 /** A round in words, for screen readers and its tooltip: "Round 1.2 · “Calmer” · from Warm glow table". */
 export function roundWords(data: TreeData, ask: ShownAsk): string {
   const title = `${quoted(askText(ask), ask.quickAsk === null)}${titleSuffix(data, ask)}`;
-  const origin = originWords(data, ask) ?? `from ${sourceName(ask, data.details)}`;
+  const origin = originWords(data, ask) ?? `from ${nameOf(data, ask.from)}`;
   return [roundLabel(ask), title, origin, roundStatus(data, ask)].filter((part) => part !== "").join(" · ");
 }

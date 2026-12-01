@@ -3,62 +3,20 @@ import { describe, expect, it } from "vitest";
 import { withoutSkipped } from "../src/shown-asks.js";
 import { buildOutline, roundsBelow } from "../src/tree/outline.js";
 import { versionsOf } from "../src/tree/versions.js";
-import type { Ask, VariantsSnapshot } from "../src/types.js";
-import { acmeSnapshot, fakeSource, variant } from "./helpers/acme.js";
+import type { VariantsSnapshot } from "../src/types.js";
+import { fakeSource, variant } from "./helpers/acme.js";
 import { card, pickTreeOption, renderWorkspace } from "./helpers/render.js";
-
-/** A round "a" from `from`, which makes one variant, "a1". */
-const roundFrom = (id: string, from: string, patch: Partial<Ask> = {}): Ask => ({
-  ...acmeSnapshot().asks[0]!,
-  id,
-  from,
-  text: `Ask ${id}`,
-  quickAsk: null,
-  count: 1,
-  variants: [`${id}1`],
-  ...patch,
-});
-
-/** A workspace of these rounds, every variant built and named "Look a1". */
-function workspaceOf(asks: readonly Ask[]): VariantsSnapshot {
-  const base = acmeSnapshot();
-  const made = asks.flatMap((ask) => ask.variants.map((id) => variant(id, ask.from)));
-  return {
-    ...base,
-    asks,
-    tree: { current: "original", variants: [base.tree.variants[0]!, ...made] },
-    details: {
-      ...base.details,
-      ...Object.fromEntries(made.map(({ id }) => [id, { ...base.details.dark!, name: `Look ${id}` }])),
-    },
-  };
-}
-
-/** Two branches asked in turns: "b" grows a chain f, g, j and a sibling i, with other rounds between them. */
-const INTERLEAVED: readonly Ask[] = [
-  roundFrom("a", "original"),
-  roundFrom("b", "a1"),
-  roundFrom("c", "original"),
-  roundFrom("d", "c1"),
-  roundFrom("e", "a1"),
-  roundFrom("f", "b1"),
-  roundFrom("g", "f1"),
-  roundFrom("h", "c1"),
-  roundFrom("i", "b1"),
-  roundFrom("j", "g1"),
-];
-const NUMBERS = {
-  a: "1",
-  b: "1.1",
-  c: "2",
-  d: "2.1",
-  e: "1.2",
-  f: "1.1.1",
-  g: "1.1.2",
-  h: "2.2",
-  i: "1.1.3",
-  j: "1.1.4",
-};
+import {
+  contentOf,
+  INTERLEAVED,
+  items,
+  NUMBERS,
+  numbersShown,
+  roundFrom,
+  row,
+  tree,
+  workspaceOf,
+} from "./helpers/rounds.js";
 
 const numbersOf = ({ asks, tree }: VariantsSnapshot) =>
   Object.fromEntries(withoutSkipped(asks, tree).map((ask) => [ask.id, ask.place?.number ?? null]));
@@ -119,16 +77,6 @@ describe("round numbers", () => {
   });
 });
 
-const tree = () => screen.getByRole("tree", { name: "Rounds" });
-const items = () => within(tree()).getAllByRole("treeitem");
-const row = (number: string) =>
-  within(tree()).getByRole("treeitem", { name: (name) => name.startsWith(`Round ${number} · `) });
-/** The numbers in the tree, top to bottom, after your current screen. */
-const numbersShown = () =>
-  items()
-    .slice(1)
-    .map((item) => /^Round (\S+)/.exec(item.getAttribute("aria-label") ?? "")?.[1] ?? item.textContent);
-const contentOf = (number: string) => row(number).querySelector("[data-row-content]");
 const details = () => screen.getByRole("complementary", { name: "Details" });
 
 describe("the numbered tree", () => {
@@ -171,6 +119,7 @@ describe("the numbered tree", () => {
     }
     for (const number of ["1.1.3", "1.1.4", "1.2", "2"]) {
       expect(row(number)).not.toHaveAccessibleName(/led to/);
+      expect(within(row(number)).getByText(number).classList.contains("text-foreground")).toBe(false);
     }
     await user.click(contentOf("1.1.1")!);
     expect(row("1.1.2")).not.toHaveAccessibleName(/led to/);
@@ -195,15 +144,11 @@ describe("the numbered tree", () => {
     expect(within(row("4")).getByText("Calmer")).toBeVisible();
   });
 
-  it("uses the same number in the section, its list, Details, the ask box and the running strip", async () => {
+  it("uses the same number in the section, Details, the ask box and the running strip", async () => {
     const running = roundFrom("k", "g1", { seconds: null, variants: [] });
     const { user, publish } = renderWorkspace(fakeSource(workspaceOf(INTERLEAVED)));
     await user.click(contentOf("1.1.2")!);
-    const section = screen.getByRole("region", { name: "Round 1.1.2" });
-    expect(section).toHaveTextContent("Grew from Round 1.1.2");
-    const grown = within(section).getByRole("button", { name: /^Round 1\.1\.4 · “Ask j”/ });
-    expect(grown).toHaveTextContent(/^1\.1\.4Ask jfrom Look g1$/);
-    expect(grown.querySelector("img")).toBeNull();
+    expect(screen.getByRole("region", { name: "Round 1.1.2" })).toBeVisible();
     await user.click(card("Look g1"));
     expect(within(details()).getByRole("region", { name: "Round 1.1.2 ask" })).toBeVisible();
     await user.click(
@@ -216,14 +161,19 @@ describe("the numbered tree", () => {
     expect(screen.getByRole("region", { name: "Running ask" })).toHaveTextContent("Round 1.1.5");
   });
 
-  it("with Path only shows just the rounds that led to the phone, and leaves it to select another round", async () => {
+  it("with Path only shows just the rounds that led to the phone, and leaves it to show a card's follow-ups", async () => {
     const { user } = renderWorkspace(fakeSource(workspaceOf(INTERLEAVED)));
     await user.click(contentOf("1.1.2")!);
     await user.click(card("Look g1"));
     await pickTreeOption(user, "menuitemcheckbox", "Path only");
     expect(numbersShown()).toEqual(["1", "1.1", "1.1.1", "1.1.2"]);
     expect(row("1.1.2")).toHaveAttribute("aria-setsize", "2");
-    await user.click(screen.getByRole("button", { name: /^Round 1\.1\.4 · / }));
+    await user.click(contentOf("1")!);
+    await user.click(screen.getByRole("button", { name: "6 follow-ups to Look a1" }));
+    expect(numbersShown()).toContain("1.2");
+    await user.click(contentOf("1.1.2")!);
+    await pickTreeOption(user, "menuitemcheckbox", "Path only");
+    await user.click(screen.getByRole("button", { name: "1 follow-up to Look g1" }));
     expect(screen.queryByRole("button", { name: /^Path only/ })).not.toBeInTheDocument();
     expect(row("1.1.4")).toHaveFocus();
   });
@@ -273,28 +223,24 @@ describe("a long group", () => {
     expect(numbersShown()).toContain("Show 5 older");
   });
 
-  it("keeps the rounds on the path to the phone and to the selected round", async () => {
-    const deeper = [...longGroup(10).asks, roundFrom("k", "f2-1"), roundFrom("m", "f4-1")];
-    const snapshot = workspaceOf(deeper);
-    const { user } = renderWorkspace(fakeSource({ ...snapshot, tree: { ...snapshot.tree, current: "k1" } }));
-    // Round 1.2 led to the phone; once Round 1.4.1 is selected, Round 1.4 is kept too.
-    expect(numbersShown()).toContain("1.2");
-    expect(numbersShown()).toContain("Show 4 older");
-    await user.click(within(tree()).getByRole("treeitem", { name: "Show 4 older" }));
-    await user.click(contentOf("1.4")!);
+  it("keeps the rounds others grew from, and the phone's and selected rounds, with the rest behind one row", async () => {
+    const snapshot = workspaceOf([...longGroup(12).asks, roundFrom("k", "f2-1")]);
+    const { user } = renderWorkspace(
+      fakeSource({ ...snapshot, tree: { ...snapshot.tree, current: "f4-1" } }),
+    );
+    const NEWEST = ["1.8", "1.9", "1.10", "1.11", "1.12"];
+    expect(numbersShown()).toEqual(["1", "Show 5 older", "1.2", "1.4", ...NEWEST]);
+    await user.click(within(tree()).getByRole("treeitem", { name: "Show 5 older" }));
+    await user.click(contentOf("1.6")!);
     await pickTreeOption(user, "menuitem", "Collapse all");
-    await user.click(row("1.2").querySelector("[data-chevron]")!);
-    expect(numbersShown().filter((number) => number !== "1.2.1")).toEqual([
-      "1",
-      "Show 3 older",
-      "1.2",
-      "1.4",
-      "1.6",
-      "1.7",
-      "1.8",
-      "1.9",
-      "1.10",
-    ]);
+    expect(numbersShown()).toEqual(["1", "Show 4 older", "1.2", "1.4", "1.6", ...NEWEST]);
+  });
+
+  it("moves focus to the new round when it hides the row with focus", () => {
+    const { publish } = renderWorkspace(fakeSource(longGroup(8)));
+    act(() => row("1.1").focus());
+    act(() => publish(longGroup(9)));
+    expect(row("1.9")).toHaveFocus();
   });
 
   it("at the top does the same, after your current screen", async () => {
@@ -309,7 +255,7 @@ describe("a long group", () => {
   it("opens fully when a card's link shows a round hidden in it", async () => {
     const { user } = renderWorkspace(fakeSource(longGroup(10)));
     await user.click(contentOf("1")!);
-    await user.click(screen.getByRole("button", { name: "10 rounds grew from it" }));
-    expect(row("1.1")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: /^10 follow-ups to / }));
+    expect(row("1.1")).toHaveFocus();
   });
 });

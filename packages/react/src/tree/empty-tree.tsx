@@ -26,7 +26,7 @@ export function EmptyTree({ count }: { readonly count: number }) {
   const across = LINES_HEIGHT / 2;
   const drops = centers.map((center) => `M${center} ${across} V${LINES_HEIGHT}`).join(" ");
   return (
-    <div className="flex flex-col items-center px-5 pt-6 text-center">
+    <div className="flex min-h-0 flex-col items-center overflow-auto px-5 pt-6 pb-4 text-center">
       <Badge className="bg-background">
         <Sparkles aria-hidden />
         Your first ask
@@ -53,11 +53,11 @@ export function EmptyTree({ count }: { readonly count: number }) {
                   <i key={size} className={`block rounded-md bg-border opacity-70 ${size}`} />
                 ))}
               </div>
-              <span className="relative grid size-6 place-items-center rounded-full border border-input bg-background font-mono text-xs">
+              <span className="relative grid size-6 place-items-center rounded-full border border-input bg-background font-mono text-variants-caption">
                 {slot}
               </span>
             </div>
-            <div className="h-12 px-1 pt-1.5 text-left text-xs font-medium text-muted-foreground">
+            <div className="min-h-12 px-1 pt-1.5 text-left text-variants-caption font-medium text-muted-foreground">
               Variant {slot}
             </div>
           </div>

@@ -61,8 +61,8 @@ export const lineage = (outline: Outline, round: string | null) => chain(outline
 export const rowsAbove = (outline: Outline, round: string) => chain(outline, round, "under").slice(1);
 
 /** How many rounds grew from a design, and from those rounds, all the way down. */
-export const roundsBelow = (outline: Outline, design: string): number =>
-  countWithBelow(outline, outline.grownFrom.get(design));
-
-const countWithBelow = (outline: Outline, rounds: readonly string[] = []): number =>
-  rounds.reduce((total, round) => total + 1 + countWithBelow(outline, outline.childrenOf.get(round)), 0);
+export function roundsBelow(outline: Outline, design: string): number {
+  const below = [...(outline.grownFrom.get(design) ?? [])];
+  for (const round of below) below.push(...(outline.childrenOf.get(round) ?? []));
+  return below.length;
+}

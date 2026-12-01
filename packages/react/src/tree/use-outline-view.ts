@@ -4,14 +4,11 @@ import { lineage, type Outline, rowsAbove } from "./outline.js";
 /** The tree's first row, which stands for your current screen wherever a round id goes. */
 export const CURRENT_ROW = "current";
 
-/** How much of the column the tree may take, in percent. */
-export const TREE_SHARE = { min: 15, max: 80, start: 46 } as const;
-
-/** A longer group shows only its newest rounds, and those on the path to the phone or the selected round. */
+/** A longer group hides its older rounds, except those others grew from, the phone's and the selected one. */
 const LONGEST_GROUP = 8;
 const NEWEST_SHOWN = 5;
 
-/** A row to scroll to, and whether focus moves to it: it does when the person asked for it, so focus isn't lost. */
+/** A row to scroll to, and whether focus moves to it: it does when the person asked to see it. */
 interface Reveal {
   readonly round: string;
   readonly takesFocus: boolean;
@@ -33,27 +30,24 @@ export interface OutlineView {
   readonly ledToSelected: (round: string) => boolean;
   readonly isOpen: (round: string) => boolean;
   readonly setOpen: (round: string, isOpen: boolean) => void;
+  /** With Path only, the tree shows just the rounds on the path to the phone. */
   readonly isPathOnly: boolean;
   readonly setPathOnly: (isPathOnly: boolean) => void;
-  /** Whether a round shows in the tree: every round, or with Path only, those on the path to the phone. */
-  readonly isShown: (round: string) => boolean;
   readonly groupUnder: (round: string | null) => RowGroup;
+  /** Whether the selected round's row is in the tree now, with every row it is nested in open. */
+  readonly isSelectedVisible: boolean;
   /** Shows a group's older rounds too, moving focus to the first. */
   readonly showOlder: (round: string | null) => void;
   readonly collapseAll: () => void;
-  /** Opens the rounds grown from a design, and the rounds above it, and asks the tree to scroll to the first. */
+  /** Opens the rounds grown from a design, and moves focus to the first. */
   readonly showGrownFrom: (design: string) => void;
   /** The row the tree should scroll to next, as a fresh object each time it is asked for. */
   readonly reveal: Reveal;
-  /** How much of the column the tree may take, in percent. */
-  readonly share: number;
-  readonly setShare: (share: number) => void;
 }
 
 /**
- * What the right column shows: the selected round, which rounds are open, Path only, and the tree's share of the
- * column. A new round, or a different round's variant on the phone, selects that round; otherwise the row the person
- * picked stays selected.
+ * What the tree shows: the selected round, which rounds are open, and Path only. A new round, or a different round's
+ * variant on the phone, selects that round; otherwise the row the person picked stays selected.
  */
 export function useOutlineView(outline: Outline, phoneRound: string | null): OutlineView {
   const newest = [...outline.rounds.keys()].at(-1) ?? null;
@@ -63,15 +57,13 @@ export function useOutlineView(outline: Outline, phoneRound: string | null): Out
   const [fullGroups, setFullGroups] = useState<ReadonlySet<string | null>>(new Set());
   const [isPathOnly, setPathOnly] = useState(false);
   const [reveal, setReveal] = useState<Reveal>(() => ({ round: following, takesFocus: false }));
-  const [share, setShareState] = useState<number>(TREE_SHARE.start);
   const openAll = (rounds: readonly string[]) =>
     setOpened((current) => new Map([...current, ...rounds.map((round) => [round, true] as const)]));
   const showAll = (group: string | null) => setFullGroups((current) => new Set(current).add(group));
   const onPath = new Set(lineage(outline, phoneRound));
-  // Selects a round and makes sure its row shows: Path only would hide one off the path.
-  const goTo = (round: string, takesFocus: boolean) => {
+  // Scrolls to a round's row, opening what it is nested in; Path only would hide one off the path.
+  const goTo = (round: string, { takesFocus = false } = {}) => {
     if (round !== CURRENT_ROW && !onPath.has(round)) setPathOnly(false);
-    setChosen(round);
     openAll(rowsAbove(outline, round));
     setReveal({ round, takesFocus });
   };
@@ -79,30 +71,35 @@ export function useOutlineView(outline: Outline, phoneRound: string | null): Out
   if (seen.phoneRound !== phoneRound || seen.newest !== newest) {
     const next = seen.newest !== newest && newest !== null ? newest : (phoneRound ?? CURRENT_ROW);
     setSeen({ phoneRound, newest });
-    goTo(next, false);
+    setChosen(next);
+    goTo(next);
   }
   const selected = chosen === CURRENT_ROW || outline.rounds.has(chosen) ? chosen : following;
   const toSelected = new Set(lineage(outline, selected));
   const openByDefault = new Set([...onPath, ...rowsAbove(outline, selected)]);
-  const isShown = (round: string) => !isPathOnly || onPath.has(round);
+  const isOpen = (round: string) => opened.get(round) ?? openByDefault.has(round);
   const groupUnder = (under: string | null): RowGroup => {
-    const rounds = (outline.rowsUnder.get(under) ?? []).filter(isShown);
+    const rounds = (outline.rowsUnder.get(under) ?? []).filter((round) => !isPathOnly || onPath.has(round));
     if (rounds.length <= LONGEST_GROUP || fullGroups.has(under)) return { rounds, older: new Set() };
+    // Every round on the path to the phone or the selected one has rounds grown from it, except those two.
     const older = rounds
       .slice(0, -NEWEST_SHOWN)
-      .filter((round) => !onPath.has(round) && !toSelected.has(round));
+      .filter((round) => !outline.childrenOf.has(round) && round !== phoneRound && round !== selected);
     return { rounds, older: new Set(older) };
   };
   return {
     selected,
-    select: (round) => goTo(round, true),
+    select: (round) => {
+      setChosen(round);
+      goTo(round);
+    },
     ledToSelected: (round) => round !== selected && toSelected.has(round),
-    isOpen: (round) => opened.get(round) ?? openByDefault.has(round),
-    setOpen: (round, isOpen) => setOpened((current) => new Map(current).set(round, isOpen)),
+    isOpen,
+    setOpen: (round, isRoundOpen) => setOpened((current) => new Map(current).set(round, isRoundOpen)),
     isPathOnly,
     setPathOnly,
-    isShown,
     groupUnder,
+    isSelectedVisible: (!isPathOnly || onPath.has(selected)) && rowsAbove(outline, selected).every(isOpen),
     showOlder: (under) => {
       const [first] = groupUnder(under).older;
       showAll(under);
@@ -115,15 +112,11 @@ export function useOutlineView(outline: Outline, phoneRound: string | null): Out
     },
     showGrownFrom: (design) => {
       const first = outline.grownFrom.get(design)?.[0];
-      const place = first === undefined ? undefined : outline.rounds.get(first)?.place;
-      if (first === undefined || place === undefined) return;
+      if (first === undefined) return;
       setPathOnly(false);
-      openAll(rowsAbove(outline, first));
-      showAll(place.under);
-      setReveal({ round: first, takesFocus: false });
+      showAll(outline.rounds.get(first)?.place.under ?? null);
+      goTo(first, { takesFocus: true });
     },
     reveal,
-    share,
-    setShare: (next) => setShareState(Math.min(TREE_SHARE.max, Math.max(TREE_SHARE.min, next))),
   };
 }

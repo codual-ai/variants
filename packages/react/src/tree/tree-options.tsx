@@ -58,7 +58,7 @@ export function PathOnlyChip({ onTurnOff }: { readonly onTurnOff: () => void }) 
       aria-label="Path only: turn off"
       onClick={onTurnOff}
       className={cn(
-        "inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-variants-caption font-medium whitespace-nowrap hover:bg-accent",
+        "inline-flex min-h-6 shrink-0 cursor-pointer items-center gap-1 rounded-full bg-muted px-2 text-variants-caption font-medium whitespace-nowrap hover:bg-accent",
         FOCUS_RING,
       )}
     >

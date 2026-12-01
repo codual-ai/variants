@@ -20,7 +20,7 @@ export interface Versions {
 
 /**
  * Refines as versions (v2, v3) of the design they grew from, wherever in its versions they started. A Refine of the
- * current screen is no design's version, so it keeps a row of its own in the tree.
+ * current screen is no design's version, so it is a round of its own.
  */
 export function versionsOf(root: string, asks: readonly Ask[]): Versions {
   const of = new Map<string, Version[]>();
@@ -38,7 +38,3 @@ export function versionsOf(root: string, asks: readonly Ask[]): Versions {
   }
   return { of, designOf };
 }
-
-/** Whether an ask has its own row in the tree: every Explore, and a Refine of the current screen. */
-export const hasRow = (ask: Ask, root: string, versions: Versions) =>
-  ask.mode === "explore" || (versions.designOf.get(ask.from) ?? ask.from) === root;

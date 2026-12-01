@@ -161,8 +161,12 @@ describe("Refine versions", () => {
     expect(
       within(versions)
         .getAllByRole("button")
-        .map((each) => each.textContent),
-    ).toEqual(["v1", "v2Bigger badges", "v3Softer glow"]);
+        .map((each) => [each.textContent, each.getAttribute("aria-label")]),
+    ).toEqual([
+      ["v1", expect.stringContaining("v1")],
+      ["v2", expect.stringContaining("v2, Bigger badges")],
+      ["v3", expect.stringContaining("v3, Softer glow")],
+    ]);
     await user.click(within(versions).getByRole("button", { name: /^v3/ }));
     expect(within(details()).getByRole("heading", { name: "Dark premium, softer glow" })).toBeVisible();
     expect(

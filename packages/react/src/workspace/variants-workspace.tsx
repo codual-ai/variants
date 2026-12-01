@@ -37,6 +37,7 @@ export function VariantsWorkspace({ source, theme, onThemeChange, className }: V
   const [isFixedOpen, setFixedOpen] = useState(false);
   const [isPickerOpen, setPickerOpen] = useState(false);
   const [isTreeOpen, setTreeOpen] = useState(false);
+  const [treeShare, setTreeShare] = useState<number | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const isWide = useIsWide(root, WIDE_WORKSPACE);
   // The drawer is for narrow widths only: once wide, it counts as closed, so narrowing again doesn't reopen it.
@@ -49,7 +50,9 @@ export function VariantsWorkspace({ source, theme, onThemeChange, className }: V
   }, [source, snapshot.screen, shownId]);
   if (view === null) return null;
   const variantsPanel = (headerEnd?: ReactNode) => (
+    // A screen's own: its selected round, Path only and open rounds start afresh on another screen.
     <VariantsPanel
+      key={snapshot.screen}
       tree={snapshot.tree}
       details={snapshot.details}
       asks={asks}
@@ -59,6 +62,8 @@ export function VariantsWorkspace({ source, theme, onThemeChange, className }: V
       onPreview={model.preview}
       onRetryPreview={source.retryPreview?.bind(source)}
       count={askBox.count}
+      treeShare={treeShare}
+      onTreeShareChange={setTreeShare}
       headerEnd={headerEnd}
     />
   );
