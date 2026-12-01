@@ -14,7 +14,7 @@ import { repeatedTitles, type TreeData, variantsOf } from "./tree-data.js";
 import { PathOnlyChip, TreeOptions } from "./tree-options.js";
 import { TreeOutline } from "./tree-outline.js";
 import { TreeSplit } from "./tree-split.js";
-import { type OutlineView, useOutlineView } from "./use-outline-view.js";
+import { CURRENT_ROW, type OutlineView, useOutlineView } from "./use-outline-view.js";
 import { versionsOf } from "./versions.js";
 
 interface VariantsPanelProps {
@@ -26,6 +26,8 @@ interface VariantsPanelProps {
   readonly previewing: string;
   /** The variant asks grow from, named by the ask box. */
   readonly base: string;
+  /** The variants shown on the phone in this visit, the latest last. */
+  readonly visited: readonly string[];
   readonly onPreview: (variantId: string) => void;
   /** Draws a variant's preview again; without it, failed previews offer nothing to do. */
   readonly onRetryPreview: ((variantId: string) => void) | undefined;
@@ -45,27 +47,37 @@ const roundCount = (count: number) => (count === 1 ? "1 round" : `${count} round
  * round's variants as cards below, with a bar between them to resize.
  */
 export function VariantsPanel(props: VariantsPanelProps) {
-  const { tree, details, asks, platform, previewing, onRetryPreview } = props;
+  const { tree, details, asks, platform, previewing, onPreview, onRetryPreview } = props;
   const [root] = tree.variants;
   const versions = versionsOf(root?.id ?? "", asks);
   const outline = buildOutline(asks, versions);
   const shownDesign = versions.designOf.get(previewing) ?? previewing;
   const phoneRound = outline.roundOf.get(shownDesign) ?? null;
-  const view = useOutlineView(outline, phoneRound);
+  const byId = new Map(tree.variants.map((variant) => [variant.id, variant]));
+  const isDrawn = (id: string) => {
+    const variant = byId.get(id);
+    return variant !== undefined && previewStatus(variant, details[id], platform).kind === "ready";
+  };
+  // What a round puts on the phone: the variant last shown from it, or else its first with a picture.
+  const variantFor = (round: string) =>
+    round === CURRENT_ROW
+      ? root?.id
+      : (props.visited.findLast((id) => outline.roundOf.get(id) === round) ??
+        outline.rounds.get(round)?.ask.variants.find(isDrawn));
+  const view = useOutlineView({ outline, previewing, phoneRound, variantFor, onPreview });
   if (root === undefined) return null;
   const data: TreeData = {
     outline,
     details,
     platform,
-    byId: new Map(tree.variants.map((variant) => [variant.id, variant])),
+    byId,
     repeatedTitles: repeatedTitles(asks),
     root,
     phoneRound,
-    versions,
     previewing,
     shownDesign,
     base: props.base,
-    onPreview: props.onPreview,
+    onPreview,
     onRetryPreview,
   };
   const failed = asks
@@ -87,6 +99,7 @@ export function VariantsPanel(props: VariantsPanelProps) {
         <TreeSplit
           tree={<TreeOutline data={data} view={view} />}
           section={<RoundSection key={view.selected} data={data} view={view} />}
+          isExpanded={view.isExpanded}
           share={props.treeShare}
           onShareChange={props.onTreeShareChange}
         />

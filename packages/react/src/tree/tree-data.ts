@@ -1,10 +1,10 @@
 import type { Platform, Variant } from "@codual/variants-core/browser";
 import { askText, quoted, roundLabel } from "../ask-rounds.js";
+import { askedAt } from "../asked-at.js";
 import type { ShownAsk } from "../shown-asks.js";
 import type { VariantDetails } from "../types.js";
 import { canPreview } from "../variant-state.js";
 import type { Outline } from "./outline.js";
-import type { Versions } from "./versions.js";
 
 /** What the tree and the round section share, worked out once per render of the column. */
 export interface TreeData {
@@ -18,7 +18,6 @@ export interface TreeData {
   readonly root: Variant;
   /** The round holding the design on the phone; `null` while it shows your current screen. */
   readonly phoneRound: string | null;
-  readonly versions: Versions;
   /** The variant on the phone, and the design it is a version of, or itself. */
   readonly previewing: string;
   readonly shownDesign: string;
@@ -53,7 +52,7 @@ export const variantsOf = (data: TreeData, ask: ShownAsk): readonly Variant[] =>
   });
 
 /** The names of a round's variants that are ready. */
-export const readyNames = (data: TreeData, ask: ShownAsk): readonly string[] =>
+const readyNames = (data: TreeData, ask: ShownAsk): readonly string[] =>
   variantsOf(data, ask)
     .filter(canPreview)
     .map((variant) => nameOf(data, variant.id));
@@ -73,21 +72,28 @@ function titleSuffix(data: TreeData, ask: ShownAsk): string {
 /** A round's title: what was asked, and its first ready variant's name when another round asked the same. */
 export const roundTitle = (data: TreeData, ask: ShownAsk) => `${askText(ask)}${titleSuffix(data, ask)}`;
 
-/**
- * Where a round grew from: "from Muted gaps", or "from 1.1.1 · Muted gaps" when the round that made it isn't the one
- * its row is nested under. Nothing for a round grown from your current screen.
- */
-export function originWords(data: TreeData, ask: ShownAsk): string | null {
-  if (ask.place === null || ask.place.parent === null) return null;
-  const { parent, under } = ask.place;
-  const name = nameOf(data, ask.from);
-  const number = data.outline.rounds.get(parent)?.place.number;
-  return parent === under || number === undefined ? `from ${name}` : `from ${number} · ${name}`;
+/** "from 1.1.2" on a round whose parent isn't the row it is nested under, so nothing else in the tree says it. */
+function originWords({ outline }: TreeData, { place }: ShownAsk): string {
+  if (place === null || place.parent === null || place.parent === place.under) return "";
+  const parent = outline.rounds.get(place.parent)?.place.number;
+  return parent === undefined ? "" : `from ${parent}`;
 }
 
-/** A round in words, for screen readers and its tooltip: "Round 1.2 · “Calmer” · from Warm glow table". */
+const timeWords = ({ startedAt }: ShownAsk) => (startedAt === undefined ? "" : askedAt(startedAt));
+
+const joined = (...parts: readonly string[]) => parts.filter((part) => part !== "").join(" · ");
+
+/** A row's second line: how far the round is, or that it has nothing, or where it grew from and when it was asked. */
+export function rowWords(data: TreeData, ask: ShownAsk): string {
+  if (ask.seconds === null) return roundStatus(data, ask);
+  return joined(originWords(data, ask), readyNames(data, ask).length === 0 ? NO_VARIANTS : timeWords(ask));
+}
+
+/** A round in words, for screen readers and its tooltip: "Round 1.2 · “Calmer” · from Warm glow table · Nov 30, …". */
 export function roundWords(data: TreeData, ask: ShownAsk): string {
   const title = `${quoted(askText(ask), ask.quickAsk === null)}${titleSuffix(data, ask)}`;
-  const origin = originWords(data, ask) ?? `from ${nameOf(data, ask.from)}`;
-  return [roundLabel(ask), title, origin, roundStatus(data, ask)].filter((part) => part !== "").join(" · ");
+  const origin = originWords(data, ask);
+  const name = nameOf(data, ask.from);
+  const from = origin === "" ? `from ${name}` : `${origin} · ${name}`;
+  return joined(roundLabel(ask), title, from, timeWords(ask), roundStatus(data, ask));
 }

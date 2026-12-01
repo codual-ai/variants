@@ -1,19 +1,9 @@
 import { ChevronRight, LoaderCircle, Smartphone } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { roundLabel } from "../ask-rounds.js";
-import { namesLine } from "../ask-summary.js";
 import { cn } from "../ui/cn.js";
-import { OnPhone } from "./on-phone.js";
 import { RoundBadge } from "./round-badge.js";
-import {
-  NO_VARIANTS,
-  originWords,
-  readyNames,
-  roundStatus,
-  roundTitle,
-  roundWords,
-  type TreeData,
-} from "./tree-data.js";
+import { roundStatus, roundTitle, roundWords, rowWords, type TreeData } from "./tree-data.js";
 import { CURRENT_ROW, type OutlineView } from "./use-outline-view.js";
 
 /** Where a round's chevron goes; kept on rows without one, so the numbers line up. */
@@ -128,8 +118,7 @@ interface RoundRowProps extends RowProps {
 }
 
 /**
- * One round: a chevron when rows nest under it, its number, its title, and where it grew from (its variants' names
- * when that is your current screen).
+ * One round: a chevron when rows nest under it, its number, its title, and when it was asked.
  */
 function RoundRow({ round, setPlace, ...props }: RoundRowProps) {
   const { data, view, tabStop } = props;
@@ -175,17 +164,12 @@ function RoundRow({ round, setPlace, ...props }: RoundRowProps) {
             {place.number}
           </RoundBadge>
           <span className="min-w-0 flex-1">
-            <span className="flex min-w-0 items-center gap-1.5">
-              <span className="truncate font-medium">{roundTitle(data, ask)}</span>
-              {isOnPhone && <OnPhone />}
-            </span>
+            <span className="block truncate font-medium">{roundTitle(data, ask)}</span>
             <span className="flex min-w-0 items-center gap-1 text-variants-meta text-muted-foreground">
               {status !== "" && (
                 <LoaderCircle aria-hidden className="size-3 shrink-0 animate-spin motion-reduce:hidden" />
               )}
-              <span className="truncate">
-                {status || (originWords(data, ask) ?? (namesLine(readyNames(data, ask)) || NO_VARIANTS))}
-              </span>
+              <span className="truncate">{rowWords(data, ask)}</span>
             </span>
           </span>
         </>

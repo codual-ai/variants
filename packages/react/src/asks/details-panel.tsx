@@ -108,7 +108,6 @@ function VariantDetailsView(props: DetailsPanelProps) {
       )}
       {designVariant !== undefined && designVersions.length > 0 && (
         <VersionList
-          look="list"
           design={designVariant}
           versions={designVersions}
           byId={byId}

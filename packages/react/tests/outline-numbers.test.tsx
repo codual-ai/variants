@@ -1,7 +1,8 @@
 import { act, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { askedAt } from "../src/asked-at.js";
 import { withoutSkipped } from "../src/shown-asks.js";
-import { buildOutline, roundsBelow } from "../src/tree/outline.js";
+import { buildOutline } from "../src/tree/outline.js";
 import { versionsOf } from "../src/tree/versions.js";
 import type { VariantsSnapshot } from "../src/types.js";
 import { fakeSource, variant } from "./helpers/acme.js";
@@ -62,18 +63,7 @@ describe("round numbers", () => {
     const snapshot = workspaceOf(asks);
     expect(numbersOf(snapshot)).toEqual({ a: "1", v: null, b: "1.1", r: "2" });
     const outline = buildOutline(withoutSkipped(asks, snapshot.tree), versionsOf("original", asks));
-    expect(outline.grownFrom.get("a1")).toEqual(["b"]);
     expect(outline.roundOf.get("v1")).toBe("a");
-  });
-
-  it("count every round below a design, however the rows are nested", () => {
-    const snapshot = workspaceOf(INTERLEAVED);
-    const outline = buildOutline(
-      withoutSkipped(INTERLEAVED, snapshot.tree),
-      versionsOf("original", INTERLEAVED),
-    );
-    expect(roundsBelow(outline, "a1")).toBe(6);
-    expect(roundsBelow(outline, "f1")).toBe(2);
   });
 });
 
@@ -94,17 +84,30 @@ describe("the numbered tree", () => {
     expect(row("2")).toHaveAttribute("aria-posinset", "3");
   });
 
-  it("says where a round grew from, naming the round too when it isn't the one above", () => {
-    renderWorkspace(fakeSource(workspaceOf(INTERLEAVED)));
-    expect(contentOf("1.1")).toHaveTextContent(/from Look a1$/);
-    expect(contentOf("1.1.1")).toHaveTextContent(/from Look b1$/);
-    expect(contentOf("1.1.4")).toHaveTextContent(/from 1\.1\.2 · Look g1$/);
-    expect(row("1.1.4")).toHaveAccessibleName(/ · from 1\.1\.2 · Look g1/);
-    expect(contentOf("1")).toHaveTextContent(/Look a1$/);
-    expect(contentOf("1")).not.toHaveTextContent("from");
+  it("says when a round was asked, and which round it grew from when that isn't the one above", () => {
+    const time = new Date(2026, 10, 30, 14, 11).getTime();
+    const asks = INTERLEAVED.map((ask) => ({ ...ask, startedAt: time }));
+    renderWorkspace(fakeSource(workspaceOf(asks)));
+    const when = askedAt(time);
+    expect(contentOf("1")?.textContent).toBe(`1Ask a${when}`);
+    expect(contentOf("1.1")?.textContent).toBe(`1.1Ask b${when}`);
+    expect(contentOf("1.1.4")).toHaveTextContent(`from 1.1.2 · ${when}`);
+    expect(row("1.1")).toHaveAccessibleName(`Round 1.1 · “Ask b” · from Look a1 · ${when}`);
+    expect(row("1.1.4")).toHaveAccessibleName(/ · from 1\.1\.2 · Look g1 · /);
   });
 
-  it("shows a running round's progress instead of where it grew from", () => {
+  it("shows only the title of a round saved without its time", () => {
+    renderWorkspace(fakeSource(workspaceOf(INTERLEAVED)));
+    expect(contentOf("1.1")?.textContent).toBe("1.1Ask b");
+  });
+
+  it("writes the year of another year only", () => {
+    const now = new Date(2026, 10, 30);
+    expect(askedAt(new Date(2025, 10, 30).getTime(), now)).toContain("2025");
+    expect(askedAt(new Date(2026, 0, 2).getTime(), now)).not.toContain("2026");
+  });
+
+  it("shows a running round's progress instead of its time", () => {
     const running = roundFrom("k", "b1", { seconds: null, variants: [] });
     renderWorkspace(fakeSource(workspaceOf([...INTERLEAVED, running])));
     expect(contentOf("1.1.5")).toHaveTextContent(/Ask k0 of 1 ready$/);
@@ -161,28 +164,17 @@ describe("the numbered tree", () => {
     expect(screen.getByRole("region", { name: "Running ask" })).toHaveTextContent("Round 1.1.5");
   });
 
-  it("with Path only shows just the rounds that led to the phone, and leaves it to show a card's follow-ups", async () => {
-    const { user } = renderWorkspace(fakeSource(workspaceOf(INTERLEAVED)));
-    await user.click(contentOf("1.1.2")!);
-    await user.click(card("Look g1"));
+  it("with Path only shows just the rounds that led to the phone, as the phone changes", async () => {
+    const { user, publish } = renderWorkspace(fakeSource(workspaceOf(INTERLEAVED, "g1")));
     await pickTreeOption(user, "menuitemcheckbox", "Path only");
     expect(numbersShown()).toEqual(["1", "1.1", "1.1.1", "1.1.2"]);
     expect(row("1.1.2")).toHaveAttribute("aria-setsize", "2");
-    await user.click(contentOf("1")!);
-    await user.click(screen.getByRole("button", { name: "6 follow-ups to Look a1" }));
-    expect(numbersShown()).toContain("1.2");
-    await user.click(contentOf("1.1.2")!);
-    await pickTreeOption(user, "menuitemcheckbox", "Path only");
-    await user.click(screen.getByRole("button", { name: "1 follow-up to Look g1" }));
-    expect(screen.queryByRole("button", { name: /^Path only/ })).not.toBeInTheDocument();
-    expect(row("1.1.4")).toHaveFocus();
-  });
-
-  it("leaves Path only to show a new round, which grows off the path", async () => {
-    const { user, publish } = renderWorkspace(fakeSource(workspaceOf(INTERLEAVED)));
-    await pickTreeOption(user, "menuitemcheckbox", "Path only");
-    act(() => publish(workspaceOf([...INTERLEAVED, roundFrom("k", "b1")])));
-    expect(row("1.1.5")).toHaveAttribute("aria-selected", "true");
+    act(() => publish(workspaceOf([...INTERLEAVED, roundFrom("k", "b1")], "g1")));
+    expect(numbersShown()).toEqual(["1", "1.1", "1.1.1", "1.1.2"]);
+    act(() => publish(workspaceOf([...INTERLEAVED, roundFrom("k", "b1")], "j1")));
+    expect(numbersShown()).toEqual(["1", "1.1", "1.1.1", "1.1.2", "1.1.4"]);
+    await user.click(contentOf("1.1")!);
+    expect(numbersShown()).toEqual(["1", "1.1"]);
   });
 
   it("folds and reopens the flat list from its row, and ← goes up to it from any round in the list", async () => {
@@ -224,23 +216,24 @@ describe("a long group", () => {
   });
 
   it("keeps the rounds others grew from, and the phone's and selected rounds, with the rest behind one row", async () => {
-    const snapshot = workspaceOf([...longGroup(12).asks, roundFrom("k", "f2-1")]);
-    const { user } = renderWorkspace(
-      fakeSource({ ...snapshot, tree: { ...snapshot.tree, current: "f4-1" } }),
+    const asks = [...longGroup(12).asks, roundFrom("k", "f2-1")].map((ask) =>
+      ask.id === "f6-" ? { ...ask, variants: [] } : ask,
     );
+    const { user } = renderWorkspace(fakeSource(workspaceOf(asks, "f4-1")));
     const NEWEST = ["1.8", "1.9", "1.10", "1.11", "1.12"];
     expect(numbersShown()).toEqual(["1", "Show 5 older", "1.2", "1.4", ...NEWEST]);
     await user.click(within(tree()).getByRole("treeitem", { name: "Show 5 older" }));
+    // With nothing to show, Round 1.6 is selected while the phone stays on Round 1.4.
     await user.click(contentOf("1.6")!);
     await pickTreeOption(user, "menuitem", "Collapse all");
     expect(numbersShown()).toEqual(["1", "Show 4 older", "1.2", "1.4", "1.6", ...NEWEST]);
   });
 
-  it("moves focus to the new round when it hides the row with focus", () => {
-    const { publish } = renderWorkspace(fakeSource(longGroup(8)));
+  it("moves focus to the selected row when a new round hides the row with focus", () => {
+    const { publish } = renderWorkspace(fakeSource(workspaceOf(longGroup(8).asks, "a1")));
     act(() => row("1.1").focus());
-    act(() => publish(longGroup(9)));
-    expect(row("1.9")).toHaveFocus();
+    act(() => publish(workspaceOf(longGroup(9).asks, "a1")));
+    expect(row("1")).toHaveFocus();
   });
 
   it("at the top does the same, after your current screen", async () => {
@@ -250,12 +243,5 @@ describe("a long group", () => {
     expect(row("5")).toHaveAttribute("aria-posinset", "6");
     await user.click(within(tree()).getByRole("treeitem", { name: "Show 4 older" }));
     expect(numbersShown()).toHaveLength(9);
-  });
-
-  it("opens fully when a card's link shows a round hidden in it", async () => {
-    const { user } = renderWorkspace(fakeSource(longGroup(10)));
-    await user.click(contentOf("1")!);
-    await user.click(screen.getByRole("button", { name: /^10 follow-ups to / }));
-    expect(row("1.1")).toHaveFocus();
   });
 });

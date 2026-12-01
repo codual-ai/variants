@@ -157,7 +157,7 @@ describe("VariantsWorkspace", () => {
   it("cuts a long branch name short inside the Current card, with the full name on hover", () => {
     renderWorkspace();
     const tree = screen.getByRole("complementary", { name: "Variants" });
-    const branch = within(tree).getByTitle("variants/original");
+    const branch = within(within(tree).getByRole("tree")).getByTitle("variants/original");
     expect(branch).toHaveClass("truncate");
     expect(branch.parentElement).toHaveClass("min-w-0");
   });

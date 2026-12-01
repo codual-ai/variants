@@ -153,20 +153,18 @@ describe("Refine versions", () => {
     expect(designOf.get("dark-3")).toBe("dark");
   });
 
-  it("lists the versions under the design's card instead of rows, and shows one when clicked", async () => {
+  it("lists the versions in Details alone, with no row or card of their own", async () => {
     const { user } = renderWorkspace(fakeSource(refined()));
     const tree = screen.getByRole("complementary", { name: "Variants" });
     expect(within(tree).queryByRole("button", { name: /^Refine · / })).not.toBeInTheDocument();
-    const versions = within(tree).getByRole("list", { name: "Versions" });
+    expect(tree).not.toHaveTextContent(/versions/);
+    expect(within(tree).queryByRole("list", { name: "Versions" })).not.toBeInTheDocument();
+    const versions = within(details()).getByRole("list", { name: "Versions" });
     expect(
       within(versions)
         .getAllByRole("button")
-        .map((each) => [each.textContent, each.getAttribute("aria-label")]),
-    ).toEqual([
-      ["v1", expect.stringContaining("v1")],
-      ["v2", expect.stringContaining("v2, Bigger badges")],
-      ["v3", expect.stringContaining("v3, Softer glow")],
-    ]);
+        .map((each) => each.textContent),
+    ).toEqual(["v1", "v2Bigger badges", "v3Softer glow"]);
     await user.click(within(versions).getByRole("button", { name: /^v3/ }));
     expect(within(details()).getByRole("heading", { name: "Dark premium, softer glow" })).toBeVisible();
     expect(

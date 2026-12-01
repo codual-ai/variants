@@ -14,8 +14,6 @@ export interface Outline {
   readonly rowsUnder: ReadonlyMap<string | null, readonly string[]>;
   /** The rounds grown from each round itself, however they are nested. */
   readonly childrenOf: ReadonlyMap<string | null, readonly string[]>;
-  /** The rounds grown from each design, or one of its versions. */
-  readonly grownFrom: ReadonlyMap<string, readonly string[]>;
   /** The round each variant is shown in; a version is shown in its design's round. */
   readonly roundOf: ReadonlyMap<string, string>;
 }
@@ -24,7 +22,6 @@ export function buildOutline(asks: readonly ShownAsk[], versions: Versions): Out
   const rounds = new Map<string, OutlineRound>();
   const rowsUnder = new Map<string | null, string[]>();
   const childrenOf = new Map<string | null, string[]>();
-  const grownFrom = new Map<string, string[]>();
   const roundOf = new Map<string, string>();
   for (const ask of asks) {
     const { place } = ask;
@@ -32,14 +29,13 @@ export function buildOutline(asks: readonly ShownAsk[], versions: Versions): Out
     rounds.set(ask.id, { ask, place });
     append(rowsUnder, place.under, ask.id);
     append(childrenOf, place.parent, ask.id);
-    append(grownFrom, versions.designOf.get(ask.from) ?? ask.from, ask.id);
     for (const id of ask.variants) roundOf.set(id, ask.id);
   }
   for (const [id, design] of versions.designOf) {
     const round = roundOf.get(design);
     if (round !== undefined) roundOf.set(id, round);
   }
-  return { rounds, rowsUnder, childrenOf, grownFrom, roundOf };
+  return { rounds, rowsUnder, childrenOf, roundOf };
 }
 
 function append<Key>(lists: Map<Key, string[]>, key: Key, round: string) {
@@ -59,10 +55,3 @@ export const lineage = (outline: Outline, round: string | null) => chain(outline
 
 /** The rows a round's row is nested in, nearest first. */
 export const rowsAbove = (outline: Outline, round: string) => chain(outline, round, "under").slice(1);
-
-/** How many rounds grew from a design, and from those rounds, all the way down. */
-export function roundsBelow(outline: Outline, design: string): number {
-  const below = [...(outline.grownFrom.get(design) ?? [])];
-  for (const round of below) below.push(...(outline.childrenOf.get(round) ?? []));
-  return below.length;
-}

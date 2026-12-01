@@ -1,4 +1,7 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { act, fireEvent, screen, within } from "@testing-library/react";
+import type { UserEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { acmeSnapshot, fakeSource } from "./helpers/acme.js";
 import { card, pickTreeOption, renderWorkspace } from "./helpers/render.js";
@@ -11,9 +14,15 @@ const FOUR_ROUNDS = [
   roundFrom("c", "original"),
   roundFrom("d", "b1"),
 ];
-const fourRounds = () => workspaceOf(FOUR_ROUNDS);
+const fourRounds = () => workspaceOf(FOUR_ROUNDS, "d1");
+// `auto-fill`, not `auto-fit`, which would stretch one or two cards across the column.
+const SMALL = "grid-cols-[repeat(auto-fill,minmax(min(120px,100%),1fr))]";
+const LARGE = "grid-cols-[repeat(auto-fill,minmax(min(168px,100%),1fr))]";
+const STYLES = readFileSync(join(import.meta.dirname, "../src/styles.css"), "utf8");
+const onPhone = () => within(screen.getByRole("region", { name: "Preview" }));
 const currentRow = () => screen.getByRole("treeitem", { name: "Your current screen" });
 const section = (name: string) => screen.getByRole("region", { name });
+const cardList = () => screen.getByRole("list", { name: "Round variants" });
 const chevron = (number: string) => row(number).querySelector("[data-chevron]")!;
 
 describe("the tree", () => {
@@ -27,7 +36,7 @@ describe("the tree", () => {
     expect(numbersShown()).toEqual(["1", "1.1", "1.1.1", "2"]);
     await user.click(contentOf("2")!);
     expect(row("2")).toHaveAttribute("aria-selected", "true");
-    expect(section("Round 2")).toHaveTextContent("“Ask c”");
+    expect(section("Round 2")).toHaveTextContent("Round 2: Ask c");
     expect(card("Look c1")).toBeVisible();
   });
 
@@ -70,15 +79,21 @@ describe("the tree", () => {
     expect(currentRow()).toHaveFocus();
   });
 
-  it("with Collapse all keeps only the rounds above the phone's open, until a new round shows", async () => {
-    const snapshot = fourRounds();
-    const { publish, user } = renderWorkspace(
-      fakeSource({ ...snapshot, tree: { ...snapshot.tree, current: "b1" } }),
-    );
+  it("with Collapse all keeps only the rounds above the selected one open", async () => {
+    const { user } = renderWorkspace(fakeSource(workspaceOf(FOUR_ROUNDS, "b1")));
+    expect(numbersShown()).toEqual(["1", "1.1", "1.1.1", "2"]);
     await pickTreeOption(user, "menuitem", "Collapse all");
     expect(numbersShown()).toEqual(["1", "1.1", "2"]);
-    act(() => publish(workspaceOf([...FOUR_ROUNDS, roundFrom("e", "b1", { variants: [], seconds: null })])));
-    expect(row("1.1.2")).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("opens and scrolls to a new round, leaving the phone and the selected round alone", async () => {
+    const { publish, user } = renderWorkspace(fakeSource(workspaceOf(FOUR_ROUNDS, "c1")));
+    await pickTreeOption(user, "menuitem", "Collapse all");
+    expect(numbersShown()).toEqual(["1", "2"]);
+    act(() => publish(workspaceOf([...FOUR_ROUNDS, roundFrom("e", "b1")], "c1")));
+    expect(numbersShown()).toEqual(["1", "1.1", "1.1.1", "1.1.2", "2"]);
+    expect(row("2")).toHaveAttribute("aria-selected", "true");
+    expect(onPhone().getByRole("img", { name: "Look c1" })).toBeVisible();
   });
 
   it("says in the header that Path only is on, which its chip turns off, and its menu item describes", async () => {
@@ -89,8 +104,7 @@ describe("the tree", () => {
     expect(item).not.toBeChecked();
     expect(item).toHaveAccessibleDescription("Shows only the rounds that led to what's on your phone.");
     await user.click(item);
-    expect(numbersShown()).toEqual([]);
-    expect(currentRow()).toHaveAttribute("tabindex", "0");
+    expect(numbersShown()).toEqual(["1", "1.1", "1.1.1"]);
     await user.click(options);
     expect(screen.getByRole("menuitemcheckbox", { name: "Path only" })).toBeChecked();
     await user.keyboard("{Escape}");
@@ -101,23 +115,119 @@ describe("the tree", () => {
   });
 });
 
+describe("the selected round and the phone", () => {
+  it.each(["a click", "{Enter}", " "])("selecting a round with %j shows its first variant", async (key) => {
+    const { source, user } = renderWorkspace(fakeSource(fourRounds()));
+    if (key === "a click") await user.click(contentOf("2")!);
+    else {
+      act(() => row("2").focus());
+      await user.keyboard(key);
+    }
+    expect(row("2")).toHaveAttribute("aria-selected", "true");
+    expect(onPhone().getByRole("img", { name: "Look c1" })).toBeVisible();
+    // The base is as it was, and nothing starts.
+    expect(screen.getByRole("form", { name: "Ask for variants" })).toHaveTextContent("Explore from Look d1");
+    for (const action of [source.pick, source.ask, source.use, source.retryPreview, source.open])
+      expect(action).not.toHaveBeenCalled();
+  });
+
+  it("selecting a round puts back the variant last shown from it, a version included", async () => {
+    const version = roundFrom("v", "a2", { mode: "refine" });
+    const { user } = renderWorkspace(fakeSource(workspaceOf([...FOUR_ROUNDS, version], "d1")));
+    await user.click(contentOf("1")!);
+    await user.click(card("Look a2"));
+    await user.click(contentOf("2")!);
+    await user.click(contentOf("1")!);
+    expect(onPhone().getByRole("img", { name: "Look a2" })).toBeVisible();
+    await user.click(screen.getByRole("button", { name: /^v2, / }));
+    await user.click(currentRow());
+    expect(onPhone().getByRole("img", { name: "Your current screen" })).toBeVisible();
+    await user.click(contentOf("1")!);
+    expect(onPhone().getByRole("img", { name: "Look v1" })).toBeVisible();
+  });
+
+  it("selecting a round passes over a variant with no picture", async () => {
+    const snapshot = fourRounds();
+    const undrawn = {
+      ...snapshot.details.a1!,
+      screens: {},
+      preview: { phase: "failed", reason: "" } as const,
+    };
+    const { user } = renderWorkspace(
+      fakeSource({ ...snapshot, details: { ...snapshot.details, a1: undrawn } }),
+    );
+    await user.click(contentOf("1")!);
+    expect(onPhone().getByRole("img", { name: "Look a2" })).toBeVisible();
+  });
+
+  it("follows the phone when it changes another way, and the arrow keys and chevron leave it alone", async () => {
+    const { user } = renderWorkspace(fakeSource(fourRounds()));
+    row("1.1.1").focus();
+    await user.keyboard("{ArrowUp}{ArrowUp}{Home}{End}");
+    await user.click(chevron("1"));
+    expect(onPhone().getByRole("img", { name: "Look d1" })).toBeVisible();
+    expect(section("Round 1.1.1")).toBeVisible();
+    await user.click(contentOf("1")!);
+    await user.keyboard("]");
+    expect(onPhone().getByRole("img", { name: "Look a2" })).toBeVisible();
+    expect(section("Round 1")).toBeVisible();
+  });
+
+  it("follows the phone when another window continues from a different round", () => {
+    const { publish } = renderWorkspace(fakeSource(fourRounds()));
+    act(() => publish(workspaceOf(FOUR_ROUNDS, "c1")));
+    expect(section("Round 2")).toBeVisible();
+    expect(row("2")).toHaveAttribute("aria-selected", "true");
+  });
+
+  describe("with nothing to show yet", () => {
+    const running = (variants: readonly string[]) =>
+      workspaceOf(
+        [...FOUR_ROUNDS, roundFrom("e", "original", { seconds: null, variants: [...variants] })],
+        "a1",
+      );
+
+    it("keeps the phone as it is, then shows its first variant once drawn while it is still selected", async () => {
+      const { publish, user } = renderWorkspace(fakeSource(running([])));
+      await user.click(contentOf("3")!);
+      expect(section("Round 3")).toBeVisible();
+      expect(onPhone().getByRole("img", { name: "Look a1" })).toBeVisible();
+      act(() => publish(running(["e1"])));
+      expect(onPhone().getByRole("img", { name: "Look e1" })).toBeVisible();
+      expect(row("3")).toHaveAttribute("aria-selected", "true");
+    });
+
+    it.each([
+      ["the phone's own round is selected again", (user: UserEvent) => user.click(contentOf("1")!)],
+      ["the phone steps within its round, and back", (user: UserEvent) => user.keyboard("][[")],
+    ])("no longer shows it once %s", async (_, leave) => {
+      const { publish, user } = renderWorkspace(fakeSource(running([])));
+      await user.click(contentOf("3")!);
+      await leave(user);
+      expect(section("Round 1")).toBeVisible();
+      act(() => publish(running(["e1"])));
+      expect(onPhone().getByRole("img", { name: "Look a1" })).toBeVisible();
+      expect(section("Round 1")).toBeVisible();
+    });
+  });
+});
+
 describe("the round section", () => {
   it("puts a card's variant on the phone, and marks it and its round", async () => {
     const { user } = renderWorkspace(fakeSource(fourRounds()));
-    await user.click(contentOf("2")!);
-    await user.click(card("Look c1"));
-    expect(card("Look c1")).toHaveAttribute("aria-pressed", "true");
-    expect(within(section("Round 2")).getByText("On phone")).toHaveClass("border-foreground", "bg-card");
-    expect(row("2")).toHaveAccessibleName(/ · on phone$/);
-    expect(
-      within(screen.getByRole("region", { name: "Preview" })).getByRole("img", { name: "Look c1" }),
-    ).toBeVisible();
+    await user.click(contentOf("1")!);
+    await user.click(card("Look a2"));
+    expect(card("Look a2")).toHaveAttribute("aria-pressed", "true");
+    expect(within(section("Round 1")).getAllByRole("img", { name: "On phone" })).toHaveLength(1);
+    expect(row("1")).toHaveAccessibleName(/ · on phone$/);
+    expect(onPhone().getByRole("img", { name: "Look a2" })).toBeVisible();
   });
 
   it("keeps Tab on the card whose version is on the phone", async () => {
     const version = roundFrom("v", "a2", { mode: "refine" });
     const { user } = renderWorkspace(fakeSource(workspaceOf([...FOUR_ROUNDS, version])));
     await user.click(contentOf("1")!);
+    await user.click(card("Look a2"));
     await user.click(screen.getByRole("button", { name: /^v2, / }));
     expect(card("Look a2")).toHaveAttribute("tabindex", "0");
     expect(card("Look a1")).toHaveAttribute("tabindex", "-1");
@@ -133,31 +243,42 @@ describe("the round section", () => {
     expect(screen.getByRole("form", { name: "Ask for variants" })).toHaveTextContent("Explore from Look a1");
   });
 
-  it("shows a card's follow-ups in the tree, opening it and moving focus to the first", async () => {
-    const { user } = renderWorkspace(fakeSource(fourRounds()));
-    await pickTreeOption(user, "menuitem", "Collapse all");
-    await user.click(contentOf("1")!);
-    await user.click(screen.getByRole("button", { name: "2 follow-ups to Look a1" }));
-    expect(row("1.1")).toHaveFocus();
-    expect(row("1")).toHaveAttribute("aria-selected", "true");
+  it("says after the title how many variants it shows, muted and never cut, and nothing under the cards", async () => {
+    const version = roundFrom("v", "a2", { mode: "refine" });
+    const { user } = renderWorkspace(fakeSource(workspaceOf([...FOUR_ROUNDS, version], "a1")));
+    const title = () => within(section("Round 1")).getByRole("heading");
+    expect(title()).toHaveTextContent("Round 1: Ask a · 2 variants");
+    expect(within(title()).getByText("· 2 variants")).toHaveClass("text-muted-foreground", "shrink-0");
+    expect(within(title()).getByTitle("Ask a")).toHaveClass("truncate");
+    expect(section("Round 1")).not.toHaveTextContent(/follow-up|version/);
+    await user.click(contentOf("2")!);
+    expect(within(section("Round 2")).getByRole("heading")).toHaveTextContent(/ · 1 variant$/);
     await user.click(currentRow());
-    expect(screen.queryByRole("button", { name: /follow-up/ })).not.toBeInTheDocument();
+    expect(section("Your current screen")).not.toHaveTextContent(/\d variant/);
   });
 
-  it("says when a round ended with no variants", () => {
+  it("says a running round's progress in place of the count", () => {
+    renderWorkspace(fakeSource(workspaceOf([roundFrom("a", "original", { seconds: null, count: 3 })], "a1")));
+    expect(section("Round 1")).toHaveTextContent("1 of 3 ready");
+    expect(section("Round 1")).not.toHaveTextContent(/\d variant/);
+  });
+
+  it("says when a round ended with no variants", async () => {
     const stopped = roundFrom("e", "original", { variants: [], ended: "stopped" });
-    renderWorkspace(fakeSource(workspaceOf([...FOUR_ROUNDS, stopped])));
+    const { user } = renderWorkspace(fakeSource(workspaceOf([...FOUR_ROUNDS, stopped])));
+    await user.click(contentOf("3")!);
     expect(section("Round 3")).toHaveTextContent("No variants");
+    expect(section("Round 3")).not.toHaveTextContent(/\d variant/);
     expect(contentOf("3")).toHaveTextContent(/No variants$/);
   });
 });
 
-/** Puts the second of three cards, 200px tall in a 100px section, in or out of its view as it scrolls. */
+/** Puts the second of three cards, 200px tall in a 300px list, in or out of its view as it scrolls. */
 function shortSection() {
   return vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
     this: HTMLElement,
   ) {
-    const scrolled = this.closest("section")?.scrollTop ?? 0;
+    const scrolled = this.parentElement?.scrollTop ?? 0;
     const index = this.matches('[aria-label="Round variants"] > li')
       ? [...(this.parentElement?.children ?? [])].indexOf(this)
       : -1;
@@ -175,18 +296,207 @@ describe("the section's scroll", () => {
       fakeSource(workspaceOf([roundFrom("a", "original", { variants: ["a1", "a2", "a3"] })])),
     );
     await user.click(card("Look a1"));
-    expect(section("Round 1").scrollTop).toBe(0);
+    expect(cardList().scrollTop).toBe(0);
     const next = screen.getByRole("button", { name: "Next variant" });
     await user.click(next);
     await user.click(next);
-    expect(section("Round 1").scrollTop).toBeGreaterThanOrEqual(300);
+    expect(cardList().scrollTop).toBeGreaterThanOrEqual(300);
     expect(next).toHaveFocus();
     expect(document.documentElement.scrollTop).toBe(0);
     await user.click(contentOf("1")!);
     await user.click(currentRow());
-    expect(section("Your current screen").scrollTop).toBe(0);
+    expect(cardList().scrollTop).toBe(0);
     await user.click(contentOf("1")!);
-    expect(section("Round 1").scrollTop).toBeGreaterThanOrEqual(300);
+    expect(cardList().scrollTop).toBeGreaterThanOrEqual(300);
+  });
+});
+
+describe("a round's cards", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  const IDS = ["a1", "a2", "a3", "a4", "a5"];
+  const five = () => workspaceOf([roundFrom("a", "original", { variants: IDS })], "a1");
+
+  it("go as many to a row as the column fits, each row's cards as tall as the tallest, and scroll down inside the section", () => {
+    renderWorkspace(fakeSource(five()));
+    expect(cardList()).toHaveClass("variants-scroll", SMALL, "min-h-0");
+    for (const item of cardList().children) expect(item.firstElementChild).toHaveClass("h-full");
+  });
+
+  it("scroll with a scrollbar that shows even where the system hides them", () => {
+    const utility = /@utility variants-scroll \{[\s\S]*?\n\}/.exec(STYLES)?.[0];
+    expect(utility).toContain("overflow: hidden auto;");
+    expect(utility).toContain("&::-webkit-scrollbar-thumb");
+    // Set where the styles above work, these would turn them off.
+    expect(utility?.split("@supports")[0]).not.toContain("scrollbar-color");
+  });
+
+  it("leave the tree near half the column until the bar is moved", () => {
+    renderWorkspace(fakeSource(five()));
+    const bar = screen.getByRole("separator", { name: "Resize the tree" });
+    expect(bar.previousElementSibling).toHaveClass("min-h-[44%]");
+    fireEvent.keyDown(bar, { key: "Home" });
+    expect(bar.previousElementSibling).not.toHaveClass("min-h-[44%]");
+  });
+
+  it("keep a person's own scrolling until the phone changes", async () => {
+    shortSection();
+    const { publish, user } = renderWorkspace(fakeSource(five()));
+    await user.click(card("Look a1"));
+    cardList().scrollTop = 500;
+    act(() => publish(five()));
+    expect(cardList().scrollTop).toBe(500);
+    await user.keyboard("{ArrowRight}");
+    expect(cardList().scrollTop).toBeLessThan(250);
+  });
+});
+
+describe("expanding a round", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  const rounds = () => workspaceOf([...FOUR_ROUNDS, roundFrom("e", "original", { seconds: null })], "a1");
+  const expand = () => screen.getByRole("button", { name: "Expand variants" });
+  const showRounds = () => screen.getByRole("button", { name: "Show rounds" });
+  const isTreeShown = () => screen.queryByRole("tree") !== null;
+  const bar = () => screen.queryByRole("separator");
+
+  it("takes the whole column, keeping the header, and gives the tree back as it was with focus on the button", async () => {
+    const { user } = renderWorkspace(fakeSource(rounds()));
+    act(() => bar()!.focus());
+    await user.keyboard("{Home}");
+    await user.click(chevron("1.1"));
+    const before = numbersShown();
+    const scroller = screen.getByRole("tree").parentElement!;
+    scroller.scrollTop = 30;
+    expect(expand()).toHaveAttribute("aria-expanded", "false");
+    await user.click(expand());
+    expect(isTreeShown()).toBe(false);
+    expect(bar()).toBeNull();
+    expect(screen.getByRole("heading", { name: /^Variants/ })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Tree options" })).toBeVisible();
+    expect(showRounds()).toHaveAttribute("aria-expanded", "true");
+    expect(showRounds()).toHaveFocus();
+    expect(section("Round 1")).toHaveTextContent("Round 1: Ask a · 2 variants");
+    await user.keyboard("{Enter}");
+    expect(expand()).toHaveFocus();
+    expect(numbersShown()).toEqual(before);
+    expect(bar()).toHaveAttribute("aria-valuenow", "20");
+    expect(scroller.scrollTop).toBe(30);
+    expect(scroller).toContainElement(screen.getByRole("tree"));
+  });
+
+  it("names the button in a tooltip", async () => {
+    const { user } = renderWorkspace(fakeSource(rounds()));
+    await user.hover(expand());
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Expand variants");
+  });
+
+  it("can be clicked through a card's tooltip, which opens over it", async () => {
+    const { user } = renderWorkspace(fakeSource(rounds()));
+    await user.hover(card("Look a2"));
+    await screen.findByRole("tooltip");
+    const note = document.querySelector("[data-variants-note]");
+    expect(note?.parentElement).toHaveAttribute("data-radix-popper-content-wrapper");
+    expect(STYLES).toMatch(
+      /\[data-radix-popper-content-wrapper\]:has\(> \[data-variants-note\]\) \{\s*pointer-events: none/,
+    );
+  });
+
+  it("shows its cards larger, with a failed one saying so beside Try again", async () => {
+    const snapshot = rounds();
+    const failed = {
+      ...snapshot.details.a2!,
+      screens: {},
+      preview: { phase: "failed", reason: "" } as const,
+    };
+    const { user } = renderWorkspace(
+      fakeSource({ ...snapshot, details: { ...snapshot.details, a2: failed } }),
+    );
+    expect(cardList()).toHaveClass(SMALL);
+    expect(card("Look a2")).not.toHaveTextContent("No preview");
+    await user.click(expand());
+    expect(cardList()).toHaveClass(LARGE);
+    expect(cardList()).not.toHaveClass(SMALL);
+    expect(card("Look a1").querySelector("[style]")).toHaveStyle({
+      "--phone-h": "calc((100cqw - 12px) * 844 / 390)",
+    });
+    expect(card("Look a2")).toHaveTextContent("No preview");
+    expect(screen.getByRole("button", { name: "Try again: Look a2" })).toBeVisible();
+  });
+
+  it("stays expanded as a card goes on the phone, with the arrow keys too, and starts nothing", async () => {
+    const { source, user } = renderWorkspace(fakeSource(rounds()));
+    await user.click(expand());
+    await user.click(card("Look a2"));
+    expect(onPhone().getByRole("img", { name: "Look a2" })).toBeVisible();
+    await user.keyboard("{ArrowLeft}");
+    expect(onPhone().getByRole("img", { name: "Look a1" })).toBeVisible();
+    expect(within(section("Round 1")).getAllByRole("img", { name: "On phone" })).toHaveLength(1);
+    expect(isTreeShown()).toBe(false);
+    for (const action of [source.pick, source.ask, source.use, source.retryPreview, source.open])
+      expect(action).not.toHaveBeenCalled();
+  });
+
+  it("brings the phone's card into view as it expands, scrolling only the cards, so the button stays", async () => {
+    const { user } = renderWorkspace(fakeSource(workspaceOf(FOUR_ROUNDS, "a2")));
+    shortSection();
+    await user.click(expand());
+    expect(cardList().scrollTop).toBeGreaterThan(0);
+  });
+
+  it("follows the phone to another round, and to your current screen, still expanded", async () => {
+    const { publish, user } = renderWorkspace(fakeSource(rounds()));
+    await user.click(expand());
+    act(() => publish(workspaceOf(FOUR_ROUNDS, "c1")));
+    expect(section("Round 2")).toBeVisible();
+    expect(isTreeShown()).toBe(false);
+    act(() => publish(workspaceOf(FOUR_ROUNDS)));
+    expect(section("Your current screen")).toBeVisible();
+    await user.click(showRounds());
+    expect(currentRow()).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("keeps up with its round as variants arrive", async () => {
+    const running = (ids: string[]) =>
+      workspaceOf([roundFrom("a", "original", { seconds: null, count: 3, variants: ids })], "a1");
+    const { publish, user } = renderWorkspace(fakeSource(running(["a1"])));
+    await user.click(expand());
+    act(() => publish(running(["a1", "a2"])));
+    expect(section("Round 1")).toHaveTextContent("2 of 3 ready");
+    expect(within(section("Round 1")).getByRole("button", { name: /Look a2/ })).toBeVisible();
+    expect(isTreeShown()).toBe(false);
+  });
+
+  it.each([["menuitemcheckbox", "Path only"] as const, ["menuitem", "Collapse all"] as const])(
+    "ends with the tree's %s %s",
+    async (role, name) => {
+      const { user } = renderWorkspace(fakeSource(rounds()));
+      await user.click(expand());
+      await pickTreeOption(user, role, name);
+      expect(isTreeShown()).toBe(true);
+    },
+  );
+
+  it("ends on another screen", async () => {
+    const { publish, user } = renderWorkspace(fakeSource(rounds()));
+    await user.click(expand());
+    act(() => publish({ ...rounds(), screen: "home" }));
+    expect(isTreeShown()).toBe(true);
+  });
+
+  it("is offered once a variant has a picture, and not for your current screen", async () => {
+    const snapshot = workspaceOf([roundFrom("c", "original"), roundFrom("e", "original")], "c1");
+    const undrawn = { ...snapshot.details.e1!, screens: {} };
+    const { publish, user } = renderWorkspace(
+      fakeSource({ ...snapshot, details: { ...snapshot.details, e1: undrawn } }),
+    );
+    await user.click(contentOf("2")!);
+    expect(section("Round 2")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Expand variants" })).not.toBeInTheDocument();
+    act(() => publish(snapshot));
+    expect(expand()).toBeVisible();
+    await user.click(currentRow());
+    expect(screen.queryByRole("button", { name: "Expand variants" })).not.toBeInTheDocument();
   });
 });
 
@@ -240,9 +550,8 @@ describe("another screen", () => {
     expect(screen.queryByRole("button", { name: "Path only: turn off" })).not.toBeInTheDocument();
     expect(numbersShown()).toContain("Show 4 older");
     expect(screen.getByRole("separator")).toHaveAttribute("aria-valuenow", "20");
-    // Back on the first screen, whose phone shows the current screen, the newest round is selected again.
     act(() => publish(first));
-    expect(row("1.9")).toHaveAttribute("aria-selected", "true");
+    expect(currentRow()).toHaveAttribute("aria-selected", "true");
   });
 });
 

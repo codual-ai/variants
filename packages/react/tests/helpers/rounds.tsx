@@ -14,14 +14,14 @@ export const roundFrom = (id: string, from: string, patch: Partial<Ask> = {}): A
   ...patch,
 });
 
-/** A workspace of these rounds, every variant built and named "Look a1". */
-export function workspaceOf(asks: readonly Ask[]): VariantsSnapshot {
+/** A workspace of these rounds, every variant drawn and named "Look a1", with `current` on the phone. */
+export function workspaceOf(asks: readonly Ask[], current = "original"): VariantsSnapshot {
   const base = acmeSnapshot();
   const made = asks.flatMap((ask) => ask.variants.map((id) => variant(id, ask.from)));
   return {
     ...base,
     asks,
-    tree: { current: "original", variants: [base.tree.variants[0]!, ...made] },
+    tree: { current, variants: [base.tree.variants[0]!, ...made] },
     details: {
       ...base.details,
       ...Object.fromEntries(made.map(({ id }) => [id, { ...base.details.dark!, name: `Look ${id}` }])),

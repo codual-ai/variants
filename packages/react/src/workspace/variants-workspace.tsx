@@ -48,6 +48,9 @@ export function VariantsWorkspace({ source, theme, onThemeChange, className }: V
   useEffect(() => {
     if (shownId !== undefined) source.view(snapshot.screen, shownId);
   }, [source, snapshot.screen, shownId]);
+  const [visited, setVisited] = useState<readonly string[]>([]);
+  if (shownId !== undefined && visited.at(-1) !== shownId)
+    setVisited([...visited.filter((id) => id !== shownId), shownId]);
   if (view === null) return null;
   const variantsPanel = (headerEnd?: ReactNode) => (
     // A screen's own: its selected round, Path only and open rounds start afresh on another screen.
@@ -59,6 +62,7 @@ export function VariantsWorkspace({ source, theme, onThemeChange, className }: V
       platform={view.platform}
       previewing={view.shown.id}
       base={view.base.id}
+      visited={visited}
       onPreview={model.preview}
       onRetryPreview={source.retryPreview?.bind(source)}
       count={askBox.count}

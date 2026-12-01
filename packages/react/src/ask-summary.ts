@@ -23,12 +23,3 @@ export function fixedReceipt(selection: Selection, fixed: Keep): string | null {
   const list = words.length === 1 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`;
   return `Kept your ${list}`;
 }
-
-const NAMES_SHOWN = 2;
-
-/** A round's variants by name, the first few and how many more: "Big hand on a tray, Seats around an oval +1". */
-export function namesLine(names: readonly string[]): string {
-  const shown = names.slice(0, NAMES_SHOWN).join(", ");
-  const more = names.length - NAMES_SHOWN;
-  return more > 0 ? `${shown} +${more}` : shown;
-}

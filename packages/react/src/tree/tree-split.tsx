@@ -9,6 +9,8 @@ const withinLimits = (share: number) => Math.min(SHARE.max, Math.max(SHARE.min, 
 interface TreeSplitProps {
   readonly tree: ReactNode;
   readonly section: ReactNode;
+  /** Whether the section has the whole column, hiding the tree and the bar. */
+  readonly isExpanded: boolean;
   /** The tree's share of the column, in percent; `null` until the person resizes it. */
   readonly share: number | null;
   readonly onShareChange: (share: number) => void;
@@ -18,7 +20,8 @@ interface TreeSplitProps {
  * The tree above the round section. The section takes the height it needs and the tree the rest, until the bar between
  * them is dragged, or focused and moved with ↑ ↓ Home End.
  */
-export function TreeSplit({ tree, section, share, onShareChange }: TreeSplitProps) {
+export function TreeSplit(props: TreeSplitProps) {
+  const { tree, section, isExpanded, share, onShareChange } = props;
   const top = useRef<HTMLDivElement>(null);
   const [fitted, setFitted] = useState<number>(SHARE.max);
   useEffect(() => {
@@ -59,8 +62,10 @@ export function TreeSplit({ tree, section, share, onShareChange }: TreeSplitProp
     <div className="flex min-h-0 flex-1 flex-col">
       <div
         ref={top}
+        // Hidden, not unmounted, so it comes back as it was.
+        hidden={isExpanded}
         style={share === null ? undefined : { flexBasis: `${share}%` }}
-        className={share === null ? "min-h-1/3 flex-1" : "min-h-0 shrink-0 grow-0"}
+        className={share === null ? "min-h-[44%] flex-1" : "min-h-0 shrink-0 grow-0"}
       >
         {tree}
       </div>
@@ -69,6 +74,7 @@ export function TreeSplit({ tree, section, share, onShareChange }: TreeSplitProp
         role="separator"
         aria-orientation="horizontal"
         aria-label="Resize the tree"
+        hidden={isExpanded}
         aria-valuemin={SHARE.min}
         aria-valuemax={SHARE.max}
         aria-valuenow={Math.round(now)}
