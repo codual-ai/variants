@@ -88,6 +88,19 @@ describe("quick asks", () => {
   });
 });
 
+describe("starter asks", () => {
+  it("keep their locks for that ask alone, leaving Fixed as it was", async () => {
+    const { post, snapshots, runs } = await servedWorkspace();
+    const stream = await snapshots();
+    const before = (await stream.until(() => true)).fixed;
+    const keep = { concept: false, layout: true, look: false, text: true, journey: true };
+    await post("/api/ask", { ...explore(2), keep, keepOnce: true });
+    const asked = await stream.until((snapshot) => snapshot.asks.length === 1);
+    expect(asked.fixed).toEqual(before);
+    expect(runs[0]?.request.keep).toEqual(keep);
+  });
+});
+
 describe("undoing Use this one", () => {
   async function used() {
     const served = await servedWorkspace();

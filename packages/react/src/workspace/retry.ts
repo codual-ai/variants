@@ -1,5 +1,4 @@
 import type { Keep } from "@codual/variants-core/browser";
-import { quickAskNote, quickPreset } from "../asks/ask-draft.js";
 import { WAIT_OR_STOP } from "../asks/composer.js";
 import type { RoundActions } from "../asks/round-message.js";
 import { loadReferences } from "../asks/saved-references.js";
@@ -23,7 +22,8 @@ function repeatOf(ask: Ask): AskRequest {
     from: ask.from,
     selection: ask.selection,
     keep: ask.keep,
-  };
+    keepOnce: true,
+  } as const;
   if (ask.mode === "refine") return { ...base, mode: "refine" };
   return { ...base, mode: "explore", count: ask.count ?? ask.variants.length };
 }
@@ -89,8 +89,8 @@ function continueFromRound({ source, selector, preview }: WorkspaceModel, ask: A
 }
 
 /**
- * Fills the box with the round's words, mode and count, and sets Fixed to the round's for a typed ask (a chip's ask
- * carries its own). Returns the Fixed to send until the workspace shows it, or `null` when it already does.
+ * Fills the box with the round's words, mode and count, and sets Fixed to the round's. Returns the Fixed to send until
+ * the workspace shows it, or `null` when it already does.
  */
 function fillBox({ source, snapshot, askBox }: WorkspaceModel, ask: Ask): Keep | null {
   const { draft } = askBox;
@@ -98,11 +98,6 @@ function fillBox({ source, snapshot, askBox }: WorkspaceModel, ask: Ask): Keep |
   const repeat = repeatOf(ask);
   if (repeat.mode === "explore") askBox.setCount(repeat.count);
   askBox.references.clear();
-  if (ask.quickAsk !== null) {
-    const preset = quickPreset(ask.quickAsk);
-    draft.restore({ text: quickAskNote(preset, ask.text), preset, typed: "" });
-    return null;
-  }
   draft.restore({ text: ask.text, preset: null, typed: "" });
   fixTo(source, snapshot.fixed, ask.keep);
   return sameKeep(snapshot.fixed, ask.keep) ? null : ask.keep;

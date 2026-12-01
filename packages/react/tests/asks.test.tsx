@@ -1,9 +1,10 @@
 import { IMAGE_RULE } from "@codual/variants-core/browser";
 import { act, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { NEEDS_ROOM } from "../src/top-bar/fixed-control.js";
+import { NEEDS_ROOM } from "../src/asks/lock-settings.js";
 import type { VariantsSnapshot } from "../src/types.js";
 import { acmeSnapshot, fakeSource, variant } from "./helpers/acme.js";
+import { lockChip } from "./helpers/ask-chips.js";
 import { card, continueFrom, renderWorkspace } from "./helpers/render.js";
 
 const askBox = () => screen.getByRole("textbox", { name: "Your ask" });
@@ -44,9 +45,9 @@ describe("VariantsWorkspace asks", () => {
     ).toBeVisible();
   });
 
-  it("won't fix the last free one of Layout, Colors & type and Text, and says why", async () => {
+  it("won't lock the last unlocked one of Layout, Colors & type and Text, and says why", async () => {
     const { source, user } = renderWorkspace();
-    await user.click(screen.getByRole("button", { name: /^Fixed:/ }));
+    await user.click(lockChip());
     const look = screen.getByRole("switch", { name: /^Colors & type/ });
     expect(look).toBeDisabled();
     expect(look).toHaveAccessibleName("Colors & type");
@@ -103,7 +104,7 @@ describe("VariantsWorkspace asks", () => {
     act(() => publish(askForThree("exhausted")));
     await user.click(card("Dark premium"));
     expect(detailsPanel()).toHaveTextContent(
-      "These are the design directions that fit what you’ve fixed. Free something in Fixed to explore more.",
+      "These are the design directions that fit what you’ve locked. Unlock something to explore more.",
     );
     expect(document.body).not.toHaveTextContent(/skip|tries|fail|worked out|Make \d more/i);
     expect(screen.queryByRole("button", { name: /make \d more/i })).not.toBeInTheDocument();

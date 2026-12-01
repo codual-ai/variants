@@ -1,7 +1,7 @@
 import type { Aspect, Keep, Selection } from "@codual/variants-core/browser";
 
 interface AspectWords {
-  /** Its name in the Fixed control, such as "Colors & type". */
+  /** Its name in the lock settings, such as "Colors & type". */
   readonly label: string;
   /** What it holds, worded for what is selected. */
   readonly description: (scope: Selection["kind"]) => string;
@@ -44,28 +44,13 @@ export const ASPECTS: Readonly<Record<Aspect, AspectWords>> = {
   },
 };
 
-/** The quick asks on the selected variant: Explore asks with a preset for what stays fixed. */
+/** The chips asks were once made with, which saved rounds still carry. */
 export type QuickAsk = "new-concepts" | "new-designs";
 
-interface QuickAskWords {
-  /** Its name on the chip, and the ask sent. */
-  readonly text: string;
-  /** What it makes, in a few words, such as "New design directions". */
-  readonly makes: string;
-  readonly fixed: Keep;
-}
-
-export const QUICK_ASKS: Readonly<Record<QuickAsk, QuickAskWords>> = {
-  "new-concepts": {
-    text: "Design directions",
-    makes: "New design directions",
-    fixed: { concept: false, layout: false, look: true, text: false, journey: true },
-  },
-  "new-designs": {
-    text: "More like this",
-    makes: "New designs in the same direction",
-    fixed: { concept: true, layout: false, look: false, text: true, journey: true },
-  },
+/** Each chip's name, which titles its rounds. */
+export const QUICK_ASK_NAMES: Readonly<Record<QuickAsk, string>> = {
+  "new-concepts": "Design directions",
+  "new-designs": "More like this",
 };
 
 export function fixedAspects(fixed: Keep): readonly Aspect[] {

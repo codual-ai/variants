@@ -3,6 +3,7 @@ import { act, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Ask, VariantsSnapshot } from "../src/types.js";
 import { acmeSnapshot, fakeSource, variant } from "./helpers/acme.js";
+import { lockChip, scopeChip } from "./helpers/ask-chips.js";
 import { card, renderWorkspace } from "./helpers/render.js";
 
 const PLANS: Selection = { kind: "part", screen: "paywall", part: "plans" };
@@ -20,7 +21,7 @@ const action = (round: string, name: "Retry" | "Edit") =>
   within(message(round)).getByRole("button", { name });
 const boxReferences = () => within(screen.getByRole("list", { name: "References" })).getAllByRole("listitem");
 
-/** Round 1.1: a typed ask about Plans from Dark premium, with its own Fixed, count, and an image and a link. */
+/** Round 1.1: a typed ask about Plans from Dark premium, with its own locks, count, and an image and a link. */
 const ROUND_TWO: Ask = {
   id: "r2",
   text: "Bigger price",
@@ -104,6 +105,7 @@ describe("Retry", () => {
         from: "dark",
         selection: PLANS,
         keep: KEEP_DIRECTION,
+        keepOnce: true,
         mode: "explore",
         count: 2,
         references: [{ kind: "image", data: PNG_DATA }, LINK],
@@ -124,6 +126,7 @@ describe("Retry", () => {
         from: "original",
         selection: { kind: "screen", screen: "paywall" },
         keep: acmeSnapshot().asks[0]!.keep,
+        keepOnce: true,
         mode: "explore",
         count: 2,
       }),
@@ -183,7 +186,8 @@ describe("Edit", () => {
     );
     await vi.waitFor(() => expect(boxReferences()).toHaveLength(2));
     expect(screen.getByRole("button", { name: "Variants per ask: 2" })).toBeVisible();
-    expect(screen.getByRole("form", { name: "Ask for variants" })).toHaveTextContent("Changes: Plans");
+    expect(scopeChip()).toHaveTextContent(/^Changes: Plans$/);
+    expect(lockChip()).toHaveAccessibleName("3 locked: Design direction, Text, User journey");
     await user.click(screen.getByRole("button", { name: "Remove reference 2" }));
     await user.type(askBox(), " and bolder{Enter}");
     expect(source.ask).toHaveBeenCalledWith({
@@ -199,7 +203,7 @@ describe("Edit", () => {
     expect(screen.queryByRole("region", { name: "Editing a round" })).not.toBeInTheDocument();
   });
 
-  it("sends the round's starting point, Fixed and section at once, before the workspace shows them", async () => {
+  it("sends the round's starting point, locks and section at once, before the workspace shows them", async () => {
     const slow = fakeSource(twoRounds());
     slow.source.pick.mockImplementation(() => {});
     slow.source.fix.mockImplementation(() => {});
@@ -207,6 +211,7 @@ describe("Edit", () => {
     await user.click(card("Bold price"));
     await user.click(action("Round 1.1", "Edit"));
     await vi.waitFor(() => expect(boxReferences()).toHaveLength(2));
+    expect(lockChip()).toHaveAccessibleName("3 locked: Design direction, Text, User journey");
     await user.keyboard("{Enter}");
     expect(source.ask).toHaveBeenCalledWith(
       expect.objectContaining({ from: "dark", keep: KEEP_DIRECTION, selection: PLANS, count: 2 }),
@@ -263,30 +268,21 @@ describe("Edit", () => {
     expect(boxReferences()).toHaveLength(1);
   });
 
-  it("cancels the edit of a chip's round on Escape, rather than only removing the chip", async () => {
-    const { user } = renderWorkspace(fakeSource(twoRounds()));
-    await user.click(screen.getByRole("treeitem", { name: /^Round 1 · / }));
-    await user.click(card("Dark premium"));
-    await user.click(action("Round 1", "Edit"));
-    expect(screen.getByRole("button", { name: "Remove More like this" })).toBeVisible();
-    await user.type(askBox(), "{Escape}");
-    expect(screen.queryByRole("region", { name: "Editing a round" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Remove More like this" })).not.toBeInTheDocument();
-  });
-
-  it("fills in a chip's round as its chip, keeping what it sent besides its name", async () => {
-    const area = "More like this\n\nChange only what's in this area of the screen.";
-    const snapshot = twoRounds();
+  it("loads a saved chip's round as its words and locks, to send as a typed ask", async () => {
+    const snapshot = { ...twoRounds(), fixed: KEEP_DIRECTION };
     const [first, ...rest] = snapshot.asks;
-    const { source, user } = renderWorkspace(
-      fakeSource({ ...snapshot, asks: [{ ...first!, text: area }, ...rest] }),
-    );
-    await user.click(screen.getByRole("treeitem", { name: /^Round 1 · / }));
+    const chip = { ...first!, text: "More like this. Calmer" };
+    const { source, user } = renderWorkspace(fakeSource({ ...snapshot, asks: [chip, ...rest] }));
+    await user.click(screen.getByRole("treeitem", { name: /^Round 1 · More like this · / }));
     await user.click(card("Dark premium"));
+    expect(message("Round 1")).toHaveTextContent("More like this");
     await user.click(action("Round 1", "Edit"));
-    expect(screen.getByRole("button", { name: "Remove More like this" })).toBeVisible();
-    expect(askBox()).toHaveValue("Change only what's in this area of the screen.");
-    expect(source.fix).not.toHaveBeenCalled();
+    expect(askBox()).toHaveValue("More like this. Calmer");
+    expect(lockChip()).toHaveAccessibleName("3 locked: Layout, Text, User journey");
+    await user.type(askBox(), " still{Enter}");
+    expect(source.ask).toHaveBeenCalledWith(
+      expect.objectContaining({ text: "More like this. Calmer still", quickAsk: null, keep: chip.keep }),
+    );
   });
 });
 

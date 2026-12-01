@@ -1,15 +1,12 @@
 import { IMAGE_RULE } from "@codual/variants-core/browser";
 import { X } from "lucide-react";
 import type { ClipboardEvent, KeyboardEvent, RefObject } from "react";
-import { QUICK_ASKS } from "../fixed.js";
 import { FOCUS_RING } from "../ui/button.js";
 import { cn } from "../ui/cn.js";
 import type { AskFrom, AskModeControl } from "./ask-box-props.js";
 import type { AskDraft } from "./ask-draft.js";
 import { FromLine } from "./from-line.js";
 import { type AskReferences, ReferenceChips } from "./references.js";
-
-const NOTE_PLACEHOLDER = "Add a note (optional)…";
 
 interface AskFieldProps {
   readonly draft: AskDraft;
@@ -23,7 +20,7 @@ interface AskFieldProps {
   readonly onPaste: (event: ClipboardEvent) => void;
 }
 
-/** Where the ask is written: what it grows from, the chip filled in, its references, then the words. */
+/** Where the ask is written: what it grows from, the starter ask filled in, its references, then the words. */
 export function AskField({
   draft,
   from,
@@ -35,7 +32,6 @@ export function AskField({
   onPaste,
 }: AskFieldProps) {
   const { preset } = draft;
-  const isQuick = preset !== null && preset.quickAsk !== null;
   return (
     <>
       <FromLine
@@ -46,12 +42,7 @@ export function AskField({
       />
       {preset !== null && (
         <PresetTag
-          label={preset.label}
-          description={
-            preset.quickAsk === null
-              ? null
-              : `${QUICK_ASKS[preset.quickAsk].makes} from ${from.name}. Starts when you send.`
-          }
+          label={preset.text}
           onRemove={() => {
             draft.unfill();
             inputRef.current?.focus();
@@ -70,7 +61,7 @@ export function AskField({
       <textarea
         ref={inputRef}
         aria-label="Your ask"
-        placeholder={isQuick ? NOTE_PLACEHOLDER : from.placeholder}
+        placeholder={from.placeholder}
         value={draft.text}
         onChange={(event) => draft.setText(event.target.value)}
         onKeyDown={onKeyDown}
@@ -81,19 +72,11 @@ export function AskField({
   );
 }
 
-/** The chip filled into the box, with what it will do, which × or Escape removes. */
-function PresetTag({
-  label,
-  description,
-  onRemove,
-}: {
-  readonly label: string;
-  readonly description: string | null;
-  readonly onRemove: () => void;
-}) {
+/** The starter ask filled into the box, which × or Escape removes. */
+function PresetTag({ label, onRemove }: { readonly label: string; readonly onRemove: () => void }) {
   return (
-    <div className="flex flex-col gap-1 px-3 pt-3">
-      <span className="inline-flex h-6 items-center gap-1 self-start rounded-md bg-muted pr-1 pl-2 text-variants-meta font-medium">
+    <div className="flex px-3 pt-3">
+      <span className="inline-flex h-6 items-center gap-1 rounded-md bg-muted pr-1 pl-2 text-variants-meta font-medium">
         {label}
         <button
           type="button"
@@ -104,7 +87,6 @@ function PresetTag({
           <X aria-hidden className="size-3.5" />
         </button>
       </span>
-      {description !== null && <p className="text-variants-meta text-muted-foreground">{description}</p>}
     </div>
   );
 }

@@ -132,6 +132,8 @@ interface AskRequestBase {
   readonly from: string;
   readonly selection: Selection;
   readonly keep: Keep;
+  /** Whether `keep` is for this ask alone, leaving what's locked as it was, as for a starter ask or a Retry. */
+  readonly keepOnce?: true;
   /** Images or links to borrow a pattern or feel from, numbered from 1. */
   readonly references?: readonly Reference[];
 }

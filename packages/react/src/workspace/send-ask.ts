@@ -1,15 +1,14 @@
 import type { Keep, Reference, Selection } from "@codual/variants-core/browser";
 import { describeArea, selectedAreaOf } from "../asks/area-ask.js";
-import { type AskPreset, quickAskText } from "../asks/ask-draft.js";
-import type { QuickAsk } from "../fixed.js";
-import type { ActionOutcome, AskMode, PreviewScreen, VariantsSource } from "../types.js";
+import type { ActionOutcome, AskMode, PreviewScreen, Suggestion, VariantsSource } from "../types.js";
 
 export interface AskOptions {
   readonly text: string;
   readonly fixed: Keep;
   readonly selection: Selection;
   readonly mode: AskMode;
-  readonly quickAsk: QuickAsk | null;
+  /** Whether `fixed` is for this ask alone. */
+  readonly keepOnce?: true;
   readonly references?: readonly Reference[];
 }
 
@@ -32,10 +31,11 @@ export function askFrom({ source, from, count, screen, whole }: Asker) {
   const send = (options: AskOptions): Promise<ActionOutcome> | undefined => {
     const request = {
       text: options.text,
-      quickAsk: options.quickAsk,
+      quickAsk: null,
       from,
       selection: options.selection,
       keep: options.fixed,
+      ...(options.keepOnce && { keepOnce: options.keepOnce }),
       ...(options.references !== undefined &&
         options.references.length > 0 && { references: options.references }),
     };
@@ -50,42 +50,23 @@ export function askFrom({ source, from, count, screen, whole }: Asker) {
   };
 }
 
-/** What the ask box sends: its words, its references, and the chip filled in, if any. */
+/** What the ask box sends: its words, its references, and the starter ask filled in, if any. */
 interface BoxContents {
   readonly text: string;
   readonly references: readonly Reference[];
-  readonly preset: AskPreset | null;
+  readonly preset: Suggestion | null;
 }
 
-/** What the ask box asks about when no chip is filled in: Fixed, the selection, the whole, and Explore or Refine. */
+/** What the ask box asks about when no starter ask is filled in: Fixed, the selection, and Explore or Refine. */
 interface BoxSettings {
   readonly fixed: Keep;
   readonly selection: Selection;
-  readonly whole: Selection;
   readonly mode: AskMode;
 }
 
-/**
- * The ask the box sends: as set, or a chip's, which explores and keeps its own Fixed. A quick ask's note follows
- * its words and keeps the selection; a suggestion is about the whole screen.
- */
+/** The ask the box sends: as set, or a starter ask's, which explores with its own locks. */
 export function boxAsk({ text, references, preset }: BoxContents, settings: BoxSettings): AskOptions {
-  if (preset === null)
-    return {
-      text,
-      references,
-      fixed: settings.fixed,
-      selection: settings.selection,
-      mode: settings.mode,
-      quickAsk: null,
-    };
-  const isQuick = preset.quickAsk !== null;
-  return {
-    text: isQuick ? quickAskText(preset, text) : text,
-    references,
-    fixed: preset.fixed,
-    selection: isQuick ? settings.selection : settings.whole,
-    mode: "explore",
-    quickAsk: preset.quickAsk,
-  };
+  const { selection } = settings;
+  if (preset === null) return { text, references, fixed: settings.fixed, selection, mode: settings.mode };
+  return { text, references, fixed: preset.fixed, keepOnce: true, selection, mode: "explore" };
 }

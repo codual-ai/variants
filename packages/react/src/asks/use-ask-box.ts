@@ -17,7 +17,7 @@ export function useAskBox() {
     chosenMode,
     count,
     setCount,
-    /** Switching to Refine drops a chip's ask, which only explores, so what the box shows is what it sends. */
+    /** Switching to Refine drops a starter ask, which only explores, so what the box shows is what it sends. */
     changeMode: (mode: AskMode) => {
       if (mode === "refine" && draft.preset !== null) draft.unfill();
       setChosenMode(mode);

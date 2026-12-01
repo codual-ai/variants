@@ -2,7 +2,7 @@ import { act, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { VariantsSnapshot } from "../src/types.js";
 import { acmeSnapshot, variant } from "./helpers/acme.js";
-import { card, continueFrom, renderWorkspace } from "./helpers/render.js";
+import { card, renderWorkspace } from "./helpers/render.js";
 
 const askBox = () => screen.getByRole("textbox", { name: "Your ask" });
 
@@ -18,40 +18,33 @@ function running(): VariantsSnapshot {
   return { ...base, tree, asks: [{ ...base.asks[0]!, seconds: null, startedAt: Date.now() }] };
 }
 
-describe("quick asks fill the box", () => {
-  it("drops the chip's ask on switching to Refine, so Refine is what is sent", async () => {
-    const { source, user } = renderWorkspace();
-    await continueFrom(user, "Dark premium");
-    await user.click(screen.getByRole("button", { name: "Design directions" }));
+describe("the ask box", () => {
+  it("drops a starter ask on switching to Refine, and puts back what was typed before it", async () => {
+    const { source, publish, user } = renderWorkspace();
+    await user.type(askBox(), "Mine");
+    await user.click(screen.getByRole("button", { name: "Try different layouts" }));
+    expect(askBox()).toHaveValue("Try different layouts");
+    expect(screen.getByRole("button", { name: "Remove Try different layouts" })).toBeVisible();
+    const base = acmeSnapshot();
+    act(() => publish({ ...base, tree: { ...base.tree, current: "dark" } }));
     await user.click(screen.getByRole("radio", { name: "Refine" }));
-    expect(screen.queryByRole("button", { name: "Remove Design directions" })).not.toBeInTheDocument();
-    await user.type(askBox(), "Bigger price{Enter}");
+    expect(screen.queryByRole("button", { name: /^Remove/ })).not.toBeInTheDocument();
+    await user.type(askBox(), "{Enter}");
     expect(source.ask).toHaveBeenCalledWith(
-      expect.objectContaining({ text: "Bigger price", mode: "refine", quickAsk: null }),
+      expect.objectContaining({ text: "Mine", mode: "refine", quickAsk: null }),
     );
   });
 
-  it("are offered only for a variant, and fill the box, which Escape empties again", async () => {
+  it("empties of a starter ask on Escape", async () => {
     const { source, user } = renderWorkspace();
-    expect(screen.queryByRole("button", { name: "Design directions" })).not.toBeInTheDocument();
-    await continueFrom(user, "Dark premium");
-    await user.type(askBox(), "x");
-    expect(screen.queryByRole("button", { name: "Design directions" })).not.toBeInTheDocument();
-    await user.clear(askBox());
-    await user.click(screen.getByRole("button", { name: "Design directions" }));
-    expect(askBox()).toHaveValue("");
-    expect(askBox()).toHaveAttribute("placeholder", "Add a note (optional)…");
-    expect(screen.getByRole("button", { name: "Remove Design directions" })).toBeVisible();
-    expect(screen.getByRole("form", { name: "Ask for variants" })).toHaveTextContent(
-      "New design directions from Dark premium. Starts when you send.",
-    );
+    await user.click(screen.getByRole("button", { name: "Try different layouts" }));
     await user.keyboard("{Escape}");
     expect(askBox()).toHaveValue("");
-    expect(screen.queryByRole("button", { name: "Remove Design directions" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Remove/ })).not.toBeInTheDocument();
     expect(source.ask).not.toHaveBeenCalled();
   });
 
-  it("send once, however fast the button is pressed again", async () => {
+  it("sends once, however fast the button is pressed again", async () => {
     const { source, user } = renderWorkspace();
     await user.type(askBox(), "Bolder");
     await user.dblClick(screen.getByRole("button", { name: "Ask" }));
@@ -65,7 +58,6 @@ describe("one ask at a time", () => {
     const { source, publish, user } = renderWorkspace();
     act(() => publish(running()));
     await user.click(card("Dark premium"));
-    expect(screen.queryByRole("button", { name: "Design directions" })).not.toBeInTheDocument();
     expect(screen.getByRole("form", { name: "Ask for variants" })).toHaveTextContent(
       "Wait for this ask to finish, or stop it.",
     );
