@@ -3,6 +3,7 @@ import {
   keepSchema,
   MAX_FINDS,
   MAX_REFERENCES,
+  MAX_VARIANT_NAME,
   platformSchema,
   referencesSchema,
   selectionSchema,
@@ -28,6 +29,7 @@ export const API = {
   references: "/api/references/",
   fixed: "/api/fixed",
   view: "/api/view",
+  rename: "/api/rename",
   retryPreview: "/api/preview/retry",
   stop: "/api/stop",
   undoUse: "/api/use/undo",
@@ -229,6 +231,23 @@ export const viewRequestSchema = z.strictObject({
   page: z.string().min(1).max(64),
   screen: z.string().min(1),
   variant: z.string().min(1),
+});
+
+/** A name the person gave a variant: one line, trimmed; empty for none. */
+const givenNameSchema = z
+  .string()
+  .trim()
+  .max(MAX_VARIANT_NAME)
+  .regex(/^[^\p{Cc}\p{Zl}\p{Zp}]*$/u);
+
+/** The names the person gave variants, by id. */
+export const namesSchema = z.record(z.string(), givenNameSchema.min(1));
+
+/** Names a variant; an empty name goes back to the agent's. */
+export const renameRequestSchema = z.strictObject({
+  screen: z.string().min(1),
+  variant: z.string().min(1),
+  name: givenNameSchema,
 });
 
 /** A find as the page gets it: its picture, when Codual saved one, served by this server. */

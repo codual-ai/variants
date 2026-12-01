@@ -72,3 +72,5 @@ and versions follow [Semantic Versioning](https://semver.org/).
   picture to your ask, credited to its page; "Find more" keeps what you liked and finds more like it.
 - The ask box shows what an ask changes ("Whole screen", or the section) and what it locks ("3 locked", with the
   settings) as chips under it. "Fixed" in the top bar and the "Try:" chips are gone.
+- Rename a variant: click its name in Details or in the ask box's top line. The name shows everywhere, in every window
+  and in chat, and is saved beside the agent's own; an empty one brings the agent's back.

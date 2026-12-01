@@ -20,6 +20,7 @@ describe("snapshotOf", () => {
       asks: [{ id: "run", variants: ["run/1", "run/2"], count: 1, seconds: 10 }],
       used: null,
       fixed: {},
+      names: {},
     } as unknown as ScreenState;
     const snapshot = snapshotOf({
       project: { name: "Acme Habits", branch: "main", agent: "Coding agent", canFind: false },

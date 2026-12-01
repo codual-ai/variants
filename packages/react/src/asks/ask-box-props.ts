@@ -2,6 +2,7 @@ import type { Reference } from "@codual/variants-core/browser";
 import type { RefObject } from "react";
 import type { AskMode } from "../types.js";
 import type { StopControl } from "./running-strip.js";
+import type { Renaming } from "./variant-name.js";
 
 /** Explore or Refine, and how many variants an Explore ask makes. */
 export interface AskModeControl {
@@ -17,6 +18,8 @@ export interface AskModeControl {
 export interface AskFrom {
   /** The base's name: a variant's, or "your current screen". */
   readonly name: string;
+  /** The variant, to rename; `null` for your current screen, or while its name can't be changed. */
+  readonly renaming: Renaming | null;
   readonly placeholder: string;
 }
 

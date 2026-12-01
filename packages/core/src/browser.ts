@@ -23,6 +23,7 @@ export {
   hierarchySchema,
   type Keep,
   keepSchema,
+  MAX_VARIANT_NAME,
   type Platform,
   platformSchema,
   type Selection,

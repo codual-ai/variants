@@ -82,7 +82,7 @@ export function snapshotOf(input: SnapshotInput): Snapshot {
         regions: view?.regions ?? [],
         ...(variant.parent === null && input.layoutNote !== undefined && { layoutNote: input.layoutNote }),
       };
-      const name = variant.parent === null ? ROOT_NAME : (variant.label ?? variant.id);
+      const name = variant.parent === null ? ROOT_NAME : givenOrOwnName(screenState, variant);
       const isFixing = variant.status.state === "drafting" && input.rejected.has(variant.id);
       return [
         variant.id,
@@ -132,6 +132,9 @@ export function snapshotOf(input: SnapshotInput): Snapshot {
     error: input.error,
   };
 }
+
+/** The name the person gave a variant, or else the agent's own label. */
+const givenOrOwnName = ({ names }: ScreenState, { id, label }: Variant) => names[id] ?? label ?? id;
 
 /**
  * Where a variant's preview is: live while it waits or is drawn, else drawn or failed as saved. A ready variant with

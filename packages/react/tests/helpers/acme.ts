@@ -130,6 +130,11 @@ export function fakeSource(first: VariantsSnapshot = acmeSnapshot()) {
     retryPreview: vi.fn<NonNullable<VariantsSource["retryPreview"]>>(),
     stop: vi.fn<NonNullable<VariantsSource["stop"]>>(),
     undoUse: vi.fn<NonNullable<VariantsSource["undoUse"]>>(),
+    rename: vi.fn<NonNullable<VariantsSource["rename"]>>(async (_screen, id, name) => {
+      const details = { ...current.details[id]!, name: name || "Agent name" };
+      publish({ ...current, details: { ...current.details, [id]: details } });
+      return { ok: true };
+    }),
     diffUrl: vi.fn<NonNullable<VariantsSource["diffUrl"]>>((id) => `/diff/${id}`),
     fix: vi.fn<VariantsSource["fix"]>((aspect, isFixed) =>
       publish({ ...current, fixed: { ...current.fixed, [aspect]: isFixed } }),

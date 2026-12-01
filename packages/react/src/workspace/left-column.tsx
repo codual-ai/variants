@@ -2,6 +2,7 @@ import { Composer } from "../asks/composer.js";
 import { CurrentIntro } from "../asks/current-intro.js";
 import { DetailsPanel } from "../asks/details-panel.js";
 import { VariantActions } from "../asks/variant-actions.js";
+import { NameFailure } from "../asks/variant-name.js";
 import { versionsOf } from "../tree/versions.js";
 import type { ActionOutcome } from "../types.js";
 import { previewStatus } from "../variant-state.js";
@@ -9,6 +10,7 @@ import { askingOf } from "./asking.js";
 import { roundActionsOf } from "./retry.js";
 import type { ShownView } from "./shown-view.js";
 import { roundmatesOf, siblingsOf } from "./siblings.js";
+import { renamingOf } from "./use-naming.js";
 import type { WorkspaceModel } from "./use-workspace-model.js";
 
 interface LeftColumnProps {
@@ -18,7 +20,7 @@ interface LeftColumnProps {
 
 /** The left column: Details for what the phone shows, with what you can do with it, then the ask box. */
 export function LeftColumn({ model, view }: LeftColumnProps) {
-  const { source, snapshot, asks, pending } = model;
+  const { source, snapshot, asks, pending, naming } = model;
   const { tree, details } = snapshot;
   const { shown, base, shownDetails, platform } = view;
   const asking = askingOf(model, view);
@@ -36,6 +38,7 @@ export function LeftColumn({ model, view }: LeftColumnProps) {
       asks={asks}
       versions={versionsOf(tree.variants[0]?.id ?? "", asks)}
       shown={shown}
+      renaming={renamingOf(naming, snapshot, shown.id)}
       base={base.id}
       onPreview={model.preview}
       stop={asking.stop}
@@ -69,6 +72,9 @@ export function LeftColumn({ model, view }: LeftColumnProps) {
         />
       }
     >
+      {naming?.edits.map((edit) => (
+        <NameFailure key={edit.variant} edit={edit} naming={naming} onAnswered={model.focusComposer} />
+      ))}
       <Composer {...asking.composer}>
         {error !== null && (
           <p role="alert" className="border-b border-border bg-muted/50 px-3 py-2 text-variants-meta">
