@@ -8,7 +8,7 @@ import { lockChip } from "./helpers/ask-chips.js";
 import { card, continueFrom, preview, renderWorkspace } from "./helpers/render.js";
 
 const askBox = () => screen.getByRole("textbox", { name: "Your ask" });
-const detailsPanel = () => screen.getByRole("complementary", { name: "Details" });
+const round = () => screen.getByRole("region", { name: "Round 1" });
 const runningStrip = () => screen.getByRole("region", { name: "Running ask" });
 const DRAFTING = { state: "drafting" } as const;
 
@@ -41,7 +41,7 @@ describe("VariantsWorkspace asks", () => {
     );
     const tree = screen.getByRole("complementary", { name: "Variants" });
     expect(
-      within(tree).getByRole("treeitem", { name: "Round 1.1 · “Bolder” · from Dark premium" }),
+      within(tree).getByRole("treeitem", { name: /^Round 1\.1 · “Bolder” · from Dark premium/ }),
     ).toBeVisible();
   });
 
@@ -103,7 +103,7 @@ describe("VariantsWorkspace asks", () => {
     const { publish, user } = renderWorkspace();
     act(() => publish(askForThree("exhausted")));
     await user.click(card("Dark premium"));
-    expect(detailsPanel()).toHaveTextContent(
+    expect(round()).toHaveTextContent(
       "These are the design directions that fit what you’ve locked. Unlock something to explore more.",
     );
     expect(document.body).not.toHaveTextContent(/skip|tries|fail|worked out|Make \d more/i);
@@ -114,7 +114,7 @@ describe("VariantsWorkspace asks", () => {
     const { publish, user } = renderWorkspace();
     act(() => publish(askForThree("interrupted")));
     await user.click(card("Dark premium"));
-    expect(detailsPanel()).toHaveTextContent("Stopped early. Ask again to continue.");
+    expect(round()).toHaveTextContent("Stopped early. Ask again to continue.");
     expect(document.body).not.toHaveTextContent(/These are the design directions|skip|fail|interrupt/i);
   });
 

@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import { PlatformMenu } from "../stage/platform-menu.js";
 import { ModeToggle, SelectorButton } from "../top-bar/ask-tools.js";
 import { ScreenPicker } from "../top-bar/screen-picker.js";
@@ -12,21 +11,12 @@ interface WorkspaceTopBarProps {
   readonly view: ShownView;
   readonly theme: Theme;
   readonly onThemeChange: (theme: Theme) => void;
-  /** The tree's drawer toggle where the tree has no column; `null` where it has. */
-  readonly treeToggle: ReactNode;
   /** Whether the screen picker is open, which ⌘K opens as well. */
   readonly picker: { readonly isOpen: boolean; readonly onOpenChange: (isOpen: boolean) => void };
 }
 
 /** The top bar: the screen picker, the Selector for the next ask, then the platform. */
-export function WorkspaceTopBar({
-  model,
-  view,
-  theme,
-  onThemeChange,
-  treeToggle,
-  picker,
-}: WorkspaceTopBarProps) {
+export function WorkspaceTopBar({ model, view, theme, onThemeChange, picker }: WorkspaceTopBarProps) {
   const { source, snapshot, selector } = model;
   const { project } = snapshot;
   const { part } = view;
@@ -45,7 +35,6 @@ export function WorkspaceTopBar({
       project={project}
       theme={theme}
       onThemeChange={onThemeChange}
-      treeToggle={treeToggle}
       picker={
         <ScreenPicker
           screens={project.screens}

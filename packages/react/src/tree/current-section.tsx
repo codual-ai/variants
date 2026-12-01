@@ -1,0 +1,41 @@
+import type { ReactNode } from "react";
+import { StarterAsks } from "../asks/starter-asks.js";
+import { CardGroup, type CardSize } from "./card-group.js";
+import { TitleRow } from "./round-title.js";
+import type { TreeData } from "./tree-data.js";
+
+export const SECTION = "flex min-h-0 flex-col px-4 pt-2 pb-2 text-variants-body";
+/** As wide as the panel, with padding of its own, so no card's border or focus ring is cut. */
+export const SECTION_LIST = "variants-scroll -mx-4 mt-1 flex min-h-0 flex-col gap-2 px-4 pt-1 pb-1";
+
+const LABEL = "Your current screen";
+
+interface CurrentSectionProps {
+  readonly data: TreeData;
+  readonly size: CardSize;
+  /** Put at the heading's end, such as the expand button. */
+  readonly end?: ReactNode;
+}
+
+/** Your current screen: its branch, then its card beside the asks to start from. */
+export function CurrentSection({ data, size, end }: CurrentSectionProps) {
+  return (
+    <section aria-label={LABEL} className={SECTION}>
+      <TitleRow end={end}>
+        <h3 title={data.root.branch} className="min-w-0 truncate">
+          <span className="font-semibold">{LABEL}:</span> {data.root.branch}
+        </h3>
+      </TitleRow>
+      <div className={SECTION_LIST}>
+        <div className="flex flex-wrap items-start gap-4">
+          <div className="w-36 shrink-0">
+            <CardGroup data={data} label="Round variants" group={LABEL} cards={[data.root]} size={size} />
+          </div>
+          <div className="min-w-52 flex-1">
+            <StarterAsks {...data.starters} />
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}

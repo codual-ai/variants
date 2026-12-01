@@ -26,7 +26,7 @@ export function EmptyTree({ count }: { readonly count: number }) {
   const across = LINES_HEIGHT / 2;
   const drops = centers.map((center) => `M${center} ${across} V${LINES_HEIGHT}`).join(" ");
   return (
-    <div className="flex min-h-0 flex-col items-center overflow-auto px-5 pt-6 pb-4 text-center">
+    <div className="flex flex-col items-center px-5 pt-6 pb-4 text-center">
       <Badge className="bg-background">
         <Sparkles aria-hidden />
         Your first ask
@@ -65,8 +65,7 @@ export function EmptyTree({ count }: { readonly count: number }) {
       </div>
       <h3 className="mt-2 text-variants-strong">No variants yet</h3>
       <p className="mt-1 max-w-80 text-variants-meta text-muted-foreground">
-        Ask on the left, and {variantCount(count)} appear here, each on its own branch. Click one to preview
-        it.
+        Ask below, and {variantCount(count)} appear here, each on its own branch. Click one to preview it.
       </p>
     </div>
   );

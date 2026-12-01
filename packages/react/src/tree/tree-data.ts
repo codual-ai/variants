@@ -1,13 +1,16 @@
 import type { Platform, Variant } from "@codual/variants-core/browser";
 import { askText, quoted, roundLabel } from "../ask-rounds.js";
+import { NO_VARIANTS } from "../ask-summary.js";
 import { askedAt } from "../asked-at.js";
+import type { RoundActions } from "../asks/round-actions.js";
+import type { StarterAsksProps } from "../asks/starter-asks.js";
 import type { ShownAsk } from "../shown-asks.js";
 import type { VariantDetails } from "../types.js";
 import { canPreview } from "../variant-state.js";
 import type { Outline } from "./outline.js";
 import type { Versions } from "./versions.js";
 
-/** What the tree and the round section share, worked out once per render of the column. */
+/** What the tree and the round section share, worked out once per render. */
 export interface TreeData {
   readonly outline: Outline;
   readonly details: Readonly<Record<string, VariantDetails>>;
@@ -24,13 +27,16 @@ export interface TreeData {
   readonly versions: Versions | null;
   /** The variant asks grow from. */
   readonly base: string;
+  readonly roundActions: (ask: ShownAsk) => RoundActions;
+  /** The asks to start from on your current screen. */
+  readonly starters: StarterAsksProps;
   readonly onPreview: (variantId: string) => void;
   /** Draws a variant's preview again; without it, failed previews offer nothing to do. */
   readonly onRetryPreview: ((variantId: string) => void) | undefined;
 }
 
-/** What a finished round says when it made none. */
-export const NO_VARIANTS = "No variants";
+/** What a round that didn't run to its end says on its row. */
+const ENDED_EARLY = { exhausted: "", interrupted: "Stopped early", stopped: "Stopped" } as const;
 
 /** What a round asked, apart from every other's: a Refine's is of one variant. */
 const titleKey = (ask: ShownAsk) => `${ask.mode === "refine" ? ask.from : ""}\n${askText(ask)}`;
@@ -71,6 +77,10 @@ function withRefined(data: TreeData, { mode, from }: ShownAsk, words: string): s
   return `${from === data.root.id ? "Your current screen" : nameOf(data, from)}: ${words}`;
 }
 
+/** What an ask grew from, mid-sentence: "Warm glow table", or "your current screen". */
+export const fromName = (data: TreeData, { from }: ShownAsk) =>
+  from === data.root.id ? "your current screen" : nameOf(data, from);
+
 /** What tells a round's title from another's that asked the same: ": Big hand on a tray", or nothing. */
 function titleSuffix(data: TreeData, ask: ShownAsk): string {
   const [first] = data.repeatedTitles.has(titleKey(ask)) ? readyNames(data, ask) : [];
@@ -92,10 +102,17 @@ const timeWords = ({ startedAt }: ShownAsk) => (startedAt === undefined ? "" : a
 
 const joined = (...parts: readonly string[]) => parts.filter((part) => part !== "").join(" · ");
 
-/** A row's second line: how far the round is, or that it has nothing, or where it grew from and when it was asked. */
+/** "Stopped · No variants": how a round ended early, or that it has nothing; or nothing. */
+const endWords = (data: TreeData, ask: ShownAsk) =>
+  joined(
+    ask.ended === undefined ? "" : ENDED_EARLY[ask.ended],
+    readyNames(data, ask).length === 0 ? NO_VARIANTS : "",
+  );
+
+/** A row's second line: how far the round is, or where it grew from, how it ended early, and when it was asked. */
 export function rowWords(data: TreeData, ask: ShownAsk): string {
   if (ask.seconds === null) return roundStatus(data, ask);
-  return joined(originWords(data, ask), readyNames(data, ask).length === 0 ? NO_VARIANTS : timeWords(ask));
+  return joined(originWords(data, ask), endWords(data, ask), timeWords(ask));
 }
 
 /** A round in words, for screen readers and its tooltip: "Round 1.2 · “Calmer” · from Warm glow table · Nov 30, …". */
@@ -105,5 +122,5 @@ export function roundWords(data: TreeData, ask: ShownAsk): string {
   const origin = originWords(data, ask);
   const name = ask.mode === "refine" ? "" : nameOf(data, ask.from);
   const from = origin === "" && name !== "" ? `from ${name}` : joined(origin, name);
-  return joined(roundLabel(ask), title, from, timeWords(ask), roundStatus(data, ask));
+  return joined(roundLabel(ask), title, from, timeWords(ask), roundStatus(data, ask) || endWords(data, ask));
 }

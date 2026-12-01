@@ -15,7 +15,7 @@ const ICONS: readonly (readonly [Aspect, LucideIcon])[] = [
 const iconFor = (suggestion: Suggestion) =>
   ICONS.find(([aspect]) => !suggestion.fixed[aspect])?.[1] ?? LayoutTemplate;
 
-interface CurrentIntroProps {
+export interface StarterAsksProps {
   /** The open screen's name, such as "Paywall". */
   readonly screenName: string;
   /** How many variants an Explore ask makes. */
@@ -26,17 +26,8 @@ interface CurrentIntroProps {
   readonly continuingFrom: string | null;
 }
 
-/**
- * The details of your current screen: what to try on it, and a few asks to start from. While asks grow
- * from a variant instead, it says so, and that Continue goes back to your current screen.
- */
-export function CurrentIntro({
-  screenName,
-  count,
-  suggestions,
-  onSuggest,
-  continuingFrom,
-}: CurrentIntroProps) {
+/** Asks to start from on your current screen; or, while asks grow from a variant, that Continue goes back to it. */
+export function StarterAsks({ screenName, count, suggestions, onSuggest, continuingFrom }: StarterAsksProps) {
   if (continuingFrom !== null) {
     return (
       <p className="text-variants-body text-muted-foreground">

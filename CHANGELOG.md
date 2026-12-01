@@ -67,7 +67,7 @@ and versions follow [Semantic Versioning](https://semver.org/).
   borrows their pattern or feel, never a brand.
 - Find inspiration, the engine: `POST /api/find` has your coding agent search the web, with only its web tools,
   for 16 to 24 real-world examples to borrow style from; cancelling or closing Codual stops it.
-- Find inspiration, in the workspace: ✨ in the ask box opens a board of finds over the phone and the tree. Codual
+- Find inspiration, in the workspace: ✨ in the ask box opens a board of finds over the phone. Codual
   saves each find's picture in memory for the board, never on disk, and only from public addresses; ♥ adds the
   picture to your ask, credited to its page; "Find more" keeps what you liked and finds more like it.
 - The ask box shows what an ask changes ("Whole screen", or the section) and what it locks ("3 locked", with the
@@ -81,4 +81,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - The name, the why, Continue, Apply to code and the branch of the variant on the phone are above it, with what applying
   did and why a preview failed; clicking the branch copies its name. The platform picker is in the top bar. The ⋯
   variant options, with "Redraw preview", are gone.
+- One panel on the left holds the rounds, the selected round's cards and the ask box, at every width, with the phone on
+  its right. A round's title opens the whole ask, beside Retry and Edit; your current screen's card has the starter
+  asks. A round's row says when it was stopped. The Details column, the drawer, the resize bar, ‹ 2 of 3 › and "Kept
+  your layout, text and journey" are gone.
 - A long list in the tree hides one run of its older rounds, so its numbers skip only there.

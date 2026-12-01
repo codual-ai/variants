@@ -36,9 +36,9 @@ function spokenStatus(status: PreviewStatus): string {
 const describe = (name: string, details: VariantDetails | undefined) =>
   details?.summary ? `${name}. ${details.summary}` : name;
 
-/** The card's picture: short enough that three cards fit across the column, or as wide as its card. */
+/** The card's picture: short under the rounds, to leave them the height, or as wide as its card. */
 const SIZES = {
-  small: { picture: "128px", placeholder: "card" },
+  small: { picture: "88px", placeholder: "card" },
   large: { picture: "calc((100cqw - 12px) * 844 / 390)", placeholder: "phone" },
 } as const;
 

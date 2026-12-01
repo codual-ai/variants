@@ -1,5 +1,4 @@
-import type { Keep, Selection } from "@codual/variants-core/browser";
-import { ASPECTS, fixedAspects } from "./fixed.js";
+import type { Selection } from "@codual/variants-core/browser";
 import type { Region } from "./types.js";
 
 /** What a selected area is called when it has no clear name. */
@@ -23,11 +22,5 @@ export function scopeLabel(selection: Selection, regions: readonly Region[]): st
 /** A count of variants in words: "1 variant", "3 variants". */
 export const variantCount = (count: number) => (count === 1 ? "1 variant" : `${count} variants`);
 
-/** The plain-words promise for a finished ask, such as "Kept your colors and type, text and journey". */
-export function fixedReceipt(selection: Selection, fixed: Keep): string | null {
-  if (selection.kind === "part") return "Kept the rest of the screen";
-  const words = fixedAspects(fixed).map((aspect) => ASPECTS[aspect].receipt);
-  if (words.length === 0) return null;
-  const list = words.length === 1 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`;
-  return `Kept your ${list}`;
-}
+/** What an ask that made nothing says. */
+export const NO_VARIANTS = "No variants";

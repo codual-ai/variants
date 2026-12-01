@@ -5,8 +5,6 @@ interface AspectWords {
   readonly label: string;
   /** What it holds, worded for what is selected. */
   readonly description: (scope: Selection["kind"]) => string;
-  /** How a finished ask's receipt says it, such as "colors". */
-  readonly receipt: string;
 }
 
 const SCOPE_NAMES: Readonly<Record<Selection["kind"], string>> = {
@@ -28,19 +26,16 @@ export const ASPECTS: Readonly<Record<Aspect, AspectWords>> = {
   concept: {
     label: "Design direction",
     description: (scope) => `The design approach for this ${SCOPE_NAMES[scope]}`,
-    receipt: "design direction",
   },
-  layout: { label: "Layout", description: () => "What goes where, and the spacing", receipt: "layout" },
+  layout: { label: "Layout", description: () => "What goes where, and the spacing" },
   look: {
     label: "Colors & type",
     description: () => "Colors, fonts and corners",
-    receipt: "colors and type",
   },
-  text: { label: "Text", description: () => "All the words on screen", receipt: "text" },
+  text: { label: "Text", description: () => "All the words on screen" },
   journey: {
     label: "User journey",
     description: () => "Where buttons lead, and the steps",
-    receipt: "journey",
   },
 };
 
@@ -53,7 +48,7 @@ export const QUICK_ASK_NAMES: Readonly<Record<QuickAsk, string>> = {
   "new-designs": "More like this",
 };
 
-export function fixedAspects(fixed: Keep): readonly Aspect[] {
+function fixedAspects(fixed: Keep): readonly Aspect[] {
   return ASPECT_ORDER.filter((aspect) => fixed[aspect]);
 }
 

@@ -14,8 +14,6 @@ interface TopBarProps {
   readonly platform: ReactNode;
   /** How you ask: mode and Selector. */
   readonly children: ReactNode;
-  /** Opens the variants tree where the window is too narrow to show it beside the phone. */
-  readonly treeToggle: ReactNode;
   readonly theme: Theme;
   readonly onThemeChange: (theme: Theme) => void;
 }
@@ -27,15 +25,7 @@ const Slash = () => (
 );
 
 /** One row: where you are (project and screen), how you ask (mode, Selector), the platform, and who is working. */
-export function TopBar({
-  project,
-  picker,
-  platform,
-  children,
-  treeToggle,
-  theme,
-  onThemeChange,
-}: TopBarProps) {
+export function TopBar({ project, picker, platform, children, theme, onThemeChange }: TopBarProps) {
   return (
     <div className="flex h-13 min-w-0 items-center gap-2 border-b border-border bg-background pr-3 pl-4 text-variants-body">
       <span className="flex shrink-0 items-center gap-2 text-variants-body font-semibold tracking-tight">
@@ -78,7 +68,6 @@ export function TopBar({
         <span aria-hidden className="size-1.5 rounded-full bg-variants-success" />
         <span className="sr-only">connected</span>
       </span>
-      {treeToggle}
       <Button
         variant="ghost"
         size="icon-sm"

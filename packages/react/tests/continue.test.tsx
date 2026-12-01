@@ -6,7 +6,7 @@ import type { Ask, VariantsSnapshot } from "../src/types.js";
 import { acmeSnapshot, fakeSource, variant } from "./helpers/acme.js";
 import { card, continueFrom, preview, renderWorkspace } from "./helpers/render.js";
 
-const details = () => screen.getByRole("complementary", { name: "Details" });
+const section = (name: string) => screen.getByRole("region", { name });
 const askForm = () => screen.getByRole("form", { name: "Ask for variants" });
 
 describe("Continue and Apply to code", () => {
@@ -32,10 +32,10 @@ describe("Continue and Apply to code", () => {
     const tree = screen.getByRole("complementary", { name: "Variants" });
     await user.click(within(tree).getByRole("treeitem", { name: "Your current screen" }));
     await user.click(card("Current"));
-    expect(details()).toHaveTextContent("Asks explore from Dark premium.");
+    expect(section("Your current screen")).toHaveTextContent("Asks explore from Dark premium.");
     await user.click(within(preview()).getByRole("button", { name: "Continue" }));
     expect(source.pick).toHaveBeenLastCalledWith("original");
-    expect(details()).toHaveTextContent("What should we try on Paywall?");
+    expect(section("Your current screen")).toHaveTextContent("What should we try on Paywall?");
   });
 
   it("keeps the base from the source, so a reload continues from it", () => {
@@ -86,9 +86,7 @@ describe("going back to an earlier round", () => {
     expect(source.pick).toHaveBeenLastCalledWith("minimal");
     expect(askForm()).toHaveTextContent("Explore from Warm minimal");
     expect(within(preview()).getByRole("heading", { name: "Warm minimal" })).toBeVisible();
-    expect(within(details()).getByRole("region", { name: "Round 1 ask" })).toHaveTextContent(
-      "More like this",
-    );
+    expect(section("Round 1")).toHaveTextContent("More like this");
     expect(card("Warm minimal")).toHaveAccessibleName(/, continuing from this$/);
     expect(within(tree).getByRole("treeitem", { name: /^Round 1.1 · “Bolder”/ })).toBeVisible();
   });

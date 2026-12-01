@@ -6,8 +6,8 @@ import { nameOf, type TreeData } from "./tree-data.js";
 import { VariantCard } from "./variant-card.js";
 
 /**
- * As many cards to a row as the column fits: three under the tree at its usual widths, two when they have the column to
- * themselves. `auto-fill` keeps one or two from stretching across.
+ * As many cards to a row as the panel fits at its usual widths: four small ones, three large ones. `auto-fill` keeps one
+ * or two from stretching across.
  */
 const COLUMNS = {
   small: "grid-cols-[repeat(auto-fill,minmax(min(120px,100%),1fr))] gap-2",

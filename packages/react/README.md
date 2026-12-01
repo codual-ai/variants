@@ -1,7 +1,7 @@
 # @codual/variants-react
 
-The Codual Variants workspace as a React component: asks and their progress on the left, the variant on a phone in the
-middle, and the tree of variants on the right. It holds only interface state; the project, the variants and every
+The Codual Variants workspace as a React component: the rounds of variants and the ask box on the left, and the variant
+on a phone on the right. It holds only interface state; the project, the variants and every
 action go through a `VariantsSource`. The entry is marked `"use client"` for React Server Component hosts.
 
 ```tsx

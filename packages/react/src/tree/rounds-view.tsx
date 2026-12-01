@@ -1,9 +1,9 @@
-import type { Platform, Tree, Variant } from "@codual/variants-core/browser";
+import type { Tree, Variant } from "@codual/variants-core/browser";
 import { LoaderCircle, RotateCw } from "lucide-react";
-import { type ReactNode, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { variantCount } from "../ask-summary.js";
+import { StarterAsks } from "../asks/starter-asks.js";
 import type { ShownAsk } from "../shown-asks.js";
-import type { VariantDetails } from "../types.js";
 import { Button } from "../ui/button.js";
 import { cn } from "../ui/cn.js";
 import { previewStatus } from "../variant-state.js";
@@ -17,37 +17,33 @@ import { TreeSplit } from "./tree-split.js";
 import { CURRENT_ROW, type OutlineView, useOutlineView } from "./use-outline-view.js";
 import { versionsOf } from "./versions.js";
 
-interface VariantsPanelProps {
+interface RoundsViewProps
+  extends Pick<
+    TreeData,
+    | "details"
+    | "platform"
+    | "previewing"
+    | "base"
+    | "roundActions"
+    | "starters"
+    | "onPreview"
+    | "onRetryPreview"
+  > {
   readonly tree: Tree;
-  readonly details: Readonly<Record<string, VariantDetails>>;
   /** The asks with failed variants already left out. */
   readonly asks: readonly ShownAsk[];
-  readonly platform: Platform;
-  readonly previewing: string;
-  /** The variant asks grow from, named by the ask box. */
-  readonly base: string;
   /** The variants shown on the phone in this visit, the latest last. */
   readonly visited: readonly string[];
-  readonly onPreview: (variantId: string) => void;
-  /** Draws a variant's preview again; without it, failed previews offer nothing to do. */
-  readonly onRetryPreview: ((variantId: string) => void) | undefined;
-  /** How many variants the next Explore ask makes, for the empty state. */
-  readonly count: number;
-  /** How much of the column the tree takes, kept across screens and while the drawer is closed. */
-  readonly treeShare: number | null;
-  readonly onTreeShareChange: (share: number) => void;
-  /** Put at the end of the header, such as the drawer's close button. */
-  readonly headerEnd?: ReactNode;
 }
 
 const roundCount = (count: number) => (count === 1 ? "1 round" : `${count} rounds`);
 
 /**
- * The right column: the rounds as an outline on top, each nested under the round it grew from, and the selected
- * round's variants as cards below, with a bar between them to resize.
+ * The rounds as an outline on top, each nested under the round it grew from, and the selected round's variants as cards
+ * below.
  */
-export function VariantsPanel(props: VariantsPanelProps) {
-  const { tree, details, asks, platform, previewing, onPreview, onRetryPreview } = props;
+export function RoundsView({ tree, asks, visited, ...shared }: RoundsViewProps) {
+  const { details, platform, previewing, onPreview, onRetryPreview } = shared;
   const [root] = tree.variants;
   const outline = buildOutline(asks);
   const phoneRound = outline.roundOf.get(previewing) ?? null;
@@ -60,49 +56,44 @@ export function VariantsPanel(props: VariantsPanelProps) {
   const variantFor = (round: string) =>
     round === CURRENT_ROW
       ? root?.id
-      : (props.visited.findLast((id) => outline.roundOf.get(id) === round) ??
+      : (visited.findLast((id) => outline.roundOf.get(id) === round) ??
         outline.rounds.get(round)?.variants.find(isDrawn));
   const view = useOutlineView({ outline, previewing, phoneRound, variantFor, onPreview });
   if (root === undefined) return null;
   const data: TreeData = {
+    ...shared,
     outline,
-    details,
-    platform,
     byId,
     repeatedTitles: repeatedTitles(asks),
     root,
     phoneRound,
-    previewing,
     versions: versionsOf(previewing, root.id, asks),
-    base: props.base,
-    onPreview,
-    onRetryPreview,
   };
   const failed = asks
     .flatMap((ask) => variantsIn(data, ask.variants))
     .filter((variant) => previewStatus(variant, details[variant.id], platform).kind === "failed");
 
   return (
-    <aside
-      aria-label="Variants"
-      className="flex min-h-0 min-w-0 flex-1 flex-col border-l border-border bg-background"
-    >
-      <PanelHeader asks={asks} rounds={outline.rounds.size} view={view} end={props.headerEnd} />
+    <>
+      <PanelHeader asks={asks} rounds={outline.rounds.size} view={view} />
       {failed.length > 0 && onRetryPreview !== undefined && (
         <RetryAll failed={failed} onRetryPreview={onRetryPreview} />
       )}
       {asks.length === 0 ? (
-        <EmptyTree count={props.count} />
+        <div className="variants-scroll flex min-h-0 flex-1 flex-col gap-2 border-b border-border">
+          <div className="mx-auto w-full max-w-120 px-4 pt-4">
+            <StarterAsks {...shared.starters} />
+          </div>
+          <EmptyTree count={shared.starters.count} />
+        </div>
       ) : (
         <TreeSplit
           tree={<TreeOutline data={data} view={view} />}
           section={<RoundSection data={data} view={view} />}
           isExpanded={view.isExpanded}
-          share={props.treeShare}
-          onShareChange={props.onTreeShareChange}
         />
       )}
-    </aside>
+    </>
   );
 }
 
@@ -110,11 +101,10 @@ interface PanelHeaderProps {
   readonly asks: readonly ShownAsk[];
   readonly rounds: number;
   readonly view: OutlineView;
-  readonly end: ReactNode;
 }
 
 /** "Variants · 18 rounds · 38 variants · 1 running", the Path only chip while it is on, and the ⋯ menu. */
-function PanelHeader({ asks, rounds, view, end }: PanelHeaderProps) {
+function PanelHeader({ asks, rounds, view }: PanelHeaderProps) {
   const options = useRef<HTMLButtonElement>(null);
   const made = asks.reduce((total, ask) => total + ask.variants.length, 0);
   const running = asks.filter((ask) => ask.seconds === null).length;
@@ -143,7 +133,6 @@ function PanelHeader({ asks, rounds, view, end }: PanelHeaderProps) {
       )}
       <span className="ml-auto flex shrink-0 items-center">
         {rounds > 0 && <TreeOptions view={view} triggerRef={options} />}
-        {end}
       </span>
     </div>
   );

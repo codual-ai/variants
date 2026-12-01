@@ -47,12 +47,13 @@ async function search(user: User, query = "calm onboarding screens") {
 describe("find inspiration", () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it("opens a board over the phone and the tree, picture first, with a title card when there's none", async () => {
+  it("opens a board over the phone, picture first, with a title card when there's none", async () => {
     const { user, find } = renderWithFind(async () => finds);
     await user.click(screen.getByRole("button", { name: "Find inspiration" }));
     expect(screen.getByRole("textbox", { name: "What to find" })).toHaveFocus();
     expect(screen.getByRole("button", { name: "Find" })).toBeDisabled();
-    expect(screen.queryByRole("complementary", { name: "Variants" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Preview" })).not.toBeInTheDocument();
+    expect(screen.getByRole("tree", { name: "Rounds" })).toBeVisible();
     expect(screen.getByRole("form", { name: "Ask for variants" })).toBeVisible();
 
     await user.type(screen.getByRole("textbox", { name: "What to find" }), "calm onboarding screens");

@@ -98,14 +98,6 @@ describe("VariantsWorkspace", () => {
     );
   });
 
-  it("cuts a long branch name short inside the Current card, with the full name on hover", () => {
-    renderWorkspace();
-    const tree = screen.getByRole("complementary", { name: "Variants" });
-    const branch = within(within(tree).getByRole("tree")).getByTitle("variants/original");
-    expect(branch).toHaveClass("truncate");
-    expect(branch.parentElement).toHaveClass("min-w-0");
-  });
-
   it("deselects a part from its label on the phone, by clicking it again, or with the scope chip's ×", async () => {
     const { user } = renderWorkspace();
     await user.click(screen.getByRole("button", { name: /^Selector/ }));
@@ -130,9 +122,8 @@ describe("VariantsWorkspace", () => {
     await user.click(card("Dark premium"));
     expect(card("Dark premium")).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("img", { name: "Dark premium" })).toBeVisible();
-    const details = screen.getByRole("complementary", { name: "Details" });
     expect(within(preview()).getByRole("heading", { name: "Dark premium" })).toBeVisible();
-    expect(details).toHaveTextContent("Round 1");
+    expect(screen.getByRole("region", { name: "Round 1" })).toBeVisible();
   });
 
   it("uses a variant once, however often it's clicked, and confirms once it's in the code", async () => {
@@ -198,18 +189,12 @@ describe("VariantsWorkspace", () => {
     expect(within(preview()).getByRole("alert")).toHaveTextContent(why);
   });
 
-  it("steps through the round's variants from Details, or with [ and ]", async () => {
+  it("steps through the round's variants with [ and ], and says where it landed", async () => {
     const { user } = renderWorkspace();
     await user.click(card("Dark premium"));
-    const details = screen.getByRole("complementary", { name: "Details" });
-    expect(details).toHaveTextContent("1 of 2");
-    expect(within(details).getByRole("button", { name: "Previous variant" })).toHaveAttribute(
-      "aria-disabled",
-      "true",
-    );
-    await user.click(within(details).getByRole("button", { name: "Next variant" }));
+    await user.keyboard("]");
     expect(card("Warm minimal")).toHaveAttribute("aria-pressed", "true");
-    expect(details).toHaveTextContent("2 of 2");
+    expect(within(preview()).getByText("Warm minimal, 2 of 2")).toBeInTheDocument();
     await user.keyboard("[[");
     expect(card("Dark premium")).toHaveAttribute("aria-pressed", "true");
   });
@@ -280,32 +265,17 @@ describe("VariantsWorkspace", () => {
     renderWorkspace(
       fakeSource({ ...empty, tree: { ...empty.tree, variants: empty.tree.variants.slice(0, 1) }, asks: [] }),
     );
-    const details = screen.getByRole("complementary", { name: "Details" });
-    expect(details).toHaveTextContent("What should we try on Paywall?");
     const tree = screen.getByRole("complementary", { name: "Variants" });
     expect(within(tree).getByRole("heading", { name: "No variants yet" })).toBeVisible();
-    expect(tree).toHaveTextContent("Your first ask");
+    expect(tree).toHaveTextContent("What should we try on Paywall?");
     expect(tree).toHaveTextContent(
-      "Ask on the left, and 3 variants appear here, each on its own branch. Click one to preview it.",
+      "Ask below, and 3 variants appear here, each on its own branch. Click one to preview it.",
     );
     expect(
       within(tree)
         .getAllByText(/^Variant \d$/)
         .map((slot) => slot.textContent),
     ).toEqual(["Variant 1", "Variant 2", "Variant 3"]);
-  });
-
-  it("shows the details of what the phone shows, with no list of rounds", async () => {
-    const { user } = renderWorkspace();
-    const details = screen.getByRole("complementary", { name: "Details" });
-    expect(within(preview()).getByRole("heading", { name: "Your current screen" })).toBeVisible();
-    await user.click(card("Dark premium"));
-    expect(within(preview()).getByRole("heading", { name: "Dark premium" })).toBeVisible();
-    expect(within(details).getByRole("region", { name: "Round 1 ask" })).toHaveTextContent("More like this");
-    expect(details).toHaveTextContent("from Current");
-    expect(preview()).toHaveTextContent("near-black with gold accents");
-    expect(details).toHaveTextContent("Kept your layout, text and journey");
-    expect(within(details).queryByRole("button", { name: /^Round/ })).not.toBeInTheDocument();
   });
 
   it("offers the open screen's own suggestions", () => {
