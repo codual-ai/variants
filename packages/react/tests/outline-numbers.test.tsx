@@ -4,7 +4,7 @@ import { askedAt } from "../src/asked-at.js";
 import { withoutSkipped } from "../src/shown-asks.js";
 import type { VariantsSnapshot } from "../src/types.js";
 import { fakeSource, variant } from "./helpers/acme.js";
-import { card, pickTreeOption, renderWorkspace } from "./helpers/render.js";
+import { pickTreeOption, renderWorkspace } from "./helpers/render.js";
 import {
   contentOf,
   INTERLEAVED,
@@ -68,8 +68,6 @@ describe("round numbers", () => {
     expect(numbersOf(workspaceOf(empty))).toEqual(numbers);
   });
 });
-
-const details = () => screen.getByRole("complementary", { name: "Details" });
 
 describe("the numbered tree", () => {
   it("lists the third level flat, with levels and places for screen readers", () => {
@@ -164,19 +162,14 @@ describe("the numbered tree", () => {
     expect(row("1.1")).toHaveAccessibleName("Round 1.1 · Look a1: “Warmer” · led to Round 1.1.2");
     expect(contentOf("1.1.2")).toHaveTextContent(`Look w1: Warmerfrom 1.1.1 · ${askedAt(startedAt)}`);
     expect(contentOf("2")).toHaveTextContent("Your current screen: Warmer");
-    expect(within(details()).getByRole("region", { name: "Round 1.1.2 ask" })).toHaveTextContent("“Warmer”");
   });
 
-  it("uses the same number in the section, Details, the ask box and the running strip", async () => {
+  it("uses the same number in the section, the ask box and the running strip", async () => {
     const running = roundFrom("k", "g1", { seconds: null, variants: [] });
     const { user, publish } = renderWorkspace(fakeSource(workspaceOf(INTERLEAVED)));
     await user.click(contentOf("1.1.2")!);
     expect(screen.getByRole("region", { name: "Round 1.1.2" })).toBeVisible();
-    await user.click(card("Look g1"));
-    expect(within(details()).getByRole("region", { name: "Round 1.1.2 ask" })).toBeVisible();
-    await user.click(
-      within(screen.getByRole("region", { name: "Round 1.1.2 ask" })).getByRole("button", { name: /Edit/ }),
-    );
+    await user.click(screen.getByRole("button", { name: "Edit" }));
     expect(screen.getByRole("region", { name: "Editing a round" })).toHaveTextContent(
       "Editing Round 1.1.2 · from Look f1",
     );

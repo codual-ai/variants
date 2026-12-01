@@ -19,7 +19,7 @@ interface InspirationGalleryProps {
   readonly className?: string;
 }
 
-/** Find inspiration's board of finds, over the phone and the tree: ♥ adds a find's picture to the ask. */
+/** Find inspiration's board of finds, over the phone: ♥ adds a find's picture to the ask. */
 export function InspirationGallery({ finds, askReferences, onClose, className }: InspirationGalleryProps) {
   const [query, setQuery] = useState(finds.query);
   const field = useRef<HTMLInputElement>(null);

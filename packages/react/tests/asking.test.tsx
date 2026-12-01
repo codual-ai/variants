@@ -83,7 +83,7 @@ describe("one ask at a time", () => {
     act(() => publish({ ...stopped, asks: [ask] }));
     expect(screen.getByText("Ask stopped. 1 variant kept")).toHaveAttribute("aria-live", "polite");
     await user.click(card("Dark premium"));
-    expect(screen.getByRole("complementary", { name: "Details" })).toHaveTextContent(
+    expect(screen.getByRole("region", { name: "Round 1" })).toHaveTextContent(
       "You stopped this ask. Ready variants are kept.",
     );
   });

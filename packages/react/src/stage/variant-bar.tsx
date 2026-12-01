@@ -47,6 +47,8 @@ interface VariantSubject {
   /** Puts the files it wrote back; absent when the source can't. */
   readonly onUndo: (() => void) | undefined;
   readonly onRetryPreview: (() => void) | undefined;
+  /** Where it landed in its round, for screen readers: "Warm glow table, 2 of 3". */
+  readonly place: string;
 }
 
 /** Above the phone: the name of what it shows beside what you can do with it, then its why or what happened to it. */
@@ -57,6 +59,9 @@ export function VariantBar({ subject }: { readonly subject: BarSubject }) {
       <div className="flex min-h-21.5 flex-col">
         {subject.kind === "current" ? <CurrentRows {...subject} /> : <VariantRows {...subject} />}
       </div>
+      <p aria-live="polite" className="sr-only select-none">
+        {subject.kind === "variant" && subject.place}
+      </p>
     </div>
   );
 }

@@ -1,27 +1,18 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { InspirationGallery } from "../finds/inspiration-gallery.js";
+import { LeftPanel } from "../panel/left-panel.js";
 import type { Theme } from "../top-bar/top-bar.js";
-import { TreeDrawer, TreeDrawerClose } from "../tree/tree-drawer.js";
-import { VariantsPanel } from "../tree/variants-panel.js";
 import type { VariantsSource } from "../types.js";
 import { cn } from "../ui/cn.js";
 import { Announcer } from "./announcer.js";
 import { Canvas } from "./canvas.js";
-import { LeftColumn } from "./left-column.js";
 import { NarrowNotice } from "./narrow-notice.js";
-import { useIsWide } from "./use-is-wide.js";
 import { useWorkspaceModel } from "./use-workspace-model.js";
 import { useWorkspaceShortcuts } from "./use-workspace-shortcuts.js";
 import { WorkspaceTopBar } from "./workspace-top-bar.js";
 
-/** From this width the tree has its own column; narrower, it opens as a drawer. */
-const WIDE_WORKSPACE = 1280;
-/** The Details column's width is set once, as a variable both layouts read. */
-const DETAILS_COLUMN = "[--details-column:clamp(340px,28vw,440px)]";
-const COLUMNS = {
-  wide: "grid-cols-[var(--details-column)_minmax(0,1fr)_clamp(400px,33vw,480px)]",
-  narrow: "grid-cols-[var(--details-column)_minmax(0,1fr)]",
-} as const;
+/** The panel is wide enough to compare pictures in, and always leaves the phone room at its whole height. */
+const COLUMNS = "grid-cols-[clamp(480px,44cqw,760px)_minmax(0,1fr)]";
 
 export interface VariantsWorkspaceProps {
   readonly source: VariantsSource;
@@ -30,17 +21,12 @@ export interface VariantsWorkspaceProps {
   readonly className?: string;
 }
 
-/** The whole Codual Variants window: Details and the ask box on the left, the phone in the middle, the tree right. */
+/** The whole Codual Variants window: the rounds, their variants and the ask box on the left, the phone on the right. */
 export function VariantsWorkspace({ source, theme, onThemeChange, className }: VariantsWorkspaceProps) {
   const model = useWorkspaceModel(source);
   const { snapshot, asks, view, askBox, finds } = model;
   const [isPickerOpen, setPickerOpen] = useState(false);
-  const [isTreeOpen, setTreeOpen] = useState(false);
-  const [treeShare, setTreeShare] = useState<number | null>(null);
   const root = useRef<HTMLDivElement>(null);
-  const isWide = useIsWide(root, WIDE_WORKSPACE);
-  // The drawer is for narrow widths only: once wide, it counts as closed, so narrowing again doesn't reopen it.
-  if (isWide && isTreeOpen) setTreeOpen(false);
   useWorkspaceShortcuts(model, root, () => setPickerOpen((on) => !on));
   // The chat hears which variant the page shows, to talk about it; its asks grow from the base, as the page's do.
   const shownId = view?.shown.id;
@@ -51,25 +37,6 @@ export function VariantsWorkspace({ source, theme, onThemeChange, className }: V
   if (shownId !== undefined && visited.at(-1) !== shownId)
     setVisited([...visited.filter((id) => id !== shownId), shownId]);
   if (view === null) return null;
-  const variantsPanel = (headerEnd?: ReactNode) => (
-    // A screen's own: its selected round, Path only and open rounds start afresh on another screen.
-    <VariantsPanel
-      key={snapshot.screen}
-      tree={snapshot.tree}
-      details={snapshot.details}
-      asks={asks}
-      platform={view.platform}
-      previewing={view.shown.id}
-      base={view.base.id}
-      visited={visited}
-      onPreview={model.preview}
-      onRetryPreview={source.retryPreview?.bind(source)}
-      count={askBox.count}
-      treeShare={treeShare}
-      onTreeShareChange={setTreeShare}
-      headerEnd={headerEnd}
-    />
-  );
   return (
     <div
       ref={root}
@@ -86,17 +53,10 @@ export function VariantsWorkspace({ source, theme, onThemeChange, className }: V
           view={view}
           theme={theme}
           onThemeChange={onThemeChange}
-          treeToggle={
-            isWide ? null : (
-              <TreeDrawer isOpen={isTreeOpen} onOpenChange={setTreeOpen}>
-                {variantsPanel(<TreeDrawerClose />)}
-              </TreeDrawer>
-            )
-          }
           picker={{ isOpen: isPickerOpen, onOpenChange: setPickerOpen }}
         />
-        <div className={cn("grid min-h-0", DETAILS_COLUMN, isWide ? COLUMNS.wide : COLUMNS.narrow)}>
-          <LeftColumn model={model} view={view} />
+        <div className={cn("grid min-h-0", COLUMNS)}>
+          <LeftPanel model={model} view={view} visited={visited} />
           {model.isFinding && (
             <InspirationGallery
               finds={finds}
@@ -106,13 +66,12 @@ export function VariantsWorkspace({ source, theme, onThemeChange, className }: V
                 model.setFinding(false);
                 model.findButton.current?.focus();
               }}
-              className="col-[2/-1]"
+              className="col-2"
             />
           )}
-          {/* Hidden, not unmounted, while Find inspiration covers them, so they keep their place. */}
+          {/* Hidden, not unmounted, while Find inspiration covers it, so it keeps its place. */}
           <div hidden={model.isFinding} className="contents">
             <Canvas model={model} view={view} />
-            {isWide && <div className="flex min-h-0 min-w-0">{variantsPanel()}</div>}
           </div>
         </div>
       </div>

@@ -15,10 +15,14 @@ const SAVED_IMAGE = { kind: "image", src: `/api/references/${"a".repeat(64)}.png
 const WAIT = "Wait for this ask to finish, or stop it.";
 
 const askBox = () => screen.getByRole("textbox", { name: "Your ask" });
-const details = () => screen.getByRole("complementary", { name: "Details" });
-const message = (round: string) => within(details()).getByRole("region", { name: `${round} ask` });
+const section = (round: string) => screen.getByRole("region", { name: round });
+/** Opens the whole ask from the round's title. */
+async function openAsk(user: ReturnType<typeof renderWorkspace>["user"], round: string) {
+  await user.click(within(section(round)).getByRole("button", { name: new RegExp(`^${round}:`) }));
+  return screen.getByRole("dialog", { name: `The whole ask of ${round}` });
+}
 const action = (round: string, name: "Retry" | "Edit") =>
-  within(message(round)).getByRole("button", { name });
+  within(section(round)).getByRole("button", { name });
 const boxReferences = () => within(screen.getByRole("list", { name: "References" })).getAllByRole("listitem");
 
 /** Round 1.1: a typed ask about Plans from Dark premium, with its own locks, count, and an image and a link. */
@@ -91,12 +95,6 @@ describe("Retry", () => {
   it("sends the round again with its references, from its starting point, as a new round", async () => {
     const { source, user } = renderWorkspace(fakeSource(twoRounds()));
     await showBoldPrice(user);
-    expect(message("Round 1.1")).toHaveTextContent("“Bigger price”");
-    expect(within(message("Round 1.1")).getByRole("img", { name: "Reference 1" })).toHaveAttribute(
-      "src",
-      SAVED_IMAGE.src,
-    );
-    expect(message("Round 1.1")).toHaveTextContent("from Dark premium");
     await user.click(action("Round 1.1", "Retry"));
     await vi.waitFor(() =>
       expect(source.ask).toHaveBeenCalledWith({
@@ -117,7 +115,8 @@ describe("Retry", () => {
   it("repeats an older round without its images, and says they weren't saved", async () => {
     const { source, user } = renderWorkspace();
     await user.click(card("Dark premium"));
-    expect(message("Round 1")).toHaveTextContent("This round's images weren't saved");
+    expect(await openAsk(user, "Round 1")).toHaveTextContent("This round's images weren't saved");
+    await user.keyboard("{Escape}");
     await user.click(action("Round 1", "Retry"));
     await vi.waitFor(() =>
       expect(source.ask).toHaveBeenCalledWith({
@@ -162,7 +161,7 @@ describe("Retry", () => {
     await user.click(action("Round 1.1", "Retry"));
     await vi.waitFor(() => expect(source.ask).toHaveBeenCalled());
     act(() => publish(twoRounds({ ...ROUND_TWO, id: "r3", variants: ["bold-2"] })));
-    const tree = screen.getByRole("complementary", { name: "Variants" });
+    const tree = screen.getByRole("tree");
     expect(
       within(tree).getByRole("treeitem", {
         name: /^Round 1\.1 · “Bigger price”: Bold price · from Dark premium/,
@@ -275,7 +274,6 @@ describe("Edit", () => {
     const { source, user } = renderWorkspace(fakeSource({ ...snapshot, asks: [chip, ...rest] }));
     await user.click(screen.getByRole("treeitem", { name: /^Round 1 · More like this · / }));
     await user.click(card("Dark premium"));
-    expect(message("Round 1")).toHaveTextContent("More like this");
     await user.click(action("Round 1", "Edit"));
     expect(askBox()).toHaveValue("More like this. Calmer");
     expect(lockChip()).toHaveAccessibleName("3 locked: Layout, Text, User journey");
@@ -297,7 +295,8 @@ describe("a round saved when an Explore could make 1", () => {
     const snapshot = twoRounds();
     const { source, user } = renderWorkspace(fakeSource({ ...snapshot, asks: [snapshot.asks[0]!, round] }));
     await showBoldPrice(user);
-    expect(message("Round 1.1")).toHaveTextContent(AT_LEAST);
+    await user.hover(action("Round 1.1", "Retry"));
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(AT_LEAST);
     await user.click(action("Round 1.1", "Retry"));
     await vi.waitFor(() => expect(source.ask).toHaveBeenCalledWith(expect.objectContaining({ count: 2 })));
   });

@@ -1,5 +1,5 @@
 import type { Variant } from "@codual/variants-core/browser";
-import { Check, ChevronLeft, ChevronRight, CircleCheck, LoaderCircle } from "lucide-react";
+import { Check, CircleCheck, LoaderCircle } from "lucide-react";
 import type { UsedVariant } from "../types.js";
 import { Button } from "../ui/button.js";
 import { LINK } from "../ui/link.js";
@@ -11,16 +11,6 @@ const NO_PREVIEW = "No preview. Check the code changes before applying it.";
 const WAIT_TO_CONTINUE = "Wait for it to be drafted to continue from it";
 /** A button above the phone. */
 const BAR_BUTTON = "h-8 rounded-md px-3 text-variants-meta";
-
-/** The variant's place among its round's variants, and the way to step to the ones beside it. */
-export interface Siblings {
-  readonly place: number;
-  readonly of: number;
-  /** Absent at the first. */
-  readonly onPrevious: (() => void) | undefined;
-  /** Absent at the last. */
-  readonly onNext: (() => void) | undefined;
-}
 
 /** What happened to the last Apply to code or Undo of the variant on the phone. */
 export type VariantAction =
@@ -78,41 +68,6 @@ export function ContinueButton({
 function tipFor(status: PreviewStatus): string | undefined {
   if (status.kind === "ready") return undefined;
   return status.kind === "failed" ? NO_PREVIEW : WAIT_FOR_PREVIEW;
-}
-
-/** "‹ 2 of 3 ›": steps to the variant beside it in its round, as [ and ] do; says where it landed. */
-export function SiblingStepper({ name, siblings }: { readonly name: string; readonly siblings: Siblings }) {
-  const { place, of, onPrevious, onNext } = siblings;
-  return (
-    <span className="-ml-2 flex items-center text-variants-meta text-muted-foreground">
-      <Tooltip content="Previous variant · [">
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label="Previous variant"
-          aria-disabled={onPrevious === undefined || undefined}
-          onClick={() => onPrevious?.()}
-        >
-          <ChevronLeft aria-hidden />
-        </Button>
-      </Tooltip>
-      <span aria-live="polite" className="tabular-nums">
-        <span className="sr-only">{name}, </span>
-        {place} of {of}
-      </span>
-      <Tooltip content="Next variant · ]">
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label="Next variant"
-          aria-disabled={onNext === undefined || undefined}
-          onClick={() => onNext?.()}
-        >
-          <ChevronRight aria-hidden />
-        </Button>
-      </Tooltip>
-    </span>
-  );
 }
 
 interface ApplyChipProps {

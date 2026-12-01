@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { act, fireEvent, screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { askedAt } from "../src/asked-at.js";
 import { acmeSnapshot, fakeSource } from "./helpers/acme.js";
 import { card, pickTreeOption, renderWorkspace } from "./helpers/render.js";
 import { contentOf, numbersShown, roundFrom, row, versionCard, workspaceOf } from "./helpers/rounds.js";
@@ -62,17 +63,17 @@ describe("the tree", () => {
 
   it("is one Tab stop, on the selected row or your current screen while that is folded, and Tab leaves it", async () => {
     const { user } = renderWorkspace(fakeSource(fourRounds()));
-    const bar = screen.getByRole("separator", { name: "Resize the tree" });
+    const next = section("Round 1.1.1").querySelector("button")!;
     expect(screen.getByRole("tree").parentElement).toHaveAttribute("tabindex", "-1");
     act(() => row("1").focus());
     await user.keyboard("{Tab}");
-    expect(bar).toHaveFocus();
+    expect(next).toHaveFocus();
     await user.keyboard("{Shift>}{Tab}{/Shift}");
     expect(row("1.1.1")).toHaveFocus();
     await user.keyboard("{Home}{Tab}");
-    expect(bar).toHaveFocus();
+    expect(next).toHaveFocus();
     await user.click(chevron("1"));
-    act(() => bar.focus());
+    act(() => next.focus());
     await user.keyboard("{Shift>}{Tab}{/Shift}");
     expect(currentRow()).toHaveFocus();
   });
@@ -254,13 +255,52 @@ describe("the round section", () => {
     expect(section("Round 1")).not.toHaveTextContent(/\d variant/);
   });
 
-  it("says when a round ended with no variants", async () => {
-    const stopped = roundFrom("e", "original", { variants: [], ended: "stopped" });
-    const { user } = renderWorkspace(fakeSource(workspaceOf([...FOUR_ROUNDS, stopped])));
-    await user.click(contentOf("3")!);
-    expect(section("Round 3")).toHaveTextContent("No variants");
-    expect(section("Round 3")).not.toHaveTextContent(/\d variant/);
-    expect(contentOf("3")).toHaveTextContent(/No variants$/);
+  it.each([
+    [undefined, [], "No variants", "No variants"],
+    ["stopped", [], "Stopped · No variants", "No variants. You stopped this ask."],
+    ["interrupted", [], "Stopped early · No variants", "No variants: it stopped early."],
+    ["exhausted", [], "No variants", "No variants fit what you’ve locked."],
+    ["stopped", ["e1"], "Stopped", "You stopped this ask. Ready variants are kept."],
+  ] as const)(
+    "says how a round ended (%s, with %j), on its row too",
+    async (ended, variants, rowText, line) => {
+      const round = roundFrom("e", "original", { variants, ...(ended !== undefined && { ended }) });
+      const { user } = renderWorkspace(fakeSource(workspaceOf([...FOUR_ROUNDS, round])));
+      expect(contentOf("3")?.textContent).toBe(`3Ask e${rowText}`);
+      expect(row("3")).toHaveAccessibleName(`Round 3 · “Ask e” · from Current · ${rowText}`);
+      await user.click(contentOf("3")!);
+      expect(section("Round 3")).toHaveTextContent(line);
+      expect(within(section("Round 3")).getByRole("button", { name: "Retry" })).toBeVisible();
+    },
+  );
+
+  it("opens the whole ask from its title: its words, where it grew from and when, its pictures and links", async () => {
+    const startedAt = Date.UTC(2026, 10, 29, 14, 40);
+    const references = [
+      { kind: "image", src: "/one.png" },
+      { kind: "link", url: "https://www.example.com/pricing" },
+    ] as const;
+    const refine = roundFrom("v", "a1", { mode: "refine", startedAt, references });
+    const { user } = renderWorkspace(fakeSource(workspaceOf([...FOUR_ROUNDS, refine], "v1")));
+    const title = within(section("Round 1.2")).getByRole("button", { name: /^Round 1\.2:/ });
+    title.focus();
+    await user.keyboard("{Enter}");
+    const ask = within(screen.getByRole("dialog", { name: "The whole ask of Round 1.2" }));
+    expect(ask.getByText("Ask v")).toBeVisible();
+    expect(ask.getByText(/^Refined Look a1/)).toHaveTextContent(`Refined Look a1 · ${askedAt(startedAt)}`);
+    expect(ask.getByRole("img", { name: "Reference 1" })).toHaveAttribute("src", "/one.png");
+    expect(ask.getByRole("link", { name: "example.com" })).toHaveAttribute("href", references[1].url);
+    await user.keyboard("{Escape}");
+    expect(title).toHaveFocus();
+  });
+
+  it("offers the asks to start from beside your current screen", async () => {
+    const { user } = renderWorkspace(fakeSource(workspaceOf(FOUR_ROUNDS)));
+    await user.click(
+      within(section("Your current screen")).getByRole("button", { name: "Try different layouts" }),
+    );
+    expect(screen.getByRole("textbox", { name: "Your ask" })).toHaveValue("Try different layouts");
+    expect(section("Your current screen")).not.toHaveTextContent("Retry");
   });
 });
 
@@ -334,7 +374,7 @@ describe("the versions of the variant on the phone", () => {
     const { user } = renderWorkspace(fakeSource({ ...snapshot, tree: { ...snapshot.tree, variants } }));
     expect(screen.queryByRole("list", { name: /^Versions of / })).not.toBeInTheDocument();
     await user.click(contentOf("1.1")!);
-    expect(section("Round 1.1")).toHaveTextContent("Round 1.1: Look a1: Ask vNo variants");
+    expect(section("Round 1.1")).toHaveTextContent("Round 1.1: Look a1: Ask v");
     expect(onPhone().getByRole("img", { name: "Look a1" })).toBeVisible();
   });
 
@@ -356,7 +396,7 @@ describe("the versions of the variant on the phone", () => {
     expect(source.retryPreview).toHaveBeenCalledWith("v1");
     await user.click(card("Look v1"));
     expect(screen.getByRole("button", { name: "Try again: Look v1, Versions of Look a1" })).toBeVisible();
-    expect(screen.getByRole("region", { name: "Round 1.1 ask" })).toBeVisible();
+    expect(section("Round 1.1")).toBeVisible();
   });
 });
 
@@ -374,8 +414,16 @@ function shortSection() {
   });
 }
 
-describe("the section's scroll", () => {
+describe("scrolling", () => {
   afterEach(() => vi.restoreAllMocks());
+
+  it("starts with the selected round's row in view", () => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      return new DOMRect(0, this.matches("[data-row-content]") ? 900 : 0, 100, 200);
+    });
+    renderWorkspace(fakeSource(fourRounds()));
+    expect(screen.getByRole("tree").parentElement!.scrollTop).toBeGreaterThan(0);
+  });
 
   it("brings the phone's card into view as the phone changes, leaving focus and the page alone", async () => {
     shortSection();
@@ -390,11 +438,10 @@ describe("the section's scroll", () => {
     await user.click(contentOf("1")!);
     await user.click(card("Look a1"));
     expect(cardList().scrollTop).toBe(0);
-    const next = screen.getByRole("button", { name: "Next variant" });
-    await user.click(next);
-    await user.click(next);
+    chevron("1").parentElement!.parentElement!.focus();
+    await user.keyboard("]]");
     expect(cardList().scrollTop).toBeGreaterThanOrEqual(300);
-    expect(next).toHaveFocus();
+    expect(row("1")).toHaveFocus();
     expect(document.documentElement.scrollTop).toBe(0);
     await user.click(contentOf("2")!);
     expect(cardList().scrollTop).toBe(0);
@@ -411,22 +458,6 @@ describe("a round's cards", () => {
 
   const IDS = ["a1", "a2", "a3", "a4", "a5"];
   const five = () => workspaceOf([roundFrom("a", "original", { variants: IDS })], "a1");
-
-  it("scroll with a scrollbar that shows even where the system hides them", () => {
-    const utility = /@utility variants-scroll \{[\s\S]*?\n\}/.exec(STYLES)?.[0];
-    expect(utility).toContain("overflow: hidden auto;");
-    expect(utility).toContain("&::-webkit-scrollbar-thumb");
-    // Set where the styles above work, these would turn them off.
-    expect(utility?.split("@supports")[0]).not.toContain("scrollbar-color");
-  });
-
-  it("leave the tree near half the column until the bar is moved", () => {
-    renderWorkspace(fakeSource(five()));
-    const bar = screen.getByRole("separator", { name: "Resize the tree" });
-    expect(bar.previousElementSibling).toHaveClass("min-h-[44%]");
-    fireEvent.keyDown(bar, { key: "Home" });
-    expect(bar.previousElementSibling).not.toHaveClass("min-h-[44%]");
-  });
 
   it("keep a person's own scrolling until the phone changes", async () => {
     shortSection();
@@ -447,12 +478,9 @@ describe("expanding a round", () => {
   const expand = () => screen.getByRole("button", { name: "Expand variants" });
   const showRounds = () => screen.getByRole("button", { name: "Show rounds" });
   const isTreeShown = () => screen.queryByRole("tree") !== null;
-  const bar = () => screen.queryByRole("separator");
 
-  it("takes the whole column, keeping the header, and gives the tree back as it was with focus on the button", async () => {
+  it("takes the rounds' place, keeping the header, and gives the tree back as it was with focus on the button", async () => {
     const { user } = renderWorkspace(fakeSource(rounds()));
-    act(() => bar()!.focus());
-    await user.keyboard("{Home}");
     await user.click(chevron("1.1"));
     const before = numbersShown();
     const scroller = screen.getByRole("tree").parentElement!;
@@ -460,7 +488,6 @@ describe("expanding a round", () => {
     expect(expand()).toHaveAttribute("aria-expanded", "false");
     await user.click(expand());
     expect(isTreeShown()).toBe(false);
-    expect(bar()).toBeNull();
     expect(screen.getByRole("heading", { name: /^Variants/ })).toBeVisible();
     expect(screen.getByRole("button", { name: "Tree options" })).toBeVisible();
     expect(showRounds()).toHaveAttribute("aria-expanded", "true");
@@ -469,7 +496,6 @@ describe("expanding a round", () => {
     await user.keyboard("{Enter}");
     expect(expand()).toHaveFocus();
     expect(numbersShown()).toEqual(before);
-    expect(bar()).toHaveAttribute("aria-valuenow", "20");
     expect(scroller.scrollTop).toBe(30);
     expect(scroller).toContainElement(screen.getByRole("tree"));
   });
@@ -620,66 +646,18 @@ describe("another screen", () => {
     screen: id,
   });
 
-  it("starts on the phone's round with Path only off and long groups short, keeping the bar", async () => {
+  it("starts on the phone's round with Path only off and long groups short", async () => {
     const first = onScreen("paywall");
     const { publish, user } = renderWorkspace(fakeSource(first));
     await user.click(screen.getByRole("treeitem", { name: "Show 4 older" }));
     await pickTreeOption(user, "menuitemcheckbox", "Path only");
-    act(() => screen.getByRole("separator").focus());
-    await user.keyboard("{Home}");
     const home = onScreen("home");
     act(() => publish({ ...home, tree: { ...home.tree, current: "a1" } }));
     expect(row("1")).toHaveAttribute("aria-selected", "true");
     expect(screen.queryByRole("button", { name: "Path only: turn off" })).not.toBeInTheDocument();
     expect(numbersShown()).toContain("Show 4 older");
-    expect(screen.getByRole("separator")).toHaveAttribute("aria-valuenow", "20");
     act(() => publish(first));
     expect(currentRow()).toHaveAttribute("aria-selected", "true");
-  });
-});
-
-describe("the bar between the tree and the round", () => {
-  it("resizes the tree from the keyboard, within limits", async () => {
-    const { user } = renderWorkspace(fakeSource(fourRounds()));
-    const bar = screen.getByRole("separator", { name: "Resize the tree" });
-    bar.focus();
-    await user.keyboard("{Home}");
-    expect(bar).toHaveAttribute("aria-valuenow", "20");
-    await user.keyboard("{ArrowUp}");
-    expect(bar).toHaveAttribute("aria-valuenow", "20");
-    await user.keyboard("{ArrowDown}");
-    expect(bar).toHaveAttribute("aria-valuenow", "25");
-    expect(bar.previousElementSibling).toHaveStyle({ flexBasis: "25%" });
-    await user.keyboard("{End}{ArrowDown}");
-    expect(bar).toHaveAttribute("aria-valuenow", "80");
-  });
-
-  it("resizes the tree by dragging, and only while the bar is held", () => {
-    renderWorkspace(fakeSource(fourRounds()));
-    const bar = screen.getByRole("separator", { name: "Resize the tree" });
-    const held = new Set<number>();
-    bar.setPointerCapture = (id) => held.add(id);
-    bar.hasPointerCapture = (id) => held.has(id);
-    bar.parentElement!.getBoundingClientRect = () => new DOMRect(0, 100, 400, 1000);
-    const move = (clientY: number) => fireEvent.pointerMove(bar, { pointerId: 1, clientY });
-    move(400);
-    expect(bar.previousElementSibling).toHaveClass("flex-1");
-    fireEvent.pointerDown(bar, { pointerId: 1 });
-    move(400);
-    expect(bar).toHaveAttribute("aria-valuenow", "30");
-    expect(bar.previousElementSibling).toHaveStyle({ flexBasis: "30%" });
-    move(110);
-    expect(bar).toHaveAttribute("aria-valuenow", "20");
-  });
-
-  it("leaves the round the height it needs until it is moved", () => {
-    renderWorkspace(fakeSource(fourRounds()));
-    const bar = screen.getByRole("separator", { name: "Resize the tree" });
-    expect(bar.previousElementSibling).toHaveClass("flex-1");
-    expect(bar.nextElementSibling).not.toHaveClass("flex-1");
-    // With no layout to measure, it stands at its limit already.
-    fireEvent.keyDown(bar, { key: "ArrowDown" });
-    expect(bar.previousElementSibling).toHaveClass("flex-1");
   });
 });
 

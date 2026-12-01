@@ -1,8 +1,10 @@
 import { type Keep, MIN_EXPLORE } from "@codual/variants-core/browser";
+import { roundLabel } from "../ask-rounds.js";
 import { WAIT_OR_STOP } from "../asks/composer.js";
-import type { RoundActions } from "../asks/round-message.js";
+import type { RoundActions } from "../asks/round-actions.js";
 import { loadReferences } from "../asks/saved-references.js";
 import { ASPECT_ORDER } from "../fixed.js";
+import type { ShownAsk } from "../shown-asks.js";
 import type { ActionOutcome, Ask, AskMode, AskRequest, VariantsSource } from "../types.js";
 import { type BeforeEdit, type Editing, sameKeep } from "./editing.js";
 import type { ShownView } from "./shown-view.js";
@@ -50,14 +52,14 @@ async function sendRepeat(source: VariantsSource, ask: Ask) {
 export function roundActionsOf(model: WorkspaceModel, view: ShownView) {
   const { source, asks, pending } = model;
   const isAsking = pending.isWaiting || asks.some((ask) => ask.seconds === null);
-  return (ask: Ask, round: string): RoundActions => ({
+  return (ask: ShownAsk): RoundActions => ({
     off: isAsking ? WAIT_OR_STOP : null,
     notes: [...(ask.references === undefined ? [IMAGES_NOT_SAVED] : []), ...countNotes(ask)],
     onRetry: () => {
       if (!isAsking) pending.run("ask", ask.from, () => sendRepeat(source, ask));
     },
     onEdit: () => {
-      if (!isAsking) editRound(model, view, ask, round);
+      if (!isAsking) editRound(model, view, ask);
     },
   });
 }
@@ -66,13 +68,13 @@ export function roundActionsOf(model: WorkspaceModel, view: ShownView) {
  * Loads a round into the ask box: its words and references, mode, count, Fixed and section, continuing from its
  * starting point. Cancel puts back what was there before the first Edit.
  */
-function editRound(model: WorkspaceModel, view: ShownView, ask: Ask, round: string) {
+function editRound(model: WorkspaceModel, view: ShownView, ask: ShownAsk) {
   model.editing?.loading.abort();
   const before = model.editing?.before ?? boxBefore(model, view);
   const loading = new AbortController();
   continueFromRound(model, ask);
   const fixed = fillBox(model, ask);
-  model.setEditing({ ask, round, before, fixed, missing: 0, loading });
+  model.setEditing({ ask, round: roundLabel(ask), before, fixed, missing: 0, loading });
   loadIntoBox(model, ask, loading.signal);
   model.focusComposer();
 }
