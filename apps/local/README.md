@@ -23,7 +23,7 @@ Options: `--agent claude-code|codex` (Cursor only with `--allow-unsandboxed-agen
 
 - **Reading.** Codual reads the app: its screens, each screen's sections for the Selector, and
   what the screen shows, which picks the suggestions to start from.
-- **Asking.** Each ask starts a run from the commit you're on: one branch and worktree per variant (one to five to
+- **Asking.** Each ask starts a run from the commit you're on: one branch and worktree per variant (two to five to
   explore, one to refine), Codual's tools for your agent on a local port, and your agent in the background.
   Progress toward the count appears as it happens; a variant the agent can't get right is quietly replaced.
 - **Previews.** Each screen renders with its app's framework: SwiftUI and React Native on Codual's own iOS

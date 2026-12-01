@@ -1,10 +1,10 @@
-import { DESIGN_ASPECTS, hierarchySchema, type Keep } from "@codual/variants-core";
+import { DESIGN_ASPECTS, hierarchySchema, type Keep, MAX_EXPLORE } from "@codual/variants-core";
 import { MIN_DIFFERING_CHOICES } from "@codual/variants-fingerprint";
 import { z } from "zod";
 import { ASPECT_NAMES } from "./aspect-names.js";
 
 /** A run makes up to this many variants: one to refine a variant, several to explore. */
-export const MAX_VARIANTS = 5;
+export const MAX_VARIANTS = MAX_EXPLORE;
 /** A run starts at most this many replacements, each for a variant rejected for good. */
 export const MAX_REPLACEMENTS = 6;
 /** The numbers a run's variants and replacements can have, from 1. */

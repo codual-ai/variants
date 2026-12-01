@@ -1,9 +1,9 @@
-import type { Keep } from "@codual/variants-core/browser";
+import { type Keep, MIN_EXPLORE } from "@codual/variants-core/browser";
 import { WAIT_OR_STOP } from "../asks/composer.js";
 import type { RoundActions } from "../asks/round-message.js";
 import { loadReferences } from "../asks/saved-references.js";
 import { ASPECT_ORDER } from "../fixed.js";
-import type { ActionOutcome, Ask, AskRequest, VariantsSource } from "../types.js";
+import type { ActionOutcome, Ask, AskMode, AskRequest, VariantsSource } from "../types.js";
 import { type BeforeEdit, type Editing, sameKeep } from "./editing.js";
 import type { ShownView } from "./shown-view.js";
 import type { WorkspaceModel } from "./use-workspace-model.js";
@@ -11,9 +11,12 @@ import type { WorkspaceModel } from "./use-workspace-model.js";
 const IMAGES_NOT_SAVED = "This round's images weren't saved";
 const IMAGES_GONE = "Codual can't find this round's images any more. Edit it to add them again.";
 
+/** Said for a round saved when an Explore could make 1. */
+const AT_LEAST = `Explore now makes at least ${MIN_EXPLORE} variants, so Retry and Edit ask for ${MIN_EXPLORE}.`;
+
 /**
  * The ask that repeats a round, without its references: the same words, starting point, Fixed, mode, count and
- * section. A round saved before its count was kept asks for as many as it made.
+ * section, or the fewest an Explore makes now when the round asked for fewer.
  */
 function repeatOf(ask: Ask): AskRequest {
   const base = {
@@ -25,8 +28,15 @@ function repeatOf(ask: Ask): AskRequest {
     keepOnce: true,
   } as const;
   if (ask.mode === "refine") return { ...base, mode: "refine" };
-  return { ...base, mode: "explore", count: ask.count ?? ask.variants.length };
+  return { ...base, mode: "explore", count: Math.max(MIN_EXPLORE, countOf(ask)) };
 }
+
+/** How many a round asked for; one saved before its count was kept, as many as it made. */
+const countOf = (ask: Ask) => ask.count ?? ask.variants.length;
+
+/** That a round's count is fewer than an Explore makes now, so it asks for more; nothing otherwise. */
+const countNotes = (ask: Ask): readonly string[] =>
+  ask.mode === "explore" && countOf(ask) < MIN_EXPLORE ? [AT_LEAST] : [];
 
 /** Sends the repeat with the round's kept references, or refuses when its images can't be loaded. */
 async function sendRepeat(source: VariantsSource, ask: Ask) {
@@ -42,7 +52,7 @@ export function roundActionsOf(model: WorkspaceModel, view: ShownView) {
   const isAsking = pending.isWaiting || asks.some((ask) => ask.seconds === null);
   return (ask: Ask, round: string): RoundActions => ({
     off: isAsking ? WAIT_OR_STOP : null,
-    note: ask.references === undefined ? IMAGES_NOT_SAVED : null,
+    notes: [...(ask.references === undefined ? [IMAGES_NOT_SAVED] : []), ...countNotes(ask)],
     onRetry: () => {
       if (!isAsking) pending.run("ask", ask.from, () => sendRepeat(source, ask));
     },
@@ -113,6 +123,13 @@ function loadIntoBox(model: WorkspaceModel, ask: Ask, signal: AbortSignal) {
     return references;
   });
   void model.askBox.references.addWhileReading(kept.length, loading);
+}
+
+/** What of the round the box doesn't hold: images that couldn't be loaded, and its count while the box asks for more. */
+export function editingNotes({ ask, missing }: Editing, askMode: AskMode, count: number): readonly string[] {
+  const images =
+    missing === 0 ? [] : [`${missing === 1 ? "1 image" : `${missing} images`} couldn't be loaded`];
+  return askMode === "explore" && count === MIN_EXPLORE ? [...images, ...countNotes(ask)] : images;
 }
 
 const withMissing = (ask: Ask, missing: number) => (editing: Editing | null) =>

@@ -3,7 +3,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
-import { IMAGE_RULE, MAX_REFERENCE_BYTES } from "@codual/variants-core";
+import { EXPLORE_COUNT_RULE, IMAGE_RULE, MAX_REFERENCE_BYTES } from "@codual/variants-core";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -185,7 +185,15 @@ describe("the chat tools", () => {
       text: expect.stringContaining("isn't one of the project's"),
     });
     const tooMany = await tools.call("variants_ask", { ...TRY_LAYOUTS, count: 6 });
-    expect(tooMany.isError).toBe(true);
+    expect(tooMany).toMatchObject({ isError: true, text: expect.stringContaining(EXPLORE_COUNT_RULE) });
+    expect(tooMany.text).not.toContain("use refine");
+    const one = await tools.call("variants_ask", { ...TRY_LAYOUTS, count: 1 });
+    expect(one).toMatchObject({
+      isError: true,
+      text: expect.stringContaining(
+        `${EXPLORE_COUNT_RULE} To make one change to one variant, use refine, with no count.`,
+      ),
+    });
     const refineMany = await tools.call("variants_ask", { ...TRY_LAYOUTS, mode: "refine" });
     expect(refineMany).toMatchObject({
       isError: true,
@@ -237,7 +245,7 @@ describe("the chat tools", () => {
 
   it("start from a variant the user names", async () => {
     const { tools, runs, page, snapshots } = await runningWorkspace();
-    await tools.call("variants_ask", { ...TRY_LAYOUTS, count: 1 });
+    await tools.call("variants_ask", { ...TRY_LAYOUTS, count: 2 });
     await runs[0]!.accept(1, { [SCREEN_FILE]: "export default function PaywallScreen() { return 8; }\n" });
     await finishAll(runs, snapshots);
     await (await page("tab")).view("run1/1");
@@ -250,8 +258,8 @@ describe("the chat tools", () => {
 
   it("say an ask is already running on the screen, rather than start a second", async () => {
     const { tools, runs } = await runningWorkspace();
-    await tools.call("variants_ask", { ...TRY_LAYOUTS, count: 1 });
-    expect(await tools.call("variants_ask", { ...TRY_LAYOUTS, count: 1 })).toEqual({
+    await tools.call("variants_ask", { ...TRY_LAYOUTS, count: 2 });
+    expect(await tools.call("variants_ask", { ...TRY_LAYOUTS, count: 2 })).toEqual({
       isError: true,
       text: ONE_ASK_AT_A_TIME,
     });

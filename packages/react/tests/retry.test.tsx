@@ -286,6 +286,41 @@ describe("Edit", () => {
   });
 });
 
+describe("a round saved when an Explore could make 1", () => {
+  const AT_LEAST = "Explore now makes at least 2 variants, so Retry and Edit ask for 2.";
+  const { count: _count, ...uncounted } = ROUND_TWO;
+
+  it.each([
+    ["its count", { ...ROUND_TWO, count: 1, references: [] }],
+    ["no count, but 1 variant", { ...uncounted, references: [] }],
+  ])("is retried as 2, and says so, with %s", async (_saved, round) => {
+    const snapshot = twoRounds();
+    const { source, user } = renderWorkspace(fakeSource({ ...snapshot, asks: [snapshot.asks[0]!, round] }));
+    await showBoldPrice(user);
+    expect(message("Round 1.1")).toHaveTextContent(AT_LEAST);
+    await user.click(action("Round 1.1", "Retry"));
+    await vi.waitFor(() => expect(source.ask).toHaveBeenCalledWith(expect.objectContaining({ count: 2 })));
+  });
+
+  it("is edited as 2, which the box says while it asks for 2", async () => {
+    const snapshot = twoRounds();
+    const round = { ...ROUND_TWO, count: 1, references: [] };
+    const { source, user } = renderWorkspace(fakeSource({ ...snapshot, asks: [snapshot.asks[0]!, round] }));
+    await showBoldPrice(user);
+    await user.click(action("Round 1.1", "Edit"));
+    const bar = screen.getByRole("region", { name: "Editing a round" });
+    expect(bar).toHaveTextContent(AT_LEAST);
+    await user.click(screen.getByRole("radio", { name: "Refine" }));
+    expect(bar).not.toHaveTextContent(AT_LEAST);
+    await user.click(screen.getByRole("radio", { name: "Explore" }));
+    await user.click(screen.getByRole("button", { name: "Variants per ask: 2" }));
+    await user.click(screen.getByRole("menuitemradio", { name: "4 variants" }));
+    expect(bar).not.toHaveTextContent(AT_LEAST);
+    await user.type(askBox(), "{Enter}");
+    expect(source.ask).toHaveBeenCalledWith(expect.objectContaining({ count: 4 }));
+  });
+});
+
 describe("Retry and Edit wait their turn", () => {
   it("are off while an ask runs, with why", async () => {
     const running = twoRounds();

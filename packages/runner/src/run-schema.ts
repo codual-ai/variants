@@ -1,6 +1,9 @@
 import {
+  EXPLORE_COUNT_RULE,
   type Hierarchy,
   keepSchema,
+  MAX_EXPLORE,
+  MIN_EXPLORE,
   platformSchema,
   referencesSchema,
   selectionSchema,
@@ -8,7 +11,7 @@ import {
 } from "@codual/variants-core";
 import { z } from "zod";
 import type { FactsProvider, ScreenSummary } from "./facts.js";
-import { MAX_VARIANTS, VARIANT_NUMBERS } from "./plan.js";
+import { VARIANT_NUMBERS } from "./plan.js";
 import type { FileChanges } from "./worktree-changes.js";
 
 /** A rejected variant can be fixed and submitted this many more times before it is rejected for good. */
@@ -62,11 +65,15 @@ export const runRequestSchema = z
      * change the ask describes to the parent, so it only has to change something.
      */
     mode: z.enum(["explore", "refine"]),
-    /** How many variants to make; a refine makes 1. */
-    count: z.int().min(1).max(MAX_VARIANTS),
+    /** How many variants to make: MIN_EXPLORE to MAX_EXPLORE to explore; a refine makes 1. */
+    count: z.int(),
     /** Images or links the user shows the agent, numbered from 1. */
     references: referencesSchema.optional(),
   })
+  .refine(
+    ({ mode, count }) => mode === "refine" || (count >= MIN_EXPLORE && count <= MAX_EXPLORE),
+    EXPLORE_COUNT_RULE,
+  )
   .refine((request) => request.mode === "explore" || request.count === 1, "A refine makes 1 variant.");
 export type RunRequest = z.infer<typeof runRequestSchema>;
 

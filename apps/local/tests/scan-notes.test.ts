@@ -45,7 +45,7 @@ describe("reopening after Designlane renamed a screen's parts", () => {
       selection: { kind: "part", screen: SCREEN_ID, part: "stack-v/lazy-list" },
       keep: { concept: false, layout: false, look: false, text: true, journey: true },
       mode: "explore",
-      count: 1,
+      count: 2,
     });
     await asked;
     await first.workspace.close();

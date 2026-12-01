@@ -73,7 +73,7 @@ describe("replacing a variant rejected for good", () => {
   });
 
   it("stops at 6 replacements in a run, leaving the last one rejected", async () => {
-    const { run, events } = await startRun({ count: 1 });
+    const { run, events } = await startRun({ mode: "refine", count: 1 });
     run.plan({ directions: [LAYOUT_PLAN.directions[0]!] });
     for (const number of [1, 2, 3, 4, 5, 6] as const) {
       expect(await failForGood(run, number)).toMatchObject({ replacement: { variant: number + 1 } });

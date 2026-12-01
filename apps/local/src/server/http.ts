@@ -3,7 +3,12 @@ import { readFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
-import { MAX_REFERENCE_BYTES, MAX_REFERENCES, resolveInside } from "@codual/variants-core";
+import {
+  EXPLORE_COUNT_RULE,
+  MAX_REFERENCE_BYTES,
+  MAX_REFERENCES,
+  resolveInside,
+} from "@codual/variants-core";
 import { z } from "zod";
 import {
   API,
@@ -85,8 +90,7 @@ export async function serveWorkspace(options: ServeOptions): Promise<LocalServer
     route(request, url, response, session, options, pictures).catch((error: unknown) => {
       if (error instanceof BodyTooLarge) return send(response, 413, "text/plain", error.message);
       if (error instanceof Refused) return send(response, REFUSED, "text/plain", error.message);
-      if (error instanceof z.ZodError)
-        return send(response, 400, "text/plain", "Codual can't read that request.");
+      if (error instanceof z.ZodError) return send(response, 400, "text/plain", problemOf(error));
       if (!response.headersSent) response.writeHead(500, { "content-type": "text/plain" });
       response.end(error instanceof Error ? error.message : String(error));
     });
@@ -102,6 +106,12 @@ export async function serveWorkspace(options: ServeOptions): Promise<LocalServer
         http.closeAllConnections();
       }),
   };
+}
+
+/** Why a request was refused: the rule for how many variants an explore makes, or that it can't be read. */
+function problemOf({ issues }: z.ZodError): string {
+  const isCount = issues.some((issue) => issue.message === EXPLORE_COUNT_RULE);
+  return isCount ? EXPLORE_COUNT_RULE : "Codual can't read that request.";
 }
 
 async function route(

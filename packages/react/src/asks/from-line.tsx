@@ -1,3 +1,4 @@
+import { MAX_EXPLORE, MIN_EXPLORE } from "@codual/variants-core/browser";
 import { ChevronDown } from "lucide-react";
 import { variantCount } from "../ask-summary.js";
 import type { AskMode } from "../types.js";
@@ -13,7 +14,7 @@ import {
 import type { AskFrom } from "./ask-box-props.js";
 import { VariantName } from "./variant-name.js";
 
-const COUNTS = [1, 2, 3, 4, 5] as const;
+const COUNTS = Array.from({ length: MAX_EXPLORE - MIN_EXPLORE + 1 }, (_, index) => MIN_EXPLORE + index);
 
 export interface FromLineProps {
   readonly askMode: AskMode;
