@@ -77,6 +77,11 @@
   }
 }
 
+/* A tooltip never blocks what it covers, such as a button above its card. */
+[data-radix-popper-content-wrapper]:has(> [data-variants-note]) {
+  pointer-events: none;
+}
+
 @theme inline {
   --color-variants-canvas: var(--variants-canvas);
   --color-variants-dot: var(--variants-dot);
@@ -113,6 +118,23 @@
 @utility variants-dots {
   background-image: radial-gradient(var(--variants-dot) 1px, transparent 1px);
   background-size: 18px 18px;
+}
+
+/* A list that scrolls down, with a thin scrollbar that stays visible where the system hides them. */
+@utility variants-scroll {
+  overflow: hidden auto;
+  &::-webkit-scrollbar {
+    width: 6px;
+  }
+  &::-webkit-scrollbar-thumb {
+    border-radius: 3px;
+    background: var(--variants-subtle);
+  }
+  /* These would turn the styles above off where both work. */
+  @supports not selector(::-webkit-scrollbar) {
+    scrollbar-width: thin;
+    scrollbar-color: var(--variants-subtle) transparent;
+  }
 }
 
 /* A loading tile: a gentle light sweeping across it, still when the user asks for less motion. */

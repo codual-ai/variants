@@ -51,3 +51,10 @@ export function DropdownMenuRadioItem({
     <MenuPrimitive.RadioItem className={cn(ITEM, "data-[state=checked]:bg-muted", className)} {...props} />
   );
 }
+
+export function DropdownMenuCheckboxItem({
+  className,
+  ...props
+}: ComponentProps<typeof MenuPrimitive.CheckboxItem>) {
+  return <MenuPrimitive.CheckboxItem className={cn(ITEM, className)} {...props} />;
+}

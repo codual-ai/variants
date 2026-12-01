@@ -7,7 +7,7 @@ import { WORKSPACE_LAYER } from "../ui/layer.js";
 interface TreeDrawerProps {
   readonly isOpen: boolean;
   readonly onOpenChange: (isOpen: boolean) => void;
-  /** The variants panel shown in the drawer. */
+  /** The variants panel shown in the drawer, with `TreeDrawerClose` in its header. */
   readonly children: ReactNode;
 }
 
@@ -28,22 +28,23 @@ export function TreeDrawer({ isOpen, onOpenChange, children }: TreeDrawerProps) 
         <Dialog.Content
           {...WORKSPACE_LAYER}
           aria-describedby={undefined}
-          className="fixed inset-y-0 right-0 z-40 flex w-90 max-w-full text-foreground shadow-variants-lg outline-none"
+          className="fixed inset-y-0 right-0 z-40 flex w-120 max-w-full text-foreground shadow-variants-lg outline-none"
         >
           <Dialog.Title className="sr-only">Variants</Dialog.Title>
           {children}
-          <Dialog.Close asChild>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label="Close variants"
-              className="absolute top-2 right-2"
-            >
-              <X aria-hidden />
-            </Button>
-          </Dialog.Close>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
+  );
+}
+
+/** The drawer's close button, which sits at the end of the panel's header. */
+export function TreeDrawerClose() {
+  return (
+    <Dialog.Close asChild>
+      <Button variant="ghost" size="icon-sm" aria-label="Close variants" className="-mr-2">
+        <X aria-hidden />
+      </Button>
+    </Dialog.Close>
   );
 }

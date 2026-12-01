@@ -62,7 +62,8 @@ describe("Continue and Apply to code", () => {
     const { source, user } = renderWorkspace();
     await continueFrom(user, "Dark premium");
     const tree = screen.getByRole("complementary", { name: "Variants" });
-    await user.click(within(tree).getByRole("button", { name: /^Current/ }));
+    await user.click(within(tree).getByRole("treeitem", { name: "Your current screen" }));
+    await user.click(card("Current"));
     expect(details()).toHaveTextContent("Asks explore from Dark premium.");
     await user.click(within(details()).getByRole("button", { name: "Continue" }));
     expect(source.pick).toHaveBeenLastCalledWith("original");
@@ -89,7 +90,7 @@ describe("Continue and Apply to code", () => {
 });
 
 describe("going back to an earlier round", () => {
-  /** Acme with Round 2 grown from Dark premium, continuing from its Gold. */
+  /** Acme with Round 1.1 grown from Dark premium, continuing from its Gold. */
   function deeper(): VariantsSnapshot {
     const snapshot = acmeSnapshot();
     const round2: Ask = {
@@ -112,7 +113,7 @@ describe("going back to an earlier round", () => {
     const { source, user } = renderWorkspace(fakeSource(deeper()));
     const tree = screen.getByRole("complementary", { name: "Variants" });
     expect(askForm()).toHaveTextContent("Explore from Gold");
-    await user.click(within(tree).getByRole("button", { name: /^Round 1 · / }));
+    await user.click(within(tree).getByRole("treeitem", { name: /^Round 1 · / }));
     await continueFrom(user, "Warm minimal");
     expect(source.pick).toHaveBeenLastCalledWith("minimal");
     expect(askForm()).toHaveTextContent("Explore from Warm minimal");
@@ -121,7 +122,7 @@ describe("going back to an earlier round", () => {
       "More like this",
     );
     expect(card("Warm minimal")).toHaveAccessibleName(/, continuing from this$/);
-    expect(within(tree).getByRole("button", { name: /^Round 2 · “Bolder”/ })).toBeVisible();
+    expect(within(tree).getByRole("treeitem", { name: /^Round 1.1 · “Bolder”/ })).toBeVisible();
   });
 
   it("says applying replaces the variant already in your code, and says so after", async () => {
@@ -152,11 +153,13 @@ describe("Refine versions", () => {
     expect(designOf.get("dark-3")).toBe("dark");
   });
 
-  it("lists the versions under the design's card instead of rows, and shows one when clicked", async () => {
+  it("lists the versions in Details alone, with no row or card of their own", async () => {
     const { user } = renderWorkspace(fakeSource(refined()));
     const tree = screen.getByRole("complementary", { name: "Variants" });
     expect(within(tree).queryByRole("button", { name: /^Refine · / })).not.toBeInTheDocument();
-    const versions = within(tree).getByRole("list", { name: "Versions" });
+    expect(tree).not.toHaveTextContent(/versions/);
+    expect(within(tree).queryByRole("list", { name: "Versions" })).not.toBeInTheDocument();
+    const versions = within(details()).getByRole("list", { name: "Versions" });
     expect(
       within(versions)
         .getAllByRole("button")

@@ -157,7 +157,7 @@ describe("VariantsWorkspace", () => {
   it("cuts a long branch name short inside the Current card, with the full name on hover", () => {
     renderWorkspace();
     const tree = screen.getByRole("complementary", { name: "Variants" });
-    const branch = within(tree).getByTitle("variants/original");
+    const branch = within(within(tree).getByRole("tree")).getByTitle("variants/original");
     expect(branch).toHaveClass("truncate");
     expect(branch.parentElement).toHaveClass("min-w-0");
   });
@@ -373,9 +373,16 @@ describe("VariantsWorkspace", () => {
     expect(within(details).getByRole("heading", { name: "Your current screen" })).toBeVisible();
     expect(details).toHaveTextContent("What should we try on Paywall?");
     const tree = screen.getByRole("complementary", { name: "Variants" });
-    expect(within(tree).getByRole("heading", { name: "Your variants appear here" })).toBeVisible();
-    expect(tree).toHaveTextContent("Ask on the left to get 3 variants, each on its own branch.");
-    expect(within(tree).queryByText(/^Variant \d/)).not.toBeInTheDocument();
+    expect(within(tree).getByRole("heading", { name: "No variants yet" })).toBeVisible();
+    expect(tree).toHaveTextContent("Your first ask");
+    expect(tree).toHaveTextContent(
+      "Ask on the left, and 3 variants appear here, each on its own branch. Click one to preview it.",
+    );
+    expect(
+      within(tree)
+        .getAllByText(/^Variant \d$/)
+        .map((slot) => slot.textContent),
+    ).toEqual(["Variant 1", "Variant 2", "Variant 3"]);
   });
 
   it("shows the details of what the phone shows, with no list of rounds", async () => {

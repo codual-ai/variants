@@ -20,7 +20,7 @@ const action = (round: string, name: "Retry" | "Edit") =>
   within(message(round)).getByRole("button", { name });
 const boxReferences = () => within(screen.getByRole("list", { name: "References" })).getAllByRole("listitem");
 
-/** Round 2: a typed ask about Plans from Dark premium, with its own Fixed, count, and an image and a link. */
+/** Round 1.1: a typed ask about Plans from Dark premium, with its own Fixed, count, and an image and a link. */
 const ROUND_TWO: Ask = {
   id: "r2",
   text: "Bigger price",
@@ -35,7 +35,7 @@ const ROUND_TWO: Ask = {
   seconds: 20,
 };
 
-/** Acme two rounds in, both made since references were kept, with Bold price (Round 2) on the phone. */
+/** Acme two rounds in, both made since references were kept, with Bold price (Round 1.1) on the phone. */
 function twoRounds(...more: readonly Ask[]): VariantsSnapshot {
   const base = acmeSnapshot();
   const extra = more.flatMap((ask) => ask.variants.map((id) => variant(id, ask.from)));
@@ -90,13 +90,13 @@ describe("Retry", () => {
   it("sends the round again with its references, from its starting point, as a new round", async () => {
     const { source, user } = renderWorkspace(fakeSource(twoRounds()));
     await showBoldPrice(user);
-    expect(message("Round 2")).toHaveTextContent("“Bigger price”");
-    expect(within(message("Round 2")).getByRole("img", { name: "Reference 1" })).toHaveAttribute(
+    expect(message("Round 1.1")).toHaveTextContent("“Bigger price”");
+    expect(within(message("Round 1.1")).getByRole("img", { name: "Reference 1" })).toHaveAttribute(
       "src",
       SAVED_IMAGE.src,
     );
-    expect(message("Round 2")).toHaveTextContent("from Dark premium");
-    await user.click(action("Round 2", "Retry"));
+    expect(message("Round 1.1")).toHaveTextContent("from Dark premium");
+    await user.click(action("Round 1.1", "Retry"));
     await vi.waitFor(() =>
       expect(source.ask).toHaveBeenCalledWith({
         text: "Bigger price",
@@ -134,7 +134,7 @@ describe("Retry", () => {
     serveImages({ isGone: true });
     const { source, user } = renderWorkspace(fakeSource(twoRounds()));
     await showBoldPrice(user);
-    await user.click(action("Round 2", "Retry"));
+    await user.click(action("Round 1.1", "Retry"));
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Codual can't find this round's images any more.",
     );
@@ -145,7 +145,7 @@ describe("Retry", () => {
     vi.spyOn(AbortSignal, "timeout").mockReturnValue(AbortSignal.abort());
     const { source, user } = renderWorkspace(fakeSource(twoRounds()));
     await showBoldPrice(user);
-    await user.click(action("Round 2", "Retry"));
+    await user.click(action("Round 1.1", "Retry"));
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Codual can't find this round's images any more.",
     );
@@ -156,15 +156,17 @@ describe("Retry", () => {
     const { source, publish, user } = renderWorkspace(fakeSource(twoRounds()));
     vi.mocked(source.ask).mockResolvedValue({ ok: true, askId: "r3" });
     await showBoldPrice(user);
-    await user.click(action("Round 2", "Retry"));
+    await user.click(action("Round 1.1", "Retry"));
     await vi.waitFor(() => expect(source.ask).toHaveBeenCalled());
     act(() => publish(twoRounds({ ...ROUND_TWO, id: "r3", variants: ["bold-2"] })));
     const tree = screen.getByRole("complementary", { name: "Variants" });
     expect(
-      within(tree).getByRole("button", { name: /^Round 2 · “Bigger price” · from Dark premium/ }),
+      within(tree).getByRole("treeitem", {
+        name: /^Round 1\.1 · “Bigger price”: Bold price · from Dark premium/,
+      }),
     ).toBeVisible();
     expect(
-      within(tree).getByRole("button", { name: /^Round 3 · “Bigger price” · from Dark premium/ }),
+      within(tree).getByRole("treeitem", { name: /^Round 1\.2 · “Bigger price”.* · from Dark premium/ }),
     ).toBeVisible();
   });
 });
@@ -173,11 +175,11 @@ describe("Edit", () => {
   it("loads the round's words, references, count and section into the box, and sends a new round", async () => {
     const { source, user } = renderWorkspace(fakeSource(twoRounds()));
     await showBoldPrice(user);
-    await user.click(action("Round 2", "Edit"));
+    await user.click(action("Round 1.1", "Edit"));
     expect(askBox()).toHaveValue("Bigger price");
     expect(askBox()).toHaveFocus();
     expect(screen.getByRole("region", { name: "Editing a round" })).toHaveTextContent(
-      "Editing Round 2 · from Dark premium",
+      "Editing Round 1.1 · from Dark premium",
     );
     await vi.waitFor(() => expect(boxReferences()).toHaveLength(2));
     expect(screen.getByRole("button", { name: "Variants per ask: 2" })).toBeVisible();
@@ -203,7 +205,7 @@ describe("Edit", () => {
     slow.source.fix.mockImplementation(() => {});
     const { source, user } = renderWorkspace(slow);
     await user.click(card("Bold price"));
-    await user.click(action("Round 2", "Edit"));
+    await user.click(action("Round 1.1", "Edit"));
     await vi.waitFor(() => expect(boxReferences()).toHaveLength(2));
     await user.keyboard("{Enter}");
     expect(source.ask).toHaveBeenCalledWith(
@@ -216,7 +218,7 @@ describe("Edit", () => {
     slow.source.pick.mockImplementation(() => {});
     const { source, user } = renderWorkspace(slow);
     await showBoldPrice(user);
-    await user.click(action("Round 2", "Edit"));
+    await user.click(action("Round 1.1", "Edit"));
     await vi.waitFor(() => expect(boxReferences()).toHaveLength(2));
     await user.click(screen.getByRole("radio", { name: "Refine" }));
     await user.type(askBox(), "{Enter}");
@@ -233,7 +235,7 @@ describe("Edit", () => {
       () => user.click(screen.getByRole("button", { name: "Cancel" })),
       () => user.type(askBox(), "{Escape}"),
     ]) {
-      await user.click(action("Round 2", "Edit"));
+      await user.click(action("Round 1.1", "Edit"));
       await vi.waitFor(() => expect(boxReferences()).toHaveLength(2));
       await cancel();
       expect(askBox()).toHaveValue("My own draft");
@@ -251,7 +253,7 @@ describe("Edit", () => {
     await user.click(screen.getByRole("button", { name: "Add image" }));
     await user.type(screen.getByRole("textbox", { name: "Link" }), "https://example.com/mine{Enter}");
     await showBoldPrice(user);
-    await user.click(action("Round 2", "Edit"));
+    await user.click(action("Round 1.1", "Edit"));
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     await user.type(askBox(), "Mine");
     expect(screen.getByRole("button", { name: "Ask" })).toBeDisabled();
@@ -263,7 +265,7 @@ describe("Edit", () => {
 
   it("cancels the edit of a chip's round on Escape, rather than only removing the chip", async () => {
     const { user } = renderWorkspace(fakeSource(twoRounds()));
-    await user.click(screen.getByRole("button", { name: /^Round 1 · / }));
+    await user.click(screen.getByRole("treeitem", { name: /^Round 1 · / }));
     await user.click(card("Dark premium"));
     await user.click(action("Round 1", "Edit"));
     expect(screen.getByRole("button", { name: "Remove More like this" })).toBeVisible();
@@ -279,7 +281,7 @@ describe("Edit", () => {
     const { source, user } = renderWorkspace(
       fakeSource({ ...snapshot, asks: [{ ...first!, text: area }, ...rest] }),
     );
-    await user.click(screen.getByRole("button", { name: /^Round 1 · / }));
+    await user.click(screen.getByRole("treeitem", { name: /^Round 1 · / }));
     await user.click(card("Dark premium"));
     await user.click(action("Round 1", "Edit"));
     expect(screen.getByRole("button", { name: "Remove More like this" })).toBeVisible();
@@ -299,10 +301,10 @@ describe("Retry and Edit wait their turn", () => {
     );
     await showBoldPrice(user);
     for (const name of ["Retry", "Edit"] as const) {
-      expect(action("Round 2", name)).toHaveAttribute("aria-disabled", "true");
-      await user.click(action("Round 2", name));
+      expect(action("Round 1.1", name)).toHaveAttribute("aria-disabled", "true");
+      await user.click(action("Round 1.1", name));
     }
-    await user.hover(action("Round 2", "Retry"));
+    await user.hover(action("Round 1.1", "Retry"));
     expect(await screen.findByRole("tooltip")).toHaveTextContent(WAIT);
     expect(source.ask).not.toHaveBeenCalled();
     expect(askBox()).toHaveValue("");
@@ -311,10 +313,10 @@ describe("Retry and Edit wait their turn", () => {
   it("keep focus on Retry once sent, as it turns off until the new round shows", async () => {
     const { source, user } = renderWorkspace(fakeSource(twoRounds()));
     await showBoldPrice(user);
-    await user.click(action("Round 2", "Retry"));
-    expect(action("Round 2", "Retry")).toHaveAttribute("aria-disabled", "true");
-    expect(action("Round 2", "Retry")).toHaveFocus();
-    await user.click(action("Round 2", "Retry"));
+    await user.click(action("Round 1.1", "Retry"));
+    expect(action("Round 1.1", "Retry")).toHaveAttribute("aria-disabled", "true");
+    expect(action("Round 1.1", "Retry")).toHaveFocus();
+    await user.click(action("Round 1.1", "Retry"));
     await vi.waitFor(() => expect(source.ask).toHaveBeenCalledTimes(1));
   });
 });

@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { InspirationGallery } from "../finds/inspiration-gallery.js";
 import type { Theme } from "../top-bar/top-bar.js";
-import { TreeDrawer } from "../tree/tree-drawer.js";
+import { TreeDrawer, TreeDrawerClose } from "../tree/tree-drawer.js";
 import { VariantsPanel } from "../tree/variants-panel.js";
 import type { VariantsSource } from "../types.js";
 import { cn } from "../ui/cn.js";
@@ -19,7 +19,7 @@ const WIDE_WORKSPACE = 1280;
 /** The Details column's width is set once, as a variable both layouts read. */
 const DETAILS_COLUMN = "[--details-column:clamp(340px,28vw,440px)]";
 const COLUMNS = {
-  wide: "grid-cols-[var(--details-column)_minmax(0,1fr)_360px]",
+  wide: "grid-cols-[var(--details-column)_minmax(0,1fr)_clamp(400px,33vw,480px)]",
   narrow: "grid-cols-[var(--details-column)_minmax(0,1fr)]",
 } as const;
 
@@ -37,6 +37,7 @@ export function VariantsWorkspace({ source, theme, onThemeChange, className }: V
   const [isFixedOpen, setFixedOpen] = useState(false);
   const [isPickerOpen, setPickerOpen] = useState(false);
   const [isTreeOpen, setTreeOpen] = useState(false);
+  const [treeShare, setTreeShare] = useState<number | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const isWide = useIsWide(root, WIDE_WORKSPACE);
   // The drawer is for narrow widths only: once wide, it counts as closed, so narrowing again doesn't reopen it.
@@ -47,18 +48,27 @@ export function VariantsWorkspace({ source, theme, onThemeChange, className }: V
   useEffect(() => {
     if (shownId !== undefined) source.view(snapshot.screen, shownId);
   }, [source, snapshot.screen, shownId]);
+  const [visited, setVisited] = useState<readonly string[]>([]);
+  if (shownId !== undefined && visited.at(-1) !== shownId)
+    setVisited([...visited.filter((id) => id !== shownId), shownId]);
   if (view === null) return null;
-  const variantsPanel = (
+  const variantsPanel = (headerEnd?: ReactNode) => (
+    // A screen's own: its selected round, Path only and open rounds start afresh on another screen.
     <VariantsPanel
+      key={snapshot.screen}
       tree={snapshot.tree}
       details={snapshot.details}
       asks={asks}
       platform={view.platform}
       previewing={view.shown.id}
       base={view.base.id}
+      visited={visited}
       onPreview={model.preview}
       onRetryPreview={source.retryPreview?.bind(source)}
       count={askBox.count}
+      treeShare={treeShare}
+      onTreeShareChange={setTreeShare}
+      headerEnd={headerEnd}
     />
   );
   const openFixed = () => {
@@ -82,7 +92,7 @@ export function VariantsWorkspace({ source, theme, onThemeChange, className }: V
           treeToggle={
             isWide ? null : (
               <TreeDrawer isOpen={isTreeOpen} onOpenChange={setTreeOpen}>
-                {variantsPanel}
+                {variantsPanel(<TreeDrawerClose />)}
               </TreeDrawer>
             )
           }
@@ -106,7 +116,7 @@ export function VariantsWorkspace({ source, theme, onThemeChange, className }: V
           {/* Hidden, not unmounted, while Find inspiration covers them, so they keep their place. */}
           <div hidden={model.isFinding} className="contents">
             <Canvas model={model} view={view} />
-            {isWide && <div className="flex min-h-0 min-w-0">{variantsPanel}</div>}
+            {isWide && <div className="flex min-h-0 min-w-0">{variantsPanel()}</div>}
           </div>
         </div>
       </div>

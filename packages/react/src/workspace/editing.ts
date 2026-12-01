@@ -20,7 +20,7 @@ export interface BeforeEdit {
 /** A round loaded into the ask box to edit and send again as a new round beside it. */
 export interface Editing {
   readonly ask: Ask;
-  /** "Round 2". */
+  /** "Round 1.1". */
   readonly round: string;
   readonly before: BeforeEdit;
   /** The round's Fixed, sent until the workspace shows it, so an ask sent at once can't use the Fixed before. */

@@ -8,12 +8,12 @@ const NARROW = 1100;
 const setWidth = (width: number) =>
   Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true, get: () => width });
 
-/** Places every variant card below the tree's view, so revealing one has to scroll. */
-function cardsBelowTheFold() {
+/** Places every round's row below the tree's view, so revealing one has to scroll. */
+function roundsBelowTheFold() {
   return vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
     this: HTMLElement,
   ) {
-    const top = this.dataset.variant === undefined ? 0 : 900;
+    const top = this.hasAttribute("data-row-content") ? 900 : 0;
     return { top, bottom: top + 200, left: 0, right: 100, width: 100, height: 200, x: 0, y: top } as DOMRect;
   });
 }
@@ -27,10 +27,10 @@ describe("VariantsWorkspace variants drawer", () => {
 
   it("opens the tree as a drawer from the top bar, and closes it with Escape or its close button", async () => {
     const { user } = renderWorkspace();
-    expect(screen.queryByRole("list", { name: "Variants tree" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("tree", { name: "Rounds" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Variants" }));
     const drawer = screen.getByRole("dialog", { name: "Variants" });
-    expect(within(drawer).getByRole("list", { name: "Variants tree" })).toBeVisible();
+    expect(within(drawer).getByRole("tree", { name: "Rounds" })).toBeVisible();
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog", { name: "Variants" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Variants" })).toHaveFocus();
@@ -40,12 +40,12 @@ describe("VariantsWorkspace variants drawer", () => {
     expect(screen.queryByRole("dialog", { name: "Variants" })).not.toBeInTheDocument();
   });
 
-  it("scrolls the previewed card into view when the drawer opens", async () => {
-    cardsBelowTheFold();
+  it("scrolls the selected round into view when the drawer opens", async () => {
+    roundsBelowTheFold();
     const { user } = renderWorkspace();
     await user.click(screen.getByRole("button", { name: "Variants" }));
-    const tree = within(screen.getByRole("dialog", { name: "Variants" })).getByRole("list", {
-      name: "Variants tree",
+    const tree = within(screen.getByRole("dialog", { name: "Variants" })).getByRole("tree", {
+      name: "Rounds",
     });
     const scroller = tree.closest<HTMLElement>(".overflow-auto");
     expect(scroller?.scrollTop).toBeGreaterThan(0);
@@ -71,13 +71,11 @@ describe("VariantsWorkspace variants drawer across widths", () => {
 describe("VariantsWorkspace variants column", () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it("shows the tree as a column when wide, with the previewed card scrolled into view", () => {
-    cardsBelowTheFold();
+  it("shows the tree as a column when wide, with the selected round scrolled into view", () => {
+    roundsBelowTheFold();
     renderWorkspace();
     expect(screen.queryByRole("button", { name: "Variants" })).not.toBeInTheDocument();
-    const scroller = screen
-      .getByRole("list", { name: "Variants tree" })
-      .closest<HTMLElement>(".overflow-auto");
+    const scroller = screen.getByRole("tree", { name: "Rounds" }).closest<HTMLElement>(".overflow-auto");
     expect(scroller?.scrollTop).toBeGreaterThan(0);
   });
 });
