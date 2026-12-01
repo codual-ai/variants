@@ -10,6 +10,9 @@ export function renderWorkspace(source = fakeSource()) {
   return { ...source, user: userEvent.setup() };
 }
 
+/** The phone, with the bar above it. */
+export const preview = () => screen.getByRole("region", { name: "Preview" });
+
 const findCard = (name: string) =>
   within(screen.getByRole("list", { name: "Round variants" })).queryByRole("button", {
     name: new RegExp(`^[^,]+, ${name},`),
@@ -31,9 +34,7 @@ export function card(name: string): HTMLElement {
 /** Shows a variant on the phone and continues from it, so the next ask grows from it. */
 export async function continueFrom(user: UserEvent, name: string) {
   await user.click(card(name));
-  await user.click(
-    within(screen.getByRole("complementary", { name: "Details" })).getByRole("button", { name: "Continue" }),
-  );
+  await user.click(within(preview()).getByRole("button", { name: "Continue" }));
 }
 
 /** Picks an item of the variants header's ⋯ menu. */

@@ -10,6 +10,8 @@ interface TopBarProps {
   readonly project: Project;
   /** The screen picker, after the project's name. */
   readonly picker: ReactNode;
+  /** The platform picker, after the branch. */
+  readonly platform: ReactNode;
   /** How you ask: mode and Selector. */
   readonly children: ReactNode;
   /** Opens the variants tree where the window is too narrow to show it beside the phone. */
@@ -24,8 +26,16 @@ const Slash = () => (
   </span>
 );
 
-/** One row: where you are (project and screen), how you ask (mode, Selector), and who is working. */
-export function TopBar({ project, picker, children, treeToggle, theme, onThemeChange }: TopBarProps) {
+/** One row: where you are (project and screen), how you ask (mode, Selector), the platform, and who is working. */
+export function TopBar({
+  project,
+  picker,
+  platform,
+  children,
+  treeToggle,
+  theme,
+  onThemeChange,
+}: TopBarProps) {
   return (
     <div className="flex h-13 min-w-0 items-center gap-2 border-b border-border bg-background pr-3 pl-4 text-variants-body">
       <span className="flex shrink-0 items-center gap-2 text-variants-body font-semibold tracking-tight">
@@ -48,15 +58,17 @@ export function TopBar({ project, picker, children, treeToggle, theme, onThemeCh
       {picker}
       <span aria-hidden className="mx-2 h-5 w-px bg-border" />
       {children}
-      <span className="flex-1" />
-      <span
-        title={project.branch}
-        className="inline-flex h-8 shrink-0 items-center gap-2 rounded-md border border-border px-3 font-mono text-variants-meta"
-      >
-        <GitBranch aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
-        <span className="sr-only">Branch:</span>
-        <span className="max-w-32 truncate">{project.branch}</span>
+      <span className="flex min-w-20 flex-1 justify-end">
+        <span
+          title={project.branch}
+          className="inline-flex h-8 min-w-0 items-center gap-2 rounded-md border border-border px-3 font-mono text-variants-meta"
+        >
+          <GitBranch aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+          <span className="sr-only">Branch:</span>
+          <span className="truncate">{project.branch}</span>
+        </span>
       </span>
+      {platform}
       <span
         title={`${project.agent}, connected`}
         className="inline-flex h-8 shrink-0 items-center gap-2 rounded-md border border-border px-3 text-variants-body"

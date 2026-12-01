@@ -1,0 +1,154 @@
+import type { Variant } from "@codual/variants-core/browser";
+import {
+  ApplyChip,
+  ContinueButton,
+  ContinueChip,
+  isBusy,
+  replacesLine,
+  UsedLine,
+  type VariantAction,
+} from "../asks/variant-actions.js";
+import { VariantBranch } from "../asks/variant-branch.js";
+import { type Renaming, VariantName } from "../asks/variant-name.js";
+import type { UsedVariant } from "../types.js";
+import { canPreview, type PreviewStatus } from "../variant-state.js";
+import { PreviewFailure } from "./preview-status.js";
+
+/** What the bar is about: your current screen, or a variant. */
+export type BarSubject = CurrentSubject | VariantSubject;
+
+interface CurrentSubject {
+  readonly kind: "current";
+  readonly status: PreviewStatus;
+  readonly onRetryPreview: (() => void) | undefined;
+  /** Makes it the one the next ask grows from; absent while it already is. */
+  readonly onContinue: (() => void) | undefined;
+}
+
+interface VariantSubject {
+  readonly kind: "variant";
+  readonly variant: Variant;
+  /** Its name; absent until the agent has named it. */
+  readonly name: string | undefined;
+  readonly why: string;
+  /** It, to rename; `null` while its name can't be changed. */
+  readonly renaming: Renaming | null;
+  /** Any variant's name, for the one already in your code. */
+  readonly nameOf: (variantId: string) => string;
+  readonly status: PreviewStatus;
+  readonly used: UsedVariant | null;
+  readonly action: VariantAction;
+  /** Where its code changes can be read; absent when the source can't say. */
+  readonly diffUrl: string | undefined;
+  /** Whether the next ask grows from it. */
+  readonly isBase: boolean;
+  readonly onContinue: () => void;
+  readonly onUse: () => void;
+  /** Puts the files it wrote back; absent when the source can't. */
+  readonly onUndo: (() => void) | undefined;
+  readonly onRetryPreview: (() => void) | undefined;
+}
+
+/** Above the phone: the name of what it shows beside what you can do with it, then its why or what happened to it. */
+export function VariantBar({ subject }: { readonly subject: BarSubject }) {
+  return (
+    <div className="@container/bar shrink-0 px-6 py-2">
+      {/* Holds a why of three lines, so a longer one rarely changes the phone's size. */}
+      <div className="flex min-h-21.5 flex-col">
+        {subject.kind === "current" ? <CurrentRows {...subject} /> : <VariantRows {...subject} />}
+      </div>
+    </div>
+  );
+}
+
+const ROW = "flex min-h-8 items-start justify-between gap-4";
+/** As tall as a button where it takes one line. */
+const NAME = "min-w-0 py-1.25 text-variants-title";
+const ACTIONS = "flex shrink-0 items-center gap-2";
+const LINES = "max-w-sm text-variants-meta";
+
+function CurrentRows({ status, onRetryPreview, onContinue }: CurrentSubject) {
+  return (
+    <>
+      <div className={ROW}>
+        <h2 className={NAME}>Your current screen</h2>
+        {onContinue !== undefined && (
+          <div className={ACTIONS}>
+            <ContinueButton isReady onContinue={onContinue} />
+          </div>
+        )}
+      </div>
+      <div className={LINES}>
+        <PreviewFailure status={status} onRetry={onRetryPreview} diffUrl={undefined} />
+      </div>
+    </>
+  );
+}
+
+function VariantRows(subject: VariantSubject) {
+  const { variant, used } = subject;
+  return (
+    <>
+      <div className={ROW}>
+        <VariantHeading {...subject} />
+        <div className={ACTIONS}>
+          <ContinueChip {...subject} />
+          {used?.variant !== variant.id && <ApplyChip {...subject} />}
+          <VariantBranch key={variant.branch} branch={variant.branch} />
+        </div>
+      </div>
+      <div className={LINES}>
+        <BarLines {...subject} />
+      </div>
+    </>
+  );
+}
+
+/** The name of the variant on the phone, which can be changed in place once the agent has named it. */
+function VariantHeading({ variant, name, renaming }: VariantSubject) {
+  return (
+    <h2 className={NAME}>
+      {renaming !== null && name !== undefined ? (
+        <VariantName
+          key={variant.id}
+          {...renaming}
+          name={name}
+          place="phone"
+          className="-mx-1.5 px-1.5 text-balance wrap-anywhere"
+        />
+      ) : (
+        (name ?? (canPreview(variant) ? variant.id : "Drafting…"))
+      )}
+    </h2>
+  );
+}
+
+/** What happened to the variant: applied, refused, not drawn; its why while nothing did. What applying it replaces shows either way. */
+function BarLines(subject: VariantSubject) {
+  const { variant, name, why, nameOf, status, used, action } = subject;
+  const isUsed = used?.variant === variant.id;
+  const replaces = used !== null && !isUsed && replacesLine(nameOf(used.variant));
+  const hasNews = isUsed || action.kind === "failed" || status.kind === "failed";
+  return (
+    <>
+      {isUsed && (
+        <UsedLine
+          name={name ?? variant.id}
+          used={used}
+          replaced={used.replaced === undefined ? undefined : nameOf(used.replaced)}
+          onUndo={subject.onUndo}
+          isUndoing={isBusy(action, "undo")}
+        />
+      )}
+      {action.kind === "failed" && (
+        <p role="alert" className="wrap-anywhere text-muted-foreground">
+          {action.reason}
+        </p>
+      )}
+      <PreviewFailure status={status} onRetry={subject.onRetryPreview} diffUrl={subject.diffUrl} />
+      <p className="text-pretty text-muted-foreground">
+        {[!hasNews && why, replaces].filter(Boolean).join(" · ")}
+      </p>
+    </>
+  );
+}
