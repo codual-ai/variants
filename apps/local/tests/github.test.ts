@@ -64,7 +64,7 @@ describe("whether the project is on GitHub", () => {
   });
 
   it.each([
-    ["holds a name and password", "https://maya:gho_secret@github.com/acme/app.git"],
+    ["holds a name and password", "https://someone:gho_secret@github.com/acme/app.git"],
     ["names the host by an SSH alias", "work:acme/app.git"],
     ["is somewhere else", "https://example.com/acme/app.git"],
   ])("says the address isn't recognised, and never shows it, when origin %s", async (_what, url) => {
