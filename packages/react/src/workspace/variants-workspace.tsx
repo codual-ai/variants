@@ -5,9 +5,11 @@ import type { Theme } from "../top-bar/top-bar.js";
 import type { PanelView } from "../tree/rounds-view.js";
 import type { VariantsSource } from "../types.js";
 import { cn } from "../ui/cn.js";
+import { Toast } from "../ui/toast.js";
 import { Announcer } from "./announcer.js";
 import { Canvas } from "./canvas.js";
 import { NarrowNotice } from "./narrow-notice.js";
+import { useSavedToast } from "./use-saved-toast.js";
 import { useWorkspaceModel } from "./use-workspace-model.js";
 import { useWorkspaceShortcuts } from "./use-workspace-shortcuts.js";
 import { WorkspaceTopBar } from "./workspace-top-bar.js";
@@ -28,7 +30,11 @@ export function VariantsWorkspace({ source, theme, onThemeChange, className }: V
   const { snapshot, asks, view, askBox, finds } = model;
   const [isPickerOpen, setPickerOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
-  useWorkspaceShortcuts(model, root, () => setPickerOpen((on) => !on));
+  const toast = useSavedToast(snapshot, source.undoUse?.bind(source), root);
+  useWorkspaceShortcuts(model, root, {
+    onPicker: () => setPickerOpen((on) => !on),
+    onDismissToast: toast.dismiss,
+  });
   const shownId = view?.shown.id;
   const [visited, setVisited] = useState<readonly string[]>([]);
   const [panelView, setPanelView] = useState<PanelView>("variants");
@@ -79,6 +85,8 @@ export function VariantsWorkspace({ source, theme, onThemeChange, className }: V
           </div>
         </div>
       </div>
+      {/* Last, so Tab reaches it after the buttons it is about. */}
+      <Toast note={toast.note} onDismiss={toast.dismiss} onReturnFocus={toast.returnFocus} />
     </div>
   );
 }

@@ -1,8 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { describe, expect, it, vi } from "vitest";
+import { gitIn } from "../../../packages/runner/tests/helpers/repo.js";
+import { UNDO_WINDOW_MS } from "../src/server/workspace.js";
 import { explore, SCREEN_FILE } from "./helpers/fakes.js";
 import { servedWorkspace } from "./helpers/served.js";
 
 const VARIANT_TEXT = "export default function PaywallScreen() { return 'warm'; }\n";
+const BRANCH = "design/direction-1";
 
 describe("running one ask at a time", () => {
   it("queues a second ask sent while the first is still starting, rather than start it beside it", async () => {
@@ -64,5 +69,51 @@ describe("starter asks", () => {
     const asked = await stream.until((snapshot) => snapshot.asks.length === 1);
     expect(asked.fixed).toEqual(before);
     expect(runs[0]?.request.keep).toEqual(keep);
+  });
+});
+
+describe("undoing Save as branch", () => {
+  async function saved() {
+    const served = await servedWorkspace();
+    const stream = await served.snapshots();
+    await served.post("/api/ask", explore(2));
+    await stream.until((snapshot) => snapshot.asks.length === 1);
+    await served.runs[0]!.accept(1, { [SCREEN_FILE]: VARIANT_TEXT, "src/Added.tsx": "export {};\n" });
+    await stream.until((snapshot) => snapshot.tree.variants[1]?.status.state === "accepted");
+    await served.post("/api/use", { variant: "run1/1" });
+    const snapshot = await stream.until((each) => "run1/1" in each.saved);
+    return { ...served, stream, snapshot };
+  }
+
+  it("deletes the variant's branch, and forgets it was saved", async () => {
+    const { post, stream, snapshot, app } = await saved();
+    expect(snapshot.saved).toEqual({ "run1/1": BRANCH });
+    expect((await post("/api/use/undo", { variant: "run1/1" })).status).toBe(202);
+    await stream.until((each) => !("run1/1" in each.saved));
+    expect(gitIn(app.repo, "branch", "--list", "design/*")).toBe("");
+    expect(gitIn(app.repo, "status", "--porcelain")).toBe("");
+    expect((await post("/api/use/undo", { variant: "run1/1" })).status).toBe(409);
+  });
+
+  it("won't undo once you're on that branch", async () => {
+    const { post, workspace, app } = await saved();
+    gitIn(app.repo, "checkout", "--quiet", BRANCH);
+    const refused = await post("/api/use/undo", { variant: "run1/1" });
+    expect(refused.status).toBe(409);
+    expect(await refused.text()).toContain(`${BRANCH} is checked out, so it was kept`);
+    // Said in the answer alone, for the toast that asked: never as the workspace's error too.
+    expect(workspace.snapshot()).toMatchObject({ error: null, saved: { "run1/1": BRANCH } });
+    expect(await readFile(path.join(app.repo, SCREEN_FILE), "utf8")).toBe(VARIANT_TEXT);
+  });
+
+  it("won't undo once the time for it has passed", async () => {
+    const { post, app } = await saved();
+    const later = Date.now() + UNDO_WINDOW_MS + 1;
+    vi.spyOn(Date, "now").mockReturnValue(later);
+    const refused = await post("/api/use/undo", { variant: "run1/1" });
+    vi.restoreAllMocks();
+    expect(refused.status).toBe(409);
+    expect(await refused.text()).toContain("only right after saving");
+    expect(gitIn(app.repo, "branch", "--list", "design/*", "--format=%(refname:short)")).toBe(BRANCH);
   });
 });

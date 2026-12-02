@@ -11,7 +11,7 @@ import {
 } from "@codual/variants-core";
 import type { AppFacts, FactsProvider, MoreFinds, ScreenSummary } from "@codual/variants-runner";
 import type { AskRequestBody, Snapshot, StartedAsk, SuggestionRecord } from "../api.js";
-import { applyVariant } from "./apply-variant.js";
+import { applyVariant, undoVariant } from "./apply-variant.js";
 import { archivedAfter, isArchivedDesign, PICK_ARCHIVED } from "./archive.js";
 import type { StartRun } from "./ask-run.js";
 import { Asking } from "./asking.js";
@@ -46,6 +46,21 @@ export interface WorkspaceOptions {
   previewTries?: PreviewTries;
 }
 
+/** The variant saved last this session, with the branch and commit saving made, so it can be undone. */
+interface LastSave {
+  screen: string;
+  variant: string;
+  branch: string;
+  commit: string;
+  /** When it was saved, in milliseconds. */
+  at: number;
+}
+
+/** How long after a save its Undo is taken: a little longer than the toast that offers it shows. */
+export const UNDO_WINDOW_MS = 30_000;
+const TOO_LATE =
+  "Only the branch saved last can be undone, and only right after saving. Delete it yourself if you don't want it.";
+
 /**
  * The page's data and actions over the project: the open screen, its variants tree and asks, putting a variant on
  * the phone and using it. Each change publishes a new snapshot and is saved.
@@ -57,6 +72,7 @@ export class Workspace {
   readonly #suggestions = new Map<string, SuggestionRecord[]>();
   readonly #asking: Asking;
   #using: Promise<void> = Promise.resolve();
+  #lastSave: LastSave | undefined;
   /** Stars and archiving change one at a time, each saved before the next, so one that fails puts back only its own change. */
   #marking: Promise<void> = Promise.resolve();
   #search: AbortController | undefined;
@@ -286,6 +302,14 @@ export class Workspace {
     });
   }
 
+  /**
+   * Deletes the branch the variant saved last was saved as, within `UNDO_WINDOW_MS` of saving and while it is as
+   * saving left it. A refusal is the answer's alone, never the snapshot's error: the toast that asked says it once.
+   */
+  undoUse(variantId: string): Promise<void> {
+    return this.#serially(() => this.#undoUse(variantId));
+  }
+
   /** Work on the saved branches, one at a time, so each sees the branches the one before made. */
   #serially(work: () => Promise<void>): Promise<void> {
     const working = this.#using.then(work);
@@ -332,6 +356,21 @@ export class Workspace {
     const result = await applyVariant({ repo, chain, commit: await commitOf(variantId), name });
     if (!result.ok) throw new Error(result.reason);
     screenState.saved = { ...screenState.saved, [variantId]: result.branch };
+    const { branch, commit } = result;
+    this.#lastSave = { screen: screen.id, variant: variantId, branch, commit, at: Date.now() };
+  }
+
+  async #undoUse(variantId: string) {
+    const { screen, state: screenState } = this.#open();
+    const last = this.#lastSave;
+    const isLast = last !== undefined && last.screen === screen.id && last.variant === variantId;
+    if (!isLast || Date.now() - last.at > UNDO_WINDOW_MS) throw new Error(TOO_LATE);
+    const result = await undoVariant({ repo: this.options.repo, branch: last.branch, commit: last.commit });
+    if (!result.ok) throw new Error(result.reason);
+    const { [variantId]: _undone, ...others } = screenState.saved;
+    screenState.saved = others;
+    this.#lastSave = undefined;
+    this.#changed();
   }
 
   /** A screen's state, when the person can name or star this variant of it. */

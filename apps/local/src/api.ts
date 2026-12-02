@@ -22,6 +22,7 @@ export const API = {
   ask: "/api/ask",
   pick: "/api/pick",
   use: "/api/use",
+  undoUse: "/api/use/undo",
   diff: "/api/diff",
   find: "/api/find",
   clearFinds: "/api/find/clear",

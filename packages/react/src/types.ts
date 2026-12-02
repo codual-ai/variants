@@ -201,7 +201,7 @@ export type ActionOutcome =
 /**
  * Where the workspace gets its data and sends its actions: the local app wires it to the runner and the
  * renderer. `snapshot()` returns the same object until something changes, then `subscribe` listeners run.
- * Actions report their progress and failures through later snapshots; `ask`, `use` and `stop` may also
+ * Actions report their progress and failures through later snapshots; `ask`, `use`, `stop` and `undoUse` may also
  * resolve with how they went, which the page then trusts over the snapshots.
  */
 export interface VariantsSource {
@@ -212,6 +212,8 @@ export interface VariantsSource {
   /** Says which variant is on the phone, so asks from the chat grow from it too, and the screen opens on it again. */
   pick(screenId: string, variantId: string): void;
   use(variantId: string): Promise<ActionOutcome> | undefined;
+  /** Deletes the branch a variant was just saved as, while it is as saving left it; refused with why otherwise. */
+  undoUse?(variantId: string): Promise<ActionOutcome> | undefined;
   /** Load again: draws a variant's preview again, after the simulator failed it every time. */
   retryPreview?(variantId: string): void;
   /** Where a variant's code changes can be read, as a patch, when the source can say. */

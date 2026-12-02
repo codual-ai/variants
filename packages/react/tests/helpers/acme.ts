@@ -131,6 +131,7 @@ export function fakeSource(first: VariantsSnapshot = acmeSnapshot()) {
       publish({ ...current, tree: { ...current.tree, current: id } }),
     ),
     use: vi.fn<VariantsSource["use"]>(),
+    undoUse: vi.fn<NonNullable<VariantsSource["undoUse"]>>(),
     retryPreview: vi.fn<NonNullable<VariantsSource["retryPreview"]>>(),
     stop: vi.fn<NonNullable<VariantsSource["stop"]>>(),
     startQueue: vi.fn<VariantsSource["startQueue"]>(),

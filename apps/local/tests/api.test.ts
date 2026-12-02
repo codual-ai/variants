@@ -341,6 +341,7 @@ describe("the local API", () => {
     expect(reopened.workspace.snapshot().saved).toEqual({ "run1/1": "design/plans-first" });
     await reopened.workspace.use("run1/1");
     expect(designBranches(app.repo)).toBe("design/plans-first");
+    await expect(reopened.workspace.undoUse("run1/1")).rejects.toThrow("saved last");
 
     gitIn(app.repo, "branch", "--delete", "--force", "design/plans-first");
     await (await snapshots()).until((snapshot) => !("run1/1" in snapshot.saved));

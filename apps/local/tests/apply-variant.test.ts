@@ -2,7 +2,7 @@ import { readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { gitIn, tempDir, writeFiles } from "../../../packages/runner/tests/helpers/repo.js";
-import { applyVariant } from "../src/server/apply-variant.js";
+import { applyVariant, undoVariant } from "../src/server/apply-variant.js";
 import { MAX_SAME_NAME, slugOf } from "../src/server/design-branch.js";
 import { SCREEN_FILE, SCREEN_TEXT } from "./helpers/fakes.js";
 import { appRepo } from "./helpers/served.js";
@@ -51,7 +51,7 @@ describe("saving a variant as a branch", () => {
   it("puts its files in one commit on a new branch, from the commit you're on", async () => {
     const { repo, baseCommit, request } = await withVariant();
     const applied = await applyVariant(request);
-    expect(applied).toEqual({ ok: true, branch: BRANCH });
+    expect(applied).toEqual({ ok: true, branch: BRANCH, commit: gitIn(repo, "rev-parse", BRANCH) });
     expect(gitIn(repo, "rev-parse", `${BRANCH}^`)).toBe(baseCommit);
     expect(gitIn(repo, "log", "-1", "--format=%s by %an <%ae>", BRANCH)).toBe(
       "Design: Plans first by Sample Owner <owner@example.com>",
@@ -211,6 +211,71 @@ describe("saving a variant as a branch", () => {
     expect(result).toMatchObject({ ok: true });
     expect(gitIn(app.repo, "ls-tree", "--name-only", BRANCH)).toBe("src");
     expect(await read(app.repo, "README.md")).toBe("Sample\n");
+  });
+});
+
+describe("undoing a save", () => {
+  async function applied() {
+    const app = await withVariant();
+    const result = await applyVariant(app.request);
+    if (!result.ok) throw new Error(result.reason);
+    return { repo: app.repo, undo: { repo: app.repo, branch: result.branch, commit: result.commit } };
+  }
+
+  it("deletes its branch, and nothing else", async () => {
+    const { repo, undo } = await applied();
+    gitIn(repo, "branch", "design/mine");
+    await writeFile(path.join(repo, SCREEN_FILE), "unsaved work\n");
+    const before = checkout(repo);
+    expect(await undoVariant(undo)).toEqual({ ok: true });
+    expect(branches(repo)).toBe("design/mine");
+    expect(checkout(repo)).toBe(before);
+    expect(await undoVariant(undo)).toEqual({ ok: true });
+  });
+
+  it("leaves a branch you committed to since", async () => {
+    const { repo, undo } = await applied();
+    gitIn(repo, "branch", "--force", BRANCH, "main");
+    expect(await undoVariant(undo)).toEqual({
+      ok: false,
+      reason: expect.stringContaining(`${BRANCH} has changed since`),
+    });
+    expect(branches(repo)).toBe(BRANCH);
+  });
+
+  it("leaves a branch you have checked out", async () => {
+    const { repo, undo } = await applied();
+    gitIn(repo, "checkout", "--quiet", BRANCH);
+    expect(await undoVariant(undo)).toEqual({
+      ok: false,
+      reason: `${BRANCH} is checked out, so it was kept. Delete it yourself if you don't want it.`,
+    });
+    expect(branches(repo)).toBe(BRANCH);
+  });
+
+  it("leaves a branch a rebase stopped on a conflict is moving", async () => {
+    const { repo, undo } = await applied();
+    await writeFile(path.join(repo, SCREEN_FILE), "mine\n");
+    gitIn(repo, "commit", "--quiet", "--all", "-m", "Mine");
+    gitIn(repo, "checkout", "--quiet", BRANCH);
+    expect(() => gitIn(repo, "rebase", "--quiet", "main")).toThrow();
+    expect(gitIn(repo, "rev-parse", BRANCH)).toBe(undo.commit);
+    expect(await undoVariant(undo)).toEqual({
+      ok: false,
+      reason: expect.stringContaining(`${BRANCH} is being rebased, so it was kept`),
+    });
+    expect(branches(repo)).toBe(BRANCH);
+  });
+
+  it("leaves a branch made to point at another, and the one it points at", async () => {
+    const { repo, undo } = await applied();
+    gitIn(repo, "branch", "design/mine", BRANCH);
+    gitIn(repo, "symbolic-ref", `refs/heads/${BRANCH}`, "refs/heads/design/mine");
+    expect(await undoVariant(undo)).toEqual({
+      ok: false,
+      reason: expect.stringContaining(`${BRANCH} has changed since, so it was kept`),
+    });
+    expect(branches(repo)).toBe(`design/mine\n${BRANCH}`);
   });
 });
 
