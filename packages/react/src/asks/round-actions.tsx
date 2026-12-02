@@ -2,7 +2,7 @@ import { Pencil, RotateCw } from "lucide-react";
 import { Button } from "../ui/button.js";
 import { Tooltip } from "../ui/tooltip.js";
 
-const ASK_AGAIN_TIP = "Sends the same ask again as a new round. This one stays.";
+export const ASK_AGAIN_TIP = "Sends the same ask again as a new round. This one stays.";
 
 /** A round's Ask again and Edit. */
 export interface RoundActions {

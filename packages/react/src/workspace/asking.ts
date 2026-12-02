@@ -58,6 +58,7 @@ export function askingOf(model: WorkspaceModel, view: ShownView) {
         name: fromName,
         renaming: isFromVariant ? renamingOf(naming, snapshot, from) : null,
         placeholder: placeholderFor(askMode, selection, regions),
+        note: null,
       },
       sending: {
         running: stop,

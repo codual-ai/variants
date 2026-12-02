@@ -93,5 +93,9 @@ and versions follow [Semantic Versioning](https://semver.org/).
   2 to 4 choices, and that the code holds the journey, the text where anything else is free, and differs in 2 choices.
   `variants_status` says what made each variant.
 - Ask again, in words beside each round, replaces Retry, and no longer notes rounds saved before their images were kept.
+- Thread: a Variants / Thread switch at the top of the left panel. The thread shows the asks that led to what's on the
+  phone as messages, each with its round's number (which opens it in Variants), Ask again, Edit, and its answer; a round
+  you went on from folds to your choice, with "2 more" and "Show less", and stays open while its other design is on the
+  phone. The ask box adds "starts a new branch" when sending would leave later asks out.
 - A failed preview says why, with no button to draw it again. The branch above the phone is a copy icon at every width, named in
   its tooltip.

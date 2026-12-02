@@ -1,9 +1,14 @@
 import type { Tree } from "@codual/variants-core/browser";
 import { LoaderCircle } from "lucide-react";
+import { Tabs } from "radix-ui";
 import { useRef } from "react";
 import { variantCount } from "../ask-summary.js";
 import { StarterAsks } from "../asks/starter-asks.js";
 import type { ShownAsk } from "../shown-asks.js";
+import { AskThread } from "../thread/ask-thread.js";
+import type { ThreadState } from "../thread/use-thread.js";
+import { SEGMENT, SEGMENTS } from "../ui/button.js";
+import { cn } from "../ui/cn.js";
 import { previewStatus } from "../variant-state.js";
 import { EmptyTree } from "./empty-tree.js";
 import { buildOutline } from "./outline.js";
@@ -22,15 +27,37 @@ interface RoundsViewProps
   readonly asks: readonly ShownAsk[];
   /** The variants shown on the phone in this visit, the latest last. */
   readonly visited: readonly string[];
+  readonly panelView: PanelView;
+  readonly onPanelViewChange: (panelView: PanelView) => void;
+  readonly thread: ThreadState;
 }
+
+/** The panel's two views, in order, as its switch names them. */
+const PANEL_VIEWS = [
+  { value: "variants", label: "Variants" },
+  { value: "thread", label: "Thread" },
+] as const;
+
+export type PanelView = (typeof PANEL_VIEWS)[number]["value"];
+
+/** A view fills the panel under the switch. */
+const VIEW = "flex min-h-0 flex-1 flex-col outline-none";
 
 const roundCount = (count: number) => (count === 1 ? "1 round" : `${count} rounds`);
 
 /**
- * The rounds as an outline on top, each nested under the round it grew from, and the selected round's variants as cards
- * below.
+ * The switch between the panel's views over the same rounds: Variants, the rounds as an outline on top, each nested
+ * under the round it grew from, and the selected round's variants as cards below; or the thread.
  */
-export function RoundsView({ tree, asks, visited, ...shared }: RoundsViewProps) {
+export function RoundsView({
+  tree,
+  asks,
+  visited,
+  panelView,
+  onPanelViewChange,
+  thread,
+  ...shared
+}: RoundsViewProps) {
   const { details, platform, previewing, onPreview } = shared;
   const [root] = tree.variants;
   const outline = buildOutline(asks);
@@ -58,41 +85,76 @@ export function RoundsView({ tree, asks, visited, ...shared }: RoundsViewProps) 
     versions: versionsOf(previewing, root.id, asks),
   };
   return (
-    <>
-      <PanelHeader asks={asks} rounds={outline.rounds.size} view={view} />
-      {asks.length === 0 ? (
-        <div className="variants-scroll flex min-h-0 flex-1 flex-col gap-2 border-b border-border">
-          <div className="mx-auto w-full max-w-120 px-4 pt-4">
-            <StarterAsks {...shared.starters} />
+    <Tabs.Root
+      value={panelView}
+      onValueChange={(value) => {
+        const next = PANEL_VIEWS.find((each) => each.value === value);
+        if (next !== undefined) onPanelViewChange(next.value);
+      }}
+      className="flex min-h-0 flex-1 flex-col"
+    >
+      <PanelHeader asks={asks} rounds={panelView === "variants" ? outline.rounds.size : null} view={view} />
+      <Tabs.Content value="variants" className={VIEW}>
+        {asks.length === 0 ? (
+          <div className="variants-scroll flex min-h-0 flex-1 flex-col gap-2 border-b border-border">
+            <div className="mx-auto w-full max-w-120 px-4 pt-4">
+              <StarterAsks {...shared.starters} />
+            </div>
+            <EmptyTree count={shared.starters.count} />
           </div>
-          <EmptyTree count={shared.starters.count} />
-        </div>
-      ) : (
-        <TreeSplit
-          tree={<TreeOutline data={data} view={view} />}
-          section={<RoundSection data={data} view={view} />}
-          isExpanded={view.isExpanded}
+        ) : (
+          <TreeSplit
+            tree={<TreeOutline data={data} view={view} />}
+            section={<RoundSection data={data} view={view} />}
+            isExpanded={view.isExpanded}
+          />
+        )}
+      </Tabs.Content>
+      <Tabs.Content value="thread" className={VIEW}>
+        <AskThread
+          data={data}
+          thread={thread}
+          onShowRound={(round) => {
+            onPanelViewChange("variants");
+            view.show(round);
+          }}
         />
-      )}
-    </>
+      </Tabs.Content>
+    </Tabs.Root>
   );
 }
 
 interface PanelHeaderProps {
   readonly asks: readonly ShownAsk[];
-  readonly rounds: number;
+  /** How many rounds there are, in Variants; `null` in the thread, which shows no counts. */
+  readonly rounds: number | null;
   readonly view: OutlineView;
 }
 
-/** "Variants · 18 rounds · 38 variants · 1 running", the Path only chip while it is on, and the ⋯ menu. */
+/** The switch, then in Variants "18 rounds · 38 variants · 1 running", the Path only chip while it is on, and the ⋯ menu. */
 function PanelHeader({ asks, rounds, view }: PanelHeaderProps) {
+  return (
+    <div className="flex h-12 shrink-0 items-center gap-2.5 border-b border-border px-4">
+      <Tabs.List aria-label="View" className={SEGMENTS}>
+        {PANEL_VIEWS.map(({ value, label }) => (
+          <Tabs.Trigger key={value} value={value} className={cn(SEGMENT, "px-3 text-variants-body")}>
+            {label}
+          </Tabs.Trigger>
+        ))}
+      </Tabs.List>
+      {rounds !== null && <RoundCounts asks={asks} rounds={rounds} view={view} />}
+    </div>
+  );
+}
+
+/** "18 rounds · 38 variants · 1 running", the Path only chip while it is on, and the ⋯ menu. */
+function RoundCounts({ asks, rounds, view }: PanelHeaderProps & { readonly rounds: number }) {
   const options = useRef<HTMLButtonElement>(null);
   const made = asks.reduce((total, ask) => total + ask.variants.length, 0);
   const running = asks.filter((ask) => ask.seconds === null).length;
   return (
-    <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-4">
-      <h2 className="flex min-w-0 items-center gap-2 text-variants-title">
-        Variants
+    <>
+      <span className="flex min-w-0 items-center gap-2">
         <span className="truncate text-variants-meta font-normal text-muted-foreground">
           {rounds > 0 && `${roundCount(rounds)} · `}
           {variantCount(made)}
@@ -103,7 +165,7 @@ function PanelHeader({ asks, rounds, view }: PanelHeaderProps) {
             {running} running
           </span>
         )}
-      </h2>
+      </span>
       {rounds > 0 && view.isPathOnly && (
         <PathOnlyChip
           onTurnOff={() => {
@@ -115,6 +177,6 @@ function PanelHeader({ asks, rounds, view }: PanelHeaderProps) {
       <span className="ml-auto flex shrink-0 items-center">
         {rounds > 0 && <TreeOptions view={view} triggerRef={options} />}
       </span>
-    </div>
+    </>
   );
 }

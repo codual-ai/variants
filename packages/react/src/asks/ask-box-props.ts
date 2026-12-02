@@ -21,6 +21,8 @@ export interface AskFrom {
   /** The variant, to rename; `null` for your current screen, or while its name can't be changed. */
   readonly renaming: Renaming | null;
   readonly placeholder: string;
+  /** Said at the end of its line, such as "starts a new branch"; `null` for nothing. */
+  readonly note: string | null;
 }
 
 /** Whether an ask can be sent now, and what sends it. */
