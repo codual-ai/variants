@@ -1,4 +1,5 @@
 export { archivedVariants, nearestKept } from "./archive.js";
+export { DESIGN_FOLDER, nameDesignBranch, slugify } from "./design-branch-name.js";
 export { EXPLORE_COUNT_RULE, MAX_EXPLORE, MIN_EXPLORE } from "./explore-count.js";
 export { type Find, findSchema, findsSchema, MAX_FINDS } from "./find.js";
 export {

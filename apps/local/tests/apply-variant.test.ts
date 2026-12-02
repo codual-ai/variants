@@ -3,7 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { gitIn, tempDir, writeFiles } from "../../../packages/runner/tests/helpers/repo.js";
 import { applyVariant, undoVariant } from "../src/server/apply-variant.js";
-import { MAX_SAME_NAME, slugOf } from "../src/server/design-branch.js";
+import { MAX_SAME_NAME } from "../src/server/design-branch.js";
 import { SCREEN_FILE, SCREEN_TEXT } from "./helpers/fakes.js";
 import { appRepo } from "./helpers/served.js";
 
@@ -276,17 +276,5 @@ describe("undoing a save", () => {
       reason: expect.stringContaining(`${BRANCH} has changed since, so it was kept`),
     });
     expect(branches(repo)).toBe(`design/mine\n${BRANCH}`);
-  });
-});
-
-describe("a design's branch name", () => {
-  it.each([
-    ["Warm glow, table!", "warm-glow-table"],
-    ["  Café  Été ", "café-été"],
-    ["run1/2", "run1-2"],
-    ["★ ★", "untitled"],
-    [`${"long ".repeat(20)}name`, "long-long-long-long-long-long-long-long-long-long"],
-  ])("reads %j as %j", (name, slug) => {
-    expect(slugOf(name)).toBe(slug);
   });
 });

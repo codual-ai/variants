@@ -2,14 +2,9 @@ import { existsSync } from "node:fs";
 import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { DESIGN_FOLDER } from "@codual/variants-core";
 import { git, gitWithIndex } from "@codual/variants-runner";
-import {
-  DESIGN_FOLDER,
-  DESIGN_REF_UPDATE,
-  freeDesignBranch,
-  hasBranch,
-  MAX_SAME_NAME,
-} from "./design-branch.js";
+import { DESIGN_REF_UPDATE, freeDesignBranch, hasBranch, MAX_SAME_NAME } from "./design-branch.js";
 import { changedFiles, headCommit, LITERAL } from "./repo.js";
 
 type Refused = { ok: false; reason: string };

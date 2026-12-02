@@ -1,23 +1,11 @@
+import { DESIGN_FOLDER, nameDesignBranch } from "@codual/variants-core";
 import { git } from "@codual/variants-runner";
 
 /** How a design's branch is written: the ref itself, never a branch it was made to point at. */
 export const DESIGN_REF_UPDATE = ["update-ref", "--no-deref"] as const;
 
-/** The branch whose name would stop git from holding any `design/…` branch. */
-export const DESIGN_FOLDER = "design";
-const MAX_SLUG_LENGTH = 50;
 /** How many branches may share a design's name: `design/warm-glow`, then `-2` up to this. */
 export const MAX_SAME_NAME = 20;
-const NOT_LETTERS_OR_DIGITS = /[^\p{L}\p{M}\p{N}]+/gu;
-const EDGE_HYPHENS = /^-+|-+$/g;
-const UNNAMED = "untitled";
-
-/** A design's name as the end of a branch name: "Warm glow, table!" is "warm-glow-table". */
-export function slugOf(name: string): string {
-  const words = name.toLowerCase().replace(NOT_LETTERS_OR_DIGITS, "-").replace(EDGE_HYPHENS, "");
-  const slug = [...words].slice(0, MAX_SLUG_LENGTH).join("").replace(EDGE_HYPHENS, "");
-  return slug === "" ? UNNAMED : slug;
-}
 
 export function hasBranch(repo: string, branch: string): Promise<boolean> {
   return git(repo, ["show-ref", "--verify", "--quiet", `refs/heads/${branch}`]).then(
@@ -47,7 +35,7 @@ export async function designBranches(repo: string): Promise<string[]> {
  * `design/warm-glow-table-2`. Undefined when `MAX_SAME_NAME` of them are taken.
  */
 export async function freeDesignBranch(repo: string, name: string): Promise<string | undefined> {
-  const first = `${DESIGN_FOLDER}/${slugOf(name)}`;
+  const first = nameDesignBranch(name);
   for (let count = 1; count <= MAX_SAME_NAME; count++) {
     const branch = count === 1 ? first : `${first}-${count}`;
     if (!(await isTaken(repo, branch))) return branch;
