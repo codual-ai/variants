@@ -1,0 +1,275 @@
+import { rm } from "node:fs/promises";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { gitIn, tempDir } from "../../../packages/runner/tests/helpers/repo.js";
+import type { Snapshot } from "../src/api.js";
+import { remoteRefusal } from "../src/server/push-design.js";
+import { explore, SCREEN_FILE, SCREEN_ID } from "./helpers/fakes.js";
+import { onGithub, PULL_URL } from "./helpers/github.js";
+import { openWorkspace, servedWorkspace } from "./helpers/served.js";
+
+const BRANCH = "design/direction-1";
+const VARIANT = { variant: "run1/1" };
+const PICTURES = `https://github.com/acme/app/blob/COMMIT/.codual/${BRANCH}`;
+const BODY = `**Asked**
+
+> Make the yearly plan stand out
+
+**Why**
+
+Bets on direction 1.
+
+| Before | After |
+| --- | --- |
+| <img src="${PICTURES}/before.png?raw=true" width="300" alt="The screen before"> | <img src="${PICTURES}/after.png?raw=true" width="300" alt="The screen after"> |
+
+Made with Codual Variants.`;
+
+const isDrawn = (id: string) => (snapshot: Snapshot) =>
+  snapshot.details[id]?.screens["react-native"]?.[0]?.image != null;
+const remoteBranches = (remote: string) => gitIn(remote, "branch", "--format=%(refname:short) %(objectname)");
+
+/** A served workspace on a stand-in for GitHub, with one variant drawn and ready for a pull request. */
+async function withVariant() {
+  const served = await servedWorkspace();
+  const github = await onGithub(served.app.repo);
+  const stream = await served.snapshots();
+  await served.post("/api/ask", explore(2));
+  await stream.until((snapshot) => snapshot.asks.length === 1);
+  await served.runs[0]!.accept(1, {
+    [SCREEN_FILE]: "export default function PaywallScreen() { return 1; }\n",
+  });
+  await stream.until((snapshot) => isDrawn("run1/1")(snapshot) && isDrawn("original")(snapshot));
+  return { ...served, github, stream, repo: served.app.repo };
+}
+
+describe("creating a pull request", () => {
+  it("pushes only the design's branch, with its pictures in a second commit, and opens it into your branch", async () => {
+    const { post, stream, github, repo } = await withVariant();
+    const before = [gitIn(repo, "rev-parse", "HEAD"), gitIn(repo, "status", "--porcelain", "--branch")];
+    gitIn(repo, "branch", "mine");
+    gitIn(repo, "tag", "v1");
+    expect((await post("/api/pull-request", VARIANT)).status).toBe(202);
+    const done = await stream.until((snapshot) => "run1/1" in snapshot.pullRequests);
+    expect(done.pullRequests).toEqual({ "run1/1": { number: 12, url: PULL_URL } });
+    expect(done.saved).toEqual({ "run1/1": BRANCH });
+
+    const tip = gitIn(repo, "rev-parse", BRANCH);
+    const main = gitIn(repo, "rev-parse", "main");
+    expect(remoteBranches(github.remote)).toBe(`${BRANCH} ${tip}\nmain ${main}`);
+    expect(gitIn(github.remote, "tag")).toBe("");
+    expect(gitIn(repo, "log", "--format=%s", `main..${BRANCH}`)).toBe(
+      "Design pictures: Direction 1\nDesign: Direction 1",
+    );
+    expect(gitIn(repo, "diff", "--name-only", `${BRANCH}~1`, BRANCH)).toBe(
+      `.codual/${BRANCH}/after.png\n.codual/${BRANCH}/before.png`,
+    );
+    expect([gitIn(repo, "rev-parse", "HEAD"), gitIn(repo, "status", "--porcelain", "--branch")]).toEqual(
+      before,
+    );
+
+    const calls = await github.calls();
+    expect(calls.at(-1)).toEqual(
+      ["pr", "create", "--repo", "github.com/acme/app", "--head", BRANCH, "--base", "main"].concat([
+        "--title",
+        "Design: Direction 1",
+        "--body-file",
+        "-",
+      ]),
+    );
+    expect(calls.flat().filter((arg) => /force|delete|close|merge/.test(arg))).toEqual([]);
+    expect(await github.body()).toBe(BODY.replaceAll("COMMIT", tip));
+  });
+
+  it("keeps the pull request a variant has, after a restart too, and opens no second one", async () => {
+    const { post, stream, github, app, workDir, workspace } = await withVariant();
+    await post("/api/pull-request", VARIANT);
+    await stream.until((snapshot) => "run1/1" in snapshot.pullRequests);
+    expect((await post("/api/pull-request", VARIANT)).status).toBe(202);
+    await workspace.close();
+    const reopened = await openWorkspace(app, workDir);
+    await reopened.workspace.createPullRequest("run1/1");
+    expect(reopened.workspace.snapshot().pullRequests).toEqual({ "run1/1": { number: 12, url: PULL_URL } });
+    expect((await github.calls()).filter(([, verb]) => verb === "create")).toHaveLength(1);
+  });
+
+  it("takes the pull request its branch already has on GitHub, pushing and opening nothing", async () => {
+    const { post, stream, github } = await withVariant();
+    const theirs = { number: 7, url: "https://github.com/acme/app/pull/7" };
+    await github.answer("listed", JSON.stringify([theirs]));
+    await post("/api/pull-request", VARIANT);
+    const done = await stream.until((snapshot) => "run1/1" in snapshot.pullRequests);
+    expect(done.pullRequests).toEqual({ "run1/1": theirs });
+    const calls = await github.calls();
+    expect(calls.map(([, verb]) => verb)).toEqual(["token", "list"]);
+    // One merged or closed isn't the design's any more: only an open one is taken.
+    expect(calls.at(-1)?.join(" ")).toContain("--state open");
+    expect(remoteBranches(github.remote)).not.toContain("design/");
+  });
+
+  it("refuses when your branch isn't on GitHub, or none is checked out, and pushes nothing", async () => {
+    const { post, github, repo } = await withVariant();
+    gitIn(repo, "checkout", "--quiet", "-b", "feature");
+    const unpushed = await post("/api/pull-request", VARIANT);
+    expect(unpushed.status).toBe(409);
+    expect(await unpushed.text()).toBe(
+      "feature isn't on GitHub yet. Push it, then create the pull request again.",
+    );
+    gitIn(repo, "checkout", "--quiet", "--detach");
+    expect(await (await post("/api/pull-request", VARIANT)).text()).toContain("No branch is checked out");
+    expect(remoteBranches(github.remote)).not.toContain("design/");
+  });
+
+  it("never forces: a different branch of that name on GitHub stays, and the refusal is plain", async () => {
+    const { post, github, repo } = await withVariant();
+    gitIn(repo, "commit", "--quiet", "--allow-empty", "-m", "Theirs");
+    gitIn(repo, "push", "--quiet", "origin", `HEAD:refs/heads/${BRANCH}`);
+    gitIn(repo, "reset", "--quiet", "--hard", "HEAD~1");
+    const theirs = remoteBranches(github.remote);
+    const refused = await post("/api/pull-request", VARIANT);
+    expect(await refused.text()).toBe(
+      "GitHub already has a different branch with this name, so it wasn't pushed.",
+    );
+    expect(remoteBranches(github.remote)).toBe(theirs);
+  });
+
+  it.each([
+    [
+      "its last line, with any token hidden",
+      "error\nGraphQL: bad credentials for ghp_abc123",
+      "GitHub said: GraphQL: bad credentials for [hidden]",
+    ],
+    [
+      "that GitHub is limiting requests",
+      "API rate limit exceeded for user",
+      "GitHub is limiting requests right now. Try again in a few minutes.",
+    ],
+  ])("says why gh failed: %s", async (_what, said, reason) => {
+    const { post, github, workspace } = await withVariant();
+    await github.answer("fail", said);
+    const refused = await post("/api/pull-request", VARIANT);
+    expect(refused.status).toBe(409);
+    expect(await refused.text()).toBe(reason);
+    expect(workspace.snapshot()).toMatchObject({ pullRequests: {}, saved: { "run1/1": BRANCH } });
+  });
+
+  it("pushes no tag, whatever git is set to follow", async () => {
+    const { post, stream, github, repo } = await withVariant();
+    gitIn(repo, "config", "push.followTags", "true");
+    gitIn(repo, "tag", "--annotate", "v1", "-m", "Release");
+    await post("/api/pull-request", VARIANT);
+    await stream.until((snapshot) => "run1/1" in snapshot.pullRequests);
+    expect(gitIn(github.remote, "tag")).toBe("");
+  });
+
+  it("refuses to publish commits of yours that GitHub doesn't have yet", async () => {
+    const { post, github, repo } = await withVariant();
+    gitIn(repo, "commit", "--quiet", "--allow-empty", "-m", "Not pushed yet");
+    const refused = await post("/api/pull-request", VARIANT);
+    expect(refused.status).toBe(409);
+    expect(await refused.text()).toBe("Push main first: it has commits GitHub doesn't have yet.");
+    expect(remoteBranches(github.remote)).not.toContain("design/");
+    expect((await github.calls()).map(([, verb]) => verb)).toEqual(["token"]);
+  });
+
+  it("refuses when the project pushes to another address than it fetches from", async () => {
+    const { post, github, repo } = await withVariant();
+    gitIn(repo, "config", "remote.origin.pushurl", "https://github.com/someone/else.git");
+    expect(await (await post("/api/pull-request", VARIANT)).text()).toContain("pushes to another address");
+    expect(remoteBranches(github.remote)).not.toContain("design/");
+  });
+
+  it("notifies nobody and links no issue from the name, the ask or the why", async () => {
+    const served = await servedWorkspace();
+    const github = await onGithub(served.app.repo);
+    const stream = await served.snapshots();
+    await served.post("/api/ask", { ...explore(2), text: "As @sam said\nfixes #12" });
+    await stream.until((snapshot) => snapshot.asks.length === 1);
+    await served.runs[0]!.accept(1, {
+      [SCREEN_FILE]: "export default function PaywallScreen() { return 1; }\n",
+    });
+    await stream.until(isDrawn("run1/1"));
+    await served.post("/api/rename", { screen: SCREEN_ID, ...VARIANT, name: "Plans for @sam #3" });
+    await served.post("/api/pull-request", VARIANT);
+    await stream.until((snapshot) => "run1/1" in snapshot.pullRequests);
+    expect((await github.calls()).at(-1)).toContain("Design: Plans for @\u200Bsam #\u200B3");
+    const body = await github.body();
+    expect(body).toContain("> As @\u200Bsam said\n> fixes #\u200B12");
+    expect(body).not.toMatch(/[@#](?!\u200B)/);
+  });
+
+  it("leaves the pictures out, saying why, while the design's branch is checked out in another worktree", async () => {
+    const { post, stream, github, repo } = await withVariant();
+    await post("/api/use", VARIANT);
+    await stream.until((snapshot) => "run1/1" in snapshot.saved);
+    const design = gitIn(repo, "rev-parse", BRANCH);
+    gitIn(repo, "worktree", "add", "--quiet", path.join(await tempDir(), "elsewhere"), BRANCH);
+    await post("/api/pull-request", VARIANT);
+    await stream.until((snapshot) => "run1/1" in snapshot.pullRequests);
+    expect(await github.body()).toContain(`The pictures were left out, because ${BRANCH} was checked out.`);
+    expect(gitIn(repo, "rev-parse", BRANCH)).toBe(design);
+  });
+
+  it("never moves a branch the design's branch was made to point at", async () => {
+    const { post, stream, github, repo } = await withVariant();
+    await post("/api/use", VARIANT);
+    await stream.until((snapshot) => "run1/1" in snapshot.saved);
+    gitIn(repo, "branch", "mine", BRANCH);
+    gitIn(repo, "push", "--quiet", "origin", "mine");
+    gitIn(repo, "symbolic-ref", `refs/heads/${BRANCH}`, "refs/heads/mine");
+    const mine = gitIn(repo, "rev-parse", "mine");
+    await post("/api/pull-request", VARIANT);
+    expect(gitIn(repo, "rev-parse", "mine")).toBe(mine);
+    expect(remoteBranches(github.remote)).toContain(`mine ${mine}`);
+  });
+
+  it("refuses an answer from gh that isn't a pull request", async () => {
+    const { post, github, workspace } = await withVariant();
+    await github.answer("listed", JSON.stringify([{ number: "12", url: "not an address" }]));
+    const refused = await post("/api/pull-request", VARIANT);
+    expect(await refused.text()).toContain("couldn't be read");
+    await github.answer("listed", "Not JSON at all");
+    expect(await (await post("/api/pull-request", VARIANT)).text()).toBe(
+      "GitHub's answer about the pull request couldn't be read. Look for it on GitHub.",
+    );
+    expect(workspace.snapshot().pullRequests).toEqual({});
+  });
+
+  it("says why the remote turned git down, sign-in apart from the network, with nothing secret", () => {
+    const said = (words: string) => remoteRefusal(new Error(words)).message;
+    expect(said("fatal: Authentication failed for 'https://github.com/acme/app.git/'")).toContain("sign-in");
+    expect(said("git@github.com: Permission denied (publickey).")).toContain("sign-in");
+    expect(said("remote: Invalid credentials")).toContain("sign-in");
+    expect(said("fatal: unable to access: Could not resolve host: github.com")).toContain("couldn't reach");
+    expect(said("fatal: repository 'https://sam:hunter2@example.com/x.git/' not found")).toBe(
+      "GitHub said: fatal: repository 'https://[hidden]@example.com/x.git/' not found",
+    );
+  });
+
+  it("says in words when there is no picture, and commits none", async () => {
+    const { post, stream, github, workDir, repo } = await withVariant();
+    await rm(path.join(workDir, "previews"), { recursive: true });
+    await post("/api/pull-request", VARIANT);
+    await stream.until((snapshot) => "run1/1" in snapshot.pullRequests);
+    expect(await github.body()).toContain("| No picture. | No picture. |");
+    expect(await github.body()).not.toContain("<img");
+    expect(gitIn(repo, "log", "--format=%s", `main..${BRANCH}`)).toBe("Design: Direction 1");
+    // A branch with a pull request is never Codual's to delete, even right after saving it.
+    expect((await post("/api/use/undo", VARIANT)).status).toBe(409);
+    expect(gitIn(repo, "branch", "--list", BRANCH)).not.toBe("");
+  });
+
+  it("refuses, saving no branch, when the project isn't on GitHub", async () => {
+    const served = await servedWorkspace();
+    const stream = await served.snapshots();
+    await served.post("/api/ask", explore(2));
+    await stream.until((snapshot) => snapshot.asks.length === 1);
+    await served.runs[0]!.accept(1, {
+      [SCREEN_FILE]: "export default function PaywallScreen() { return 1; }\n",
+    });
+    await stream.until(isDrawn("run1/1"));
+    const refused = await served.post("/api/pull-request", VARIANT);
+    expect(await refused.text()).toBe("This project has no origin remote.");
+    expect(gitIn(served.app.repo, "branch", "--list", "design/*")).toBe("");
+  });
+});

@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
 import {
   type Aspect,
   ancestors,
@@ -19,10 +21,11 @@ import { designBranches, hasBranch } from "./design-branch.js";
 import { type GithubStatus, githubStatus } from "./github.js";
 import type { PreviewTries } from "./preview-retries.js";
 import type { Previews } from "./previews.js";
-import { branchCommit, currentBranch, headCommit, patch } from "./repo.js";
+import { openPullRequest } from "./pull-request.js";
+import { branchCommit, currentBranch, DETACHED, headCommit, patch } from "./repo.js";
 import type { SavedReferences } from "./saved-references.js";
 import { openScreen, usable } from "./screen-state.js";
-import { givenOrOwnName, layoutNoteOf, snapshotOf, unscannedNote } from "./snapshot.js";
+import { givenOrOwnName, layoutNoteOf, ROOT_ID, snapshotOf, unscannedNote } from "./snapshot.js";
 import { isRendered, type ScreenState, type Store, type WorkspaceState } from "./store.js";
 import { screenSuggestions } from "./suggestions.js";
 
@@ -61,6 +64,7 @@ interface LastSave {
 export const UNDO_WINDOW_MS = 30_000;
 /** How long a check that found the project on GitHub is trusted. */
 const GITHUB_CHECK_MS = 30_000;
+const NO_BASE = "No branch is checked out for the pull request to go into. Check one out, then try again.";
 const TOO_LATE =
   "Only the branch saved last can be undone, and only right after saving. Delete it yourself if you don't want it.";
 
@@ -292,6 +296,14 @@ export class Workspace {
     return this.#act(() => this.#serially(() => this.#use(variantId)));
   }
 
+  /**
+   * Opens a pull request for a variant on GitHub, saving it as a branch first when it isn't, into the branch that is
+   * checked out. Once: a variant with a pull request keeps it, and so does a branch that has one on GitHub.
+   */
+  createPullRequest(variantId: string): Promise<void> {
+    return this.#act(() => this.#serially(() => this.#createPullRequest(variantId)));
+  }
+
   /** Checks whether the project is on GitHub for Codual, unless it just did, and says so in the snapshot. */
   async checkGithub(): Promise<void> {
     await this.#githubStatus();
@@ -368,6 +380,38 @@ export class Workspace {
     screenState.saved = { ...screenState.saved, [variantId]: result.branch };
     const { branch, commit } = result;
     this.#lastSave = { screen: screen.id, variant: variantId, branch, commit, at: Date.now() };
+  }
+
+  async #createPullRequest(variantId: string) {
+    const { repo, previews } = this.options;
+    const { screen, state: screenState } = this.#open();
+    if (screenState.pullRequests[variantId] !== undefined) return;
+    const github = await this.#githubStatus();
+    if (!github.ok) throw new Error(github.reason);
+    const base = await currentBranch(repo);
+    if (base === DETACHED) throw new Error(NO_BASE);
+    await this.#use(variantId);
+    // A branch with a pull request is never Codual's to delete.
+    this.#lastSave = undefined;
+    const branch = screenState.saved[variantId];
+    if (branch === undefined) throw new Error("That variant isn't saved as a branch.");
+    const variant = usable(this.#asking.treeOf(screen.id), variantId);
+    const pictureOf = (id: string) => {
+      const file = screenState.views[id]?.image?.file;
+      const picture = file === undefined ? undefined : path.join(previews.dir, file);
+      return picture !== undefined && existsSync(picture) ? picture : undefined;
+    };
+    const pullRequest = await openPullRequest({
+      repo,
+      github: github.repo,
+      branch,
+      base,
+      name: givenOrOwnName(screenState, variant),
+      asked: screenState.asks.find((ask) => ask.variants.includes(variantId))?.text ?? "",
+      why: variant.summary ?? "",
+      pictures: { before: pictureOf(ROOT_ID), after: pictureOf(variantId) },
+    });
+    screenState.pullRequests = { ...screenState.pullRequests, [variantId]: pullRequest };
   }
 
   async #githubStatus(): Promise<GithubStatus> {

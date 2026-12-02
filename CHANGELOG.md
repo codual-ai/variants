@@ -141,6 +141,10 @@ and versions follow [Semantic Versioning](https://semver.org/).
   card "● Saved as branch", after a restart too; a variant is saved once, and again if you deleted its branch. The
   line under the name with See changes and the copy icon for the variant's working branch are gone.
   `@codual/variants-runner` adds `gitWithIndex`.
-- On GitHub, on the server: `/api/github` checks that the project's `origin` remote is on GitHub and that GitHub's
-  `gh` command is installed and signed in, reading only this computer, and the snapshot says so or why not
-  (`project.github`). Pull requests follow.
+- Pull requests, on the server: `/api/pull-request` saves a variant as its branch if it isn't, pushes that branch alone,
+  never forced, and opens a pull request on GitHub into the branch your project is on, with the ask, the why and the
+  screen before and after, whose pictures are a second commit under `.codual/design/<name>/`. One per variant, kept
+  over restarts; a branch that has an open one on GitHub keeps it. It refuses to publish commits of yours that GitHub
+  doesn't have yet, and `@names` and `#numbers` in the words notify and link nothing. `/api/github` checks that `origin` is on GitHub and `gh` is
+  signed in, and the snapshot says so or why not. Codual never closes a pull request or deletes its branch. The
+  workspace's button follows. `@codual/variants-runner` adds `gitOverNetwork`.

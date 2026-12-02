@@ -1,5 +1,8 @@
 import { git } from "@codual/variants-runner";
 
+/** How a design's branch is written: the ref itself, never a branch it was made to point at. */
+export const DESIGN_REF_UPDATE = ["update-ref", "--no-deref"] as const;
+
 /** The branch whose name would stop git from holding any `design/…` branch. */
 export const DESIGN_FOLDER = "design";
 const MAX_SLUG_LENGTH = 50;

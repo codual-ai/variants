@@ -53,6 +53,25 @@ export function gitWithIndex(
   return run(cwd, ["-c", "core.splitIndex=false", ...args], input, { GIT_INDEX_FILE: indexFile });
 }
 
+const BATCH_MODE = "-o BatchMode=yes";
+
+/**
+ * The ssh command for a fetch or push: the person's own, from `GIT_SSH_COMMAND` or else `core.sshCommand`
+ * (`configured`), or plain `ssh`, told never to ask for a password or passphrase on the terminal.
+ */
+export function batchSshCommand(fromEnv: string | undefined, configured: string): string {
+  return `${fromEnv?.trim() || configured.trim() || "ssh"} ${BATCH_MODE}`;
+}
+
+/** As `git`, for a fetch or push: the person's SSH agent and command are kept, and neither git nor ssh ever prompts. */
+export async function gitOverNetwork(cwd: string, args: readonly string[]): Promise<string> {
+  const configured = await git(cwd, ["config", "--get", "core.sshCommand"]).catch(() => "");
+  return run(cwd, args, "", {
+    ...pickEnv(["SSH_AUTH_SOCK"]),
+    GIT_SSH_COMMAND: batchSshCommand(process.env.GIT_SSH_COMMAND, configured),
+  });
+}
+
 function run(
   cwd: string,
   args: readonly string[],

@@ -126,6 +126,7 @@ export function snapshotOf(input: SnapshotInput): Snapshot {
     notArchivable: Object.fromEntries(notArchivable(screenState)),
     fixed: screenState.fixed,
     saved: screenState.saved,
+    pullRequests: screenState.pullRequests,
     suggestions: input.suggestions,
     error: input.error,
   };

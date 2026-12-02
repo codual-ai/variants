@@ -8,10 +8,13 @@ export async function headCommit(repo: string): Promise<string> {
   return (await git(repo, ["rev-parse", "--verify", "HEAD"])).trim();
 }
 
-/** The checked-out branch's name, or "HEAD" when none is checked out. */
+/** What `currentBranch` gives when no branch is checked out. */
+export const DETACHED = "HEAD";
+
+/** The checked-out branch's name, or `DETACHED` when none is checked out. */
 export async function currentBranch(repo: string): Promise<string> {
   const name = await git(repo, ["symbolic-ref", "--quiet", "--short", "HEAD"]).catch(() => "");
-  return name.trim() || "HEAD";
+  return name.trim() || DETACHED;
 }
 
 export async function branchCommit(repo: string, branch: string): Promise<string> {

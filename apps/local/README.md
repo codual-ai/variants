@@ -38,6 +38,10 @@ Options: `--agent claude-code|codex` (Cursor only with `--allow-unsandboxed-agen
   saving left it and isn't checked out or being rebased; Codual removes no branch otherwise. Codual refuses when any of those files
   changed in your branch in a way the variants didn't, and during a merge, rebase or cherry-pick. Merging a saved
   variant and refining it again works.
+- **Pull requests.** When the project's `origin` is on GitHub and GitHub's `gh` is installed and signed in, Codual
+  can push a design's branch, alone and never forced, and open a pull request into the branch you're on. It runs no
+  hook, never prompts, and stops waiting after a minute; it never closes a pull request, deletes a branch or pushes
+  to yours.
 - **Saved.** The variants tree and asks are kept in one file beside the runs in your cache folder
   (`~/Library/Caches/codual-variants/runs` on macOS), never in your project, so reopening Codual Variants shows earlier rounds.
 

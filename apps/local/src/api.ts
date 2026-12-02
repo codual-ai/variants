@@ -23,6 +23,7 @@ export const API = {
   pick: "/api/pick",
   use: "/api/use",
   undoUse: "/api/use/undo",
+  pullRequest: "/api/pull-request",
   checkGithub: "/api/github",
   diff: "/api/diff",
   find: "/api/find",
@@ -163,6 +164,9 @@ export const askSchema = z.strictObject({
   references: z.array(shownReferenceSchema).max(MAX_REFERENCES).exactOptional(),
 });
 
+/** A pull request on GitHub: its number and where to read it. */
+export const pullRequestSchema = z.strictObject({ number: z.int().positive(), url: z.url() });
+
 const appScreenSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("screen"), id: z.string(), name: z.string(), variants: z.int() }),
   z.strictObject({ kind: z.literal("flow"), id: z.string(), name: z.string(), screens: z.int() }),
@@ -204,6 +208,8 @@ export const snapshotSchema = z.strictObject({
   emptyAsk: z.strictObject({ ask: askSchema, why: z.string().min(1) }).nullable(),
   /** The branch each of the open screen's variants was saved as, by its id. */
   saved: z.record(z.string(), z.string().min(1)),
+  /** The pull request opened for each of the open screen's variants, by its id. */
+  pullRequests: z.record(z.string(), pullRequestSchema),
   /** The open screen's starred variants that are still shown. */
   starred: z.array(z.string().min(1)),
   /** The archived rounds, by their asks' ids; their asks still come, so no number changes. */
