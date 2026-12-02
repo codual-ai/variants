@@ -10,8 +10,10 @@ import { Switch } from "../ui/switch.js";
 export const NEEDS_ROOM = "Stays unlocked so there’s room to explore";
 
 export interface LockSettingsProps {
-  /** What every ask locks, unless a starter ask carries its own. */
+  /** What every ask locks, unless a starter ask carries its own; or this ask's alone. */
   readonly fixed: Keep;
+  /** Whether `fixed` is this ask's alone, as an edited round's, leaving what every ask locks as it is. */
+  readonly isForThisAsk: boolean;
   /** The starter ask filled into the box, whose ask locks its own things instead; `null` when none is. */
   readonly preset: Suggestion | null;
   /** What is selected, which the descriptions name. */
@@ -28,7 +30,7 @@ const ICONS: Readonly<Record<Aspect, LucideIcon>> = {
 };
 
 /** What every ask must leave alone, whatever is selected; Codual sets aside variants that change it. */
-export function LockSettings({ fixed, preset, scope, onFixedChange }: LockSettingsProps) {
+export function LockSettings({ fixed, isForThisAsk, preset, scope, onFixedChange }: LockSettingsProps) {
   const needsRoom = (aspect: Aspect) => !fixed[aspect] && !leavesRoom({ ...fixed, [aspect]: true });
   return (
     <PopoverContent
@@ -37,7 +39,9 @@ export function LockSettings({ fixed, preset, scope, onFixedChange }: LockSettin
       collisionPadding={8}
       className="max-h-(--radix-popover-content-available-height) w-80 overflow-y-auto p-2"
     >
-      <h3 className="px-3 pt-2 text-variants-body font-semibold">Locked on every ask</h3>
+      <h3 className="px-3 pt-2 text-variants-body font-semibold">
+        {isForThisAsk ? "Locked for this ask" : "Locked on every ask"}
+      </h3>
       <p className="px-3 pb-2 text-variants-meta text-muted-foreground">Variants keep these the same.</p>
       {preset !== null && (
         <p className="mx-3 mb-2 border-t border-border pt-2 text-variants-meta">

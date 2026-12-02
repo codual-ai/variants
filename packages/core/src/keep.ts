@@ -13,7 +13,7 @@ export const DEFAULT_FIXED: Keep = { concept: false, layout: false, look: true, 
 /** Layout, Colors & type and Text: fixing all three leaves an ask nothing to show, so one stays free. */
 const ROOM_ASPECTS = ["layout", "look", "text"] as const satisfies readonly DesignAspect[];
 
-export const NO_ROOM = "Keep one of Layout, Colors & type and Text free so Codual has room to explore.";
+export const NO_ROOM = "Leave one of Layout, Colors & type and Text unlocked so Codual has room to explore.";
 
 export const leavesRoom = (keep: Keep): boolean => ROOM_ASPECTS.some((aspect) => !keep[aspect]);
 

@@ -1,12 +1,14 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { type UserEvent, userEvent } from "@testing-library/user-event";
+import { StrictMode } from "react";
 import { vi } from "vitest";
 import { VariantsWorkspace } from "../../src/workspace/variants-workspace.js";
 import { fakeSource } from "./acme.js";
 
-/** The workspace over a fake source, with a user to drive it. */
-export function renderWorkspace(source = fakeSource()) {
-  render(<VariantsWorkspace source={source.source} theme="light" onThemeChange={vi.fn()} />);
+/** The workspace over a fake source, with a user to drive it; `isStrict` runs it in React's StrictMode. */
+export function renderWorkspace(source = fakeSource(), { isStrict = false } = {}) {
+  const workspace = <VariantsWorkspace source={source.source} theme="light" onThemeChange={vi.fn()} />;
+  render(isStrict ? <StrictMode>{workspace}</StrictMode> : workspace);
   return { ...source, user: userEvent.setup() };
 }
 

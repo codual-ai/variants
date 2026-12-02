@@ -1,10 +1,9 @@
-import type { Keep, Reference } from "@codual/variants-core/browser";
+import type { Aspect, Keep, Reference } from "@codual/variants-core/browser";
 import { useEffect, useRef, useState } from "react";
 import { loadReferences } from "../asks/saved-references.js";
 import type { AskBox } from "../asks/use-ask-box.js";
-import type { Ask, VariantsSnapshot, VariantsSource } from "../types.js";
-import { fillWords, fixTo } from "./ask-again.js";
-import { sameKeep } from "./editing.js";
+import type { Ask, VariantsSnapshot } from "../types.js";
+import { fillWords } from "./ask-again.js";
 import type { SelectionState } from "./use-selection.js";
 
 /** What was put back in the ask box, to tell it from what someone typed or attached since. */
@@ -18,7 +17,6 @@ interface RestoredDraft {
 }
 
 interface RestoreDraftInput {
-  readonly source: VariantsSource;
   readonly snapshot: VariantsSnapshot;
   readonly askBox: AskBox;
   readonly selector: SelectionState;
@@ -57,24 +55,15 @@ function isUnchanged(
 /**
  * Puts an ask that made nothing back in the ask box it was sent from, or, as the page or its screen opens, in the box
  * here: only in an empty one, never changing the phone. Left unchanged, it goes with its screen, and once it's sent
- * again. Its locks are restored once, as it comes back to the page that sent it; until the workspace shows them, they
- * are the ones to send.
+ * again. Its locks come back once, as it comes back to the page that sent it, for its ask alone: what every ask locks
+ * stays as it is.
  */
-export function useRestoreDraft({
-  source,
-  snapshot,
-  askBox,
-  selector,
-  isEditing,
-  sent,
-  from,
-}: RestoreDraftInput) {
+export function useRestoreDraft({ snapshot, askBox, selector, isEditing, sent, from }: RestoreDraftInput) {
   const { screen, emptyAsk, asks } = snapshot;
   const [restored, setRestored] = useState<RestoredDraft | null>(null);
   const loading = useRef<AbortController | null>(null);
   const openScreen = useRef<string | null>(null);
-  const [restoring, setRestoring] = useState<Keep | null>(null);
-  if (restoring !== null && sameKeep(restoring, snapshot.fixed)) setRestoring(null);
+  const [ownFixed, setOwnFixed] = useState<Keep | null>(null);
   const isSentAgain =
     restored !== null &&
     asks.some(
@@ -87,7 +76,7 @@ export function useRestoreDraft({
     // Images loading for a screen no longer open go nowhere.
     if (isOpening) {
       loading.current?.abort();
-      setRestoring(null);
+      setOwnFixed(null);
     }
     const ask = emptyAsk?.ask;
     const holdsRestored = restored !== null && !isEditing && isUnchanged(askBox, selector, restored);
@@ -99,6 +88,7 @@ export function useRestoreDraft({
     } else if (restored !== null && restored.ask.id !== ask?.id) {
       if (holdsRestored && (isOpening || isSentAgain)) emptyBox();
       setRestored(null);
+      setOwnFixed(null);
     }
   }, [screen, emptyAsk?.ask.id, sent, isSentAgain]);
 
@@ -116,10 +106,7 @@ export function useRestoreDraft({
   const fill = (ask: Ask, isOwn: boolean) => {
     emptyBox();
     fillWords(askBox, ask);
-    if (isOwn && !sameKeep(snapshot.fixed, ask.keep)) {
-      fixTo(source, snapshot.fixed, ask.keep);
-      setRestoring(ask.keep);
-    }
+    setOwnFixed(isOwn ? ask.keep : null);
     // A section belongs to the variant it was selected on.
     if (from === ask.from) selector.choose(ask.from, ask.selection);
     const kept = ask.references ?? [];
@@ -140,7 +127,10 @@ export function useRestoreDraft({
   return {
     /** How many images of the ask put back couldn't be loaded. */
     missing: restored !== null && restored.ask.id === emptyAsk?.ask.id ? restored.missing : 0,
-    /** The locks being restored, to send until the workspace shows them; `null` otherwise. */
-    fixed: restoring,
+    /** What the ask put back locks, for that ask alone; `null` when its locks didn't come back. */
+    fixed: ownFixed,
+    /** Locks or unlocks one of those. */
+    fix: (aspect: Aspect, isFixed: boolean) =>
+      setOwnFixed((fixed) => (fixed === null ? null : { ...fixed, [aspect]: isFixed })),
   };
 }

@@ -59,7 +59,8 @@ export function LeftPanel({ model, view, visited, panelView, onPanelViewChange }
         starters={{
           screenName: view.screenName,
           count: model.askBox.count,
-          suggestions: snapshot.suggestions,
+          // A starter ask would send from the edited round's start, not your current screen.
+          suggestions: model.editing === null ? snapshot.suggestions : [],
           onSuggest: asking.suggest,
         }}
         onPreview={model.preview}

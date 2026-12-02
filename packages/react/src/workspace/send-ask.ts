@@ -60,6 +60,8 @@ interface BoxContents {
 /** What the ask box asks about when no starter ask is filled in: Fixed, the selection, and Explore or Refine. */
 interface BoxSettings {
   readonly fixed: Keep;
+  /** Whether `fixed` is for this ask alone, as an edited round's. */
+  readonly isOnce: boolean;
   readonly selection: Selection;
   readonly mode: AskMode;
 }
@@ -67,6 +69,7 @@ interface BoxSettings {
 /** The ask the box sends: as set, or a starter ask's, which explores with its own locks. */
 export function boxAsk({ text, references, preset }: BoxContents, settings: BoxSettings): AskOptions {
   const { selection } = settings;
-  if (preset === null) return { text, references, fixed: settings.fixed, selection, mode: settings.mode };
+  const { fixed, isOnce, mode } = settings;
+  if (preset === null) return { text, references, fixed, ...(isOnce && { keepOnce: true }), selection, mode };
   return { text, references, fixed: preset.fixed, keepOnce: true, selection, mode: "explore" };
 }

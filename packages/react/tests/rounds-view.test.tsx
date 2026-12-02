@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { act, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { askedAt } from "../src/asked-at.js";
@@ -337,6 +337,17 @@ describe("the versions of the variant on the phone", () => {
       return new DOMRect(0, top, 100, this === cardList() ? 300 : 200);
     });
     await user.click(versionCard("Look x1"));
+    expect(cardList().scrollTop).toBe(400 + 200 - 300 + 12);
+  });
+
+  it("stay in view where one was clicked in a browser that doesn't focus what's clicked", () => {
+    renderWorkspace(fakeSource(workspaceOf(asks, "a1")));
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      const isVersion = this.closest('[aria-label^="Versions of"]') !== null;
+      const top = this === cardList() ? 0 : (isVersion ? 400 : 0) - cardList().scrollTop;
+      return new DOMRect(0, top, 100, this === cardList() ? 300 : 200);
+    });
+    act(() => fireEvent.click(versionCard("Look x1")));
     expect(cardList().scrollTop).toBe(400 + 200 - 300 + 12);
   });
 

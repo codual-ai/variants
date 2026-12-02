@@ -5,7 +5,7 @@ import { useFinds } from "../finds/use-finds.js";
 import { withoutSkipped } from "../shown-asks.js";
 import type { Mode, VariantsSource } from "../types.js";
 import { useVariantsSnapshot } from "../use-variants.js";
-import { type Editing, sameKeep } from "./editing.js";
+import type { Editing } from "./editing.js";
 import { usePendingAction } from "./pending-action.js";
 import { useRestoreDraft } from "./restore-draft.js";
 import { shownView } from "./shown-view.js";
@@ -33,9 +33,6 @@ export function useWorkspaceModel(source: VariantsSource) {
   const composerInput = useRef<HTMLTextAreaElement>(null);
   const findButton = useRef<HTMLButtonElement>(null);
   const [editing, setEditing] = useState<Editing | null>(null);
-  // Once the workspace shows the round's Fixed, it no longer needs sending in its place.
-  if (editing?.fixed != null && sameKeep(editing.fixed, snapshot.fixed))
-    setEditing({ ...editing, fixed: null });
   // However an edit ends, its images stop loading into the box.
   const loading = editing?.loading;
   useEffect(() => () => loading?.abort(), [loading]);
@@ -49,7 +46,6 @@ export function useWorkspaceModel(source: VariantsSource) {
   if (selector.part !== null && isPartOver) selector.clear();
   if (selector.isSelecting && view?.isFromShown === false) selector.setSelecting(false);
   const restoredDraft = useRestoreDraft({
-    source,
     snapshot,
     askBox,
     selector,

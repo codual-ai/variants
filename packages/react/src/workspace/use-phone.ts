@@ -20,8 +20,9 @@ function phoneOn({ screen, tree }: VariantsSnapshot, left: OnPhone | null): OnPh
 }
 
 /**
- * The variant on this window's phone, which its next ask grows from. Each window has its own, so no other window, ask
- * or chat changes it under someone typing; the window in use says what it shows, for the chat and for a reload.
+ * The variant on this window's phone, which its next ask grows from. Each window has its own, so on one screen no other
+ * window, ask or chat changes it under someone typing; but a screen opened elsewhere opens here too, showing what that
+ * screen was left on. The window in use says what it shows, for the chat and for a reload.
  */
 export function usePhone(source: VariantsSource, snapshot: VariantsSnapshot) {
   const { screen } = snapshot;

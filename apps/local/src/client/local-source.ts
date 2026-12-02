@@ -65,9 +65,24 @@ function sourceFrom(first: VariantsSnapshot, canFind: boolean) {
       ok: true,
       askId: startedAskSchema.parse(await response.json()).id,
     }));
-  /** Picks go one at a time, so the last one sent is the last to arrive. */
-  let picking: Promise<unknown> = Promise.resolve();
   let onPhone: { screen: string; variant: string } | undefined;
+  let toSay: typeof onPhone;
+  let isSaying = false;
+  /**
+   * Says what is on the phone one at a time, so the last one said is the last to arrive: only the newest, and only
+   * from the window in use, so an idle window's late pick never overwrites it. A refused one says why.
+   */
+  const sayOnPhone = async () => {
+    if (isSaying) return;
+    isSaying = true;
+    for (let next = toSay; next !== undefined; next = toSay) {
+      toSay = undefined;
+      if (!document.hasFocus()) continue;
+      const outcome = await send(API.pick, next);
+      if (!outcome.ok) fail(outcome.reason);
+    }
+    isSaying = false;
+  };
   const source: VariantsSource = {
     subscribe: (onChange) => {
       listeners.add(onChange);
@@ -78,7 +93,8 @@ function sourceFrom(first: VariantsSnapshot, canFind: boolean) {
     ask,
     pick: (screen, variant) => {
       onPhone = { screen, variant };
-      picking = picking.then(() => send(API.pick, { screen, variant }));
+      toSay = onPhone;
+      void sayOnPhone();
     },
     use: (variant) => send(API.use, { variant }),
     retryPreview: (variant) => post(API.retryPreview, { variant }),
@@ -91,8 +107,8 @@ function sourceFrom(first: VariantsSnapshot, canFind: boolean) {
     ...findFor(canFind),
   };
   const sayAgain = () => {
-    // Only the window in use says what is on the phone.
-    if (onPhone !== undefined && document.hasFocus()) source.pick(onPhone.screen, onPhone.variant);
+    toSay = onPhone;
+    void sayOnPhone();
   };
   return { source, publish, fail, sayAgain };
 }

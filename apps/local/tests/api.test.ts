@@ -304,7 +304,7 @@ describe("the local API", () => {
     await stream.until((snapshot) => snapshot.asks.length === 1);
     const refused = await pick("run1/2");
     expect(refused.status).toBe(409);
-    expect(await refused.text()).toContain("not accepted");
+    expect(await refused.text()).toContain("couldn't save what's on the phone");
     await runs[0]!.accept(2, { [SCREEN_FILE]: "export default function PaywallScreen() { return 4; }\n" });
     await pick("run1/2");
     expect((await stream.until((snapshot) => snapshot.tree.current === "run1/2")).error).toBeNull();

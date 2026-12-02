@@ -1,4 +1,4 @@
-import type { Reference, Selection } from "@codual/variants-core/browser";
+import type { Aspect, Reference, Selection } from "@codual/variants-core/browser";
 import { partName, scopeLabel } from "../ask-summary.js";
 import { selectedAreaOf } from "../asks/area-ask.js";
 import type { AskMode, Region, Suggestion } from "../types.js";
@@ -16,12 +16,21 @@ export function askingOf(model: WorkspaceModel, view: ShownView) {
   const { editing } = model;
   const from = view.from.id;
   const isFromVariant = view.from.parent !== null;
-  const fixed = editing?.fixed ?? model.restoredDraft.fixed ?? snapshot.fixed;
+  // An edited round, or an ask put back, locks its own things for its ask alone; others lock what every ask does.
+  const ownFixed = editing?.fixed ?? model.restoredDraft.fixed;
+  const fixed = ownFixed ?? snapshot.fixed;
+  const fixOwn = (aspect: Aspect, isFixed: boolean) => {
+    if (editing === null) return model.restoredDraft.fix(aspect, isFixed);
+    model.setEditing((current) => current && { ...current, fixed: { ...current.fixed, [aspect]: isFixed } });
+  };
   // Refine changes one variant, so there is nothing to refine on your current screen.
   const askMode = isFromVariant ? askBox.chosenMode : "explore";
   const ask = askFrom({ source, from, count, screen: view.screen, whole });
   const send = (text: string, references: readonly Reference[], preset: Suggestion | null) => {
-    const options = boxAsk({ text, references, preset }, { fixed, selection, mode: askMode });
+    const options = boxAsk(
+      { text, references, preset },
+      { fixed, isOnce: ownFixed !== null, selection, mode: askMode },
+    );
     if (!pending.run("ask", from, () => ask(options))) return;
     selector.restore(null);
     model.setEditing(null);
@@ -80,10 +89,11 @@ export function askingOf(model: WorkspaceModel, view: ShownView) {
       lock: {
         locked: draft.preset?.fixed ?? fixed,
         settings: {
-          fixed: snapshot.fixed,
+          fixed,
+          isForThisAsk: ownFixed !== null,
           preset: draft.preset,
           scope: selection.kind,
-          onFixedChange: source.fix,
+          onFixedChange: ownFixed === null ? source.fix : fixOwn,
         },
       },
       find: {
