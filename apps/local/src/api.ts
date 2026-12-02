@@ -194,6 +194,8 @@ export const snapshotSchema = z.strictObject({
         z.strictObject({ ok: z.literal(false), reason: z.string().min(1) }),
       ])
       .nullable(),
+    /** Whether the page asks the user before it pushes a design to GitHub. */
+    asksBeforePullRequest: z.boolean(),
   }),
   screen: z.string().min(1),
   tree: treeSchema,
@@ -269,6 +271,11 @@ export const startedAskSchema = z.strictObject({
 
 export const openRequestSchema = z.strictObject({ screen: z.string().min(1) });
 export const variantRequestSchema = z.strictObject({ variant: z.string().min(1) });
+export const pullRequestRequestSchema = z.strictObject({
+  variant: z.string().min(1),
+  /** When given, kept for the project: `false` once the user says not to ask again. */
+  asksBeforePullRequest: z.boolean().exactOptional(),
+});
 /** An ask to stop, to start or take out of the queue, or one that made nothing to let go of. */
 export const askIdRequestSchema = z.strictObject({ ask: z.string().min(1) });
 /** A variant put on a screen's phone. */

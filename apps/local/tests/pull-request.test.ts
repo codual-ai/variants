@@ -93,6 +93,17 @@ describe("creating a pull request", () => {
     expect((await github.calls()).filter(([, verb]) => verb === "create")).toHaveLength(1);
   });
 
+  it("keeps whether to ask before pushing, for the project, after a restart too", async () => {
+    const { post, stream, app, workDir, workspace } = await withVariant();
+    expect(workspace.snapshot().project.asksBeforePullRequest).toBe(true);
+    await post("/api/pull-request", { ...VARIANT, asksBeforePullRequest: false });
+    const done = await stream.until((snapshot) => "run1/1" in snapshot.pullRequests);
+    expect(done.project.asksBeforePullRequest).toBe(false);
+    await workspace.close();
+    const reopened = await openWorkspace(app, workDir);
+    expect(reopened.workspace.snapshot().project.asksBeforePullRequest).toBe(false);
+  });
+
   it("takes the pull request its branch already has on GitHub, pushing and opening nothing", async () => {
     const { post, stream, github } = await withVariant();
     const theirs = { number: 7, url: "https://github.com/acme/app/pull/7" };

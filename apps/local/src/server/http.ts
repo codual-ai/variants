@@ -19,6 +19,7 @@ import {
   fixedRequestSchema,
   openRequestSchema,
   pickRequestSchema,
+  pullRequestRequestSchema,
   REFUSED,
   renameRequestSchema,
   starRequestSchema,
@@ -198,7 +199,10 @@ const ACTIONS = new Map<
   [API.undoUse, (workspace, body) => workspace.undoUse(variantRequestSchema.parse(body).variant)],
   [
     API.pullRequest,
-    (workspace, body) => workspace.createPullRequest(variantRequestSchema.parse(body).variant),
+    (workspace, body) => {
+      const { variant, ...options } = pullRequestRequestSchema.parse(body);
+      return workspace.createPullRequest(variant, options);
+    },
   ],
   [API.checkGithub, (workspace) => workspace.checkGithub()],
   [

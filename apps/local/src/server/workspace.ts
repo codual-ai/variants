@@ -50,6 +50,11 @@ export interface WorkspaceOptions {
   previewTries?: PreviewTries;
 }
 
+interface PullRequestOptions {
+  /** When given, kept for the project: `false` once the user says not to ask again. */
+  asksBeforePullRequest?: boolean | undefined;
+}
+
 /** The variant saved last this session, with the branch and commit saving made, so it can be undone. */
 interface LastSave {
   screen: string;
@@ -300,7 +305,9 @@ export class Workspace {
    * Opens a pull request for a variant on GitHub, saving it as a branch first when it isn't, into the branch that is
    * checked out. Once: a variant with a pull request keeps it, and so does a branch that has one on GitHub.
    */
-  createPullRequest(variantId: string): Promise<void> {
+  createPullRequest(variantId: string, { asksBeforePullRequest }: PullRequestOptions = {}): Promise<void> {
+    // Kept for the project, whatever comes of this pull request.
+    if (asksBeforePullRequest !== undefined) this.state.asksBeforePullRequest = asksBeforePullRequest;
     return this.#act(() => this.#serially(() => this.#createPullRequest(variantId)));
   }
 
@@ -515,6 +522,7 @@ export class Workspace {
         ...this.options.project,
         branch: this.branch,
         github: this.#github?.status ?? null,
+        asksBeforePullRequest: this.state.asksBeforePullRequest,
         canFind: this.options.findInspiration !== undefined,
       },
       screens: this.options.facts.screens(),

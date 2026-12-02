@@ -148,3 +148,4 @@ and versions follow [Semantic Versioning](https://semver.org/).
   doesn't have yet, and `@names` and `#numbers` in the words notify and link nothing. `/api/github` checks that `origin` is on GitHub and `gh` is
   signed in, and the snapshot says so or why not. Codual never closes a pull request or deletes its branch. The
   workspace's button follows. `@codual/variants-runner` adds `gitOverNetwork`.
+- Whether to ask before pushing a design to GitHub is saved per project.
