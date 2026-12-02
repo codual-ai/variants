@@ -1,15 +1,15 @@
 import { useEffect, useState } from "react";
-import type { VariantAction } from "../asks/variant-actions.js";
 import type { ActionOutcome, Ask, VariantsSnapshot } from "../types.js";
 
-/** How long an action may wait to show before it counts as failed, so the page never stays busy. */
-const PENDING_TIMEOUT_MS = 60_000;
 export const NO_ANSWER = "Codual didn't answer. Try again.";
 
 export type PendingKind = "ask" | "use" | "stop" | "unqueue" | "start";
 
-/** The actions whose failure shows above the ask box. */
-const ASK_BOX_FAILURES: ReadonlySet<PendingKind> = new Set(["ask", "unqueue", "start"]);
+/** How a variant's last Save as branch is going: nothing to say, on its way, or refused. */
+export type MainProgress =
+  | { readonly kind: "idle" }
+  | { readonly kind: "working" }
+  | { readonly kind: "failed"; readonly reason: string };
 
 /** An action sent from the page, until a snapshot after it shows how it went. */
 interface Pending {
@@ -51,7 +51,7 @@ export interface PendingAction {
    */
   readonly run: (kind: PendingKind, target: string, action: () => SentAction) => boolean;
   /** What is said above the phone about the variant's Save as branch: working, why it failed, or nothing. */
-  readonly actionOf: (variantId: string) => VariantAction;
+  readonly progressOf: (variantId: string) => MainProgress;
   /** Says why an action that already ended didn't go as it seemed, as if it had failed so. */
   readonly note: (kind: PendingKind, target: string, reason: string) => void;
   /** Why the last ask or change to the queue failed, when no snapshot says so; `null` otherwise. */
@@ -59,6 +59,15 @@ export interface PendingAction {
   /** The last ask sent from this page, once it showed; `null` before one. */
   readonly sentAsk: string | null;
 }
+
+/** Whether an action is the main button's above the phone, whose progress and failure show there. */
+const isMainAction = (kind: PendingKind) => kind === "use";
+
+/** Whether an action's failure shows above the ask box. */
+const showsAboveAskBox = (kind: PendingKind) => kind === "ask" || kind === "unqueue" || kind === "start";
+
+/** How long an action may wait to show before it counts as failed, so the page never stays busy. */
+const PENDING_TIMEOUT_MS = 60_000;
 
 /**
  * The one action sent from the page and not yet seen in a snapshot: an ask, Save as branch, Stop, Remove or Edit
@@ -112,13 +121,13 @@ export function usePendingAction(snapshot: VariantsSnapshot): PendingAction {
     },
     note: (kind, target, reason) =>
       setTracked((tracked) => ({ ...tracked, failure: { kind, target, reason } })),
-    actionOf: (variantId) => {
-      if (pending?.target === variantId && pending.kind === "use") return { kind: "busy" };
-      const isOwn = failure?.target === variantId && failure.kind === "use";
+    progressOf: (variantId) => {
+      if (pending?.target === variantId && isMainAction(pending.kind)) return { kind: "working" };
+      const isOwn = failure?.target === variantId && isMainAction(failure.kind);
       return isOwn ? { kind: "failed", reason: failure.reason } : { kind: "idle" };
     },
     askFailure:
-      failure !== null && ASK_BOX_FAILURES.has(failure.kind) && failure.reason !== snapshot.error
+      failure !== null && showsAboveAskBox(failure.kind) && failure.reason !== snapshot.error
         ? failure.reason
         : null,
     sentAsk,
