@@ -119,6 +119,14 @@ export class Workspace {
     return this.#act(() => this.#asking.stop(this.#open().screen.id, askId));
   }
 
+  /** Lets go of an ask that made nothing. Its run's logs stay. */
+  dismissEmptyAsk(askId: string) {
+    const screenState = Object.values(this.state.screens).find(({ emptyAsk }) => emptyAsk?.id === askId);
+    if (screenState === undefined) return;
+    screenState.emptyAsk = null;
+    this.#changed();
+  }
+
   /**
    * Searches outside the workspace's state, so a failed search tells only its page. One at a time: a new search,
    * or closing, stops the last.

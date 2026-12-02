@@ -22,7 +22,7 @@ interface RoundTitleProps {
 export function RoundTitle({ data, ask, end }: RoundTitleProps) {
   const actions = data.roundActions(ask);
   const status = roundStatus(data, ask);
-  const isCounted = ask.mode === "explore" && status === "" && ask.variants.length > 0;
+  const isCounted = ask.mode === "explore" && status === "";
   const count = isCounted ? variantCount(ask.variants.length) : "";
   return (
     <TitleRow

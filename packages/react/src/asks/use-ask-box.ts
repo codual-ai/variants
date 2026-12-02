@@ -24,3 +24,5 @@ export function useAskBox() {
     },
   };
 }
+
+export type AskBox = ReturnType<typeof useAskBox>;

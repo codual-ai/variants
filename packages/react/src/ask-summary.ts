@@ -21,6 +21,3 @@ export function scopeLabel(selection: Selection, regions: readonly Region[]): st
 
 /** A count of variants in words: "1 variant", "3 variants". */
 export const variantCount = (count: number) => (count === 1 ? "1 variant" : `${count} variants`);
-
-/** What an ask that made nothing says. */
-export const NO_VARIANTS = "No variants";

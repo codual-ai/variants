@@ -98,6 +98,12 @@ export interface Ask {
   readonly references?: readonly ShownReference[];
 }
 
+/** An ask that ended with no variant, which is no round, and why. */
+export interface EmptyAsk {
+  readonly ask: Ask;
+  readonly why: string;
+}
+
 /** A reference an ask was sent with, as the page shows it: an image at an address it can load, or a link. */
 export type ShownReference =
   | { readonly kind: "image"; readonly src: string; readonly source?: string }
@@ -157,6 +163,8 @@ export interface VariantsSnapshot {
   readonly tree: Tree;
   readonly details: Readonly<Record<string, VariantDetails>>;
   readonly asks: readonly Ask[];
+  /** The last ask on this screen, when it made nothing, until it's dismissed or another starts; not among `asks`. */
+  readonly emptyAsk: EmptyAsk | null;
   /** The variant last put into the project's files; `null` before that. */
   readonly used: UsedVariant | null;
   /** What stays fixed on the open screen for the next ask, shared by everyone asking there. */
@@ -206,6 +214,8 @@ export interface VariantsSource {
   diffUrl?(variantId: string): string;
   /** Stops an ask still running, keeping the variants that are ready. */
   stop?(askId: string): Promise<ActionOutcome> | undefined;
+  /** Lets go of an ask that made nothing. */
+  dismissEmptyAsk(askId: string): void;
   /** Puts back the files the used variant wrote. */
   undoUse?(variantId: string): Promise<ActionOutcome> | undefined;
   /** Names a variant; an empty name gives back the agent's own. Resolves once it's taken, or with why it wasn't. */

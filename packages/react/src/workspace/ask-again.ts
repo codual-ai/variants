@@ -3,6 +3,7 @@ import { roundLabel } from "../ask-rounds.js";
 import { WAIT_OR_STOP } from "../asks/composer.js";
 import type { RoundActions } from "../asks/round-actions.js";
 import { loadReferences } from "../asks/saved-references.js";
+import type { AskBox } from "../asks/use-ask-box.js";
 import { ASPECT_ORDER } from "../fixed.js";
 import type { ShownAsk } from "../shown-asks.js";
 import type { ActionOutcome, Ask, AskMode, AskRequest, VariantsSource } from "../types.js";
@@ -10,7 +11,7 @@ import { type BeforeEdit, type Editing, sameKeep } from "./editing.js";
 import type { ShownView } from "./shown-view.js";
 import type { WorkspaceModel } from "./use-workspace-model.js";
 
-const IMAGES_GONE = "Codual can't find this round's images any more. Edit it to add them again.";
+const IMAGES_GONE = "Codual can't find this ask's images any more. Send it from the ask box with new ones.";
 
 /** Said for a round saved when an Explore could make 1. */
 const AT_LEAST = `Explore now makes at least ${MIN_EXPLORE} variants, so Ask again and Edit ask for ${MIN_EXPLORE}.`;
@@ -41,7 +42,7 @@ const countNotes = (ask: Ask): readonly string[] =>
   ask.mode === "explore" && countOf(ask) < MIN_EXPLORE ? [AT_LEAST] : [];
 
 /** Sends the repeat with the round's kept references, or refuses when its images can't be loaded. */
-async function sendRepeat(source: VariantsSource, ask: Ask) {
+export async function sendRepeat(source: VariantsSource, ask: Ask) {
   const request = repeatOf(ask);
   // A redo takes its references from the ask that made its variant, and is refused when a picture is gone.
   if (request.mode === "redo") return source.ask(request);
@@ -111,14 +112,18 @@ function showStart({ selector, preview }: WorkspaceModel, ask: Ask) {
  * the workspace shows it, or `null` when it already does.
  */
 function fillBox({ source, snapshot, askBox }: WorkspaceModel, ask: Ask): Keep | null {
-  const { draft } = askBox;
-  askBox.changeMode(ask.mode);
-  const repeat = repeatOf(ask);
-  if (repeat.mode === "explore") askBox.setCount(repeat.count);
   askBox.references.clear();
-  draft.restore({ text: ask.text, preset: null, typed: "" });
+  fillWords(askBox, ask);
   fixTo(source, snapshot.fixed, ask.keep);
   return sameKeep(snapshot.fixed, ask.keep) ? null : ask.keep;
+}
+
+/** Fills the box with an ask's words, mode and count. */
+export function fillWords(askBox: AskBox, ask: Ask) {
+  const repeat = repeatOf(ask);
+  askBox.changeMode(ask.mode);
+  if (repeat.mode === "explore") askBox.setCount(repeat.count);
+  askBox.draft.restore({ text: ask.text, preset: null, typed: "" });
 }
 
 /** Puts the round's kept references in the box as they load, unless the edit ended or changed first. */
@@ -135,10 +140,13 @@ function loadIntoBox(model: WorkspaceModel, ask: Ask, signal: AbortSignal) {
 
 /** What of the round the box doesn't hold: images that couldn't be loaded, and its count while the box asks for more. */
 export function editingNotes({ ask, missing }: Editing, askMode: AskMode, count: number): readonly string[] {
-  const images =
-    missing === 0 ? [] : [`${missing === 1 ? "1 image" : `${missing} images`} couldn't be loaded`];
+  const images = missingNotes(missing);
   return askMode === "explore" && count === MIN_EXPLORE ? [...images, ...countNotes(ask)] : images;
 }
+
+/** That `missing` of an ask's images couldn't be loaded into the box; nothing for none. */
+export const missingNotes = (missing: number): readonly string[] =>
+  missing === 0 ? [] : [`${missing === 1 ? "1 image" : `${missing} images`} couldn't be loaded`];
 
 const withMissing = (ask: Ask, missing: number) => (editing: Editing | null) =>
   editing?.ask.id === ask.id ? { ...editing, missing } : editing;
@@ -160,7 +168,7 @@ export function cancelEdit(model: WorkspaceModel, editing: Editing) {
 }
 
 /** Sets Fixed to `next`, freeing aspects before fixing others so it always leaves room to explore. */
-function fixTo(source: VariantsSource, current: Keep, next: Keep) {
+export function fixTo(source: VariantsSource, current: Keep, next: Keep) {
   const changed = ASPECT_ORDER.filter((aspect) => current[aspect] !== next[aspect]);
   for (const aspect of changed.filter((each) => !next[each])) source.fix(aspect, false);
   for (const aspect of changed.filter((each) => next[each])) source.fix(aspect, true);

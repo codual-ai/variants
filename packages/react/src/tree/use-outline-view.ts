@@ -111,7 +111,9 @@ export function useOutlineView(input: OutlineViewInput): OutlineView {
   };
   const [seen, setSeen] = useState({ previewing, newest });
   if (seen.previewing !== previewing || seen.newest !== newest) {
-    const next = seen.newest !== newest && newest !== null ? newest : following;
+    // With the newest gone, as an ask that made nothing is, the one before it isn't new.
+    const isNew = seen.newest === null || outline.rounds.has(seen.newest);
+    const next = isNew && seen.newest !== newest && newest !== null ? newest : following;
     setSeen({ previewing, newest });
     if (seen.previewing !== previewing) setEmpty(null);
     if (reveal.round !== next) goTo(next);

@@ -48,6 +48,9 @@ describe("reopening after Designlane renamed a screen's parts", () => {
       count: 2,
     });
     await asked;
+    await first.runs[0]!.accept(1, {
+      [SCREEN_FILE]: "export default function PaywallScreen() { return 5; }\n",
+    });
     await first.workspace.close();
 
     const renamed = { ...fakeFacts(), parts: () => [] };

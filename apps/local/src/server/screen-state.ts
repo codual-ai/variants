@@ -3,9 +3,7 @@ import type { AppFacts, ScreenSummary } from "@codual/variants-runner";
 import { listedRegions } from "./placed-regions.js";
 import { headCommit } from "./repo.js";
 import { platformOf, ROOT_ID } from "./snapshot.js";
-import type { ScreenState, VariantView, WorkspaceState } from "./store.js";
-
-const USABLE: ReadonlySet<Variant["status"]["state"]> = new Set(["accepted", "built"]);
+import { isReady, type ScreenState, type VariantView, type WorkspaceState } from "./store.js";
 
 interface OpenScreen {
   facts: AppFacts;
@@ -54,6 +52,7 @@ export async function freshScreen(
     rootCommit,
     tree,
     asks: [],
+    emptyAsk: null,
     views: { [ROOT_ID]: original },
     used: null,
     fixed: DEFAULT_FIXED,
@@ -64,7 +63,7 @@ export async function freshScreen(
 /** The variant `id`, which must have passed its checks to be used or grown from. */
 export function usable(tree: Tree, id: string): Variant {
   const variant = tree.variants.find((each) => each.id === id);
-  if (variant === undefined || variant.parent === null || !USABLE.has(variant.status.state)) {
+  if (variant === undefined || variant.parent === null || !isReady(variant)) {
     throw new Error("That variant isn't ready yet.");
   }
   return variant;

@@ -33,16 +33,14 @@ describe("round numbers", () => {
     });
   });
 
-  it("never change when an earlier round's variants fail or its ask is stopped with none", () => {
+  it("never change when an earlier round's variants fail or it has none yet", () => {
     const snapshot = workspaceOf(INTERLEAVED);
     const variants = snapshot.tree.variants.map((each) =>
       ["a1", "g1"].includes(each.id)
         ? { ...each, status: { state: "failed", reason: "Broken" } as const }
         : each,
     );
-    const asks = INTERLEAVED.map((ask) =>
-      ask.id === "d" ? { ...ask, variants: [], ended: "stopped" as const } : ask,
-    );
+    const asks = INTERLEAVED.map((ask) => (ask.id === "d" ? { ...ask, variants: [], seconds: null } : ask));
     expect(numbersOf({ ...snapshot, asks, tree: { ...snapshot.tree, variants } })).toEqual(NUMBERS);
   });
 
@@ -64,7 +62,7 @@ describe("round numbers", () => {
     ];
     const numbers = { a: "1", v: "1.1", b: "1.2", w: "1.1.1", x: "1.1.2", c: "1.1.3", r: "2" };
     expect(numbersOf(workspaceOf(asks))).toEqual(numbers);
-    const empty = asks.map((ask) => (ask.id === "c" ? { ...ask, variants: [] } : ask));
+    const empty = asks.map((ask) => (ask.id === "c" ? { ...ask, variants: [], seconds: null } : ask));
     expect(numbersOf(workspaceOf(empty))).toEqual(numbers);
   });
 });
@@ -252,7 +250,9 @@ describe("a long group", () => {
   });
 
   it("keeps the phone's round and the selected one", async () => {
-    const asks = longGroup(12).asks.map((ask) => (ask.id === "f6-" ? { ...ask, variants: [] } : ask));
+    const asks = longGroup(12).asks.map((ask) =>
+      ask.id === "f6-" ? { ...ask, variants: [], seconds: null } : ask,
+    );
     const { user } = renderWorkspace(fakeSource(workspaceOf(asks, "f4-1")));
     expect(numbersShown()).toEqual(["1", "Show 3 older", "1.4", "1.5", "1.6", "1.7", ...NEWEST]);
     // With nothing to show, Round 1.6 is selected while the phone stays on Round 1.4.
@@ -261,7 +261,9 @@ describe("a long group", () => {
   });
 
   it("hides no run of one", async () => {
-    const asks = longGroup(9).asks.map((ask) => (ask.id === "f4-" ? { ...ask, variants: [] } : ask));
+    const asks = longGroup(9).asks.map((ask) =>
+      ask.id === "f4-" ? { ...ask, variants: [], seconds: null } : ask,
+    );
     const { user } = renderWorkspace(fakeSource(workspaceOf(asks, "f2-1")));
     expect(numbersShown()).toEqual(["1", "1.1", "1.2", "Show 2 older", "1.5", "1.6", "1.7", "1.8", "1.9"]);
     await user.click(within(tree()).getByRole("treeitem", { name: "Show 2 older" }));

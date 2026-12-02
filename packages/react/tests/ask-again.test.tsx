@@ -135,7 +135,7 @@ describe("Ask again", () => {
     await showBoldPrice(user);
     await user.click(action("Round 1.1", "Ask again"));
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Codual can't find this round's images any more.",
+      "Codual can't find this ask's images any more.",
     );
     expect(source.ask).not.toHaveBeenCalled();
   });
@@ -146,7 +146,7 @@ describe("Ask again", () => {
     await showBoldPrice(user);
     await user.click(action("Round 1.1", "Ask again"));
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Codual can't find this round's images any more.",
+      "Codual can't find this ask's images any more.",
     );
     expect(source.ask).not.toHaveBeenCalled();
   });

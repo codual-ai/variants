@@ -103,6 +103,7 @@ export function acmeSnapshot(): VariantsSnapshot {
       sage: details("Fresh sage", "pale green, calm and light", "sketch"),
     },
     asks: [ask],
+    emptyAsk: null,
     used: null,
     fixed: KEEP_LOOKS,
     suggestions: SUGGESTIONS,
@@ -128,6 +129,7 @@ export function fakeSource(first: VariantsSnapshot = acmeSnapshot()) {
     use: vi.fn<VariantsSource["use"]>(),
     retryPreview: vi.fn<NonNullable<VariantsSource["retryPreview"]>>(),
     stop: vi.fn<NonNullable<VariantsSource["stop"]>>(),
+    dismissEmptyAsk: vi.fn<VariantsSource["dismissEmptyAsk"]>(() => publish({ ...current, emptyAsk: null })),
     undoUse: vi.fn<NonNullable<VariantsSource["undoUse"]>>(),
     rename: vi.fn<NonNullable<VariantsSource["rename"]>>(async (_screen, id, name) => {
       const details = { ...current.details[id]!, name: name || "Agent name" };

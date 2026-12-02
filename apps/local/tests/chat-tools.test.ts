@@ -294,6 +294,20 @@ describe("the chat tools", () => {
     }
   });
 
+  it("say what was asked, and why, when the last ask made nothing", async () => {
+    const { tools, post, runs } = await runningWorkspace();
+    expect(JSON.parse((await tools.call("variants_status")).text).emptyAsk).toBeNull();
+    await tools.call("variants_ask", TRY_LAYOUTS);
+    await post("/api/stop", { ask: runs[0]!.id });
+    expect(JSON.parse((await tools.call("variants_status")).text).emptyAsk).toEqual({
+      ask: "run1",
+      text: "Try 3 paywall layouts",
+      kind: "explore",
+      from: "original",
+      why: "Stopped before any design was ready.",
+    });
+  });
+
   it("say to check variants_status when an ask doesn't answer in time, instead of failing it", async () => {
     const { snapshots } = await servedWorkspace();
     const snapshot = await (await snapshots()).until(() => true);

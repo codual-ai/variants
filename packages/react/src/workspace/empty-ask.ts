@@ -1,0 +1,31 @@
+import { askText, quoted } from "../ask-rounds.js";
+import type { EmptyAskLineProps } from "../asks/empty-ask-line.js";
+import { missingNotes, sendRepeat, waitsFor } from "./ask-again.js";
+import { nameOfStart } from "./shown-view.js";
+import type { WorkspaceModel } from "./use-workspace-model.js";
+
+/** The line above the ask box about the last ask, when it made nothing; `null` otherwise. */
+export function emptyAskLineOf(model: WorkspaceModel): EmptyAskLineProps | null {
+  const { source, snapshot, pending } = model;
+  if (snapshot.emptyAsk === null) return null;
+  const { ask, why } = snapshot.emptyAsk;
+  const start = nameOfStart(snapshot, ask.from);
+  const off = waitsFor(model);
+  return {
+    why: [why, ...missingNotes(model.putBack.missing)].join(" "),
+    tip:
+      ask.quickAsk === "redo"
+        ? `Redoes ${start} again.`
+        : `Sends ${quoted(askText(ask), ask.quickAsk === null)} again, from ${start}.`,
+    off,
+    // Exactly the ask that made nothing, from where it started, whatever is in the box now.
+    onAskAgain: () => {
+      if (off === null) pending.run("ask", ask.from, () => sendRepeat(source, ask));
+      model.focusComposer();
+    },
+    onDismiss: () => {
+      source.dismissEmptyAsk(ask.id);
+      model.focusComposer();
+    },
+  };
+}

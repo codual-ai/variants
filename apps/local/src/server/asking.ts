@@ -27,7 +27,7 @@ import { branchCommit, changedFiles, headCommit } from "./repo.js";
 import type { SavedReferences } from "./saved-references.js";
 import { emptyView, freshScreen, usable } from "./screen-state.js";
 import { platformOf, ROOT_ID } from "./snapshot.js";
-import { endingOf, type ScreenState, type VariantView, type WorkspaceState } from "./store.js";
+import { dropEmptyAsks, endingOf, type ScreenState, type VariantView, type WorkspaceState } from "./store.js";
 import { variantCode } from "./variant-view.js";
 
 const MS_PER_SECOND = 1000;
@@ -88,8 +88,6 @@ export class Asking {
   readonly #line: PreviewLine;
   /** Screens whose ask is starting and not yet live, so a second ask can't start beside it. */
   readonly #starting = new Set<string>();
-  /** Stopped asks whose agent is still stopping: their screen takes no new ask until it has, so the two never overlap. */
-  readonly #stopping = new Set<LiveAsk>();
   readonly #stopWatching: () => void;
 
   constructor(private readonly options: AskingOptions) {
@@ -103,7 +101,7 @@ export class Asking {
   /** Whether an ask is starting or still being answered on the screen. */
   isAsking(screenId: string): boolean {
     const isOn = (ask: LiveAsk) => ask.screen.id === screenId;
-    return this.#starting.has(screenId) || this.#live.some(isOn) || [...this.#stopping].some(isOn);
+    return this.#starting.has(screenId) || this.#live.some(isOn);
   }
 
   /** Where a variant's preview is right now: waiting, drawing or held up; undefined when nothing is drawing it. */
@@ -188,6 +186,7 @@ export class Asking {
     if (quickAsk === null && keepOnce === undefined) screenState.fixed = keep;
     const variants = run.variants.map((variant) => variant.id);
     for (const id of variants) screenState.views[id] = emptyView();
+    screenState.emptyAsk = null;
     screenState.asks.push({
       id: run.id,
       text,
@@ -218,13 +217,16 @@ export class Asking {
   }
 
   /**
-   * Stops an ask still being answered: its agent stops, the variants ready so far stay, and the rest are left out.
+   * Stops an ask still being answered: its agent stops, the variants ready so far stay, and the rest are left out. It
+   * runs until its agent has stopped, so its screen takes no new ask beside it.
    */
   async stop(screenId: string, askId: string): Promise<void> {
     const live = this.#live.find((ask) => ask.run.id === askId && ask.screen.id === screenId);
-    if (live === undefined) throw new Error("That ask isn't running any more.");
+    if (live === undefined || live.isStopped) throw new Error("That ask isn't running any more.");
     live.isStopped = true;
-    await this.#finish(live);
+    const variants = live.run.variants.map(leftUnfinished);
+    await live.run.close().catch(this.options.fail);
+    this.#end(live, variants);
   }
 
   /** Stops every agent still drafting and removes the runs' worktrees, then waits for the previews under way. */
@@ -269,25 +271,29 @@ export class Asking {
     this.options.changed();
   }
 
+  /** Ends an ask whose agent is done; a stopped one ends as its agent has stopped. */
   async #finish(live: LiveAsk) {
+    if (live.isStopped) return;
+    this.#end(live, live.run.variants);
+    await live.run.close().catch(this.options.fail);
+  }
+
+  /** Ends an ask with the variants it has: one that made none is no round, and is kept as the screen's empty ask. */
+  #end(live: LiveAsk, variants: readonly Variant[]) {
     const index = this.#live.indexOf(live);
     if (index === -1) return;
     this.#live.splice(index, 1);
     const screenState = this.#screenState(live.screen.id);
     const ask = screenState.asks.find((each) => each.id === live.run.id);
-    // A stopped ask keeps the variants that were ready; the ones still drafting never finish.
-    const variants = live.isStopped ? live.run.variants.map(leftUnfinished) : live.run.variants;
     if (ask !== undefined) {
       ask.seconds = secondsSince(live.started);
       const ended = live.isStopped ? stoppedEnding(ask, variants) : endingOf(ask, variants);
       if (ended !== undefined) ask.ended = ended;
     }
     screenState.tree = { ...screenState.tree, variants: [...screenState.tree.variants, ...variants] };
+    screenState.emptyAsk = dropEmptyAsks(screenState).at(-1) ?? null;
     live.release();
-    if (live.isStopped) this.#stopping.add(live);
     this.options.changed();
-    await live.run.close().catch(this.options.fail);
-    this.#stopping.delete(live);
   }
 
   /**

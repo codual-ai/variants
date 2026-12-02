@@ -18,6 +18,7 @@ describe("snapshotOf", () => {
       tree,
       views: {},
       asks: [{ id: "run", variants: ["run/1", "run/2"], count: 1, seconds: 10 }],
+      emptyAsk: null,
       used: null,
       fixed: {},
       names: {},
