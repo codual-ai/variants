@@ -74,11 +74,11 @@ export interface FakeRun extends AskRun {
   closed: boolean;
 }
 
-/** Starts fake runs in `repo`, each giving its variants real branches from the base commit. */
-export function fakeRuns(repo: string) {
+/** Starts fake runs in `repo`, each giving its variants real branches from the base commit; ids start with `prefix`. */
+export function fakeRuns(repo: string, prefix = "run") {
   const runs: FakeRun[] = [];
   const startRun: StartRun = async (request, options) => {
-    const id = `run${runs.length + 1}`;
+    const id = `${prefix}${runs.length + 1}`;
     let variants: Variant[] = [];
     const add = (number: number) => {
       const branch = `variants/${id}/${number}`;

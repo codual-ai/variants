@@ -29,6 +29,20 @@ export class SavedReferences {
     }
   }
 
+  /** The references as they were sent; undefined when a picture is gone, so none is ever left out unsaid. */
+  async load(saved: readonly SavedReference[]): Promise<Reference[] | undefined> {
+    const loaded = await Promise.all(saved.map((reference) => this.#loadOne(reference)));
+    return loaded.every((reference) => reference !== undefined) ? loaded : undefined;
+  }
+
+  async #loadOne(saved: SavedReference): Promise<Reference | undefined> {
+    if (saved.kind === "link") return saved;
+    const picture = await this.read(saved.file);
+    if (picture === undefined) return undefined;
+    const source = saved.source === undefined ? {} : { source: saved.source };
+    return { kind: "image", data: picture.data.toString("base64"), ...source };
+  }
+
   async #saveOne(reference: Reference): Promise<SavedReference> {
     if (reference.kind === "link") return reference;
     const type = imageTypeOfBase64(reference.data);

@@ -200,6 +200,8 @@ const ACTIONS = new Map<
     async (workspace, body) => workspace.dismissEmptyAsk(askIdRequestSchema.parse(body).ask),
   ],
   [API.stop, (workspace, body) => workspace.stop(askIdRequestSchema.parse(body).ask)],
+  [API.startQueue, (workspace, body) => workspace.startQueue(askIdRequestSchema.parse(body).ask)],
+  [API.unqueue, (workspace, body) => workspace.unqueue(askIdRequestSchema.parse(body).ask)],
   [API.retryPreview, (workspace, body) => workspace.retryPreview(variantRequestSchema.parse(body).variant)],
   [
     API.fixed,

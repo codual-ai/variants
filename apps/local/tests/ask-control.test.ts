@@ -3,32 +3,18 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { gitIn } from "../../../packages/runner/tests/helpers/repo.js";
 import { CHANGED_SINCE } from "../src/server/apply-variant.js";
-import { ONE_ASK_AT_A_TIME } from "../src/server/asking.js";
 import { explore, SCREEN_FILE, SCREEN_TEXT } from "./helpers/fakes.js";
 import { servedWorkspace } from "./helpers/served.js";
 
 const VARIANT_TEXT = "export default function PaywallScreen() { return 'warm'; }\n";
 
 describe("running one ask at a time", () => {
-  it("refuses a second ask on the screen while one runs, then takes one once it's done", async () => {
-    const { post, snapshots, runs } = await servedWorkspace();
-    const stream = await snapshots();
-    expect((await post("/api/ask", explore(2))).status).toBe(202);
-    const refused = await post("/api/ask", explore(2));
-    expect(refused.status).toBe(409);
-    expect(await refused.text()).toBe(ONE_ASK_AT_A_TIME);
-    expect((await stream.until((snapshot) => snapshot.error !== null)).error).toBe(ONE_ASK_AT_A_TIME);
+  it("queues a second ask sent while the first is still starting, rather than start it beside it", async () => {
+    const { post, runs, workspace } = await servedWorkspace();
+    const answers = await Promise.all([post("/api/ask", explore(2)), post("/api/ask", explore(2))]);
+    expect(answers.map(({ status }) => status)).toEqual([202, 202]);
     expect(runs).toHaveLength(1);
-    runs[0]!.finish();
-    await stream.until((snapshot) => snapshot.asks[0]?.seconds !== null);
-    expect((await post("/api/ask", explore(2))).status).toBe(202);
-  });
-
-  it("refuses a second ask sent while the first is still starting", async () => {
-    const { post, runs } = await servedWorkspace();
-    const [first, second] = await Promise.all([post("/api/ask", explore(2)), post("/api/ask", explore(2))]);
-    expect([first.status, second.status].sort()).toEqual([202, 409]);
-    expect(runs).toHaveLength(1);
+    expect(workspace.snapshot().queue.asks).toHaveLength(1);
   });
 
   it("stops an ask: the ready variants stay, the rest are left out, and later events change nothing", async () => {

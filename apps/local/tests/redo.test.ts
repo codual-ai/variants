@@ -3,7 +3,6 @@ import path from "node:path";
 import type { Keep } from "@codual/variants-core";
 import { describe, expect, it } from "vitest";
 import { gitIn } from "../../../packages/runner/tests/helpers/repo.js";
-import { ONE_ASK_AT_A_TIME } from "../src/server/asking.js";
 import { explore, KEEP_TEXT, SCREEN_FILE, SCREEN_ID } from "./helpers/fakes.js";
 import { openWorkspace, servedWorkspace } from "./helpers/served.js";
 
@@ -92,16 +91,17 @@ describe("a redo", () => {
     expect((await post("/api/ask", explore(2))).status).toBe(202);
   });
 
-  it("refuses your current screen, a variant no ask made, and a second ask while one runs, saying why", async () => {
-    const { post, runs } = await oneRound();
+  it("refuses your current screen and a variant no ask made, saying why, and waits in the queue", async () => {
+    const { post, runs, workspace } = await oneRound();
     const refusal = async (body: unknown) => (await post("/api/ask", body)).text();
     expect(await refusal({ ...REDO, from: "original" })).toContain("put one on the phone first");
     expect(await refusal({ ...REDO, from: "nowhere" })).toContain(
       "doesn't have the ask that made this variant",
     );
     await post("/api/ask", REDO);
-    expect(await refusal(REDO)).toBe(ONE_ASK_AT_A_TIME);
+    expect((await post("/api/ask", REDO)).status).toBe(202);
     expect(runs).toHaveLength(2);
+    expect(workspace.snapshot().queue.asks).toMatchObject([{ quickAsk: "redo", from: "run1/1" }]);
   });
 
   it("is never a typed ask in disguise: no words, locks or mode of its own", async () => {

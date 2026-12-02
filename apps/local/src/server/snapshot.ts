@@ -3,7 +3,7 @@ import { type AppFacts, type ScreenSummary, unreadableLayoutMessage } from "@cod
 import { API, type PreviewPhase, type SavedReference, type Snapshot, type SuggestionRecord } from "../api.js";
 import { emptyWhy } from "./empty-why.js";
 import { afterLastTry, classifyFailure } from "./preview-failure.js";
-import type { ScreenState, VariantView, WorkspaceState } from "./store.js";
+import type { EmptyAsk, ScreenState, VariantView, WorkspaceState } from "./store.js";
 
 /** The original screen's id in every variants tree. */
 export const ROOT_ID = "original";
@@ -43,6 +43,8 @@ export interface SnapshotInput {
   tree: Tree;
   /** Its variants Codual has turned a draft of down in an ask still being answered. */
   rejected: ReadonlySet<string>;
+  /** Whether the screen's queue waits for Start. */
+  isQueueHeld: boolean;
   /** Where a variant's preview is while it waits or is drawn; undefined when nothing is drawing it. */
   livePreview: (variantId: string) => PreviewPhase | undefined;
   /** Whether a variant's failed preview has had every automatic try. */
@@ -68,6 +70,7 @@ const isShown = ({ status }: Variant) => status.state !== "failed" && status.sta
  */
 export function snapshotOf(input: SnapshotInput): Snapshot {
   const { screen, screenState, state } = input;
+  const emptyAsk = screenState.emptyAsks.at(-1);
   const platform = platformOf(screen);
   const variants = input.tree.variants.filter(isShown);
   const kept = new Set(variants.map((variant) => variant.id));
@@ -114,10 +117,11 @@ export function snapshotOf(input: SnapshotInput): Snapshot {
     tree: { ...input.tree, variants },
     details,
     asks: screenState.asks.map((ask) => shownAsk(ask, kept)),
-    emptyAsk:
-      screenState.emptyAsk === null
-        ? null
-        : { ask: shownAsk(screenState.emptyAsk, kept), why: emptyWhy(screenState.emptyAsk) },
+    queue: {
+      asks: screenState.queue.map(({ baseCommit: _baseCommit, ...ask }) => shownAsk(ask, kept)),
+      isHeld: input.isQueueHeld,
+    },
+    emptyAsk: emptyAsk === undefined ? null : { ask: shownAsk(emptyAsk, kept), why: emptyWhy(emptyAsk) },
     starred: screenState.starred.filter((id) => kept.has(id)),
     fixed: screenState.fixed,
     used:
@@ -159,8 +163,8 @@ function previewOf(
   return { preview: { phase: "failed", reason: failure.reason } };
 }
 
-/** A saved ask as the page gets it, with only the variants still shown. */
-const shownAsk = ({ references, ...ask }: ScreenState["asks"][number], kept: ReadonlySet<string>) => ({
+/** A saved ask, or an empty one, as the page gets it, with only the variants still shown. */
+const shownAsk = ({ references, unstarted: _unstarted, ...ask }: EmptyAsk, kept: ReadonlySet<string>) => ({
   ...ask,
   variants: ask.variants.filter((id) => kept.has(id)),
   ...(references !== undefined && { references: references.map(shownReference) }),

@@ -1,6 +1,7 @@
+import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { leavesRoom, NO_ROOM, type Tree, type Variant } from "@codual/variants-core";
+import { leavesRoom, NO_ROOM, type Reference, type Tree, type Variant } from "@codual/variants-core";
 import type {
   AppFacts,
   FactsProvider,
@@ -9,7 +10,15 @@ import type {
   ScreenSummary,
   VariantPreview,
 } from "@codual/variants-runner";
-import { type AskRequestBody, askKind, type PreviewPhase, type StartedAsk, type WordedAsk } from "../api.js";
+import {
+  type AskRequestBody,
+  askKind,
+  MAX_QUEUED,
+  type PreviewPhase,
+  type SavedReference,
+  type StartedAsk,
+  type WordedAsk,
+} from "../api.js";
 import type { AskRun, StartRun } from "./ask-run.js";
 import { AutoRetries } from "./auto-retries.js";
 import { placedRegions } from "./placed-regions.js";
@@ -24,13 +33,26 @@ import { branchCommit, changedFiles, headCommit } from "./repo.js";
 import type { SavedReferences } from "./saved-references.js";
 import { emptyView, freshScreen, usable } from "./screen-state.js";
 import { platformOf, ROOT_ID } from "./snapshot.js";
-import { dropEmptyAsks, endingOf, type ScreenState, type VariantView, type WorkspaceState } from "./store.js";
+import {
+  dropEmptyAsks,
+  endingOf,
+  type QueuedAsk,
+  type SavedAsk,
+  type ScreenState,
+  type VariantView,
+  type WorkspaceState,
+} from "./store.js";
 import { variantCode } from "./variant-view.js";
 
 const MS_PER_SECOND = 1000;
 const MAX_REASON_LENGTH = 160;
-export const ONE_ASK_AT_A_TIME =
-  "An ask is already running on this screen. Stop it or wait for it to finish.";
+export const QUEUE_FULL = `Up to ${MAX_QUEUED} asks can wait at once. Wait for one to start, or remove one.`;
+export const NOT_QUEUED = "That ask isn't in the queue any more.";
+export const STARTING = "That ask is starting, so it can't be taken out.";
+export const NOT_FIRST = "Only the first ask in the queue can start.";
+export const START_GONE = "The design this ask starts from is gone, so it didn't run.";
+export const PICTURES_GONE = "Codual can't find this ask's pictures any more, so it didn't run.";
+export const QUEUE_NOT_SAVED = "Codual couldn't save to disk, so the queue waits. Press Start to try again.";
 const SIMULATOR_HELD = "another Codual window is using it";
 const STOPPED_BY_YOU = "You stopped this ask.";
 
@@ -50,14 +72,21 @@ export interface AskingOptions {
   branch: string;
   /** Called after every change, to publish and save it. */
   changed: () => void;
+  /** Publishes every change so far and settles once it's saved. */
+  save: () => Promise<void>;
   /** Called with whatever went wrong in the background. */
   fail: (error: unknown) => void;
   /** How previews are tried; `PREVIEW_BUDGET_MS` and `RETRY_WAIT_MS` by default. */
   previewTries?: PreviewTries;
 }
 
+/** An ask as it was sent, with everything it's sent with; a redo's comes from the ask that made its variant. */
+type SentAsk = WordedAsk | Awaited<ReturnType<typeof redoOf>>;
+
 /** One ask being answered on a screen. */
 interface LiveAsk {
+  /** Its run's id, or the id it was given in the queue. */
+  id: string;
   screen: ScreenSummary;
   run: AskRun;
   started: number;
@@ -76,8 +105,9 @@ interface FailedDesign extends FailedPreview {
 }
 
 /**
- * The asks being answered: each starts a run, its events update the screen's tree, and each accepted variant is
- * read and rendered. A screen's tree is its saved tree plus the variants of its asks still being answered.
+ * The asks being answered, one at a time on each screen, with the screen's queue behind it: each starts a run, its
+ * events update the screen's tree, and each accepted variant is read and rendered. A screen's tree is its saved tree
+ * plus the variants of its asks still being answered.
  */
 export class Asking {
   readonly #live: LiveAsk[] = [];
@@ -89,8 +119,15 @@ export class Asking {
   readonly #ahead = new PreviewQueue((screenId) => this.#drawAhead(screenId));
   /** The open screens' previews, drawn one at a time before any screen is drawn ahead. */
   readonly #line: PreviewLine;
-  /** Screens whose ask is starting and not yet live, so a second ask can't start beside it. */
-  readonly #starting = new Set<string>();
+  /** The last ask sent on each screen, so each is taken in once the one before has started or joined the queue. */
+  readonly #turns = new Map<string, Promise<unknown>>();
+  /** Screens whose next queued ask is starting, until its run has. */
+  readonly #starting = new Map<string, Promise<void>>();
+  /** Screens whose queue waits for Start: those saved with one when Codual started, or whose start couldn't be saved. */
+  readonly #held = new Set<string>();
+  /** Each screen's queued ask whose start is being saved: saved as started, still in the queue until that's on disk. */
+  readonly #saving = new Map<string, QueuedAsk>();
+  #isClosing = false;
   readonly #stopWatching: () => void;
   readonly #autoRetries: AutoRetries<FailedDesign>;
   /** The retry lined up now, and how to take it back out of line while it waits. */
@@ -110,12 +147,32 @@ export class Asking {
       },
       options.previewTries?.retryWaitMs,
     );
+    for (const [id, screenState] of Object.entries(options.state.screens))
+      if (screenState.queue.length > 0) this.#held.add(id);
+  }
+
+  /** A screen's state as it's saved, its tree with the live variants, and an ask whose start is being saved as started. */
+  savedScreen(screenId: string, screenState: ScreenState): ScreenState {
+    const saved = { ...screenState, tree: this.treeOf(screenId) };
+    const starting = this.#saving.get(screenId);
+    if (starting === undefined) return saved;
+    const { baseCommit: _baseCommit, ...ask } = starting;
+    return { ...saved, queue: saved.queue.filter((each) => each !== starting), asks: [...saved.asks, ask] };
+  }
+
+  /** Starts nothing more from any queue, as Codual stops; what waits stays saved. */
+  stopStarting() {
+    this.#isClosing = true;
+  }
+
+  /** Whether the screen's queue waits for Start. */
+  isHeld(screenId: string): boolean {
+    return this.#held.has(screenId);
   }
 
   /** Whether an ask is starting or still being answered on the screen. */
-  isAsking(screenId: string): boolean {
-    const isOn = (ask: LiveAsk) => ask.screen.id === screenId;
-    return this.#starting.has(screenId) || this.#live.some(isOn);
+  #isRunning(screenId: string): boolean {
+    return this.#starting.has(screenId) || this.#live.some((ask) => ask.screen.id === screenId);
   }
 
   /** Where a variant's preview is right now: waiting, drawing or held up; undefined when nothing is drawing it. */
@@ -143,16 +200,25 @@ export class Asking {
     return { ...saved, variants: [...saved.variants, ...live] };
   }
 
-  /** Starts the ask's run and returns the ask's id and its variants' ids. */
-  async ask(screen: ScreenSummary, body: AskRequestBody): Promise<StartedAsk> {
+  /**
+   * Starts the ask's run, or adds it to the queue while an ask runs or waits on the screen; returns its id and its
+   * variants' ids, none while it waits.
+   */
+  ask(screen: ScreenSummary, body: AskRequestBody): Promise<StartedAsk> {
+    const before = this.#turns.get(screen.id) ?? Promise.resolve();
+    const taken = before.then(() => this.#take(screen, body));
+    this.#turns.set(
+      screen.id,
+      taken.catch(() => undefined),
+    );
+    return taken;
+  }
+
+  async #take(screen: ScreenSummary, body: AskRequestBody): Promise<StartedAsk> {
     if (body.mode !== "redo") checkAsk(screen, body);
-    if (this.isAsking(screen.id)) throw new Error(ONE_ASK_AT_A_TIME);
-    this.#starting.add(screen.id);
-    try {
-      return await this.#start(screen, body.mode === "redo" ? await this.#redo(screen, body.from) : body);
-    } finally {
-      this.#starting.delete(screen.id);
-    }
+    const sent = body.mode === "redo" ? await this.#redo(screen, body.from) : body;
+    const isBusy = this.#isRunning(screen.id) || this.#screenState(screen.id).queue.length > 0;
+    return isBusy ? this.#queue(screen, sent) : this.#start(screen, sent);
   }
 
   #redo(screen: ScreenSummary, from: string) {
@@ -160,62 +226,122 @@ export class Asking {
     return redoOf(screen.id, from, this.#screenState(screen.id), this.options.references);
   }
 
-  async #start(
+  async #start(screen: ScreenSummary, sent: SentAsk): Promise<StartedAsk> {
+    const screenState = await this.#current(screen, sent.from);
+    const baseCommit = await this.#baseOf(screen.id, sent.from);
+    const saved = await this.options.references.save(sent.references ?? []);
+    const run = await this.#run(screen, baseCommit, { ...sent, count: countOf(sent) }, sent.references ?? []);
+    const ask = savedAsk(run.id, sent, saved);
+    takeSent(screenState, sent);
+    screenState.asks.push(ask);
+    this.#answer(screen, ask, run);
+    return { id: ask.id, variants: ask.variants };
+  }
+
+  /** Adds an ask to the screen's queue, to run as it is now, from the design it starts from, whatever changes. */
+  async #queue(screen: ScreenSummary, sent: SentAsk): Promise<StartedAsk> {
+    const screenState = this.#screenState(screen.id);
+    if (screenState.queue.length >= MAX_QUEUED) throw new Error(QUEUE_FULL);
+    const baseCommit = await this.#baseOf(screen.id, sent.from);
+    const saved = await this.options.references.save(sent.references ?? []);
+    const ask = { ...savedAsk(`queued-${randomUUID()}`, sent, saved), baseCommit };
+    takeSent(screenState, sent);
+    screenState.queue.push(ask);
+    // The ask before it may have ended while this one was taken in.
+    this.#startNext(screen);
+    return { id: ask.id, variants: [] };
+  }
+
+  /** Starts the screen's next queued ask, unless an ask runs there or its queue waits for Start. */
+  #startNext(screen: ScreenSummary) {
+    const [next] = this.#screenState(screen.id).queue;
+    if (next === undefined || this.#isClosing || this.#held.has(screen.id) || this.#isRunning(screen.id))
+      return;
+    const starting = this.#startQueued(screen, next)
+      .catch(this.options.fail)
+      .finally(() => {
+        this.#starting.delete(screen.id);
+        this.#startNext(screen);
+      });
+    this.#starting.set(screen.id, starting);
+  }
+
+  /**
+   * Starts a queued ask as it was sent, from the commit it was sent from. It's saved as started before its run starts,
+   * so nothing runs it twice; one that can't start is kept with why as an ask that made nothing, and the next starts.
+   */
+  async #startQueued(screen: ScreenSummary, queued: QueuedAsk) {
+    const screenState = this.#screenState(screen.id);
+    this.#saving.set(screen.id, queued);
+    try {
+      await this.options.save();
+    } catch {
+      this.#held.add(screen.id);
+      throw new Error(QUEUE_NOT_SAVED);
+    } finally {
+      this.#saving.delete(screen.id);
+    }
+    // Saved as started meanwhile; saved again in the queue, where it stays, as Codual stops.
+    if (this.#isClosing) {
+      this.options.changed();
+      return;
+    }
+    const { baseCommit, ...ask } = queued;
+    screenState.queue = screenState.queue.filter((each) => each !== queued);
+    screenState.asks.push(ask);
+    try {
+      const shownBase = await this.#baseOf(screen.id, ask.from).catch(() => undefined);
+      if (shownBase !== baseCommit) throw new Error(START_GONE);
+      const references = await this.options.references.load(ask.references ?? []);
+      if (references === undefined) throw new Error(PICTURES_GONE);
+      this.#answer(
+        screen,
+        ask,
+        await this.#run(screen, baseCommit, { ...ask, count: ask.count ?? 1 }, references),
+      );
+    } catch (error) {
+      screenState.asks = screenState.asks.filter((each) => each !== ask);
+      screenState.emptyAsks.push({ ...ask, seconds: 0, unstarted: messageOf(error) });
+    }
+    this.options.changed();
+  }
+
+  /** Starts a run of the ask from `baseCommit`. */
+  #run(
     screen: ScreenSummary,
-    body: WordedAsk | Awaited<ReturnType<typeof redoOf>>,
-  ): Promise<StartedAsk> {
-    const screenState = await this.#current(screen, body.from);
-    const tree = this.treeOf(screen.id);
-    const from = tree.variants.find((variant) => variant.id === body.from);
-    if (from === undefined) throw new Error("That variant is gone. Reload the page.");
+    baseCommit: string,
+    ask: Pick<SavedAsk, "text" | "mode" | "quickAsk" | "from" | "selection" | "keep"> & { count: number },
+    references: readonly Reference[],
+  ): Promise<AskRun> {
     const { repo, workDir, factsProvider } = this.options;
-    const baseCommit =
-      from.parent === null ? screenState.rootCommit : await branchCommit(repo, usable(tree, from.id).branch);
-    const { text, mode, quickAsk, selection, keep, keepOnce, references } = body;
-    const count = mode === "explore" ? body.count : 1;
     const platform = platformOf(screen);
     const request = {
       repo,
       baseCommit,
       workDir,
       platform,
-      selection,
-      ask: text,
-      keep,
-      mode: askKind(body),
-      count,
-      references,
+      selection: ask.selection,
+      ask: ask.text,
+      keep: ask.keep,
+      mode: askKind(ask),
+      count: ask.count,
+      references: [...references],
     };
-    const saved = await this.options.references.save(references ?? []);
     // Started now, so the agent's first preview doesn't wait for the simulator to boot.
     void this.options.previews.ready(platform);
     const preview = (drafted: FileChanges) => this.#preview(screen, baseCommit, drafted);
-    const run = await this.options.startRun(request, {
-      tree,
-      parent: from.id,
-      facts: factsProvider,
-      preview,
-    });
-    // A quick or starter ask's preset, or an Ask again's, is for that ask alone; Fixed stays as the user set it.
-    if (quickAsk === null && keepOnce === undefined) screenState.fixed = keep;
-    const variants = run.variants.map((variant) => variant.id);
-    for (const id of variants) screenState.views[id] = emptyView();
-    screenState.emptyAsk = null;
-    screenState.asks.push({
-      id: run.id,
-      text,
-      mode,
-      quickAsk,
-      from: from.id,
-      selection: run.selection,
-      keep,
-      variants,
-      count,
-      seconds: null,
-      startedAt: Date.now(),
-      references: saved,
-    });
+    const tree = this.treeOf(screen.id);
+    return this.options.startRun(request, { tree, parent: ask.from, facts: factsProvider, preview });
+  }
+
+  /** Follows the run of an ask that just started, until it's over. */
+  #answer(screen: ScreenSummary, ask: SavedAsk, run: AskRun) {
+    const { views } = this.#screenState(screen.id);
+    ask.selection = run.selection;
+    ask.variants = run.variants.map((variant) => variant.id);
+    for (const id of ask.variants) views[id] = emptyView();
     const live: LiveAsk = {
+      id: ask.id,
       screen,
       run,
       started: Date.now(),
@@ -226,16 +352,49 @@ export class Asking {
     this.#live.push(live);
     run.subscribe((event) => this.#onEvent(live, event));
     void run.done.then(() => this.#finish(live));
-    this.showCurrent(screen);
-    return { id: run.id, variants };
+    if (this.options.state.screen === screen.id) this.showCurrent(screen);
+  }
+
+  /** The commit an ask from a design starts at; refuses one that's gone or not ready. */
+  async #baseOf(screenId: string, from: string): Promise<string> {
+    const variant = this.treeOf(screenId).variants.find(({ id }) => id === from);
+    if (variant === undefined) throw new Error("That variant is gone. Reload the page.");
+    return this.#commitOf(screenId, from)();
+  }
+
+  /** Start: starts a queue that waits for it, with its first ask, which must be this one, since each start costs. */
+  startQueue(askId: string) {
+    const { screen, screenState } = this.#queued(askId);
+    if (screenState.queue[0]?.id !== askId) throw new Error(NOT_FIRST);
+    this.#held.delete(screen.id);
+    this.#startNext(screen);
+  }
+
+  /** Takes an ask out of its screen's queue; the queue waits for Start still, while anything is left in it. */
+  unqueue(askId: string) {
+    const { screen, screenState } = this.#queued(askId);
+    if (this.#saving.get(screen.id)?.id === askId) throw new Error(STARTING);
+    screenState.queue = screenState.queue.filter(({ id }) => id !== askId);
+    if (screenState.queue.length === 0) this.#held.delete(screen.id);
+  }
+
+  /** A queued ask's screen, open or not. */
+  #queued(askId: string) {
+    const { facts, state } = this.options;
+    for (const screen of facts.screens()) {
+      const screenState = state.screens[screen.id];
+      if (screenState?.queue.some(({ id }) => id === askId)) return { screen, screenState };
+    }
+    throw new Error(NOT_QUEUED);
   }
 
   /**
    * Stops an ask still being answered: its agent stops, the variants ready so far stay, and the rest are left out. It
-   * runs until its agent has stopped, so its screen takes no new ask beside it.
+   * runs until its agent has stopped, so the next in the queue never starts beside it.
    */
   async stop(screenId: string, askId: string): Promise<void> {
-    const live = this.#live.find((ask) => ask.run.id === askId && ask.screen.id === screenId);
+    await this.#starting.get(screenId);
+    const live = this.#live.find((ask) => ask.id === askId && ask.screen.id === screenId);
     if (live === undefined || live.isStopped) throw new Error("That ask isn't running any more.");
     live.isStopped = true;
     const variants = live.run.variants.map(leftUnfinished);
@@ -245,21 +404,24 @@ export class Asking {
 
   /** Stops every agent still drafting and removes the runs' worktrees, then waits for the previews under way. */
   async close() {
+    this.stopStarting();
     this.#autoRetries.close();
     this.#stopWatching();
     await this.#line.close();
     await this.#ahead.close();
+    await Promise.all(this.#starting.values());
     await Promise.all(this.#live.map(({ run }) => run.close()));
     await Promise.all(this.#showing);
   }
 
   /**
    * The screen's state to grow from. An ask from the original after the screen's code changed in the branch (a
-   * used variant committed, say) starts the screen's tree again from the branch, unless an ask is still going.
+   * used variant committed, say) starts the screen's tree again from the branch. Never while an ask runs or waits,
+   * as it's only called when none does.
    */
   async #current(screen: ScreenSummary, from: string): Promise<ScreenState> {
     const screenState = this.#screenState(screen.id);
-    if (from !== ROOT_ID || this.#live.some((ask) => ask.screen.id === screen.id)) return screenState;
+    if (from !== ROOT_ID) return screenState;
     const { repo, facts, state, branch } = this.options;
     const head = await headCommit(repo);
     const files = facts.filesFor({ kind: "screen", screen: screen.id }).map((file) => file.file);
@@ -269,13 +431,13 @@ export class Asking {
     return fresh;
   }
 
-  #onEvent({ screen, run, started, rejected, isStopped }: LiveAsk, event: RunEvent) {
+  #onEvent({ id: askId, screen, run, started, rejected, isStopped }: LiveAsk, event: RunEvent) {
     if (isStopped) return;
     const id = `${run.id}/${event.variant}`;
     if (event.type === "rejected") rejected.add(id);
     if (event.type === "replacing") {
       const screenState = this.#screenState(screen.id);
-      screenState.asks.find((ask) => ask.id === run.id)?.variants.push(id);
+      screenState.asks.find((ask) => ask.id === askId)?.variants.push(id);
       screenState.views[id] = emptyView();
     }
     if (event.type === "accepted") {
@@ -293,21 +455,25 @@ export class Asking {
     await live.run.close().catch(this.options.fail);
   }
 
-  /** Ends an ask with the variants it has: one that made none is no round, and is kept as the screen's empty ask. */
+  /**
+   * Ends an ask with the variants it has, however it went, and starts the next in the queue: one that made none is no
+   * round, and is kept as the screen's latest empty ask.
+   */
   #end(live: LiveAsk, variants: readonly Variant[]) {
     const index = this.#live.indexOf(live);
     if (index === -1) return;
     this.#live.splice(index, 1);
     const screenState = this.#screenState(live.screen.id);
-    const ask = screenState.asks.find((each) => each.id === live.run.id);
+    const ask = screenState.asks.find((each) => each.id === live.id);
     if (ask !== undefined) {
       ask.seconds = secondsSince(live.started);
       const ended = live.isStopped ? stoppedEnding(ask, variants) : endingOf(ask, variants);
       if (ended !== undefined) ask.ended = ended;
     }
     screenState.tree = { ...screenState.tree, variants: [...screenState.tree.variants, ...variants] };
-    screenState.emptyAsk = dropEmptyAsks(screenState).at(-1) ?? null;
+    screenState.emptyAsks.push(...dropEmptyAsks(screenState));
     live.release();
+    this.#startNext(live.screen);
     this.options.changed();
   }
 
@@ -357,13 +523,13 @@ export class Asking {
   }
 
   #showVariant(screen: ScreenSummary, variantId: string, place: LinePlace = "back"): Promise<void> {
-    return this.#show(screen, variantId, this.#commitOf(screen, variantId), place);
+    return this.#show(screen, variantId, this.#commitOf(screen.id, variantId), place);
   }
 
   /** Where a design's code is: the screen's root commit for its current code, else its variant's branch. */
-  #commitOf(screen: ScreenSummary, variantId: string): () => Promise<string> {
-    if (variantId === ROOT_ID) return async () => this.#screenState(screen.id).rootCommit;
-    return () => branchCommit(this.options.repo, usable(this.treeOf(screen.id), variantId).branch);
+  #commitOf(screenId: string, variantId: string): () => Promise<string> {
+    if (variantId === ROOT_ID) return async () => this.#screenState(screenId).rootCommit;
+    return () => branchCommit(this.options.repo, usable(this.treeOf(screenId), variantId).branch);
   }
 
   /** Whether the design's failed preview has had every automatic try, so only Load again draws it. */
@@ -376,7 +542,7 @@ export class Asking {
     if (variantId !== ROOT_ID) usable(this.treeOf(screen.id), variantId);
     if (this.#screenState(screen.id).views[variantId]?.previewFailed !== true) return;
     this.#autoRetries.forget(this.#keyOf(screen.id, variantId));
-    void this.#show(screen, variantId, this.#commitOf(screen, variantId));
+    void this.#show(screen, variantId, this.#commitOf(screen.id, variantId));
   }
 
   /** The open screen's failed previews, newest first: its ready variants', then its current code's. */
@@ -403,7 +569,7 @@ export class Asking {
   async #redraw({ key, screen, variantId }: FailedDesign, simulator: SimulatorBeforeTry): Promise<void> {
     const screenState = this.#screenState(screen.id);
     const reason = screenState.views[variantId]?.previewReason ?? null;
-    const commitOf = this.#commitOf(screen, variantId);
+    const commitOf = this.#commitOf(screen.id, variantId);
     const restartingFirst = async () => {
       this.#autoRetries.noteTry(key);
       if (simulator === "restarted") await this.options.previews.restart(platformOf(screen));
@@ -467,7 +633,7 @@ export class Asking {
     const drawn = await withinBudget(
       (outOfTime) => this.#render(screen, view, variantId, commitOf, outOfTime),
       this.options.previewTries?.budgetMs,
-    ).catch((error: unknown) => failPreview(view, error instanceof Error ? error.message : String(error)));
+    ).catch((error: unknown) => failPreview(view, messageOf(error)));
     if (drawn === OUT_OF_TIME) failPreview(view, TOOK_TOO_LONG);
   }
 
@@ -524,6 +690,37 @@ export class Asking {
   }
 }
 
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+/** An ask as it's saved once sent, before its run has variants. */
+function savedAsk(id: string, sent: SentAsk, references: SavedReference[]): SavedAsk {
+  const { text, mode, quickAsk, from, selection, keep } = sent;
+  const count = countOf(sent);
+  return {
+    id,
+    text,
+    mode,
+    quickAsk,
+    from,
+    selection,
+    keep,
+    variants: [],
+    count,
+    seconds: null,
+    startedAt: Date.now(),
+    references,
+  };
+}
+
+const countOf = (sent: SentAsk) => (sent.mode === "explore" ? sent.count : 1);
+
+/** What sending an ask changes on its screen, whenever it starts: its locks become Fixed; the empty ask shown goes. */
+function takeSent(screenState: ScreenState, { quickAsk, keepOnce, keep }: SentAsk) {
+  // A quick or starter ask's preset, or an Ask again's, is for that ask alone; Fixed stays as the user set it.
+  if (quickAsk === null && keepOnce === undefined) screenState.fixed = keep;
+  screenState.emptyAsks.pop();
+}
+
 const secondsSince = (started: number) => Math.round((Date.now() - started) / MS_PER_SECOND);
 
 /** A failed preview, with the first line of why, cut short to fit under the phone. */
@@ -541,7 +738,7 @@ const leftUnfinished = (variant: Variant): Variant =>
     : variant;
 
 /** A stopped ask that made its count before it stopped ended as any other; one short of it was stopped. */
-function stoppedEnding(ask: ScreenState["asks"][number], variants: readonly Variant[]) {
+function stoppedEnding(ask: SavedAsk, variants: readonly Variant[]) {
   return endingOf(ask, variants) === undefined ? undefined : ("stopped" as const);
 }
 
