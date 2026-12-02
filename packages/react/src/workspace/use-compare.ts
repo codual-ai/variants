@@ -49,7 +49,7 @@ export function useCompare(snapshot: VariantsSnapshot, phone: string) {
     choose: (second: string) => {
       if (second !== phone) setAsked({ screen, first: phone, second });
     },
-    /** Closes it, as someone does: Done, Escape, Keep this one, or Compare pressed again. */
+    /** Closes it, as someone does: Done, Escape, or Compare pressed again. */
     leave: () => {
       setAsked(null);
       setLeft(true);

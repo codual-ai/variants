@@ -29,7 +29,6 @@ const card = (name: string) =>
   within(screen.getByRole("list", { name: "Round variants" })).getByRole("button", {
     name: new RegExp(`^[^,]+, ${name},`),
   });
-const keep = (name: string) => screen.getByRole("button", { name: `Keep this one: ${name}` });
 const askBox = () => screen.getByRole("form", { name: "Ask for variants" });
 const selectedRound = () => screen.getByRole("treeitem", { selected: true });
 
@@ -63,7 +62,7 @@ describe("Compare", () => {
     expect(selectedRound()).toBe(row("1"));
   });
 
-  it("swaps the second, your current screen too, and keeping the second puts it on the phone", async () => {
+  it("swaps the second, your current screen too, and Done leaves the phone as it was", async () => {
     const { source, user } = rendered();
     await compareWith(user, "Look a2");
     await user.click(within(row("2")).getByText("2"));
@@ -76,14 +75,14 @@ describe("Compare", () => {
       }),
     );
     expect(names()).toEqual(["Look a1", "Your current screen"]);
-    await user.click(keep("Your current screen"));
-    expect(source.pick.mock.calls).toEqual([["paywall", "original"]]);
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    expect(source.pick).not.toHaveBeenCalled();
     expect(compared()).toBeNull();
     expect(compareButton()).toHaveFocus();
-    expect(askBox()).toHaveTextContent("your current screen");
+    expect(askBox()).toHaveTextContent("Explore from Look a1");
   });
 
-  it("keeps the first by closing, chosen from the thread's cards too", async () => {
+  it("compares a design chosen from the thread's cards, with no Keep button, and closes with Escape", async () => {
     const { source, user } = rendered();
     await user.click(screen.getByRole("tab", { name: "Thread" }));
     await user.click(compareButton());
@@ -92,7 +91,9 @@ describe("Compare", () => {
         name: /^Round 1, Look a2, /,
       }),
     );
-    await user.click(keep("Look a1"));
+    expect(names()).toEqual(["Look a1", "Look a2"]);
+    expect(screen.queryByRole("button", { name: /^Keep/ })).toBeNull();
+    await user.keyboard("{Escape}");
     expect(compared()).toBeNull();
     expect(source.pick).not.toHaveBeenCalled();
     expect(within(preview()).getByRole("img", { name: "Look a1" })).toBeVisible();

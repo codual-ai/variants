@@ -111,5 +111,5 @@ and versions follow [Semantic Versioning](https://semver.org/).
   with the screen and show in every window; one that can't be saved goes back and says so. **★ Starred** at the top of
   Variants shows only the rounds with a starred design, and their starred cards; the phone stays as it is.
 - Compare: above the phone, beside Redo. Press it, then click any other design, in Variants or the thread, to see the two
-  side by side at one size, each with its name, its star and **Keep this one**. Clicking more designs swaps the second.
-  The phone, and so what asks start from, stays as it is until you keep the second; Done or Escape closes.
+  side by side at one size, each with its name and star. Clicking more designs swaps the second. The phone, and so what
+  asks start from, stays as it is; Done or Escape closes.

@@ -21,7 +21,6 @@ export interface ComparedDesign {
   readonly details: VariantDetails | undefined;
   /** Its star; `null` when it can't be starred. */
   readonly star: StarProps | null;
-  readonly onKeep: () => void;
 }
 
 interface CompareStageProps {
@@ -31,7 +30,7 @@ interface CompareStageProps {
   readonly onDone: () => void;
 }
 
-/** Two designs side by side, at one size, each with its name above and Keep this one below. */
+/** Two designs side by side, at one size, each with its name above; Done closes it. */
 export function CompareStage({ designs: [first, second], platform, onDone }: CompareStageProps) {
   return (
     <section aria-label="Compare" className="variants-dots flex min-h-0 min-w-0 flex-col bg-variants-canvas">
@@ -42,7 +41,7 @@ export function CompareStage({ designs: [first, second], platform, onDone }: Com
         </Button>
       </div>
       {/* One grid for both, so each row is as tall as the taller design's and the phones stay one size. */}
-      <div className="grid min-h-0 flex-1 grid-cols-2 grid-rows-[auto_minmax(0,1fr)_auto_auto] gap-x-6 gap-y-3 px-6 pb-3">
+      <div className="grid min-h-0 flex-1 grid-cols-2 grid-rows-[auto_minmax(0,1fr)_auto] gap-x-6 gap-y-3 px-6 pb-3">
         <Design design={first} platform={platform} phoneClass={WHOLE_SCOPE_OUTLINE} />
         <Design design={second} platform={platform} />
       </div>
@@ -58,14 +57,14 @@ interface DesignProps {
 }
 
 function Design({ design, platform, phoneClass }: DesignProps) {
-  const { variant, name, details, star, onKeep } = design;
+  const { variant, name, details, star } = design;
   const status = previewStatus(variant, details, platform);
   return (
     // biome-ignore lint/a11y/useSemanticElements: a design is a group, not a form's fieldset
     <div
       role="group"
       aria-label={name}
-      className="row-span-4 grid min-w-0 grid-rows-subgrid justify-items-center"
+      className="row-span-3 grid min-w-0 grid-rows-subgrid justify-items-center"
     >
       <div className="flex max-w-full min-w-0 items-center gap-1">
         <h3 title={name} className="min-w-0 truncate text-variants-meta font-medium">
@@ -87,9 +86,6 @@ function Design({ design, platform, phoneClass }: DesignProps) {
         <PreviewFailure status={status} diffUrl={undefined} onLoadAgain={undefined} />
         <PreviewProgress status={status} />
       </div>
-      <Button variant="outline" aria-label={`Keep this one: ${name}`} onClick={onKeep} className={BAR_BUTTON}>
-        Keep this one
-      </Button>
     </div>
   );
 }

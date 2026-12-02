@@ -69,25 +69,18 @@ function PhoneCanvas({ model, view }: CanvasProps) {
   );
 }
 
-/** The design on the phone beside the one clicked; keeping the second puts it on the phone, which ends Compare. */
+/** The design on the phone beside the one clicked, which leaves the phone as it is. */
 function ComparedCanvas({ model, view, second }: CanvasProps & { readonly second: Variant }) {
-  const { compare, preview, snapshot } = model;
-  const design = (variant: Variant, onKeep: () => void): ComparedDesign => ({
+  const { compare, snapshot } = model;
+  const design = (variant: Variant): ComparedDesign => ({
     variant,
     name: shownName(variant, snapshot.details[variant.id]),
     details: snapshot.details[variant.id],
     star: starOf(model, variant),
-    onKeep,
   });
   return (
     <CompareStage
-      designs={[
-        design(view.shown, compare.leave),
-        design(second, () => {
-          preview(second.id);
-          compare.leave();
-        }),
-      ]}
+      designs={[design(view.shown), design(second)]}
       platform={view.platform}
       onDone={compare.leave}
     />
