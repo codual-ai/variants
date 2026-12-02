@@ -1,15 +1,18 @@
 import {
   type Aspect,
   ancestors,
+  archivedVariants,
   type Find,
   leavesRoom,
   NO_ROOM,
+  nearestKept,
   pick,
   type Tree,
 } from "@codual/variants-core";
 import type { AppFacts, FactsProvider, MoreFinds, ScreenSummary } from "@codual/variants-runner";
 import type { AskRequestBody, Snapshot, StartedAsk, SuggestionRecord } from "../api.js";
 import { applyVariant, undoVariant } from "./apply-variant.js";
+import { archivedAfter, isArchivedDesign, PICK_ARCHIVED } from "./archive.js";
 import type { StartRun } from "./ask-run.js";
 import { Asking } from "./asking.js";
 import type { PreviewTries } from "./preview-retries.js";
@@ -63,8 +66,8 @@ export class Workspace {
   readonly #suggestions = new Map<string, SuggestionRecord[]>();
   readonly #asking: Asking;
   #using: Promise<void> = Promise.resolve();
-  /** Stars change one at a time, each saved before the next, so one that fails puts back only its own change. */
-  #starring: Promise<void> = Promise.resolve();
+  /** Stars and archiving change one at a time, each saved before the next, so one that fails puts back only its own change. */
+  #marking: Promise<void> = Promise.resolve();
   #search: AbortController | undefined;
   /** Searches still stopping their agent and removing their folder, which closing waits for. */
   readonly #searches = new Set<Promise<void>>();
@@ -178,6 +181,7 @@ export class Workspace {
     const { current } = setShownDesign(this.#asking.treeOf(screenId), variantId);
     const screenState = this.state.screens[screenId];
     if (screenState === undefined || screenState.tree.current === current) return;
+    if (isArchivedDesign(screenState, current)) throw new Error(PICK_ARCHIVED);
     screenState.tree.current = current;
     this.#changed();
   }
@@ -213,9 +217,7 @@ export class Workspace {
    * that asked hears why.
    */
   star(screenId: string, variantId: string, isStarred: boolean): Promise<void> {
-    const starring = this.#starring.then(() => this.#star(screenId, variantId, isStarred));
-    this.#starring = starring.catch(() => undefined);
-    return starring;
+    return this.#mark(() => this.#star(screenId, variantId, isStarred));
   }
 
   async #star(screenId: string, variantId: string, isStarred: boolean) {
@@ -226,13 +228,49 @@ export class Workspace {
       screenState.starred = isOn ? [...others, variantId] : others;
     };
     setStar(isStarred);
+    await this.#saveMark("a star", () => setStar(wasStarred));
+  }
+
+  /**
+   * Archives rounds, or restores them, as a star is saved. A phone showing an archived design moves to the nearest
+   * kept one up its path; nothing else of them changes.
+   */
+  archive(screenId: string, rounds: readonly string[], isArchived: boolean): Promise<void> {
+    // In the screen's turn, so no ask sent before it starts from what it archives.
+    return this.#mark(() => this.#asking.inTurn(screenId, () => this.#archive(screenId, rounds, isArchived)));
+  }
+
+  async #archive(screenId: string, rounds: readonly string[], isArchived: boolean) {
+    const screenState = this.state.screens[screenId];
+    if (screenState === undefined) throw new Error("That screen isn't open.");
+    const { archived, tree } = screenState;
+    const wasCurrent = tree.current;
+    screenState.archived = archivedAfter(screenState, rounds, isArchived);
+    const hidden = archivedVariants(screenState.asks, screenState.archived);
+    const moved = nearestKept(this.#asking.treeOf(screenId), tree.current, hidden);
+    tree.current = moved;
+    await this.#saveMark("what's archived", () => {
+      screenState.archived = archived;
+      // A design put on the phone meanwhile stays.
+      if (tree.current === moved) tree.current = wasCurrent;
+    });
+  }
+
+  #mark(change: () => Promise<void>): Promise<void> {
+    const marking = this.#marking.then(change);
+    this.#marking = marking.catch(() => undefined);
+    return marking;
+  }
+
+  /** Shows a changed mark and saves it; one that can't be saved goes back, and only the page that asked hears why. */
+  async #saveMark(what: string, putBack: () => void) {
     this.#publish();
     try {
       await this.options.store.save(this.#saved());
     } catch (error) {
-      console.error(`Codual couldn't save a star: ${messageOf(error)}`);
-      setStar(wasStarred);
-      // Saved again, since another change may have saved this star meanwhile.
+      console.error(`Codual couldn't save ${what}: ${messageOf(error)}`);
+      putBack();
+      // Saved again, since another change may have saved this one meanwhile.
       this.#changed();
       throw new Error("Codual couldn't save it to disk.");
     }
@@ -273,7 +311,7 @@ export class Workspace {
     this.#search?.abort();
     // First, so a run ending meanwhile starts no other.
     this.#asking.stopStarting();
-    await Promise.all([...this.#acting, ...this.#searches, this.#starring]);
+    await Promise.all([...this.#acting, ...this.#searches, this.#marking]);
     await this.#asking.close();
     await this.options.previews.stop();
     await this.options.store.idle();

@@ -24,6 +24,7 @@ describe("snapshotOf", () => {
       fixed: {},
       names: {},
       starred: ["run/1", "run/2"],
+      archived: [],
     } as unknown as ScreenState;
     const snapshot = snapshotOf({
       project: { name: "Acme Habits", branch: "main", agent: "Coding agent", canFind: false },

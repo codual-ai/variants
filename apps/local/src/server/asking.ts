@@ -26,6 +26,7 @@ import {
   type StartedAsk,
   type WordedAsk,
 } from "../api.js";
+import { FROM_ARCHIVED, isArchivedDesign } from "./archive.js";
 import type { AskRun, StartRun } from "./ask-run.js";
 import { AutoRetries } from "./auto-retries.js";
 import { placedRegions } from "./placed-regions.js";
@@ -127,7 +128,10 @@ export class Asking {
   readonly #ahead = new PreviewQueue((screenId) => this.#drawAhead(screenId));
   /** The open screens' previews, drawn one at a time before any screen is drawn ahead. */
   readonly #line: PreviewLine;
-  /** The last ask sent on each screen, so each is taken in once the one before has started or joined the queue. */
+  /**
+   * The last ask sent, or archiving, on each screen, so each is taken in once the one before has started or joined the
+   * queue, and none starts from a design archived meanwhile.
+   */
   readonly #turns = new Map<string, Promise<unknown>>();
   /** Screens whose next queued ask is starting, until its run has. */
   readonly #starting = new Map<string, Promise<void>>();
@@ -213,10 +217,15 @@ export class Asking {
    * variants' ids, none while it waits.
    */
   ask(screen: ScreenSummary, body: AskRequestBody): Promise<StartedAsk> {
-    const before = this.#turns.get(screen.id) ?? Promise.resolve();
-    const taken = before.then(() => this.#take(screen, body));
+    return this.inTurn(screen.id, () => this.#take(screen, body));
+  }
+
+  /** Runs `work` once the asks sent on the screen before it are taken in, and before any sent after. */
+  inTurn<T>(screenId: string, work: () => Promise<T>): Promise<T> {
+    const before = this.#turns.get(screenId) ?? Promise.resolve();
+    const taken = before.then(work);
     this.#turns.set(
-      screen.id,
+      screenId,
       taken.catch(() => undefined),
     );
     return taken;
@@ -224,6 +233,7 @@ export class Asking {
 
   async #take(screen: ScreenSummary, body: AskRequestBody): Promise<StartedAsk> {
     if (body.mode !== "redo") checkAsk(screen, body);
+    if (isArchivedDesign(this.#screenState(screen.id), body.from)) throw new Error(FROM_ARCHIVED);
     const sent = body.mode === "redo" ? await this.#redo(screen, body.from) : body;
     const isBusy = this.#isRunning(screen.id) || this.#screenState(screen.id).queue.length > 0;
     return isBusy ? this.#queue(screen, sent) : this.#start(screen, sent);

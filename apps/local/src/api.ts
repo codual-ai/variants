@@ -30,6 +30,7 @@ export const API = {
   fixed: "/api/fixed",
   rename: "/api/rename",
   star: "/api/star",
+  archive: "/api/archive",
   stop: "/api/stop",
   dismissEmptyAsk: "/api/ask/dismiss",
   startQueue: "/api/queue/start",
@@ -206,6 +207,10 @@ export const snapshotSchema = z.strictObject({
     .nullable(),
   /** The open screen's starred variants that are still shown. */
   starred: z.array(z.string().min(1)),
+  /** The archived rounds, by their asks' ids; their asks still come, so no number changes. */
+  archived: z.array(z.string().min(1)),
+  /** The rounds that can't be archived now, and why. */
+  notArchivable: z.record(z.string(), z.string().min(1)),
   fixed: keepSchema,
   suggestions: z.array(suggestionSchema),
   error: z.string().nullable(),
@@ -286,6 +291,13 @@ export const starRequestSchema = z.strictObject({
   screen: z.string().min(1),
   variant: z.string().min(1),
   starred: z.boolean(),
+});
+
+/** Archives rounds, by their asks' ids, or restores them. */
+export const archiveRequestSchema = z.strictObject({
+  screen: z.string().min(1),
+  rounds: z.array(z.string().min(1)).min(1),
+  archived: z.boolean(),
 });
 
 /** A find as the page gets it: its picture, when Codual saved one, served by this server. */

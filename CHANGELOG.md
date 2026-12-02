@@ -122,3 +122,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
   included, show as rows where their rounds will be, in Variants and the thread, with Edit and Remove, and "2 in the
   queue" beside the counts. Edit puts the whole ask back in the box, if it's empty. After a restart, Start on the first
   starts the queue. Stop is on the running ask's strip.
+- Archive, on the server: rounds can be archived and restored per screen (`/api/archive`), saved with the screen; old
+  sessions load with none. Nothing is deleted and every ask still comes, so no number changes. A round being made or
+  queued, or one a running or queued ask grows from, can't be archived, and the snapshot says why for each. A phone on
+  an archived design moves to the nearest kept one up its path, and asks from archived designs are refused. The
+  workspace's Archive follows.

@@ -12,6 +12,7 @@ import {
 import { z } from "zod";
 import {
   API,
+  archiveRequestSchema,
   askIdRequestSchema,
   askRequestSchema,
   findRequestSchema,
@@ -222,6 +223,13 @@ const ACTIONS = new Map<
     (workspace, body) => {
       const { screen, variant, starred } = starRequestSchema.parse(body);
       return workspace.star(screen, variant, starred);
+    },
+  ],
+  [
+    API.archive,
+    (workspace, body) => {
+      const { screen, rounds, archived } = archiveRequestSchema.parse(body);
+      return workspace.archive(screen, rounds, archived);
     },
   ],
 ]);

@@ -65,6 +65,8 @@ const savedScreenSchema = z.strictObject({
   names: namesSchema.default({}),
   /** The starred variants; states saved before stars were kept have none. */
   starred: z.array(z.string().min(1)).default([]),
+  /** The archived rounds, by their asks' ids; states saved before archiving have none. */
+  archived: z.array(z.string().min(1)).default([]),
 });
 
 const screenStateSchema = z.preprocess(withEmptyAsks, savedScreenSchema);
