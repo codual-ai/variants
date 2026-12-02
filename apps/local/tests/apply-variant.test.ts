@@ -1,74 +1,164 @@
-import { existsSync } from "node:fs";
-import { readFile, rm, writeFile } from "node:fs/promises";
+import { readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { gitIn, tempDir, writeFiles } from "../../../packages/runner/tests/helpers/repo.js";
-import { applyVariant, CHANGED_SINCE, undoVariant } from "../src/server/apply-variant.js";
+import { applyVariant } from "../src/server/apply-variant.js";
+import { MAX_SAME_NAME, slugOf } from "../src/server/design-branch.js";
 import { SCREEN_FILE, SCREEN_TEXT } from "./helpers/fakes.js";
 import { appRepo } from "./helpers/served.js";
 
 const VARIANT_TEXT = "export default function PaywallScreen() { return 'variant'; }\n";
-const NEW_FILE = "src/PlanCard.tsx";
+const NEW_FILE = "src/[plan] card.tsx";
+const NAME = "Plans first";
+const BRANCH = "design/plans-first";
 
-/** A variant of the app on its own branch, from the base commit, with `files` changed. */
+/** A variant on its own branch, from `from`, with `change` made in its worktree. */
 async function variantOf(
-  app: { repo: string; baseCommit: string },
+  repo: string,
   branch: string,
-  files: Record<string, string>,
+  from: string,
+  change: (worktree: string) => Promise<void> | void,
 ) {
   const worktree = path.join(await tempDir(), "variant");
-  gitIn(app.repo, "worktree", "add", "--quiet", "-b", branch, worktree, app.baseCommit);
-  await writeFiles(worktree, files);
+  gitIn(repo, "worktree", "add", "--quiet", "-b", branch, worktree, from);
+  await change(worktree);
   gitIn(worktree, "add", "--all");
   gitIn(worktree, "commit", "--quiet", "-m", "Variant");
   const commit = gitIn(worktree, "rev-parse", "HEAD");
-  gitIn(app.repo, "worktree", "remove", worktree);
+  gitIn(repo, "worktree", "remove", worktree);
   return commit;
 }
 
 /** The app, with a variant that changes the screen and adds a file beside it. */
 async function withVariant() {
   const app = await appRepo();
-  const commit = await variantOf(app, "variants/run1/1", {
-    [SCREEN_FILE]: VARIANT_TEXT,
-    [NEW_FILE]: "export const PlanCard = () => null;\n",
-  });
-  return { ...app, request: { repo: app.repo, chain: [app.baseCommit] as [string], commit } };
+  const commit = await variantOf(app.repo, "variants/run1/1", app.baseCommit, (worktree) =>
+    writeFiles(worktree, {
+      [SCREEN_FILE]: VARIANT_TEXT,
+      [NEW_FILE]: "export const PlanCard = () => null;\n",
+    }),
+  );
+  return { ...app, request: { repo: app.repo, chain: [app.baseCommit] as [string], commit, name: NAME } };
 }
 
 const read = (repo: string, rel: string) => readFile(path.join(repo, rel), "utf8");
+/** The checkout as git sees it: where HEAD is, and every staged, unstaged and untracked change. */
+const checkout = (repo: string) =>
+  [gitIn(repo, "rev-parse", "HEAD"), gitIn(repo, "status", "--porcelain", "--branch")].join("\n");
+const branches = (repo: string) => gitIn(repo, "branch", "--list", "design/*", "--format=%(refname:short)");
 
-describe("using a variant", () => {
-  it("writes the variant's files into the working tree, uncommitted, and touches nothing else", async () => {
-    const { repo, request } = await withVariant();
-    await writeFile(path.join(repo, "README.md"), "My notes\n");
-    expect(await applyVariant(request)).toEqual({ ok: true, files: [SCREEN_FILE, NEW_FILE], replaced: [] });
-    expect(await read(repo, SCREEN_FILE)).toBe(VARIANT_TEXT);
-    expect(await read(repo, "README.md")).toBe("My notes\n");
-    expect(gitIn(repo, "rev-parse", "HEAD")).toBe(request.chain[0]);
-    const status = gitIn(repo, "status", "--porcelain")
-      .split("\n")
-      .map((line) => line.trim());
-    expect(status.sort()).toEqual([`?? ${NEW_FILE}`, "M README.md", `M ${SCREEN_FILE}`]);
+describe("saving a variant as a branch", () => {
+  it("puts its files in one commit on a new branch, from the commit you're on", async () => {
+    const { repo, baseCommit, request } = await withVariant();
+    const applied = await applyVariant(request);
+    expect(applied).toEqual({ ok: true, branch: BRANCH });
+    expect(gitIn(repo, "rev-parse", `${BRANCH}^`)).toBe(baseCommit);
+    expect(gitIn(repo, "log", "-1", "--format=%s by %an <%ae>", BRANCH)).toBe(
+      "Design: Plans first by Sample Owner <owner@example.com>",
+    );
+    expect(gitIn(repo, "show", `${BRANCH}:${SCREEN_FILE}`)).toBe(VARIANT_TEXT.trim());
+    expect(gitIn(repo, "diff", "--name-only", request.commit, BRANCH)).toBe("");
   });
 
-  it("refuses when one of the variant's files has uncommitted changes", async () => {
+  it("leaves your branch, staged, uncommitted and untracked files as they are", async () => {
     const { repo, request } = await withVariant();
-    await writeFile(path.join(repo, SCREEN_FILE), "unsaved work\n");
-    const result = await applyVariant(request);
-    expect(result).toEqual({
-      ok: false,
-      reason: expect.stringContaining(`uncommitted changes to ${SCREEN_FILE}`),
+    await writeFiles(repo, {
+      [SCREEN_FILE]: "unsaved work\n",
+      "README.md": "Staged\n",
+      [NEW_FILE]: "mine\n",
     });
+    gitIn(repo, "add", "README.md");
+    const before = checkout(repo);
+    expect(await applyVariant(request)).toMatchObject({ ok: true, branch: BRANCH });
+    expect(checkout(repo)).toBe(before);
+    expect(before).toContain("## main");
     expect(await read(repo, SCREEN_FILE)).toBe("unsaved work\n");
+    expect(await read(repo, NEW_FILE)).toBe("mine\n");
+    expect(gitIn(repo, "show", `${BRANCH}:README.md`)).toBe("Sample");
   });
 
-  it("refuses to overwrite an untracked file where the variant adds one", async () => {
-    const { repo, request } = await withVariant();
-    await writeFile(path.join(repo, NEW_FILE), "mine\n");
-    expect(await applyVariant(request)).toMatchObject({ ok: false });
-    expect(await read(repo, NEW_FILE)).toBe("mine\n");
+  it("applies with no branch checked out, from that commit", async () => {
+    const { repo, baseCommit, request } = await withVariant();
+    gitIn(repo, "checkout", "--quiet", "--detach");
+    const before = checkout(repo);
+    expect(await applyVariant(request)).toMatchObject({ ok: true, branch: BRANCH });
+    expect(checkout(repo)).toBe(before);
+    expect(gitIn(repo, "rev-parse", `${BRANCH}^`)).toBe(baseCommit);
   });
+
+  it("adds a number when a branch already has the design's name", async () => {
+    const { repo, request } = await withVariant();
+    gitIn(repo, "branch", BRANCH);
+    const mine = gitIn(repo, "rev-parse", BRANCH);
+    expect(await applyVariant(request)).toMatchObject({ ok: true, branch: `${BRANCH}-2` });
+    expect(await applyVariant(request)).toMatchObject({ ok: true, branch: `${BRANCH}-3` });
+    expect(gitIn(repo, "rev-parse", BRANCH)).toBe(mine);
+  });
+
+  it("adds a number when branches under the design's name leave git no room for it", async () => {
+    const { repo, request } = await withVariant();
+    gitIn(repo, "branch", `${BRANCH}/child`);
+    expect(await applyVariant(request)).toMatchObject({ ok: true, branch: `${BRANCH}-2` });
+  });
+
+  it.each([
+    ["a folder where the variant's file goes", `${NEW_FILE}/mine.txt`],
+    ["a file where the variant's file's folder goes", "extras"],
+  ])("refuses when your branch has since got %s", async (_what, mine) => {
+    const app = await appRepo();
+    const commit = await variantOf(app.repo, "variants/run1/1", app.baseCommit, (worktree) =>
+      writeFiles(worktree, { [NEW_FILE]: "export {};\n", "extras/Badge.tsx": "export {};\n" }),
+    );
+    await writeFiles(app.repo, { [mine]: "mine\n" });
+    gitIn(app.repo, "add", "--all");
+    gitIn(app.repo, "commit", "--quiet", "-m", "Mine");
+    expect(await applyVariant({ repo: app.repo, chain: [app.baseCommit], commit, name: NAME })).toEqual({
+      ok: false,
+      reason: expect.stringContaining("Your branch now has other files where"),
+    });
+    expect(branches(app.repo)).toBe("");
+  });
+
+  it("leaves no part of its own index in a repository that splits the index", async () => {
+    const { repo, request } = await withVariant();
+    gitIn(repo, "config", "core.splitIndex", "true");
+    const gitFolder = path.join(repo, ".git");
+    const before = await readdir(gitFolder);
+    expect(await applyVariant(request)).toMatchObject({ ok: true });
+    expect((await readdir(gitFolder)).filter((name) => !before.includes(name))).toEqual([]);
+  });
+
+  it("refuses once too many branches have the design's name, or one named design is in the way", async () => {
+    const { repo, request } = await withVariant();
+    gitIn(repo, "branch", BRANCH);
+    for (let count = 2; count <= MAX_SAME_NAME; count++) gitIn(repo, "branch", `${BRANCH}-${count}`);
+    const taken = branches(repo);
+    expect(await applyVariant(request)).toEqual({
+      ok: false,
+      reason: expect.stringContaining(`${MAX_SAME_NAME} branches named after ${NAME}`),
+    });
+    expect(branches(repo)).toBe(taken);
+
+    const other = await withVariant();
+    gitIn(other.repo, "branch", "design");
+    expect(await applyVariant(other.request)).toEqual({
+      ok: false,
+      reason: expect.stringContaining("Your branch named design"),
+    });
+  });
+
+  it.each(["MERGE_HEAD", "rebase-merge", "CHERRY_PICK_HEAD"])(
+    "refuses during a merge, rebase or cherry-pick (%s)",
+    async (marker) => {
+      const { repo, request } = await withVariant();
+      await writeFile(path.join(repo, gitIn(repo, "rev-parse", "--git-path", marker)), `${request.commit}\n`);
+      expect(await applyVariant(request)).toEqual({
+        ok: false,
+        reason: "Finish the merge, rebase or cherry-pick in progress, then save this variant.",
+      });
+      expect(branches(repo)).toBe("");
+    },
+  );
 
   it("refuses when the screen changed in your branch since the variants were made", async () => {
     const { repo, request } = await withVariant();
@@ -76,136 +166,62 @@ describe("using a variant", () => {
     gitIn(repo, "commit", "--quiet", "--all", "-m", "Newer screen");
     expect(await applyVariant(request)).toEqual({
       ok: false,
-      reason: expect.stringContaining("changed in your branch since these variants were made"),
+      reason: expect.stringContaining(`${SCREEN_FILE} changed in your branch since these variants were made`),
     });
-    expect(await read(repo, SCREEN_FILE)).toBe(`${SCREEN_TEXT}// newer\n`);
+    expect(branches(repo)).toBe("");
   });
 
-  it("refuses when a file or symlink stands where the variant's new file's folder goes", async () => {
+  it("refuses when git has no name or email for the commit", async () => {
     const { repo, request } = await withVariant();
-    await rm(path.join(repo, "src"), { recursive: true });
-    await writeFile(path.join(repo, "src"), "not a folder\n");
-    expect(await applyVariant(request)).toMatchObject({
+    gitIn(repo, "config", "user.email", "");
+    expect(await applyVariant(request)).toEqual({
       ok: false,
-      reason: expect.stringContaining("would go"),
+      reason: expect.stringContaining("Git doesn't know your name and email yet"),
     });
-    expect(await read(repo, "src")).toBe("not a folder\n");
+    expect(branches(repo)).toBe("");
   });
 
-  it("replaces a first variant still uncommitted with a second, and Undo puts the first one back", async () => {
-    const app = await withVariant();
-    const first = await applyVariant(app.request);
-    expect(first).toMatchObject({ ok: true });
-    const secondText = "export default function PaywallScreen() { return 'second'; }\n";
-    const second = await variantOf(app, "variants/run1/2", { [SCREEN_FILE]: secondText });
-    const replacing = await applyVariant({ ...app.request, commit: second, earlier: app.request.commit });
-    expect(replacing).toEqual({ ok: true, files: [SCREEN_FILE], replaced: [SCREEN_FILE, NEW_FILE] });
-    expect(await read(app.repo, SCREEN_FILE)).toBe(secondText);
-    expect(existsSync(path.join(app.repo, NEW_FILE))).toBe(false);
-
-    const replaced = { commit: app.request.commit, files: replacing.ok ? replacing.replaced : [] };
-    expect(await undoVariant({ repo: app.repo, commit: second, files: [SCREEN_FILE], replaced })).toEqual({
-      ok: true,
-    });
-    expect(await read(app.repo, SCREEN_FILE)).toBe(VARIANT_TEXT);
-    expect(existsSync(path.join(app.repo, NEW_FILE))).toBe(true);
-  });
-
-  it("won't undo a second variant over a file only the first one wrote, edited by hand since", async () => {
+  it("applies a refine of a variant you merged, with only what the refine changed", async () => {
     const app = await withVariant();
     expect(await applyVariant(app.request)).toMatchObject({ ok: true });
-    const secondText = "export default function PaywallScreen() { return 'second'; }\n";
-    const second = await variantOf(app, "variants/run1/2", { [SCREEN_FILE]: secondText });
-    const replacing = await applyVariant({ ...app.request, commit: second, earlier: app.request.commit });
-    if (!replacing.ok) throw new Error(replacing.reason);
-    await writeFile(path.join(app.repo, NEW_FILE), "mine\n");
-    const replaced = { commit: app.request.commit, files: replacing.replaced };
-    expect(await undoVariant({ repo: app.repo, commit: second, files: [SCREEN_FILE], replaced })).toEqual({
+    gitIn(app.repo, "merge", "--quiet", "--ff-only", BRANCH);
+    expect(await applyVariant(app.request)).toEqual({
       ok: false,
-      reason: CHANGED_SINCE,
+      reason: "This variant has no changes to save.",
     });
-    expect(await read(app.repo, NEW_FILE)).toBe("mine\n");
-    expect(await read(app.repo, SCREEN_FILE)).toBe(secondText);
-  });
 
-  it("refuses a second variant when the first one's files were edited by hand since", async () => {
-    const app = await withVariant();
-    expect(await applyVariant(app.request)).toMatchObject({ ok: true });
-    await writeFile(path.join(app.repo, SCREEN_FILE), "edited by hand\n");
-    const second = await variantOf(app, "variants/run1/2", { "src/Other.tsx": "export const Other = 1;\n" });
-    const result = await applyVariant({ ...app.request, commit: second, earlier: app.request.commit });
-    expect(result).toMatchObject({
-      ok: false,
-      reason: expect.stringContaining(`uncommitted changes to ${SCREEN_FILE}`),
-    });
-    expect(existsSync(path.join(app.repo, "src/Other.tsx"))).toBe(false);
-    expect(await read(app.repo, SCREEN_FILE)).toBe("edited by hand\n");
-  });
-
-  it("refuses during a merge, rebase or cherry-pick", async () => {
-    const { repo, request } = await withVariant();
-    await writeFile(
-      path.join(repo, gitIn(repo, "rev-parse", "--git-path", "MERGE_HEAD")),
-      `${request.commit}\n`,
-    );
-    expect(await applyVariant(request)).toMatchObject({
-      ok: false,
-      reason: expect.stringContaining("merge"),
-    });
-    expect(await read(repo, SCREEN_FILE)).toBe(SCREEN_TEXT);
-  });
-
-  it("uses a refine of a variant you committed, and of one you didn't", async () => {
-    const app = await withVariant();
-    expect(await applyVariant(app.request)).toMatchObject({ ok: true });
-    gitIn(app.repo, "add", "--all");
-    gitIn(app.repo, "commit", "--quiet", "-m", "Use the variant");
     const refined = VARIANT_TEXT.replace("'variant'", "'refined'");
-    const worktree = path.join(await tempDir(), "refine");
-    gitIn(app.repo, "worktree", "add", "--quiet", "-b", "variants/run2/1", worktree, app.request.commit);
-    await writeFiles(worktree, { [SCREEN_FILE]: refined });
-    gitIn(worktree, "commit", "--quiet", "--all", "-m", "Refine");
-    const refine = gitIn(worktree, "rev-parse", "HEAD");
-    gitIn(app.repo, "worktree", "remove", worktree);
+    const refine = await variantOf(app.repo, "variants/run2/1", app.request.commit, (worktree) =>
+      writeFiles(worktree, { [SCREEN_FILE]: refined }),
+    );
     const chain = [app.baseCommit, app.request.commit] as const;
-    expect(await applyVariant({ repo: app.repo, chain, commit: refine })).toMatchObject({ ok: true });
-    expect(await read(app.repo, SCREEN_FILE)).toBe(refined);
-
-    gitIn(app.repo, "checkout", "--quiet", "--", SCREEN_FILE);
-    gitIn(app.repo, "reset", "--quiet", "--hard", app.baseCommit);
-    expect(await applyVariant({ repo: app.repo, chain, commit: refine })).toMatchObject({ ok: true });
-    expect(await read(app.repo, SCREEN_FILE)).toBe(refined);
-    expect(await read(app.repo, NEW_FILE)).toContain("PlanCard");
-  });
-
-  it("uses a refine that takes out a file its unused parent added", async () => {
-    const app = await withVariant();
-    const worktree = path.join(await tempDir(), "refine");
-    gitIn(app.repo, "worktree", "add", "--quiet", "-b", "variants/run2/1", worktree, app.request.commit);
-    gitIn(worktree, "rm", "--quiet", NEW_FILE);
-    gitIn(worktree, "commit", "--quiet", "-m", "Refine without the card");
-    const refine = gitIn(worktree, "rev-parse", "HEAD");
-    gitIn(app.repo, "worktree", "remove", worktree);
-    const chain = [app.baseCommit, app.request.commit] as const;
-    expect(await applyVariant({ repo: app.repo, chain, commit: refine })).toEqual({
-      ok: true,
-      files: [SCREEN_FILE],
-      replaced: [],
-    });
+    const applied = await applyVariant({ repo: app.repo, chain, commit: refine, name: "Plans, refined" });
+    expect(applied).toMatchObject({ ok: true, branch: "design/plans-refined" });
+    expect(gitIn(app.repo, "diff", "--name-only", "HEAD", "design/plans-refined")).toBe(SCREEN_FILE);
+    expect(gitIn(app.repo, "rev-parse", "design/plans-refined^")).toBe(gitIn(app.repo, "rev-parse", "HEAD"));
     expect(await read(app.repo, SCREEN_FILE)).toBe(VARIANT_TEXT);
-    expect(existsSync(path.join(app.repo, NEW_FILE))).toBe(false);
   });
 
-  it("still deletes a file the variant takes out of the working tree", async () => {
+  it("takes a file the variant deletes out of the new branch only", async () => {
     const app = await appRepo();
-    const worktree = path.join(await tempDir(), "deleting");
-    gitIn(app.repo, "worktree", "add", "--quiet", "-b", "variants/run1/1", worktree, app.baseCommit);
-    gitIn(worktree, "rm", "--quiet", "README.md");
-    gitIn(worktree, "commit", "--quiet", "-m", "Delete the readme");
-    const commit = gitIn(worktree, "rev-parse", "HEAD");
-    gitIn(app.repo, "worktree", "remove", worktree);
-    const result = await applyVariant({ repo: app.repo, chain: [app.baseCommit], commit });
-    expect(result).toEqual({ ok: true, files: ["README.md"], replaced: [] });
-    expect(existsSync(path.join(app.repo, "README.md"))).toBe(false);
+    const commit = await variantOf(app.repo, "variants/run1/1", app.baseCommit, (worktree) => {
+      gitIn(worktree, "rm", "--quiet", "README.md");
+    });
+    const result = await applyVariant({ repo: app.repo, chain: [app.baseCommit], commit, name: NAME });
+    expect(result).toMatchObject({ ok: true });
+    expect(gitIn(app.repo, "ls-tree", "--name-only", BRANCH)).toBe("src");
+    expect(await read(app.repo, "README.md")).toBe("Sample\n");
+  });
+});
+
+describe("a design's branch name", () => {
+  it.each([
+    ["Warm glow, table!", "warm-glow-table"],
+    ["  Café  Été ", "café-été"],
+    ["run1/2", "run1-2"],
+    ["★ ★", "untitled"],
+    [`${"long ".repeat(20)}name`, "long-long-long-long-long-long-long-long-long-long"],
+  ])("reads %j as %j", (name, slug) => {
+    expect(slugOf(name)).toBe(slug);
   });
 });

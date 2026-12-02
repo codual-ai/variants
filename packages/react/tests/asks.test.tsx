@@ -143,23 +143,6 @@ describe("VariantsWorkspace asks", () => {
     expect(card("Warm minimal")).toHaveAttribute("aria-pressed", "true");
     expect(within(preview()).getByRole("heading", { name: "Warm minimal" })).toBeVisible();
   });
-
-  it("copies the branch from its icon, naming it, and says when it can't", async () => {
-    const writeText = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("denied"));
-    const { user } = renderWorkspace();
-    // After user-event's setup, which puts in a clipboard of its own.
-    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
-    await user.click(card("Dark premium"));
-    const branch = screen.getByRole("button", { name: "Copy branch name: variants/dark" });
-    expect(branch).not.toHaveTextContent("variants/dark");
-    await user.hover(branch);
-    expect(await screen.findByRole("tooltip")).toHaveTextContent("Copy branch: variants/dark");
-    await user.click(branch);
-    expect(writeText).toHaveBeenCalledWith("variants/dark");
-    expect(await screen.findByRole("tooltip", { name: "Copied" })).toBeInTheDocument();
-    await user.click(branch);
-    expect(await screen.findByRole("tooltip", { name: "Can’t copy" })).toBeInTheDocument();
-  });
 });
 
 describe("references in the ask box", () => {

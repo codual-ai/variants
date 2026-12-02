@@ -55,7 +55,8 @@ const savedScreenSchema = z.strictObject({
    */
   emptyAsks: z.array(emptyAskSchema).default([]),
   views: z.record(z.string(), viewSchema),
-  used: z.string().min(1).nullable(),
+  /** The branch each variant was saved as, by its id; states saved before that have none. */
+  saved: z.record(z.string(), z.string().min(1)).default({}),
   /** What stays fixed for the next ask; states saved before it was kept take the default, and ones saved with no
    * room to explore get their layout freed. */
   fixed: keepSchema
@@ -69,7 +70,14 @@ const savedScreenSchema = z.strictObject({
   archived: z.array(z.string().min(1)).default([]),
 });
 
-const screenStateSchema = z.preprocess(withEmptyAsks, savedScreenSchema);
+/** A screen saved when it kept the one variant last written into the working files, which no longer happens. */
+function withoutUsed(saved: unknown): unknown {
+  if (typeof saved !== "object" || saved === null || !("used" in saved)) return saved;
+  const { used: _used, ...rest } = saved;
+  return rest;
+}
+
+const screenStateSchema = z.preprocess((saved) => withEmptyAsks(withoutUsed(saved)), savedScreenSchema);
 
 const stateSchema = z.strictObject({
   version: z.literal(1),

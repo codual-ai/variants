@@ -133,3 +133,9 @@ and versions follow [Semantic Versioning](https://semver.org/).
   thread keeps only its words. A phone on an archived design moves to the nearest kept one; the draft stays.
 - Archived (n), at the end of Variants: lists the archived rounds, each with Restore, which brings back what was
   archived under it too, and Restore all; Back to Variants returns.
+- Save as branch replaces Apply to code: it puts the variant in one commit on a new branch of its own,
+  `design/<its name>` (a number is added when the name is taken), from the commit you're on. Your branch, index and
+  files, uncommitted and untracked ones too, are never touched, so nothing is refused over uncommitted changes and no
+  variant replaces another. The button then reads Copy branch and the card "● Saved as branch", after a restart
+  too; a variant is saved once. Undo, the line under the name with See changes and the copy icon for the variant's
+  working branch are gone. A variant whose branch you deleted can be saved again. `@codual/variants-runner` adds `gitWithIndex`.

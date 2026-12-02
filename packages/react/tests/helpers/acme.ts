@@ -105,7 +105,7 @@ export function acmeSnapshot(): VariantsSnapshot {
     asks: [ask],
     queue: { asks: [], isHeld: false },
     emptyAsk: null,
-    used: null,
+    saved: {},
     starred: [],
     archived: [],
     notArchivable: {},
@@ -136,7 +136,6 @@ export function fakeSource(first: VariantsSnapshot = acmeSnapshot()) {
     startQueue: vi.fn<VariantsSource["startQueue"]>(),
     unqueue: vi.fn<VariantsSource["unqueue"]>(),
     dismissEmptyAsk: vi.fn<VariantsSource["dismissEmptyAsk"]>(() => publish({ ...current, emptyAsk: null })),
-    undoUse: vi.fn<NonNullable<VariantsSource["undoUse"]>>(),
     rename: vi.fn<NonNullable<VariantsSource["rename"]>>(async (_screen, id, name) => {
       const details = { ...current.details[id]!, name: name || "Agent name" };
       publish({ ...current, details: { ...current.details, [id]: details } });

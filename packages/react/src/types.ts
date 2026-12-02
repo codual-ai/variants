@@ -174,8 +174,8 @@ export interface VariantsSnapshot {
   readonly queue: AskQueue;
   /** The latest ask on this screen that made nothing, until it's dismissed or another is sent; not among `asks`. */
   readonly emptyAsk: EmptyAsk | null;
-  /** The variant last put into the project's files; `null` before that. */
-  readonly used: UsedVariant | null;
+  /** The branch each of the open screen's variants was saved as, by its id. */
+  readonly saved: Readonly<Record<string, string>>;
   /** The open screen's starred variants. */
   readonly starred: readonly string[];
   /** The archived rounds, by their asks' ids; their asks still come, so no number changes. */
@@ -190,17 +190,6 @@ export interface VariantsSnapshot {
   readonly error: string | null;
 }
 
-export interface UsedVariant {
-  readonly variant: string;
-  readonly diffUrl: string;
-  /** How many files it wrote, when the source remembers. */
-  readonly files?: number;
-  /** The variant it replaced in the code, which Undo puts back, when the source remembers. */
-  readonly replaced?: string;
-  /** Whether the source can still put those files back. */
-  readonly canUndo: boolean;
-}
-
 /**
  * How an action went, once the source has taken it or refused it: done (an ask with the id of the ask it started),
  * or refused, with why in a sentence.
@@ -212,7 +201,7 @@ export type ActionOutcome =
 /**
  * Where the workspace gets its data and sends its actions: the local app wires it to the runner and the
  * renderer. `snapshot()` returns the same object until something changes, then `subscribe` listeners run.
- * Actions report their progress and failures through later snapshots; `ask`, `use`, `stop` and `undoUse` may also
+ * Actions report their progress and failures through later snapshots; `ask`, `use` and `stop` may also
  * resolve with how they went, which the page then trusts over the snapshots.
  */
 export interface VariantsSource {
@@ -235,8 +224,6 @@ export interface VariantsSource {
   unqueue(askId: string): Promise<ActionOutcome> | undefined;
   /** Lets go of an ask that made nothing. */
   dismissEmptyAsk(askId: string): void;
-  /** Puts back the files the used variant wrote. */
-  undoUse?(variantId: string): Promise<ActionOutcome> | undefined;
   /** Names a variant; an empty name gives back the agent's own. Resolves once it's taken, or with why it wasn't. */
   rename?(screenId: string, variantId: string, name: string): Promise<ActionOutcome>;
   /** Stars a variant, or takes its star away. Resolves once it's saved, or with why it wasn't. */

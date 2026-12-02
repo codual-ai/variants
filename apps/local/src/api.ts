@@ -35,7 +35,6 @@ export const API = {
   dismissEmptyAsk: "/api/ask/dismiss",
   startQueue: "/api/queue/start",
   unqueue: "/api/queue/remove",
-  undoUse: "/api/use/undo",
   retryPreview: "/api/preview/retry",
   previews: "/api/previews/",
 } as const;
@@ -194,17 +193,8 @@ export const snapshotSchema = z.strictObject({
    * it, or `null`.
    */
   emptyAsk: z.strictObject({ ask: askSchema, why: z.string().min(1) }).nullable(),
-  used: z
-    .strictObject({
-      variant: z.string(),
-      diffUrl: z.string(),
-      /** How many files it wrote, and whether it can still be undone, while this session remembers it. */
-      files: z.int().nonnegative().exactOptional(),
-      /** The variant it replaced in the code, which Undo puts back. */
-      replaced: z.string().exactOptional(),
-      canUndo: z.boolean(),
-    })
-    .nullable(),
+  /** The branch each of the open screen's variants was saved as, by its id. */
+  saved: z.record(z.string(), z.string().min(1)),
   /** The open screen's starred variants that are still shown. */
   starred: z.array(z.string().min(1)),
   /** The archived rounds, by their asks' ids; their asks still come, so no number changes. */

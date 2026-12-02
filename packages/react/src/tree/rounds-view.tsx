@@ -39,7 +39,7 @@ interface RoundsViewProps
     | "queueActions"
     | "starters"
     | "stars"
-    | "used"
+    | "saved"
     | "compared"
     | "onPreview"
     | "onLoadAgain"
@@ -148,7 +148,7 @@ export function RoundsView({
         options={options}
       />
       <Tabs.Content value="variants" className={VIEW}>
-        {archive !== null && <ArchiveNotes data={data} archive={archive} />}
+        {archive !== null && <ArchiveNotes archive={archive} />}
         {asks.length === 0 && !showsArchived ? (
           <div className="variants-scroll flex min-h-0 flex-1 flex-col gap-2 border-b border-border">
             <div className="mx-auto w-full max-w-120 px-4 pt-4">

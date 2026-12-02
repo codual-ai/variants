@@ -6,7 +6,10 @@ import { gitIn } from "../../../packages/runner/tests/helpers/repo.js";
 import { type PreviewJob, Previews } from "../src/server/previews.js";
 import { entryFor } from "../src/server/variant-view.js";
 import { explore, fakeFacts, SCREEN_FILE, SCREEN_ID } from "./helpers/fakes.js";
-import { servedWorkspace } from "./helpers/served.js";
+import { openWorkspace, servedWorkspace } from "./helpers/served.js";
+
+const designBranches = (repo: string) =>
+  gitIn(repo, "branch", "--list", "design/*", "--format=%(refname:short)");
 
 describe("the local API", () => {
   it("sends the project, the open screen's tree, its parts and its suggestions", async () => {
@@ -310,65 +313,43 @@ describe("the local API", () => {
     expect((await stream.until((snapshot) => snapshot.tree.current === "run1/2")).error).toBeNull();
   });
 
-  it("uses a variant in your code, or says why it won't", async () => {
-    const { post, snapshots, runs, app, call } = await servedWorkspace();
+  it("saves a variant as its own branch, once, or says why it won't", async () => {
+    const { post, snapshots, runs, app, workDir } = await servedWorkspace();
     const stream = await snapshots();
     await post("/api/ask", explore(2));
     await stream.until((snapshot) => snapshot.asks.length === 1);
     const variantText = "export default function PaywallScreen() { return 6; }\n";
     await runs[0]!.accept(1, { [SCREEN_FILE]: variantText });
-    await writeFile(path.join(app.repo, SCREEN_FILE), "unsaved work\n");
+    gitIn(app.repo, "branch", "design");
     await post("/api/use", { variant: "run1/1" });
     expect((await stream.until((snapshot) => snapshot.error !== null)).error).toContain(
-      "uncommitted changes",
+      "Your branch named design",
     );
 
-    gitIn(app.repo, "checkout", "--", SCREEN_FILE);
+    gitIn(app.repo, "branch", "--delete", "design");
+    await writeFile(path.join(app.repo, SCREEN_FILE), "unsaved work\n");
+    await post("/api/rename", { screen: SCREEN_ID, variant: "run1/1", name: "Plans first" });
     await post("/api/use", { variant: "run1/1" });
-    const used = await stream.until((snapshot) => snapshot.used !== null);
-    expect(used.used).toEqual({
-      variant: "run1/1",
-      diffUrl: "/api/diff?variant=run1%2F1",
-      files: 1,
-      canUndo: true,
-    });
-    expect(await readFile(path.join(app.repo, SCREEN_FILE), "utf8")).toBe(variantText);
-    expect(await (await call(used.used!.diffUrl)).text()).toContain(
-      "+export default function PaywallScreen() { return 6; }",
-    );
+    const saved = await stream.until((snapshot) => "run1/1" in snapshot.saved);
+    expect(saved.saved).toEqual({ "run1/1": "design/plans-first" });
+    expect(await readFile(path.join(app.repo, SCREEN_FILE), "utf8")).toBe("unsaved work\n");
+    expect(gitIn(app.repo, "show", `design/plans-first:${SCREEN_FILE}`)).toBe(variantText.trim());
+
+    expect((await post("/api/use", { variant: "run1/1" })).status).toBe(202);
+    expect(designBranches(app.repo)).toBe("design/plans-first");
+    const reopened = await openWorkspace(app, workDir);
+    expect(reopened.workspace.snapshot().saved).toEqual({ "run1/1": "design/plans-first" });
+    await reopened.workspace.use("run1/1");
+    expect(designBranches(app.repo)).toBe("design/plans-first");
+
+    gitIn(app.repo, "branch", "--delete", "--force", "design/plans-first");
+    await (await snapshots()).until((snapshot) => !("run1/1" in snapshot.saved));
+    await post("/api/use", { variant: "run1/1" });
+    await stream.until((snapshot) => "run1/1" in snapshot.saved);
+    expect(designBranches(app.repo)).toBe("design/plans-first");
   });
 
-  it("applies a second variant over the first one's uncommitted files, and Undo puts the first one back", async () => {
-    const { post, snapshots, runs, app } = await servedWorkspace();
-    const stream = await snapshots();
-    await post("/api/ask", explore(2));
-    await stream.until((snapshot) => snapshot.asks.length === 1);
-    const first = "export default function PaywallScreen() { return 'first'; }\n";
-    const second = "export default function PaywallScreen() { return 'second'; }\n";
-    await runs[0]!.accept(1, { [SCREEN_FILE]: first });
-    await runs[0]!.accept(2, { [SCREEN_FILE]: second });
-    const screen = () => readFile(path.join(app.repo, SCREEN_FILE), "utf8");
-    await post("/api/use", { variant: "run1/1" });
-    await stream.until((snapshot) => snapshot.used?.variant === "run1/1");
-
-    await post("/api/use", { variant: "run1/2" });
-    const replacing = await stream.until(
-      (snapshot) => snapshot.used?.variant === "run1/2" || snapshot.error !== null,
-    );
-    expect(replacing.error).toBeNull();
-    expect(replacing.used).toMatchObject({ variant: "run1/2", replaced: "run1/1", canUndo: true });
-    expect(await screen()).toBe(second);
-
-    await post("/api/use/undo", { variant: "run1/2" });
-    const undone = await stream.until(
-      (snapshot) => snapshot.used?.variant === "run1/1" || snapshot.error !== null,
-    );
-    expect(undone.error).toBeNull();
-    expect(undone.used).toMatchObject({ variant: "run1/1", canUndo: true });
-    expect(await screen()).toBe(first);
-  });
-
-  it("uses a variant, then a refine of it after you commit, and starts again from your branch", async () => {
+  it("applies a variant, then a refine of it after you merge, and starts again from your branch", async () => {
     const { post, pick, snapshots, runs, app } = await servedWorkspace();
     const stream = await snapshots();
     await post("/api/ask", explore(2));
@@ -377,11 +358,9 @@ describe("the local API", () => {
     await runs[0]!.accept(1, { [SCREEN_FILE]: used });
     await pick("run1/1");
     await post("/api/use", { variant: "run1/1" });
-    const first = await stream.until(
-      (snapshot) => snapshot.used?.variant === "run1/1" || snapshot.error !== null,
-    );
+    const first = await stream.until((snapshot) => "run1/1" in snapshot.saved || snapshot.error !== null);
     expect(first.error).toBeNull();
-    gitIn(app.repo, "commit", "--quiet", "--all", "-m", "Use run1/1");
+    gitIn(app.repo, "merge", "--quiet", "--ff-only", "design/direction-1");
     runs[0]!.finish();
     await stream.until((snapshot) => snapshot.asks[0]?.seconds !== null);
 
@@ -396,13 +375,12 @@ describe("the local API", () => {
     const refined = "export default function PaywallScreen() { return 'refined'; }\n";
     await runs[1]!.accept(1, { [SCREEN_FILE]: refined });
     await post("/api/use", { variant: "run2/1" });
-    const second = await stream.until(
-      (snapshot) => snapshot.used?.variant === "run2/1" || snapshot.error !== null,
-    );
+    const second = await stream.until((snapshot) => "run2/1" in snapshot.saved || snapshot.error !== null);
     expect(second.error).toBeNull();
-    expect(await readFile(path.join(app.repo, SCREEN_FILE), "utf8")).toBe(refined);
+    expect(await readFile(path.join(app.repo, SCREEN_FILE), "utf8")).toBe(used);
 
-    gitIn(app.repo, "commit", "--quiet", "--all", "-m", "Use run2/1");
+    gitIn(app.repo, "merge", "--quiet", "--ff-only", "design/direction-1-2");
+    expect(await readFile(path.join(app.repo, SCREEN_FILE), "utf8")).toBe(refined);
     for (const run of runs) run.finish();
     await stream.until((snapshot) => snapshot.asks.every((ask) => ask.seconds !== null));
     await post("/api/ask", explore(2));

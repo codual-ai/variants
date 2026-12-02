@@ -15,11 +15,11 @@ describe("VariantsWorkspace focus", () => {
     expect(askBox()).toHaveFocus();
   });
 
-  it("keeps focus on Apply to code while it works", async () => {
+  it("keeps focus on Save as branch while it works", async () => {
     const { user } = renderWorkspace();
     await user.click(card("Dark premium"));
-    await user.click(screen.getByRole("button", { name: "Apply to code" }));
-    expect(screen.getByRole("button", { name: "Applying…" })).toHaveFocus();
+    await user.click(screen.getByRole("button", { name: "Save as branch" }));
+    expect(screen.getByRole("button", { name: "Saving…" })).toHaveFocus();
   });
 
   it("moves focus to the ask box after starting from a suggestion", async () => {

@@ -1,9 +1,5 @@
-import { readFile, writeFile } from "node:fs/promises";
-import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { gitIn } from "../../../packages/runner/tests/helpers/repo.js";
-import { CHANGED_SINCE } from "../src/server/apply-variant.js";
-import { explore, SCREEN_FILE, SCREEN_TEXT } from "./helpers/fakes.js";
+import { explore, SCREEN_FILE } from "./helpers/fakes.js";
 import { servedWorkspace } from "./helpers/served.js";
 
 const VARIANT_TEXT = "export default function PaywallScreen() { return 'warm'; }\n";
@@ -68,39 +64,5 @@ describe("starter asks", () => {
     const asked = await stream.until((snapshot) => snapshot.asks.length === 1);
     expect(asked.fixed).toEqual(before);
     expect(runs[0]?.request.keep).toEqual(keep);
-  });
-});
-
-describe("undoing Use this one", () => {
-  async function used() {
-    const served = await servedWorkspace();
-    const stream = await served.snapshots();
-    await served.post("/api/ask", explore(2));
-    await stream.until((snapshot) => snapshot.asks.length === 1);
-    await served.runs[0]!.accept(1, { [SCREEN_FILE]: VARIANT_TEXT, "src/Added.tsx": "export {};\n" });
-    await stream.until((snapshot) => snapshot.tree.variants[1]?.status.state === "accepted");
-    await served.post("/api/use", { variant: "run1/1" });
-    const snapshot = await stream.until((each) => each.used !== null);
-    return { ...served, stream, snapshot };
-  }
-
-  it("puts the files back as they are in your branch, and forgets the variant was used", async () => {
-    const { post, stream, snapshot, app } = await used();
-    expect(snapshot.used).toMatchObject({ variant: "run1/1", files: 2, canUndo: true });
-    expect(await readFile(path.join(app.repo, SCREEN_FILE), "utf8")).toBe(VARIANT_TEXT);
-    expect((await post("/api/use/undo", { variant: "run1/1" })).status).toBe(202);
-    await stream.until((each) => each.used === null);
-    expect(await readFile(path.join(app.repo, SCREEN_FILE), "utf8")).toBe(SCREEN_TEXT);
-    expect(gitIn(app.repo, "status", "--porcelain")).toBe("");
-  });
-
-  it("won't undo once one of those files changed since", async () => {
-    const { post, stream, app } = await used();
-    await writeFile(path.join(app.repo, SCREEN_FILE), "edited in the editor\n");
-    const refused = await post("/api/use/undo", { variant: "run1/1" });
-    expect(refused.status).toBe(409);
-    expect(await refused.text()).toBe(CHANGED_SINCE);
-    expect((await stream.until((each) => each.error !== null)).used?.variant).toBe("run1/1");
-    expect(await readFile(path.join(app.repo, SCREEN_FILE), "utf8")).toBe("edited in the editor\n");
   });
 });

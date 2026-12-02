@@ -109,7 +109,11 @@ describe("reopening Codual", () => {
     await writeFiles(dir, {
       "workspace.json": JSON.stringify({ version: 1, screen: null, screens: { s: screen } }),
     });
-    expect((await new Store(dir).load()).screens.s?.fixed).toEqual({ ...fixed, layout: false });
+    const loaded = (await new Store(dir).load()).screens.s;
+    expect(loaded?.fixed).toEqual({ ...fixed, layout: false });
+    // Saved when one variant written into the working files was kept: dropped, with nothing saved as a branch.
+    expect(loaded).toMatchObject({ saved: {} });
+    expect(loaded).not.toHaveProperty("used");
   });
 
   it("loads and shows a round saved when an explore could make 1", async () => {

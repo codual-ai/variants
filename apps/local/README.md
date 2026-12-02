@@ -29,13 +29,14 @@ Options: `--agent claude-code|codex` (Cursor only with `--allow-unsandboxed-agen
 - **Previews.** Each screen renders with its app's framework: SwiftUI and React Native on Codual's own iOS
   simulator, taking turns there, and Jetpack Compose on Android with no emulator. Each starts with its first
   preview; until it's ready the phone shows “Preview on the way…”.
-- **The phone and applying.** Your next ask grows from what's on the phone, which the ask box names. Each browser
+- **The phone and saving.** Your next ask grows from what's on the phone, which the ask box names. Each browser
   window has its own phone; a screen opens on the one left in the window you used last. "Redo" above the phone asks
-  for another take on the variant there, kept as a version beside it. "Apply to code" writes the files the variant changed into your working tree, uncommitted,
-  for you to review and commit. Applying another variant replaces one applied earlier and not committed, and
-  Undo puts that one back. Codual refuses when any of those files has other uncommitted changes or changed in
-  your branch in a way the variants didn't, and during a merge, rebase or cherry-pick; it never touches any other
-  file. Committing an applied variant and refining it again works. "See changes" shows the change.
+  for another take on the variant there, kept as a version beside it. "Save as branch" puts the files the variant changed in one commit on a new branch,
+  `design/<its name>`, from the commit you're on; your branch, your index and your files, uncommitted ones too, are
+  never touched. Merge that branch, or switch to it, when you want the design. A variant is saved once, and "Copy
+  branch" copies its branch's name from then on; Codual never deletes the branch. Codual refuses when any of those
+  files changed in your branch in a way the variants didn't, and during a merge, rebase or cherry-pick. Merging a
+  saved variant and refining it again works.
 - **Saved.** The variants tree and asks are kept in one file beside the runs in your cache folder
   (`~/Library/Caches/codual-variants/runs` on macOS), never in your project, so reopening Codual Variants shows earlier rounds.
 
@@ -62,7 +63,7 @@ Options: `--agent claude-code|codex` (Cursor only with `--allow-unsandboxed-agen
 - A Compose screen renders its file's `@Preview` composable (its only one, or the one named after the file), not the
   screen's own composable.
 - Previews don't show where each section is yet, so the Selector lists them instead.
-- After you commit an applied variant, the next ask from Current, once no ask on that screen is still going, starts the
+- After you merge a saved variant, the next ask from Current, once no ask on that screen is still going, starts the
   screen's tree again from your branch; the earlier rounds aren't shown any more.
 - When another Codual preview host holds the simulators, previews wait up to 60 s for it; the wait is logged in the
   terminal only, not shown on the page.

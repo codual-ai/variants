@@ -4,7 +4,7 @@ import { roundLabel } from "../ask-rounds.js";
 import { Button, FOCUS_RING } from "../ui/button.js";
 import { cn } from "../ui/cn.js";
 import type { Check } from "./archive-choice.js";
-import { nameOf, roundTitle, type TreeData } from "./tree-data.js";
+import { roundTitle, type TreeData } from "./tree-data.js";
 import type { Archive } from "./use-archive.js";
 
 type ButtonRef = RefObject<HTMLButtonElement | null>;
@@ -92,15 +92,10 @@ export function ArchivedHeader({
 
 const NOTE = "shrink-0 border-b border-border px-4 py-1.5 text-variants-meta";
 
-/** Over the rounds: that a chosen design is in your code, and why a change wasn't saved. */
-export function ArchiveNotes({ data, archive }: { readonly data: TreeData; readonly archive: Archive }) {
-  const { used, outline } = data;
-  const isUsedChosen = used !== null && archive.chosen.has(outline.roundOf.get(used) ?? "");
+/** Over the rounds: why a change wasn't saved. */
+export function ArchiveNotes({ archive }: { readonly archive: Archive }) {
   return (
     <>
-      {isUsedChosen && (
-        <p className={NOTE}>{nameOf(data, used)} is in your code. Archiving it leaves your code as it is.</p>
-      )}
       {archive.failure !== null && (
         <p role="alert" className={NOTE}>
           {archive.failure}

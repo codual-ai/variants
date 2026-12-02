@@ -15,7 +15,7 @@ const SNAPSHOT: Snapshot = {
   asks: [],
   queue: { asks: [], isHeld: false },
   emptyAsk: null,
-  used: null,
+  saved: {},
   starred: [],
   archived: [],
   notArchivable: {},

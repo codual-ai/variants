@@ -172,7 +172,7 @@ describe("the empty ask", () => {
       variants: [variant("root", "built"), variant("a/1", "accepted"), variant("b/1", "failed")],
     };
     const load = async (asks: readonly unknown[]) => {
-      const screen = { rootCommit: "abc", tree, asks, views: {}, used: null };
+      const screen = { rootCommit: "abc", tree, asks, views: {}, saved: {} };
       await writeFiles(dir, {
         "workspace.json": JSON.stringify({ version: 1, screen: null, screens: { s: screen } }),
       });

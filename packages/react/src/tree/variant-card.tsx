@@ -91,6 +91,9 @@ export function VariantCard(props: VariantCardProps) {
           <span className="mt-1.5 block truncate text-variants-meta font-medium">{label}</span>
         </button>
       </Tooltip>
+      {variant.id in data.saved && (
+        <p className="mt-0.5 text-variants-caption text-muted-foreground">● Saved as branch</p>
+      )}
       {stars !== null && variant.parent !== null && canPreview(variant) && (
         <StarButton
           name={name}

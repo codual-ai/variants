@@ -103,7 +103,6 @@ function sourceFrom(first: VariantsSnapshot, canFind: boolean) {
     startQueue: (askId) => send(API.startQueue, { ask: askId }),
     unqueue: (askId) => send(API.unqueue, { ask: askId }),
     dismissEmptyAsk: (askId) => post(API.dismissEmptyAsk, { ask: askId }),
-    undoUse: (variant) => send(API.undoUse, { variant }),
     rename: (screen, variant, name) => send(API.rename, { screen, variant, name }),
     star: (screen, variant, starred) => send(API.star, { screen, variant, starred }),
     archive: (screen, rounds, archived) => send(API.archive, { screen, rounds, archived }),
