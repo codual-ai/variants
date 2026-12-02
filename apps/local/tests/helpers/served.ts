@@ -49,7 +49,8 @@ export async function openWorkspace(
     startRun: startRun ?? runs.startRun,
     findInspiration,
     project: { name: "sample", agent: "Coding agent" },
-    previewTries: { delaysMs: [] },
+    // The wait between automatic tries is the policy's to test; here a preview that may be retried is retried at once.
+    previewTries: { retryWaitMs: 0 },
   });
   closing.push(() => workspace.close());
   return { workspace, renderer, jobs, findInspiration, ...runs };

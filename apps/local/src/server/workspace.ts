@@ -30,7 +30,7 @@ export interface WorkspaceOptions {
   /** Asks the user's coding agent to search the web for examples to borrow style from; absent when it can't. */
   findInspiration?: (query: string, signal: AbortSignal, more?: MoreFinds) => Promise<Find[]>;
   project: { name: string; agent: string };
-  /** How previews are tried; `RETRY_DELAYS_MS` and `PREVIEW_BUDGET_MS` by default. */
+  /** How previews are tried; `PREVIEW_BUDGET_MS` and `RETRY_WAIT_MS` by default. */
   previewTries?: PreviewTries;
 }
 
@@ -157,12 +157,6 @@ export class Workspace {
     if (screenState === undefined || screenState.tree.current === current) return;
     screenState.tree.current = current;
     this.#changed();
-  }
-
-  /** Draws a variant of the open screen again: after its preview failed, or afresh. */
-  retryPreview(variantId: string): Promise<void> {
-    const { screen } = this.#open();
-    return this.#asking.retryPreview(screen, variantId);
   }
 
   /** Fixes or frees one aspect on the open screen for the next ask. */

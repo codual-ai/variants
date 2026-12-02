@@ -200,10 +200,6 @@ const ACTIONS = new Map<
   ],
   [API.stop, (workspace, body) => workspace.stop(askIdRequestSchema.parse(body).ask)],
   [
-    API.retryPreview,
-    async (workspace, body) => workspace.retryPreview(variantRequestSchema.parse(body).variant),
-  ],
-  [
     API.fixed,
     (workspace, body) => {
       const { aspect, fixed } = fixedRequestSchema.parse(body);

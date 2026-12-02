@@ -2,6 +2,7 @@ import type { Platform, Tree, Variant } from "@codual/variants-core";
 import { type AppFacts, type ScreenSummary, unreadableLayoutMessage } from "@codual/variants-runner";
 import { API, type PreviewPhase, type SavedReference, type Snapshot, type SuggestionRecord } from "../api.js";
 import { emptyWhy } from "./empty-why.js";
+import { classifyFailure } from "./preview-failure.js";
 import type { ScreenState, VariantView, WorkspaceState } from "./store.js";
 
 /** The original screen's id in every variants tree. */
@@ -135,8 +136,8 @@ export function snapshotOf(input: SnapshotInput): Snapshot {
 const givenOrOwnName = ({ names }: ScreenState, { id, label }: Variant) => names[id] ?? label ?? id;
 
 /**
- * Where a variant's preview is: live while it waits or is drawn, else drawn or failed as saved. A ready variant with
- * none of these has nothing drawing it, so it reads as failed and offers to try again, never as busy.
+ * Where a variant's preview is: live while it waits or is drawn, else drawn or failed as saved, with why in plain
+ * words. A ready variant with none of these has nothing drawing it, so it reads as failed, never as busy.
  */
 function previewOf(
   variant: Variant,
@@ -146,7 +147,8 @@ function previewOf(
   if (live !== undefined) return { preview: live };
   if (view?.image != null) return { preview: { phase: "ready" } };
   if (variant.status.state === "drafting") return {};
-  return { preview: { phase: "failed", reason: view?.previewReason ?? "" } };
+  const reason = view?.previewFailed === true ? classifyFailure(view.previewReason ?? "").reason : "";
+  return { preview: { phase: "failed", reason } };
 }
 
 /** A saved ask as the page gets it, with only the variants still shown. */

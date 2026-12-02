@@ -1,57 +1,110 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { OUT_OF_TIME, renderWithRetries, withinBudget } from "../src/server/preview-retries.js";
-import type { Preview } from "../src/server/previews.js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AutoRetries } from "../src/server/auto-retries.js";
+import type { FailureKind } from "../src/server/preview-failure.js";
+import {
+  type FailedPreview,
+  MAX_AUTO_TRIES,
+  nextRetry,
+  type RetryRecord,
+} from "../src/server/preview-retries.js";
 
-const failed: Preview = { ok: false, error: "Another Codual process holds the simulator." };
-const drawn: Preview = { ok: true, file: "a.png", seconds: 1, elements: [] };
-const signal = new AbortController().signal;
+const WAIT_MS = 1_000;
+const failed = (key: string, failure: FailureKind = "simulator"): FailedPreview => ({ key, failure });
+const records = (entries: Record<string, RetryRecord> = {}) => new Map(Object.entries(entries));
 
-describe("retrying a preview", () => {
-  it("tries again after a failure, and stops at the first one that draws", async () => {
-    const render = vi.fn<() => Promise<Preview>>().mockResolvedValueOnce(failed).mockResolvedValue(drawn);
-    expect(await renderWithRetries(render, { delaysMs: [0, 0, 0], signal })).toBe(drawn);
-    expect(render).toHaveBeenCalledTimes(2);
+describe("which failed preview to draw again", () => {
+  it("retries only what the simulator caused, never the code or a missing setup, newest first", () => {
+    const none = nextRetry([failed("a", "code"), failed("b", "setup")], records(), 0, WAIT_MS);
+    expect(none).toEqual({ action: "none" });
+    const next = nextRetry([failed("a", "code"), failed("new"), failed("old")], records(), 0, WAIT_MS);
+    expect(next).toEqual({ action: "retry", preview: failed("new") });
   });
 
-  it("gives up after the last try, with that try's failure", async () => {
-    const render = vi.fn<() => Promise<Preview>>().mockResolvedValue(failed);
-    expect(await renderWithRetries(render, { delaysMs: [0, 0], signal })).toBe(failed);
-    expect(render).toHaveBeenCalledTimes(3);
+  it("waits after a failure, saying when the soonest is due", () => {
+    const tried = records({ a: { tries: 1, failedAt: 500 }, b: { tries: 0, failedAt: 200 } });
+    expect(nextRetry([failed("a"), failed("b")], tried, 900, WAIT_MS)).toEqual({
+      action: "wait",
+      until: 1_200,
+    });
+    expect(nextRetry([failed("a"), failed("b")], tried, 1_200, WAIT_MS)).toMatchObject({
+      preview: { key: "b" },
+    });
+  });
+});
+
+describe("drawing failed previews again by themselves", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
-  it("doesn't try again after a failure that is final, such as the simulator staying busy", async () => {
-    const busy: Preview = {
-      ok: false,
-      error: "Another Codual window is using the simulator.",
-      isFinal: true,
-    };
-    const render = vi.fn<() => Promise<Preview>>().mockResolvedValue(busy);
-    expect(await renderWithRetries(render, { delaysMs: [0, 0], signal })).toBe(busy);
-    expect(render).toHaveBeenCalledTimes(1);
+  /** Retries over `failing`, as the app does: a redraw that draws leaves the list, one that fails is noted. */
+  function retriesOver(failing: FailedPreview[], drawsAgain = () => false) {
+    const previews = { failing };
+    let finish = () => {};
+    const redraw = vi.fn(
+      (preview: FailedPreview) =>
+        new Promise<void>((resolve) => {
+          finish = () => {
+            if (drawsAgain()) previews.failing = previews.failing.filter((each) => each !== preview);
+            else retries.noteFailure(preview.key);
+            resolve();
+          };
+        }),
+    );
+    const fail = vi.fn();
+    const retries = new AutoRetries({ failedPreviews: () => previews.failing, redraw, fail }, WAIT_MS);
+    return { retries, redraw, fail, previews, finish: () => finish() };
+  }
+
+  it("retries one at a time, and looks again after each, so a sign that came meanwhile isn't lost", async () => {
+    const { retries, redraw, previews, finish } = retriesOver([failed("a")], () => true);
+    retries.retryNext();
+    previews.failing = [...previews.failing, failed("b")];
+    retries.retryNext();
+    expect(redraw).toHaveBeenCalledTimes(1);
+    finish();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(redraw.mock.calls.map(([preview]) => preview.key)).toEqual(["a", "b"]);
   });
 
-  describe("with a time limit", () => {
-    afterEach(() => {
-      vi.useRealTimers();
-    });
+  it(`retries a lone failure again after each wait, by itself, at most ${MAX_AUTO_TRIES} times`, async () => {
+    const { retries, redraw, finish } = retriesOver([failed("a")]);
+    retries.noteFailure("a");
+    retries.retryNext();
+    for (let tried = 1; tried <= MAX_AUTO_TRIES; tried += 1) {
+      await vi.advanceTimersByTimeAsync(WAIT_MS - 1);
+      expect(redraw).toHaveBeenCalledTimes(tried - 1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(redraw).toHaveBeenCalledTimes(tried);
+      finish();
+    }
+    await vi.advanceTimersByTimeAsync(WAIT_MS * 10);
+    expect(redraw).toHaveBeenCalledTimes(MAX_AUTO_TRIES);
+    expect(vi.getTimerCount()).toBe(0);
+  });
 
-    it("fails a preview that never settles once its time runs out", async () => {
-      vi.useFakeTimers();
-      const render = vi.fn<() => Promise<Preview>>(() => new Promise(() => {}));
-      const settled = withinBudget((signal) => renderWithRetries(render, { signal }), 1000);
-      await vi.advanceTimersByTimeAsync(1000);
-      expect(await settled).toBe(OUT_OF_TIME);
-    });
+  it("tells what went wrong in a retry, and goes on", async () => {
+    const { retries, redraw, fail } = retriesOver([failed("a")]);
+    const broken = new Error("The line broke.");
+    redraw.mockRejectedValueOnce(broken);
+    retries.retryNext();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fail).toHaveBeenCalledWith(broken);
+    expect(redraw).toHaveBeenCalledTimes(2);
+  });
 
-    it("starts no further try once its time runs out", async () => {
-      vi.useFakeTimers();
-      const render = vi.fn<() => Promise<Preview>>().mockResolvedValue(failed);
-      const settled = withinBudget((signal) => renderWithRetries(render, { delaysMs: [40], signal }), 5);
-      await vi.advanceTimersByTimeAsync(5);
-      expect(await settled).toBe(OUT_OF_TIME);
-      await vi.advanceTimersByTimeAsync(100);
-      expect(render).toHaveBeenCalledTimes(1);
-      expect(vi.getTimerCount()).toBe(0);
-    });
+  it("starts nothing once closed, even when a retry ends or a wait is over, and leaves no timer behind", async () => {
+    const { retries, redraw, finish } = retriesOver([failed("a"), failed("b")], () => true);
+    retries.noteFailure("b");
+    retries.retryNext();
+    retries.close();
+    finish();
+    retries.retryNext();
+    await vi.advanceTimersByTimeAsync(WAIT_MS * 10);
+    expect(redraw).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

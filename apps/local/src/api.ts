@@ -29,7 +29,6 @@ export const API = {
   references: "/api/references/",
   fixed: "/api/fixed",
   rename: "/api/rename",
-  retryPreview: "/api/preview/retry",
   stop: "/api/stop",
   dismissEmptyAsk: "/api/ask/dismiss",
   undoUse: "/api/use/undo",

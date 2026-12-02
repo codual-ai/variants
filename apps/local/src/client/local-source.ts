@@ -81,7 +81,6 @@ function sourceFrom(first: VariantsSnapshot, canFind: boolean) {
       picking = picking.then(() => send(API.pick, { screen, variant }));
     },
     use: (variant) => send(API.use, { variant }),
-    retryPreview: (variant) => post(API.retryPreview, { variant }),
     diffUrl: (variant) => `${API.diff}?variant=${encodeURIComponent(variant)}`,
     stop: (askId) => send(API.stop, { ask: askId }),
     dismissEmptyAsk: (askId) => post(API.dismissEmptyAsk, { ask: askId }),

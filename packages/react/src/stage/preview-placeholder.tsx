@@ -29,7 +29,7 @@ export function statusLabel(status: PreviewStatus): string {
 export function statusLine(status: PreviewStatus, isSlow: boolean): string {
   if (status.kind === "drawing" && isSlow) return "Taking longer than usual";
   if (status.kind === "blocked") return `Waiting for the simulator: ${status.reason}`;
-  if (status.kind === "failed" && status.reason !== "") return `No preview: ${status.reason}`;
+  if (status.kind === "failed" && status.reason !== "") return `No preview. ${status.reason}`;
   return statusLabel(status);
 }
 

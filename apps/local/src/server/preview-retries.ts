@@ -1,76 +1,53 @@
-import type { Preview } from "./previews.js";
+import type { FailureKind } from "./preview-failure.js";
 
-/**
- * How long to wait before each new try of a preview that failed; a preview still failing after the last try is shown
- * as missing, with a way to try again.
- */
-export const RETRY_DELAYS_MS: readonly number[] = [3_000, 10_000];
+/** How many times, each session, Codual draws a design's failed preview again by itself. */
+export const MAX_AUTO_TRIES = 3;
+/** How long after a preview fails before Codual may draw it again. */
+export const RETRY_WAIT_MS = 20_000;
 
-/** How long one preview may take in all, waiting for the simulator and every try included. */
-export const PREVIEW_BUDGET_MS = 6 * 60_000;
-
-export const TOOK_TOO_LONG = "The simulator took too long";
-
-/** How a preview is tried: the waits before each new try, and how long it may take in all. */
+/** How previews are tried: how long one may take, and the wait before drawing a failed one again. */
 export interface PreviewTries {
-  delaysMs?: readonly number[];
   budgetMs?: number;
+  retryWaitMs?: number;
 }
 
-/** What `withinBudget` resolves with once the time runs out. */
-export const OUT_OF_TIME = Symbol("out of time");
-
-/** Waits `ms`, or less once `signal` aborts. */
-function wait(ms: number, signal: AbortSignal): Promise<void> {
-  return new Promise((resolve) => {
-    if (signal.aborted) {
-      resolve();
-      return;
-    }
-    const done = () => {
-      clearTimeout(timer);
-      signal.removeEventListener("abort", done);
-      resolve();
-    };
-    const timer = setTimeout(done, ms);
-    signal.addEventListener("abort", done, { once: true });
-  });
+/** A failed preview on the open screen, under the key its line knows it by. */
+export interface FailedPreview {
+  key: string;
+  failure: FailureKind;
 }
+
+/** What this session knows of a preview: the automatic tries it has had, and when it last failed. */
+export interface RetryRecord {
+  tries: number;
+  failedAt: number;
+}
+
+export type RetryDecision<T> =
+  | { action: "retry"; preview: T }
+  | { action: "wait"; until: number }
+  | { action: "none" };
 
 /**
- * Runs `work` for at most `budgetMs`: resolves with its result, or with `OUT_OF_TIME` once the time runs out, when
- * the signal `work` is given aborts so it starts nothing further.
+ * Which failed preview to draw again now. Only a simulator failure may pass, so only it is retried: at most
+ * `MAX_AUTO_TRIES` times, and never sooner than `waitMs` after it last failed. One failed before this session is due
+ * at once. The first due in `failed`'s order goes; with none due, the soonest says when to look again.
  */
-export async function withinBudget<T>(
-  work: (signal: AbortSignal) => Promise<T>,
-  budgetMs = PREVIEW_BUDGET_MS,
-): Promise<T | typeof OUT_OF_TIME> {
-  const outOfTime = new AbortController();
-  const timer = setTimeout(() => outOfTime.abort(), budgetMs);
-  const expired = new Promise<typeof OUT_OF_TIME>((resolve) => {
-    outOfTime.signal.addEventListener("abort", () => resolve(OUT_OF_TIME), { once: true });
-  });
-  try {
-    return await Promise.race([work(outOfTime.signal), expired]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-/**
- * Draws with `render`, trying again after each delay while it fails for a reason that may pass; resolves with the
- * last try. Once `signal` aborts, no further try starts.
- */
-export async function renderWithRetries(
-  render: () => Promise<Preview>,
-  { delaysMs = RETRY_DELAYS_MS, signal }: { delaysMs?: readonly number[] | undefined; signal: AbortSignal },
-): Promise<Preview> {
-  let preview = await render();
-  for (const delayMs of delaysMs) {
-    if (preview.ok || preview.isFinal === true || signal.aborted) return preview;
-    await wait(delayMs, signal);
-    if (signal.aborted) return preview;
-    preview = await render();
-  }
-  return preview;
+export function nextRetry<T extends FailedPreview>(
+  failed: readonly T[],
+  records: ReadonlyMap<string, RetryRecord>,
+  now: number,
+  waitMs = RETRY_WAIT_MS,
+): RetryDecision<T> {
+  const retryable = failed.filter(
+    ({ key, failure }) => failure === "simulator" && (records.get(key)?.tries ?? 0) < MAX_AUTO_TRIES,
+  );
+  const dueAt = ({ key }: T) => {
+    const record = records.get(key);
+    return record === undefined ? now : record.failedAt + waitMs;
+  };
+  const due = retryable.find((preview) => dueAt(preview) <= now);
+  if (due !== undefined) return { action: "retry", preview: due };
+  if (retryable.length === 0) return { action: "none" };
+  return { action: "wait", until: Math.min(...retryable.map(dueAt)) };
 }

@@ -208,8 +208,6 @@ export interface VariantsSource {
   /** Says which variant is on the phone, so asks from the chat grow from it too, and the screen opens on it again. */
   pick(screenId: string, variantId: string): void;
   use(variantId: string): Promise<ActionOutcome> | undefined;
-  /** Draws a variant's preview again, after it failed. */
-  retryPreview?(variantId: string): void;
   /** Where a variant's code changes can be read, as a patch, when the source can say. */
   diffUrl?(variantId: string): string;
   /** Stops an ask still running, keeping the variants that are ready. */

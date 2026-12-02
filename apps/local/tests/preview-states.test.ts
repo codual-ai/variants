@@ -5,14 +5,8 @@ import { HostBusyError, type Renderer } from "@codual/variants-render";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { tempDir } from "../../../packages/runner/tests/helpers/repo.js";
 import { askRequestSchema, type Snapshot } from "../src/api.js";
-import { TOOK_TOO_LONG } from "../src/server/preview-retries.js";
-import {
-  type PreviewJob,
-  Previews,
-  RENDER_VERSION,
-  type RendererHooks,
-  SIMULATOR_BUSY,
-} from "../src/server/previews.js";
+import { TOOK_TOO_LONG } from "../src/server/preview-failure.js";
+import { type PreviewJob, Previews, RENDER_VERSION, type RendererHooks } from "../src/server/previews.js";
 import { SavedReferences } from "../src/server/saved-references.js";
 import { Store } from "../src/server/store.js";
 import { Workspace } from "../src/server/workspace.js";
@@ -92,7 +86,7 @@ describe("previews that never finished", () => {
     const failed = await settledWhere(workspace, (snapshot) => phaseOf(snapshot) === "failed");
     expect(failed.details[VARIANT]?.preview).toEqual({
       phase: "failed",
-      reason: "Codual can't read this screen's code.",
+      reason: "Codual can't read this screen's code yet.",
     });
     expect(failed.details[VARIANT]?.screens["react-native"]?.[0]?.image).toBeNull();
     expect(failed.error).toBeNull();
@@ -125,7 +119,6 @@ describe("previews that never finished", () => {
       references: new SavedReferences(path.join(workDir, "references")),
       startRun: runs.startRun,
       project: { name: "sample", agent: "Coding agent" },
-      previewTries: { delaysMs: [] },
     });
     try {
       const drawing = await settledWhere(
@@ -182,7 +175,7 @@ describe("previews that never finished", () => {
       startRun: fakeRuns(app.repo).startRun,
       project: { name: "sample", agent: "Coding agent" },
       // The budget now also covers reading the code, so it leaves room for that before the render hangs.
-      previewTries: { delaysMs: [], budgetMs: 1_000 },
+      previewTries: { budgetMs: 1_000 },
     });
     try {
       const failed = await settledWhere(workspace, (snapshot) => phaseOf(snapshot, "original") === "failed");
@@ -258,8 +251,9 @@ describe("the simulator", () => {
     expect(events.indexOf("stopped")).toBe(1);
   });
 
-  it("says it is waiting while another Codual window holds the simulator, then fails once without retrying", async () => {
+  it("says it is waiting while another Codual window holds the simulator, then fails in the renderer's words", async () => {
     const { renderer } = fakeRenderer();
+    const busyError = "Another Codual preview host (process 1) is still using it.";
     let giveUp = () => {};
     const busy = (hooks: RendererHooks): Renderer => ({
       ...renderer,
@@ -268,7 +262,7 @@ describe("the simulator", () => {
         await new Promise<void>((resolve) => {
           giveUp = resolve;
         });
-        throw new HostBusyError("Another Codual preview host (process 1) is still using it.");
+        throw new HostBusyError(busyError);
       }),
     });
     const previews = new Previews((_platform, hooks) => busy(hooks), path.join(await tempDir(), "previews"));
@@ -278,7 +272,7 @@ describe("the simulator", () => {
     await vi.waitFor(() => expect(previews.isBlocked("ios")).toBe(true));
     expect(changed).toHaveBeenCalled();
     giveUp();
-    expect(await drawing).toEqual({ ok: false, error: SIMULATOR_BUSY, isFinal: true });
+    expect(await drawing).toEqual({ ok: false, error: busyError });
     expect(previews.isBlocked("ios")).toBe(false);
   });
 });

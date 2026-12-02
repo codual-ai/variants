@@ -64,11 +64,11 @@ describe("the preview under the phone", () => {
   });
 
   it("says why a preview failed, with the code changes", async () => {
-    const failed = { phase: "failed", reason: "The simulator took too long" } as const;
+    const failed = { phase: "failed", reason: "The simulator took too long." } as const;
     const { user } = renderWorkspace(fakeSource(withDetails({ preview: failed })));
     await user.click(card("Warm minimal"));
     const preview = screen.getByRole("region", { name: "Preview" });
-    expect(preview).toHaveTextContent("No preview: The simulator took too long");
+    expect(preview).toHaveTextContent("No preview. The simulator took too long.");
     expect(within(preview).getByRole("link", { name: "See code changes" })).toHaveAttribute(
       "href",
       "/diff/minimal",

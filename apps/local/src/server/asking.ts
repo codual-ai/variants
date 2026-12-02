@@ -11,16 +11,13 @@ import type {
 } from "@codual/variants-runner";
 import { type AskRequestBody, askKind, type PreviewPhase, type StartedAsk, type WordedAsk } from "../api.js";
 import type { AskRun, StartRun } from "./ask-run.js";
+import { AutoRetries } from "./auto-retries.js";
 import { placedRegions } from "./placed-regions.js";
-import { PreviewLine } from "./preview-line.js";
+import { OUT_OF_TIME, withinBudget } from "./preview-budget.js";
+import { classifyFailure, TOOK_TOO_LONG } from "./preview-failure.js";
+import { type LinePlace, PreviewLine } from "./preview-line.js";
 import { drawOrder, PreviewQueue } from "./preview-queue.js";
-import {
-  OUT_OF_TIME,
-  type PreviewTries,
-  renderWithRetries,
-  TOOK_TOO_LONG,
-  withinBudget,
-} from "./preview-retries.js";
+import type { FailedPreview, PreviewTries } from "./preview-retries.js";
 import { type Previews, RENDER_VERSION } from "./previews.js";
 import { NOTHING_TO_REDO, redoOf } from "./redo.js";
 import { branchCommit, changedFiles, headCommit } from "./repo.js";
@@ -55,7 +52,7 @@ export interface AskingOptions {
   changed: () => void;
   /** Called with whatever went wrong in the background. */
   fail: (error: unknown) => void;
-  /** How previews are tried; `RETRY_DELAYS_MS` and `PREVIEW_BUDGET_MS` by default. */
+  /** How previews are tried; `PREVIEW_BUDGET_MS` and `RETRY_WAIT_MS` by default. */
   previewTries?: PreviewTries;
 }
 
@@ -70,6 +67,12 @@ interface LiveAsk {
   release: () => void;
   /** Whether the user stopped it, after which its run's events change nothing. */
   isStopped: boolean;
+}
+
+/** A failed preview of the open screen, and the design it shows. */
+interface FailedDesign extends FailedPreview {
+  screen: ScreenSummary;
+  variantId: string;
 }
 
 /**
@@ -89,6 +92,9 @@ export class Asking {
   /** Screens whose ask is starting and not yet live, so a second ask can't start beside it. */
   readonly #starting = new Set<string>();
   readonly #stopWatching: () => void;
+  readonly #autoRetries: AutoRetries<FailedDesign>;
+  /** The retry lined up now, and how to take it back out of line while it waits. */
+  #retrying: { screen: string; leave: () => void } | undefined;
 
   constructor(private readonly options: AskingOptions) {
     this.#line = new PreviewLine(
@@ -96,6 +102,14 @@ export class Asking {
       () => options.changed(),
     );
     this.#stopWatching = options.previews.onChange(() => options.changed());
+    this.#autoRetries = new AutoRetries(
+      {
+        failedPreviews: () => this.#failedDesigns(),
+        redraw: (design) => this.#redraw(design),
+        fail: options.fail,
+      },
+      options.previewTries?.retryWaitMs,
+    );
   }
 
   /** Whether an ask is starting or still being answered on the screen. */
@@ -231,6 +245,7 @@ export class Asking {
 
   /** Stops every agent still drafting and removes the runs' worktrees, then waits for the previews under way. */
   async close() {
+    this.#autoRetries.close();
     this.#stopWatching();
     await this.#line.close();
     await this.#ahead.close();
@@ -320,15 +335,18 @@ export class Asking {
 
   /**
    * Draws again every ready variant of the screen with no picture to show (one cut off when Codual stopped, say),
-   * newest round first. A variant whose preview failed stays failed.
+   * newest round first, then retries a failed preview the simulator may have caused, as `AutoRetries` decides. A
+   * retry still waiting for another screen is dropped.
    */
   redrawMissing(screen: ScreenSummary) {
+    if (this.#retrying !== undefined && this.#retrying.screen !== screen.id) this.#retrying.leave();
     const screenState = this.#screenState(screen.id);
     const missing = this.treeOf(screen.id)
       .variants.filter((variant) => variant.parent !== null && variant.status.state === "accepted")
       .filter((variant) => this.#needsPicture(screenState.views[variant.id]))
       .reverse();
     for (const variant of missing) this.#showVariant(screen, variant.id);
+    this.#autoRetries.retryNext();
   }
 
   /** Whether the view has no picture, or one an older version of the renderers drew. */
@@ -338,27 +356,50 @@ export class Asking {
     return !existsSync(path.join(this.options.previews.dir, view.image.file));
   }
 
-  /** Draws a variant's preview again: after it failed for good, or afresh when the picture it has looks wrong. */
-  async retryPreview(screen: ScreenSummary, variantId: string): Promise<void> {
-    if (variantId === ROOT_ID) {
-      this.showCurrent(screen);
-      return;
-    }
-    usable(this.treeOf(screen.id), variantId);
-    const view = this.#screenState(screen.id).views[variantId];
-    const file = view?.image?.file;
-    // Forgotten first, so the new drawing never finds the old picture, nor has its own removed.
-    if (file !== undefined) await this.options.previews.forget(file);
-    // Lined up before the old picture is cleared, so the phone goes from it to "on the way", never to "failed".
-    void this.#showVariant(screen, variantId);
-    if (view !== undefined) view.image = null;
-    this.options.changed();
+  #showVariant(screen: ScreenSummary, variantId: string, place: LinePlace = "back"): Promise<void> {
+    return this.#show(
+      screen,
+      variantId,
+      () => branchCommit(this.options.repo, usable(this.treeOf(screen.id), variantId).branch),
+      place,
+    );
   }
 
-  #showVariant(screen: ScreenSummary, variantId: string): Promise<void> {
-    return this.#show(screen, variantId, () =>
-      branchCommit(this.options.repo, usable(this.treeOf(screen.id), variantId).branch),
-    );
+  /** The open screen's failed previews, newest first: its ready variants', then its current code's. */
+  #failedDesigns(): FailedDesign[] {
+    const { facts, state } = this.options;
+    const screen = facts.screens().find((each) => each.id === state.screen);
+    const views = screen === undefined ? undefined : state.screens[screen.id]?.views;
+    if (screen === undefined || views === undefined) return [];
+    return this.treeOf(screen.id)
+      .variants.filter((variant) => variant.parent === null || variant.status.state === "accepted")
+      .flatMap(({ id }) => {
+        const view = views[id];
+        if (view?.previewFailed !== true) return [];
+        const failure = classifyFailure(view.previewReason ?? "").kind;
+        return [{ key: this.#keyOf(screen.id, id), failure, screen, variantId: id }];
+      })
+      .reverse();
+  }
+
+  /** Draws a failed preview again, behind every other; taken out of line, it stays failed as it was. */
+  async #redraw({ key, screen, variantId }: FailedDesign): Promise<void> {
+    const screenState = this.#screenState(screen.id);
+    const reason = screenState.views[variantId]?.previewReason ?? null;
+    const drawing =
+      variantId === ROOT_ID
+        ? this.#show(screen, ROOT_ID, async () => screenState.rootCommit, "last")
+        : this.#showVariant(screen, variantId, "last");
+    const leave = () => {
+      const view = screenState.views[variantId];
+      if (!this.#line.drop(key) || view === undefined) return;
+      view.previewFailed = true;
+      view.previewReason = reason;
+    };
+    this.#retrying = { screen: screen.id, leave };
+    await drawing.finally(() => {
+      this.#retrying = undefined;
+    });
   }
 
   /** Draws a screen's current code into the previews alone; opening it then finds the picture kept. */
@@ -377,7 +418,7 @@ export class Asking {
     screen: ScreenSummary,
     variantId: string,
     commitOf: () => Promise<string>,
-    place: "front" | "back" = "back",
+    place: LinePlace = "back",
   ): Promise<void> {
     const screenState = this.#screenState(screen.id);
     const view = screenState.views[variantId] ?? emptyView();
@@ -387,7 +428,12 @@ export class Asking {
     const key = this.#keyOf(screen.id, variantId);
     const showing = this.#line.add(key, () => this.#draw(screen, view, variantId, commitOf), place);
     this.#showing.add(showing);
-    void showing.finally(() => this.#showing.delete(showing));
+    void showing.finally(() => {
+      this.#showing.delete(showing);
+      // Once the line has moved on, so a retry of this same preview lines it up again; a simulator failure waits.
+      if (view.previewFailed) this.#autoRetries.noteFailure(key);
+      this.#autoRetries.retryNext();
+    });
     return showing;
   }
 
@@ -396,10 +442,9 @@ export class Asking {
    * preview, saying why. The line publishes the result once it moves on.
    */
   async #draw(screen: ScreenSummary, view: VariantView, variantId: string, commitOf: () => Promise<string>) {
-    const { delaysMs, budgetMs } = this.options.previewTries ?? {};
     const drawn = await withinBudget(
-      (outOfTime) => this.#render(screen, view, variantId, commitOf, { delaysMs, signal: outOfTime }),
-      budgetMs,
+      (outOfTime) => this.#render(screen, view, variantId, commitOf, outOfTime),
+      this.options.previewTries?.budgetMs,
     ).catch((error: unknown) => failPreview(view, error instanceof Error ? error.message : String(error)));
     if (drawn === OUT_OF_TIME) failPreview(view, TOOK_TOO_LONG);
   }
@@ -410,18 +455,18 @@ export class Asking {
     view: VariantView,
     variantId: string,
     commitOf: () => Promise<string>,
-    tries: { delaysMs: readonly number[] | undefined; signal: AbortSignal },
+    outOfTime: AbortSignal,
   ) {
     const { repo, facts, previews } = this.options;
     const commit = await commitOf();
     const code = await variantCode({ repo, facts, screen, factsCommit: this.options.factsCommit, commit });
-    if (tries.signal.aborted) return;
+    if (outOfTime.aborted) return;
     // A renderer stuck past the preview's time is stopped, so the next preview starts afresh.
     const giveUp = () => void previews.giveUp(code.job);
-    tries.signal.addEventListener("abort", giveUp, { once: true });
-    const preview = await renderWithRetries(() => previews.render(code.job), tries);
-    tries.signal.removeEventListener("abort", giveUp);
-    if (tries.signal.aborted) return;
+    outOfTime.addEventListener("abort", giveUp, { once: true });
+    const preview = await previews.render(code.job);
+    outOfTime.removeEventListener("abort", giveUp);
+    if (outOfTime.aborted) return;
     view.regions = placedRegions(code.parts, preview.ok ? preview.elements : [], variantId);
     if (!preview.ok) {
       failPreview(view, preview.error);

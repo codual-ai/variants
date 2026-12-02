@@ -21,9 +21,9 @@ const viewSchema = z.strictObject({
   regions: z.array(regionSchema),
   /** Seconds from the ask until it was accepted. */
   seconds: z.number().nonnegative().nullable(),
-  /** Whether its preview failed after every try, until it's tried again. */
+  /** Whether its last preview failed, until it's drawn again. */
   previewFailed: z.boolean().default(false),
-  /** Why its preview failed, in a short sentence; `null` when it didn't, or states saved before it was kept. */
+  /** Why, as the renderer said it in its first line, sorted only when shown; `null` on states saved before it was kept. */
   previewReason: z.string().nullable().default(null),
 });
 

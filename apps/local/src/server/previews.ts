@@ -1,13 +1,12 @@
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { type Platform, resolveInside } from "@codual/variants-core";
 import {
   createComposeRenderer,
   createReactNativeRenderer,
   createSwiftUIRenderer,
-  HostBusyError,
   type Renderer,
   type ScreenElement,
   screenElementSchema,
@@ -18,9 +17,6 @@ import { type AssetFile, readAssets } from "./asset-catalogs.js";
 const MS_PER_SECOND = 1000;
 /** How long a warm renderer with nothing to draw keeps the simulator before letting it go. */
 export const IDLE_RELEASE_MS = 90_000;
-/** Why a preview failed when another Codual process kept the simulator the whole time it waited. */
-export const SIMULATOR_BUSY =
-  "Another Codual window is using the simulator, so this preview couldn't be drawn.";
 const NAME_LENGTH = 24;
 /** Bumped whenever the renderers draw the same code differently, so no older picture is reused. */
 export const RENDER_VERSION = 7;
@@ -40,10 +36,10 @@ export interface PreviewJob {
   device: string;
 }
 
-/** A drawn preview, or why not; a failure that trying again soon can't fix is final. */
+/** A drawn preview, or why not, in the renderer's words. */
 export type Preview =
   | { ok: true; file: string; seconds: number; elements: readonly ScreenElement[] }
-  | { ok: false; error: string; isFinal?: true };
+  | { ok: false; error: string };
 
 /** What a renderer tells the previews while it starts. */
 export interface RendererHooks {
@@ -132,16 +128,6 @@ export class Previews {
     return () => this.#listeners.delete(listener);
   }
 
-  /** Deletes a kept picture and its elements, so the next render of the same code draws it afresh. */
-  async forget(file: string): Promise<void> {
-    if (!PREVIEW_FILE.test(file)) return;
-    this.#drawn.delete(file.replace(/\.png$/, ""));
-    await Promise.all([
-      rm(resolveInside(this.dir, file), { force: true }),
-      rm(resolveInside(this.dir, elementsFile(file)), { force: true }),
-    ]);
-  }
-
   /** Forgets a job that took too long and stops its platform's renderer, so the next job starts afresh. */
   async giveUp(job: PreviewJob): Promise<void> {
     this.#drawn.delete(previewName(job));
@@ -216,7 +202,6 @@ export class Previews {
       }
       return { ok: false, error: "The preview came back empty." };
     } catch (error) {
-      if (error instanceof HostBusyError) return { ok: false, error: SIMULATOR_BUSY, isFinal: true };
       return { ok: false, error: error instanceof Error ? error.message : String(error) };
     }
   }

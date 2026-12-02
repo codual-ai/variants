@@ -126,8 +126,7 @@ describe("the selected round and the phone", () => {
     expect(onPhone().getByRole("img", { name: "Look c1" })).toBeVisible();
     // The next ask starts from it, and nothing starts.
     expect(screen.getByRole("form", { name: "Ask for variants" })).toHaveTextContent("Explore from Look c1");
-    for (const action of [source.ask, source.use, source.retryPreview, source.open])
-      expect(action).not.toHaveBeenCalled();
+    for (const action of [source.ask, source.use, source.open]) expect(action).not.toHaveBeenCalled();
   });
 
   it("selecting a round puts back the variant last shown from it, and a version is its own round's", async () => {
@@ -505,8 +504,7 @@ describe("expanding a round", () => {
     expect(onPhone().getByRole("img", { name: "Look a1" })).toBeVisible();
     expect(within(section("Round 1")).getAllByRole("img", { name: "On phone" })).toHaveLength(1);
     expect(isTreeShown()).toBe(false);
-    for (const action of [source.ask, source.use, source.retryPreview, source.open])
-      expect(action).not.toHaveBeenCalled();
+    for (const action of [source.ask, source.use, source.open]) expect(action).not.toHaveBeenCalled();
   });
 
   it("brings the phone's card into view as it expands, scrolling only the cards, so the button stays", async () => {
