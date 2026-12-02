@@ -255,7 +255,7 @@ describe("the round section", () => {
       expect(row("3")).toHaveAccessibleName(`Round 3 · “Ask e” · from Current · ${rowText}`);
       await user.click(contentOf("3")!);
       expect(section("Round 3")).toHaveTextContent(line);
-      expect(within(section("Round 3")).getByRole("button", { name: "Retry" })).toBeVisible();
+      expect(within(section("Round 3")).getByRole("button", { name: "Ask again" })).toBeVisible();
     },
   );
 
@@ -285,7 +285,7 @@ describe("the round section", () => {
       within(section("Your current screen")).getByRole("button", { name: "Try different layouts" }),
     );
     expect(screen.getByRole("textbox", { name: "Your ask" })).toHaveValue("Try different layouts");
-    expect(section("Your current screen")).not.toHaveTextContent("Retry");
+    expect(section("Your current screen")).not.toHaveTextContent("Ask again");
   });
 });
 
@@ -363,24 +363,21 @@ describe("the versions of the variant on the phone", () => {
     expect(onPhone().getByRole("img", { name: "Look a1" })).toBeVisible();
   });
 
-  it("include one whose preview failed, to try again from its row", async () => {
+  it("include one whose preview failed, saying so on its cards", async () => {
     const snapshot = workspaceOf(asks.slice(0, 2), "a1");
     const failed = {
       ...snapshot.details.v1!,
       screens: {},
       preview: { phase: "failed", reason: "" } as const,
     };
-    const { source, user } = renderWorkspace(
+    const { user } = renderWorkspace(
       fakeSource({ ...snapshot, details: { ...snapshot.details, v1: failed } }),
     );
     expect(names()).toContainEqual(expect.stringContaining("Look v1"));
     await user.click(contentOf("1.1")!);
-    await user.click(
-      within(section("Round 1.1")).getByRole("button", { name: "Try again: Look v1, Round 1.1" }),
-    );
-    expect(source.retryPreview).toHaveBeenCalledWith("v1");
+    expect(card("Look v1")).toHaveAccessibleName(/, no preview$/);
     await user.click(card("Look v1"));
-    expect(screen.getByRole("button", { name: "Try again: Look v1, Versions of Look a1" })).toBeVisible();
+    expect(screen.getByRole("region", { name: "Preview" })).toHaveTextContent("No preview");
     expect(section("Round 1.1")).toBeVisible();
   });
 });
@@ -500,22 +497,6 @@ describe("expanding a round", () => {
     expect(STYLES).toMatch(
       /\[data-radix-popper-content-wrapper\]:has\(> \[data-variants-note\]\) \{\s*pointer-events: none/,
     );
-  });
-
-  it("shows a failed card saying so beside Try again", async () => {
-    const snapshot = rounds();
-    const failed = {
-      ...snapshot.details.a2!,
-      screens: {},
-      preview: { phase: "failed", reason: "" } as const,
-    };
-    const { user } = renderWorkspace(
-      fakeSource({ ...snapshot, details: { ...snapshot.details, a2: failed } }),
-    );
-    expect(card("Look a2")).not.toHaveTextContent("No preview");
-    await user.click(expand());
-    expect(card("Look a2")).toHaveTextContent("No preview");
-    expect(screen.getByRole("button", { name: "Try again: Look a2, Round 1" })).toBeVisible();
   });
 
   it("stays expanded as a card goes on the phone, with the arrow keys too, and starts nothing", async () => {

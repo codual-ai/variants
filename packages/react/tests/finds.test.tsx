@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { FindInspiration, ShownFind } from "../src/types.js";
-import { fakeSource } from "./helpers/acme.js";
+import { fakeSource, firstAsk } from "./helpers/acme.js";
 import { renderWorkspace } from "./helpers/render.js";
 
 const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, ...new Array(16).fill(0)]);
@@ -97,7 +97,7 @@ describe("find inspiration", () => {
 
     await user.click(screen.getByRole("button", { name: "Close inspiration" }));
     await user.type(screen.getByRole("textbox", { name: "Your ask" }), "Like these{Enter}");
-    expect(vi.mocked(source.ask).mock.calls[0]?.[0].references).toEqual(
+    expect(firstAsk(source).references).toEqual(
       [1, 2, 3, 4].map((n) => ({ kind: "image", data: PNG_BASE64, source: deck(n).url })),
     );
   }, 15_000);

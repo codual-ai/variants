@@ -3,17 +3,24 @@ import type { ReactNode } from "react";
 import { cn } from "./cn.js";
 import { MENU_SURFACE } from "./popover.js";
 
-/** A short note shown when its trigger is hovered or focused; none while `content` is `null`. */
+/**
+ * A short note shown when its trigger is hovered or focused; none while `content` is `null`. With `open` and
+ * `onOpenChange` the caller decides, such as to answer a click.
+ */
 export function Tooltip({
   content,
+  open,
+  onOpenChange,
   children,
 }: {
   readonly content: string | null;
+  readonly open?: boolean | undefined;
+  readonly onOpenChange?: ((open: boolean) => void) | undefined;
   readonly children: ReactNode;
 }) {
   return (
     <TooltipPrimitive.Provider delayDuration={200} disableHoverableContent>
-      <TooltipPrimitive.Root>
+      <TooltipPrimitive.Root open={open} onOpenChange={onOpenChange}>
         <TooltipPrimitive.Trigger asChild>{children}</TooltipPrimitive.Trigger>
         {content !== null && (
           <TooltipPrimitive.Portal>

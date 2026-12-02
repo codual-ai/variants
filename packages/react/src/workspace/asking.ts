@@ -2,7 +2,7 @@ import type { Reference, Selection } from "@codual/variants-core/browser";
 import { partName, scopeLabel } from "../ask-summary.js";
 import { selectedAreaOf } from "../asks/area-ask.js";
 import type { AskMode, Region, Suggestion } from "../types.js";
-import { cancelEdit, editingNotes } from "./retry.js";
+import { cancelEdit, editingNotes } from "./ask-again.js";
 import { askFrom, boxAsk } from "./send-ask.js";
 import type { ShownView } from "./shown-view.js";
 import { renamingOf } from "./use-naming.js";

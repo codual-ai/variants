@@ -4,14 +4,12 @@ import { StatusIcon, statusLine, useIsSlowPreview } from "./preview-placeholder.
 
 interface PreviewFailureProps {
   readonly status: PreviewStatus;
-  /** Draws the preview again; without it, there is no "Try again". */
-  readonly onRetry: (() => void) | undefined;
   /** Where the variant's code changes can be read. */
   readonly diffUrl: string | undefined;
 }
 
-/** Why the preview couldn't be drawn, and what to do about it; nothing unless it failed. */
-export function PreviewFailure({ status, onRetry, diffUrl }: PreviewFailureProps) {
+/** Why the preview couldn't be drawn, and where its code changes are; nothing unless it failed. */
+export function PreviewFailure({ status, diffUrl }: PreviewFailureProps) {
   if (status.kind !== "failed") return null;
   return (
     <p className="flex flex-wrap items-center gap-x-2 text-variants-meta wrap-anywhere text-muted-foreground">
@@ -19,11 +17,6 @@ export function PreviewFailure({ status, onRetry, diffUrl }: PreviewFailureProps
         <StatusIcon status={status} className="size-3.5 shrink-0" />
         {statusLine(status, false)}
       </span>
-      {onRetry !== undefined && (
-        <button type="button" onClick={onRetry} className={LINK}>
-          Try again
-        </button>
-      )}
       {diffUrl !== undefined && (
         <a href={diffUrl} target="_blank" rel="noreferrer" className={LINK}>
           See code changes

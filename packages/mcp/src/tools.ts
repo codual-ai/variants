@@ -58,7 +58,8 @@ export function registerTools(server: McpServer, run: Run) {
         "(layout, look, text, journey). Returns ok, or the problems to fix: with Design direction fixed, every " +
         "direction reuses the concept of startsFrom and its bet says what its design changes; otherwise no two may " +
         "share a concept or (with Layout free) a hierarchy and an explore may not repeat an earlier variant's " +
-        "concept. None may change a Fixed aspect, and every two must differ in at least 2 choices. " +
+        "concept. A redo's direction keeps the first element of startsFrom's hierarchy, and makes 2 to 4 choices, " +
+        "only what it does differently. None may change a Fixed aspect, and every two must differ in at least 2 choices. " +
         "Once submitting has started, it plans only a replacement: pass its variant number and one direction, " +
         "unlike every direction so far.",
       inputSchema: planSchema,

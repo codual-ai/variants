@@ -10,17 +10,17 @@ import { type BeforeEdit, type Editing, sameKeep } from "./editing.js";
 import type { ShownView } from "./shown-view.js";
 import type { WorkspaceModel } from "./use-workspace-model.js";
 
-const IMAGES_NOT_SAVED = "This round's images weren't saved";
 const IMAGES_GONE = "Codual can't find this round's images any more. Edit it to add them again.";
 
 /** Said for a round saved when an Explore could make 1. */
-const AT_LEAST = `Explore now makes at least ${MIN_EXPLORE} variants, so Retry and Edit ask for ${MIN_EXPLORE}.`;
+const AT_LEAST = `Explore now makes at least ${MIN_EXPLORE} variants, so Ask again and Edit ask for ${MIN_EXPLORE}.`;
 
 /**
  * The ask that repeats a round, without its references: the same words, starting point, Fixed, mode, count and
- * section, or the fewest an Explore makes now when the round asked for fewer.
+ * section, or the fewest an Explore makes now when the round asked for fewer; or another redo of the same variant.
  */
 function repeatOf(ask: Ask): AskRequest {
+  if (ask.quickAsk === "redo") return { mode: "redo", from: ask.from };
   const base = {
     text: ask.text,
     quickAsk: ask.quickAsk,
@@ -43,24 +43,33 @@ const countNotes = (ask: Ask): readonly string[] =>
 /** Sends the repeat with the round's kept references, or refuses when its images can't be loaded. */
 async function sendRepeat(source: VariantsSource, ask: Ask) {
   const request = repeatOf(ask);
+  // A redo takes its references from the ask that made its variant, and is refused when a picture is gone.
+  if (request.mode === "redo") return source.ask(request);
   const { references, missing } = await loadReferences(ask.references ?? []);
   if (missing > 0) return { ok: false, reason: IMAGES_GONE } satisfies ActionOutcome;
   return source.ask(references.length === 0 ? request : { ...request, references });
 }
 
-/** Each round's Retry, sent as a new round beside it, and Edit, which loads it into the ask box. */
+/** Why nothing can be sent with one click now: an ask is running, or an action is on its way; `null` when it can. */
+export const waitsFor = ({ asks, pending }: WorkspaceModel): string | null =>
+  pending.isWaiting || asks.some((ask) => ask.seconds === null) ? WAIT_OR_STOP : null;
+
+/** Each round's Ask again, sent as a new round beside it, and Edit, which loads it into the ask box; a redo has none. */
 export function roundActionsOf(model: WorkspaceModel, view: ShownView) {
-  const { source, asks, pending } = model;
-  const isAsking = pending.isWaiting || asks.some((ask) => ask.seconds === null);
+  const { source, pending } = model;
+  const off = waitsFor(model);
   return (ask: ShownAsk): RoundActions => ({
-    off: isAsking ? WAIT_OR_STOP : null,
-    notes: [...(ask.references === undefined ? [IMAGES_NOT_SAVED] : []), ...countNotes(ask)],
-    onRetry: () => {
-      if (!isAsking) pending.run("ask", ask.from, () => sendRepeat(source, ask));
+    off,
+    notes: countNotes(ask),
+    onAskAgain: () => {
+      if (off === null) pending.run("ask", ask.from, () => sendRepeat(source, ask));
     },
-    onEdit: () => {
-      if (!isAsking) editRound(model, view, ask);
-    },
+    onEdit:
+      ask.quickAsk === "redo"
+        ? null
+        : () => {
+            if (off === null) editRound(model, view, ask);
+          },
   });
 }
 

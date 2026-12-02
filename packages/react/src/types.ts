@@ -1,5 +1,5 @@
 import type { Aspect, Keep, Platform, Reference, Selection, Tree } from "@codual/variants-core/browser";
-import type { QuickAsk } from "./fixed.js";
+import type { ChipAsk, QuickAsk } from "./fixed.js";
 
 /** Whether asks change one screen or a whole flow. */
 export type Mode = "screen" | "flow";
@@ -127,21 +127,27 @@ export interface Project {
 
 interface AskRequestBase {
   readonly text: string;
-  readonly quickAsk: QuickAsk | null;
+  readonly quickAsk: ChipAsk | null;
   /** The variant the new variants grow from. */
   readonly from: string;
   readonly selection: Selection;
   readonly keep: Keep;
-  /** Whether `keep` is for this ask alone, leaving what's locked as it was, as for a starter ask or a Retry. */
+  /** Whether `keep` is for this ask alone, leaving what's locked as it was, as for a starter ask or an Ask again. */
   readonly keepOnce?: true;
   /** Images or links to borrow a pattern or feel from, numbered from 1. */
   readonly references?: readonly Reference[];
 }
 
 /** An Explore ask says how many variants to make; a Refine ask always makes one. */
-export type AskRequest =
+export type WordedAskRequest =
   | (AskRequestBase & { readonly mode: "explore"; readonly count: number })
   | (AskRequestBase & { readonly mode: "refine" });
+
+/**
+ * What the page asks. A redo makes another take on `from`, with everything else from the ask that made it; it is kept
+ * as a Refine with the quick ask "redo".
+ */
+export type AskRequest = WordedAskRequest | { readonly mode: "redo"; readonly from: string };
 
 export interface VariantsSnapshot {
   readonly project: Project;

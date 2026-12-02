@@ -25,7 +25,7 @@ and versions follow [Semantic Versioning](https://semver.org/).
   `variants-render compose` renders a folder of variants, and `variants-render clean` also removes the harness.
 - `@codual/variants-core`: an `accepted` variant status (checked, not yet built), which can be picked, and an optional
   `label` on each variant.
-- `@codual/variants-runner`: runs that answer an ask with its variants (1 to refine, 2 to 5 to explore), each on its own
+- `@codual/variants-runner`: runs that answer an ask with its variants (1 to refine or redo, 2 to 5 to explore), each on its own
   branch and worktree from the base commit (`Run`); agent adapters for Claude Code, Codex and Cursor (`claudeCode`, `codex`, `cursor`) started in the
   background with argument arrays, a timeout and a log; checks on every submitted variant (allowed screen files,
   Keep, the selection, near copies) with up to 2 retries; a live event stream (`Run.subscribe`); and run folders
@@ -74,7 +74,7 @@ and versions follow [Semantic Versioning](https://semver.org/).
   settings) as chips under it. "Fixed" in the top bar and the "Try:" chips are gone.
 - Rename a variant: click its name above the phone or in the ask box's top line. The name shows everywhere, in every window
   and in chat, and is saved beside the agent's own; an empty one brings the agent's back.
-- An Explore makes 2 to 5 variants; only Refine makes 1. Rounds saved with 1 still show, and their Retry and Edit ask for
+- An Explore makes 2 to 5 variants; only Refine and Redo make 1. Rounds saved with 1 still show, and their Ask again and Edit ask for
   2 and say so; a new Explore of 1 is refused from the page, the API, chat and `@codual/variants-runner`.
 - Every Refine is a round in the tree, under the round its variant came from. The versions of the variant on the phone
   follow its round's cards. Some rounds' numbers shift once in sessions saved with Refines.
@@ -82,9 +82,16 @@ and versions follow [Semantic Versioning](https://semver.org/).
   did and why a preview failed; clicking the branch copies its name. The platform picker is in the top bar. The ⋯
   variant options, with "Redraw preview", are gone.
 - One panel on the left holds the rounds, the selected round's cards and the ask box, at every width, with the phone on
-  its right. A round's title opens the whole ask, beside Retry and Edit; your current screen's card has the starter
+  its right. A round's title opens the whole ask, beside Ask again and Edit; your current screen's card has the starter
   asks. A round's row says when it was stopped. The Details column, the drawer, the resize bar, ‹ 2 of 3 › and "Kept
   your layout, text and journey" are gone.
 - A long list in the tree hides one run of its older rounds, so its numbers skip only there.
 - An ask starts from what's on the phone, which the ask box names, and so do your agent's asks from its chat. Each window
   has its own phone; the last one used is saved for each screen. Continue is gone.
+- Redo: one click above the phone asks for another take on the variant there, as a version beside it. The agent starts
+  from its code with the ask that made it, and the run checks that the plan keeps its concept and first element and makes
+  2 to 4 choices, and that the code holds the journey, the text where anything else is free, and differs in 2 choices.
+  `variants_status` says what made each variant.
+- Ask again, in words beside each round, replaces Retry, and no longer notes rounds saved before their images were kept.
+- A failed preview says why, with no button to draw it again. The branch above the phone is a copy icon at every width, named in
+  its tooltip.

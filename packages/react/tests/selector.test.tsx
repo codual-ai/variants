@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { stackOrder } from "../src/stage/stack-order.js";
 import type { Region } from "../src/types.js";
-import { acmeSnapshot, fakeSource } from "./helpers/acme.js";
+import { acmeSnapshot, fakeSource, firstAsk } from "./helpers/acme.js";
 import { scopeChip } from "./helpers/ask-chips.js";
 import { renderWorkspace } from "./helpers/render.js";
 
@@ -68,9 +68,9 @@ describe("selecting on the screen", () => {
     await user.click(within(preview()).getByRole("button", { name: "Select Bottom left area" }));
     await user.type(screen.getByRole("textbox", { name: "Your ask" }), "Bigger{Enter}");
     await waitFor(() => expect(source.ask).toHaveBeenCalled());
-    const request = source.ask.mock.calls[0]?.[0];
-    expect(request?.selection).toEqual({ kind: "screen", screen: "paywall" });
-    expect(request?.text).toMatch(
+    const request = firstAsk(source);
+    expect(request.selection).toEqual({ kind: "screen", screen: "paywall" });
+    expect(request.text).toMatch(
       /^Bigger\n\nChange only what's in this area of the screen: 10% from the left and 62% from the top/,
     );
   });

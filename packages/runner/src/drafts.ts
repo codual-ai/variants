@@ -2,7 +2,7 @@ import { rm } from "node:fs/promises";
 import { resolveInside } from "@codual/variants-core";
 import type { ScreenFacts } from "@codual/variants-fingerprint";
 import type { Direction } from "./plan.js";
-import type { VariantNumber, VariantPreview } from "./run-schema.js";
+import type { RunRequest, VariantNumber, VariantPreview } from "./run-schema.js";
 import type { FileChanges } from "./worktree-changes.js";
 import { addWorktree, deleteBranch, removeWorktree, type Worktree } from "./worktrees.js";
 
@@ -41,16 +41,25 @@ export function draftState(runId: string, number: VariantNumber, worktree: Workt
   };
 }
 
-/** What the agent hears about variant `number`, added in place of `rejected`; with Concept fixed it keeps the concept. */
-export function replacementOf(rejected: VariantNumber, number: VariantNumber, isConceptFixed: boolean) {
+/** What the agent hears about variant `number`, added in place of `rejected`. */
+export function replacementOf(
+  rejected: VariantNumber,
+  number: VariantNumber,
+  request: Pick<RunRequest, "mode" | "keep">,
+) {
   const folder = worktreeFolder(number);
-  const direction = isConceptFixed
-    ? "one direction that keeps the concept in a new design"
-    : "one direction unlike every direction so far";
+  const direction = replacementDirection(request);
   const next =
     `Variant ${rejected} is set aside. Codual added variant ${number} in its place: call plan_variants with ` +
     `variant ${number} and ${direction}, write it in ${folder}, then submit it.`;
   return { variant: number, folder, next };
+}
+
+/** The direction a replacement takes; with Concept fixed it keeps the concept, and a redo stays one. */
+function replacementDirection({ mode, keep }: Pick<RunRequest, "mode" | "keep">): string {
+  if (mode === "redo") return "one direction that redoes the same design another way";
+  if (keep.concept) return "one direction that keeps the concept in a new design";
+  return "one direction unlike every direction so far";
 }
 
 /** Where a run is: its repository, id, folder and base commit. */

@@ -16,12 +16,7 @@ const WAIT = "Wait for this ask to finish, or stop it.";
 
 const askBox = () => screen.getByRole("textbox", { name: "Your ask" });
 const section = (round: string) => screen.getByRole("region", { name: round });
-/** Opens the whole ask from the round's title. */
-async function openAsk(user: ReturnType<typeof renderWorkspace>["user"], round: string) {
-  await user.click(within(section(round)).getByRole("button", { name: new RegExp(`^${round}:`) }));
-  return screen.getByRole("dialog", { name: `The whole ask of ${round}` });
-}
-const action = (round: string, name: "Retry" | "Edit") =>
+const action = (round: string, name: "Ask again" | "Edit") =>
   within(section(round)).getByRole("button", { name });
 const boxReferences = () => within(screen.getByRole("list", { name: "References" })).getAllByRole("listitem");
 
@@ -91,11 +86,11 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-describe("Retry", () => {
+describe("Ask again", () => {
   it("sends the round again with its references, from its starting point, as a new round", async () => {
     const { source, user } = renderWorkspace(fakeSource(twoRounds()));
     await showBoldPrice(user);
-    await user.click(action("Round 1.1", "Retry"));
+    await user.click(action("Round 1.1", "Ask again"));
     await vi.waitFor(() =>
       expect(source.ask).toHaveBeenCalledWith({
         text: "Bigger price",
@@ -112,12 +107,14 @@ describe("Retry", () => {
     expect(screen.getByRole("img", { name: "Bold price" })).toBeVisible();
   });
 
-  it("repeats an older round without its images, and says they weren't saved", async () => {
+  it("says what it does, and repeats a round saved before images were kept without them", async () => {
     const { source, user } = renderWorkspace();
     await user.click(card("Dark premium"));
-    expect(await openAsk(user, "Round 1")).toHaveTextContent("This round's images weren't saved");
-    await user.keyboard("{Escape}");
-    await user.click(action("Round 1", "Retry"));
+    await user.hover(action("Round 1", "Ask again"));
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(
+      "Sends the same ask again as a new round. This one stays.",
+    );
+    await user.click(action("Round 1", "Ask again"));
     await vi.waitFor(() =>
       expect(source.ask).toHaveBeenCalledWith({
         text: "More like this",
@@ -136,7 +133,7 @@ describe("Retry", () => {
     serveImages({ isGone: true });
     const { source, user } = renderWorkspace(fakeSource(twoRounds()));
     await showBoldPrice(user);
-    await user.click(action("Round 1.1", "Retry"));
+    await user.click(action("Round 1.1", "Ask again"));
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Codual can't find this round's images any more.",
     );
@@ -147,7 +144,7 @@ describe("Retry", () => {
     vi.spyOn(AbortSignal, "timeout").mockReturnValue(AbortSignal.abort());
     const { source, user } = renderWorkspace(fakeSource(twoRounds()));
     await showBoldPrice(user);
-    await user.click(action("Round 1.1", "Retry"));
+    await user.click(action("Round 1.1", "Ask again"));
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Codual can't find this round's images any more.",
     );
@@ -158,7 +155,7 @@ describe("Retry", () => {
     const { source, publish, user } = renderWorkspace(fakeSource(twoRounds()));
     vi.mocked(source.ask).mockResolvedValue({ ok: true, askId: "r3" });
     await showBoldPrice(user);
-    await user.click(action("Round 1.1", "Retry"));
+    await user.click(action("Round 1.1", "Ask again"));
     await vi.waitFor(() => expect(source.ask).toHaveBeenCalled());
     act(() => publish(twoRounds({ ...ROUND_TWO, id: "r3", variants: ["bold-2"] })));
     const tree = screen.getByRole("tree");
@@ -297,19 +294,19 @@ describe("Edit", () => {
 });
 
 describe("a round saved when an Explore could make 1", () => {
-  const AT_LEAST = "Explore now makes at least 2 variants, so Retry and Edit ask for 2.";
+  const AT_LEAST = "Explore now makes at least 2 variants, so Ask again and Edit ask for 2.";
   const { count: _count, ...uncounted } = ROUND_TWO;
 
   it.each([
     ["its count", { ...ROUND_TWO, count: 1, references: [] }],
     ["no count, but 1 variant", { ...uncounted, references: [] }],
-  ])("is retried as 2, and says so, with %s", async (_saved, round) => {
+  ])("is asked again as 2, and says so, with %s", async (_saved, round) => {
     const snapshot = twoRounds();
     const { source, user } = renderWorkspace(fakeSource({ ...snapshot, asks: [snapshot.asks[0]!, round] }));
     await showBoldPrice(user);
-    await user.hover(action("Round 1.1", "Retry"));
+    await user.hover(action("Round 1.1", "Ask again"));
     expect(await screen.findByRole("tooltip")).toHaveTextContent(AT_LEAST);
-    await user.click(action("Round 1.1", "Retry"));
+    await user.click(action("Round 1.1", "Ask again"));
     await vi.waitFor(() => expect(source.ask).toHaveBeenCalledWith(expect.objectContaining({ count: 2 })));
   });
 
@@ -332,7 +329,7 @@ describe("a round saved when an Explore could make 1", () => {
   });
 });
 
-describe("Retry and Edit wait their turn", () => {
+describe("Ask again and Edit wait their turn", () => {
   it("are off while an ask runs, with why", async () => {
     const running = twoRounds();
     const { source, user } = renderWorkspace(
@@ -342,23 +339,23 @@ describe("Retry and Edit wait their turn", () => {
       }),
     );
     await showBoldPrice(user);
-    for (const name of ["Retry", "Edit"] as const) {
+    for (const name of ["Ask again", "Edit"] as const) {
       expect(action("Round 1.1", name)).toHaveAttribute("aria-disabled", "true");
       await user.click(action("Round 1.1", name));
     }
-    await user.hover(action("Round 1.1", "Retry"));
+    await user.hover(action("Round 1.1", "Ask again"));
     expect(await screen.findByRole("tooltip")).toHaveTextContent(WAIT);
     expect(source.ask).not.toHaveBeenCalled();
     expect(askBox()).toHaveValue("");
   });
 
-  it("keep focus on Retry once sent, as it turns off until the new round shows", async () => {
+  it("keep focus on Ask again once sent, as it turns off until the new round shows", async () => {
     const { source, user } = renderWorkspace(fakeSource(twoRounds()));
     await showBoldPrice(user);
-    await user.click(action("Round 1.1", "Retry"));
-    expect(action("Round 1.1", "Retry")).toHaveAttribute("aria-disabled", "true");
-    expect(action("Round 1.1", "Retry")).toHaveFocus();
-    await user.click(action("Round 1.1", "Retry"));
+    await user.click(action("Round 1.1", "Ask again"));
+    expect(action("Round 1.1", "Ask again")).toHaveAttribute("aria-disabled", "true");
+    expect(action("Round 1.1", "Ask again")).toHaveFocus();
+    await user.click(action("Round 1.1", "Ask again"));
     await vi.waitFor(() => expect(source.ask).toHaveBeenCalledTimes(1));
   });
 });

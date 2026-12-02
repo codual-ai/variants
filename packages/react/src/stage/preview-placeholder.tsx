@@ -50,12 +50,10 @@ interface PreviewPlaceholderProps {
   readonly status: PreviewStatus;
   /** A tree card's small picture, or the big phone. */
   readonly size: "card" | "phone";
-  /** Whether it says its status in words; a failed card leaves room for Try again, and its name says it. */
-  readonly showsLabel?: boolean;
 }
 
 /** What a screen with no picture shows inside its phone: a quiet canvas with its status in words. */
-export function PreviewPlaceholder({ status, size, showsLabel = true }: PreviewPlaceholderProps) {
+export function PreviewPlaceholder({ status, size }: PreviewPlaceholderProps) {
   const isCard = size === "card";
   return (
     <div
@@ -66,7 +64,7 @@ export function PreviewPlaceholder({ status, size, showsLabel = true }: PreviewP
       )}
     >
       <StatusIcon status={status} className={isCard ? "size-4" : "size-6"} />
-      {showsLabel && <span className="text-balance">{statusLabel(status)}</span>}
+      <span className="text-balance">{statusLabel(status)}</span>
     </div>
   );
 }

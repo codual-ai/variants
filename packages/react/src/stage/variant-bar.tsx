@@ -1,5 +1,13 @@
 import type { Variant } from "@codual/variants-core/browser";
-import { ApplyChip, isBusy, replacesLine, UsedLine, type VariantAction } from "../asks/variant-actions.js";
+import {
+  ApplyChip,
+  isBusy,
+  RedoButton,
+  type RedoProps,
+  replacesLine,
+  UsedLine,
+  type VariantAction,
+} from "../asks/variant-actions.js";
 import { VariantBranch } from "../asks/variant-branch.js";
 import { type Renaming, VariantName } from "../asks/variant-name.js";
 import type { UsedVariant } from "../types.js";
@@ -12,7 +20,6 @@ export type BarSubject = CurrentSubject | VariantSubject;
 interface CurrentSubject {
   readonly kind: "current";
   readonly status: PreviewStatus;
-  readonly onRetryPreview: (() => void) | undefined;
 }
 
 interface VariantSubject {
@@ -31,9 +38,9 @@ interface VariantSubject {
   /** Where its code changes can be read; absent when the source can't say. */
   readonly diffUrl: string | undefined;
   readonly onUse: () => void;
+  readonly redo: RedoProps;
   /** Puts the files it wrote back; absent when the source can't. */
   readonly onUndo: (() => void) | undefined;
-  readonly onRetryPreview: (() => void) | undefined;
   /** Where it landed in its round, for screen readers: "Warm glow table, 2 of 3". */
   readonly place: string;
 }
@@ -41,7 +48,7 @@ interface VariantSubject {
 /** Above the phone: the name of what it shows beside what you can do with it, then its why or what happened to it. */
 export function VariantBar({ subject }: { readonly subject: BarSubject }) {
   return (
-    <div className="@container/bar shrink-0 px-6 py-2">
+    <div className="shrink-0 px-6 py-2">
       {/* Holds a why of three lines, so a longer one rarely changes the phone's size. */}
       <div className="flex min-h-21.5 flex-col">
         {subject.kind === "current" ? <CurrentRows {...subject} /> : <VariantRows {...subject} />}
@@ -59,14 +66,14 @@ const NAME = "min-w-0 py-1.25 text-variants-title";
 const ACTIONS = "flex shrink-0 items-center gap-2";
 const LINES = "max-w-sm text-variants-meta";
 
-function CurrentRows({ status, onRetryPreview }: CurrentSubject) {
+function CurrentRows({ status }: CurrentSubject) {
   return (
     <>
       <div className={ROW}>
         <h2 className={NAME}>Your current screen</h2>
       </div>
       <div className={LINES}>
-        <PreviewFailure status={status} onRetry={onRetryPreview} diffUrl={undefined} />
+        <PreviewFailure status={status} diffUrl={undefined} />
       </div>
     </>
   );
@@ -79,6 +86,7 @@ function VariantRows(subject: VariantSubject) {
       <div className={ROW}>
         <VariantHeading {...subject} />
         <div className={ACTIONS}>
+          <RedoButton {...subject.redo} />
           {used?.variant !== variant.id && <ApplyChip {...subject} />}
           <VariantBranch key={variant.branch} branch={variant.branch} />
         </div>
@@ -131,7 +139,7 @@ function BarLines(subject: VariantSubject) {
           {action.reason}
         </p>
       )}
-      <PreviewFailure status={status} onRetry={subject.onRetryPreview} diffUrl={subject.diffUrl} />
+      <PreviewFailure status={status} diffUrl={subject.diffUrl} />
       <p className="text-pretty text-muted-foreground">
         {[!hasNews && why, replaces].filter(Boolean).join(" · ")}
       </p>

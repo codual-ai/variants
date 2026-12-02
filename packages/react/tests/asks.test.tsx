@@ -3,7 +3,7 @@ import { act, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { NEEDS_ROOM } from "../src/asks/lock-settings.js";
 import type { VariantsSnapshot } from "../src/types.js";
-import { acmeSnapshot, fakeSource, variant } from "./helpers/acme.js";
+import { acmeSnapshot, fakeSource, firstAsk, variant } from "./helpers/acme.js";
 import { lockChip } from "./helpers/ask-chips.js";
 import { card, preview, renderWorkspace } from "./helpers/render.js";
 
@@ -144,18 +144,21 @@ describe("VariantsWorkspace asks", () => {
     expect(within(preview()).getByRole("heading", { name: "Warm minimal" })).toBeVisible();
   });
 
-  it("copies the branch, and says when it can't", async () => {
+  it("copies the branch from its icon, naming it, and says when it can't", async () => {
     const writeText = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("denied"));
     const { user } = renderWorkspace();
     // After user-event's setup, which puts in a clipboard of its own.
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
     await user.click(card("Dark premium"));
     const branch = screen.getByRole("button", { name: "Copy branch name: variants/dark" });
+    expect(branch).not.toHaveTextContent("variants/dark");
+    await user.hover(branch);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Copy branch: variants/dark");
     await user.click(branch);
     expect(writeText).toHaveBeenCalledWith("variants/dark");
-    expect(await within(branch).findByText("Copied")).toBeVisible();
+    expect(await screen.findByRole("tooltip", { name: "Copied" })).toBeInTheDocument();
     await user.click(branch);
-    expect(await within(branch).findByText("Can’t copy")).toBeVisible();
+    expect(await screen.findByRole("tooltip", { name: "Can’t copy" })).toBeInTheDocument();
   });
 });
 
@@ -182,8 +185,12 @@ describe("references in the ask box", () => {
     expect(screen.getByRole("button", { name: "Add image" })).toBeDisabled();
 
     await user.type(askBox(), "Like these{Enter}");
-    const sent = vi.mocked(source.ask).mock.calls[0]?.[0];
-    expect(sent?.references?.map((reference) => reference.kind)).toEqual(["image", "link", "link", "link"]);
+    expect(firstAsk(source).references?.map((reference) => reference.kind)).toEqual([
+      "image",
+      "link",
+      "link",
+      "link",
+    ]);
     expect(screen.queryByRole("list", { name: "References" })).not.toBeInTheDocument();
   });
 

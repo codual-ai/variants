@@ -26,7 +26,7 @@ describe("explore and refine", () => {
   });
 
   it("refuses a refine of more than one variant", async () => {
-    await expect(startRun({ mode: "refine", count: 2 })).rejects.toThrow("A refine makes 1 variant.");
+    await expect(startRun({ mode: "refine", count: 2 })).rejects.toThrow("makes 1 variant.");
   });
 });
 

@@ -6,7 +6,7 @@ user-invocable: false
 
 # Drafting variants with Codual Variants: the design direction method
 
-Codual asks for a number of variants of one selection: one to refine the variant it starts from, or two to
+Codual asks for a number of variants of one selection: one to refine or redo the variant it starts from, or two to
 five to explore (`mode` in the context says which). Every variant you explore is a different **design direction**
 (the `concept` field): one idea of how to answer the user's question on this screen, the kind of idea a real team
 would A/B test against the others.
@@ -29,7 +29,7 @@ Invent design directions for *this* screen from the app's real context; these ex
 
 Work like a senior product designer who ships code: every variant should be ready to ship. Polish never means
 playing it safe: when exploring new design directions, keep each one bold and clearly unlike the others; with
-Design direction fixed, or in a refine, keep the direction of `startsFrom`. A safe variant fails like a broken one.
+Design direction fixed, or in a refine or a redo, keep the direction of `startsFrom`. A safe variant fails like a broken one.
 
 - **Follow the platform**: Apple's Human Interface Guidelines on iOS, Material Design on Android.
 - **Use the app's own design**: its components, colors, type styles, spacing and corner scales in `tokens`; add
@@ -61,7 +61,8 @@ Design direction fixed, or in a refine, keep the direction of `startsFrom`. A sa
    direction): reuse its `concept` name, differ only in design within what isn't Fixed, and make each `bet` a
    design note on what the design changes, such as "Shows the plans side by side, with the same promise", never
    the starting `bet` again. A refine keeps the direction of `startsFrom` and makes the one change the ask
-   describes. With Layout fixed, every variant keeps the hierarchy of the variant it started from: pick only
+   describes. A redo is one more take on the design in `startsFrom`; Codual says its rules before this guide. Its
+   `choices` are only what it does differently, and its `bet` says what that is. With Layout fixed, every variant keeps the hierarchy of the variant it started from: pick only
    directions that work without moving anything, through what isn't Fixed. Never invent features or content the app doesn't have; reuse its real copy, data and actions.
 4. **Describe each direction's hierarchy** before code: the first element seen (and the biggest), the main
    action and where it sits, and the order of content. With Design direction free, two directions with the same
@@ -83,7 +84,7 @@ Design direction fixed, or in a refine, keep the direction of `startsFrom`. A sa
    the largest.
 7. **Submit.** Call `submit_variant` with the variant's number once its files are written. Codual checks it:
    when exploring, each must differ from the variant it started from, and from the ones accepted before it, in at
-   least 2 choices; a refine only has to change something.
+   least 2 choices; so must a redo from the design it redoes; a refine only has to change something.
    The first time it passes, it comes back with a preview picture of the variant (or why one couldn't be drawn)
    and a checklist. Look at the picture, fix anything wrong in the same folder, then submit again; that submit has
    no preview. If it says the preview is still rendering, submit again in a moment, without changing anything, to
@@ -95,8 +96,8 @@ Design direction fixed, or in a refine, keep the direction of `startsFrom`. A sa
 9. **Draft any replacement.** So the user still gets `count` variants, a variant rejected for good may come back
    with a `replacement`: a new variant number and folder. Call `plan_variants` with that `variant` and one
    direction for it: a new concept unlike every direction so far, or with Design direction fixed, the same
-   concept in a new design; a refine's replacement makes the same change another way, in at least one different
-   choice. Then write and submit it like the others. A run adds at most 6 replacements, none after its first 10
+   concept in a new design; a refine's replacement makes the same change another way, and a redo's redoes the same
+   design another way, in at least one different choice. Then write and submit it like the others. A run adds at most 6 replacements, none after its first 10
    minutes, and once it has one it ends when those 10 minutes are up.
 
 `list_tree` shows every variant's status when you need it. Stop when every variant, replacements included, is

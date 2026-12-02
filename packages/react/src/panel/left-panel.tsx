@@ -4,8 +4,8 @@ import { RunningStrip } from "../asks/running-strip.js";
 import { NameFailure } from "../asks/variant-name.js";
 import { RoundsView } from "../tree/rounds-view.js";
 import { canPreview } from "../variant-state.js";
+import { roundActionsOf } from "../workspace/ask-again.js";
 import { askingOf } from "../workspace/asking.js";
-import { roundActionsOf } from "../workspace/retry.js";
 import type { ShownView } from "../workspace/shown-view.js";
 import type { WorkspaceModel } from "../workspace/use-workspace-model.js";
 
@@ -18,7 +18,7 @@ interface LeftPanelProps {
 
 /** The left panel: the rounds and their variants, then the running ask and the ask box. */
 export function LeftPanel({ model, view, visited }: LeftPanelProps) {
-  const { source, snapshot, asks, pending, naming } = model;
+  const { snapshot, asks, pending, naming } = model;
   const { tree, details } = snapshot;
   const { shown } = view;
   const asking = askingOf(model, view);
@@ -47,7 +47,6 @@ export function LeftPanel({ model, view, visited }: LeftPanelProps) {
           onSuggest: asking.suggest,
         }}
         onPreview={model.preview}
-        onRetryPreview={source.retryPreview?.bind(source)}
       />
       <div className="shrink-0 px-3 pt-2 pb-3">
         {running !== undefined && (

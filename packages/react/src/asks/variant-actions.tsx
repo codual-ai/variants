@@ -4,8 +4,12 @@ import { Button } from "../ui/button.js";
 import { LINK } from "../ui/link.js";
 import { Tooltip } from "../ui/tooltip.js";
 import type { PreviewStatus } from "../variant-state.js";
+import { unless } from "./round-actions.js";
 
 const WAIT_FOR_PREVIEW = "Wait for the preview to apply it";
+const REDO_TIP = "Makes another take on this design. This one stays.";
+/** A button above the phone. */
+const BAR_BUTTON = "h-8 rounded-md px-3 text-variants-meta";
 const NO_PREVIEW = "No preview. Check the code changes before applying it.";
 
 /** What happened to the last Apply to code or Undo of the variant on the phone. */
@@ -19,6 +23,23 @@ export const replacesLine = (earlier: string) => `Replaces ${earlier}, applied e
 
 export const isBusy = (action: VariantAction, kind: "use" | "undo") =>
   action.kind === "busy" && action.action === kind;
+
+export interface RedoProps {
+  /** Why it's off: an ask is running, or the variant is still drafting; `null` when it's on. */
+  readonly off: string | null;
+  readonly onRedo: () => void;
+}
+
+/** Redo: one click asks for another take on the variant on the phone; its tooltip says so, or why it's off. */
+export function RedoButton({ off, onRedo }: RedoProps) {
+  return (
+    <Tooltip content={off ?? REDO_TIP}>
+      <Button variant="outline" {...unless(off, onRedo)} className={BAR_BUTTON}>
+        Redo
+      </Button>
+    </Tooltip>
+  );
+}
 
 /** Why Apply to code waits, or a note when the preview failed; nothing once it is ready. */
 function tipFor(status: PreviewStatus): string | undefined {
@@ -44,7 +65,7 @@ export function ApplyChip({ status, action, onUse }: ApplyChipProps) {
       onClick={() => {
         if (!isWaiting && !isUsing) onUse();
       }}
-      className="h-8 rounded-md px-3 text-variants-meta"
+      className={BAR_BUTTON}
     >
       {isUsing && <LoaderCircle aria-hidden className="animate-spin" />}
       {isUsing ? "Applying…" : "Apply to code"}

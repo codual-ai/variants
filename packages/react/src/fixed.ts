@@ -40,12 +40,16 @@ export const ASPECTS: Readonly<Record<Aspect, AspectWords>> = {
 };
 
 /** The chips asks were once made with, which saved rounds still carry. */
-export type QuickAsk = "new-concepts" | "new-designs";
+export type ChipAsk = "new-concepts" | "new-designs";
 
-/** Each chip's name, which titles its rounds. */
+/** An ask made with one click: one of those chips, or Redo, another take on a variant. */
+export type QuickAsk = ChipAsk | "redo";
+
+/** Each quick ask's name, which titles its rounds. */
 export const QUICK_ASK_NAMES: Readonly<Record<QuickAsk, string>> = {
   "new-concepts": "Design directions",
   "new-designs": "More like this",
+  redo: "Redo",
 };
 
 function fixedAspects(fixed: Keep): readonly Aspect[] {

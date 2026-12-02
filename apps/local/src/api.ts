@@ -40,11 +40,13 @@ const MAX_SEEN = 500;
 
 const modeSchema = z.enum(["screen", "flow"]);
 const askModeSchema = z.enum(["explore", "refine"]);
-const quickAskSchema = z.union([
+const chipAskSchema = z.union([
   z.enum(["new-concepts", "new-designs"]),
   // Asks saved before concepts, when the quick asks named the aspect they freed.
   z.enum(["new-looks", "new-layouts", "new-journeys"]).transform(() => "new-designs" as const),
 ]);
+/** An ask made with one click: a chip's, or Redo's. */
+const quickAskSchema = z.union([chipAskSchema, z.literal("redo")]);
 
 const rectSchema = z.strictObject({ x: z.number(), y: z.number(), width: z.number(), height: z.number() });
 
@@ -194,7 +196,7 @@ export const snapshotSchema = z.strictObject({
 
 const askBase = {
   text: z.string().trim().min(1),
-  quickAsk: quickAskSchema.nullable(),
+  quickAsk: chipAskSchema.nullable(),
   from: z.string().min(1),
   selection: selectionSchema,
   keep: keepSchema,
@@ -203,13 +205,28 @@ const askBase = {
   references: referencesSchema.exactOptional(),
 };
 
-export const askRequestSchema = z.discriminatedUnion("mode", [
+/** An ask with its words, locks and section: any but a redo, which takes them from the ask that made its variant. */
+export const wordedAskSchema = z.discriminatedUnion("mode", [
   z.strictObject({
     ...askBase,
     mode: z.literal("explore"),
     count: z.int().min(MIN_EXPLORE, EXPLORE_COUNT_RULE).max(MAX_EXPLORE, EXPLORE_COUNT_RULE),
   }),
   z.strictObject({ ...askBase, mode: z.literal("refine") }),
+]);
+
+/** What kind of ask it is: an explore, a refine, or a redo, which is saved as a refine. */
+export const askKind = ({
+  quickAsk,
+  mode,
+}: {
+  readonly quickAsk: string | null;
+  readonly mode: z.infer<typeof askModeSchema>;
+}) => (quickAsk === "redo" ? ("redo" as const) : mode);
+
+export const askRequestSchema = z.discriminatedUnion("mode", [
+  ...wordedAskSchema.options,
+  z.strictObject({ mode: z.literal("redo"), from: z.string().min(1) }),
 ]);
 
 /** The status of an action the workspace refused; its reason is in the snapshot as well as the response. */
@@ -269,6 +286,7 @@ export const fixedRequestSchema = z.strictObject({ aspect: keepSchema.keyof(), f
 export type Snapshot = z.infer<typeof snapshotSchema>;
 export type SavedReference = z.infer<typeof savedReferenceSchema>;
 export type AskRequestBody = z.infer<typeof askRequestSchema>;
+export type WordedAsk = z.infer<typeof wordedAskSchema>;
 export type StartedAsk = z.infer<typeof startedAskSchema>;
 export type RegionRecord = z.infer<typeof regionSchema>;
 export type PreviewPhase = z.infer<typeof previewPhaseSchema>;
