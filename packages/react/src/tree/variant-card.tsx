@@ -1,9 +1,9 @@
 import type { Variant } from "@codual/variants-core/browser";
-import { Check, RotateCw } from "lucide-react";
+import { Check } from "lucide-react";
 import { Phone } from "../stage/phone.js";
 import { PreviewPlaceholder, statusLabel } from "../stage/preview-placeholder.js";
 import type { VariantDetails } from "../types.js";
-import { Button, FOCUS_RING } from "../ui/button.js";
+import { FOCUS_RING } from "../ui/button.js";
 import { cn } from "../ui/cn.js";
 import { Tooltip } from "../ui/tooltip.js";
 import { type PreviewStatus, previewStatus } from "../variant-state.js";
@@ -41,17 +41,16 @@ const SIZES = {
 
 /**
  * One variant: its first screen (or its preview status in words) and its name. Clicking it puts it on the
- * phone; a failed preview has its own Load again.
+ * phone.
  */
 export function VariantCard(props: VariantCardProps) {
   const { data, variant, label, group, place, isTabStop, size } = props;
-  const { platform, previewing, onPreview, onRetryPreview } = data;
+  const { platform, previewing, onPreview } = data;
   const details = data.details[variant.id];
   const status = previewStatus(variant, details, platform);
   const name = nameOf(data, variant.id);
   const isOnPhone = previewing === variant.id;
   const isDrafting = status.kind === "drafting";
-  const canRetry = status.kind === "failed" && onRetryPreview !== undefined;
   return (
     <div
       className={cn(
@@ -77,31 +76,12 @@ export function VariantCard(props: VariantCardProps) {
               image={details?.screens[platform]?.[0]?.image ?? null}
               height={SIZES[size].picture}
               alt=""
-              placeholder={
-                <PreviewPlaceholder
-                  status={status}
-                  size={SIZES[size].placeholder}
-                  // A small failed card only has room for Load again.
-                  showsLabel={size === "large" || !canRetry}
-                />
-              }
+              placeholder={<PreviewPlaceholder status={status} size={SIZES[size].placeholder} />}
             />
           </span>
           <span className="mt-1.5 block truncate text-variants-meta font-medium">{label}</span>
         </button>
       </Tooltip>
-      {canRetry && (
-        <Button
-          variant="outline"
-          size="xs"
-          aria-label={`Load again: ${name}, ${group}`}
-          onClick={() => onRetryPreview(variant.id)}
-          className="mt-1.5 self-start"
-        >
-          <RotateCw aria-hidden />
-          Load again
-        </Button>
-      )}
     </div>
   );
 }

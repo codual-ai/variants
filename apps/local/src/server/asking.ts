@@ -314,7 +314,7 @@ export class Asking {
 
   /**
    * Draws again every ready variant of the screen with no picture to show (one cut off when Codual stopped, say),
-   * newest round first. A variant whose preview failed waits for "Load again".
+   * newest round first. A variant whose preview failed stays failed.
    */
   redrawMissing(screen: ScreenSummary) {
     const screenState = this.#screenState(screen.id);

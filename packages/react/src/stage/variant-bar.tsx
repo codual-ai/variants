@@ -20,7 +20,6 @@ export type BarSubject = CurrentSubject | VariantSubject;
 interface CurrentSubject {
   readonly kind: "current";
   readonly status: PreviewStatus;
-  readonly onRetryPreview: (() => void) | undefined;
 }
 
 interface VariantSubject {
@@ -42,7 +41,6 @@ interface VariantSubject {
   readonly redo: RedoProps;
   /** Puts the files it wrote back; absent when the source can't. */
   readonly onUndo: (() => void) | undefined;
-  readonly onRetryPreview: (() => void) | undefined;
   /** Where it landed in its round, for screen readers: "Warm glow table, 2 of 3". */
   readonly place: string;
 }
@@ -68,14 +66,14 @@ const NAME = "min-w-0 py-1.25 text-variants-title";
 const ACTIONS = "flex shrink-0 items-center gap-2";
 const LINES = "max-w-sm text-variants-meta";
 
-function CurrentRows({ status, onRetryPreview }: CurrentSubject) {
+function CurrentRows({ status }: CurrentSubject) {
   return (
     <>
       <div className={ROW}>
         <h2 className={NAME}>Your current screen</h2>
       </div>
       <div className={LINES}>
-        <PreviewFailure status={status} onRetry={onRetryPreview} diffUrl={undefined} />
+        <PreviewFailure status={status} diffUrl={undefined} />
       </div>
     </>
   );
@@ -141,7 +139,7 @@ function BarLines(subject: VariantSubject) {
           {action.reason}
         </p>
       )}
-      <PreviewFailure status={status} onRetry={subject.onRetryPreview} diffUrl={subject.diffUrl} />
+      <PreviewFailure status={status} diffUrl={subject.diffUrl} />
       <p className="text-pretty text-muted-foreground">
         {[!hasNews && why, replaces].filter(Boolean).join(" · ")}
       </p>

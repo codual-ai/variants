@@ -93,5 +93,5 @@ and versions follow [Semantic Versioning](https://semver.org/).
   2 to 4 choices, and that the code holds the journey, the text where anything else is free, and differs in 2 choices.
   `variants_status` says what made each variant.
 - Ask again, in words beside each round, replaces Retry, and no longer notes rounds saved before their images were kept.
-- A failed preview offers Load again, not Try again. The branch above the phone is a copy icon at every width, named in
+- A failed preview says why, with no button to draw it again. The branch above the phone is a copy icon at every width, named in
   its tooltip.

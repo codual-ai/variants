@@ -29,8 +29,6 @@ export interface TreeData {
   /** The asks to start from on your current screen. */
   readonly starters: StarterAsksProps;
   readonly onPreview: (variantId: string) => void;
-  /** Draws a variant's preview again; without it, failed previews offer nothing to do. */
-  readonly onRetryPreview: ((variantId: string) => void) | undefined;
 }
 
 /** What a round that didn't run to its end says on its row. */

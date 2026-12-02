@@ -16,10 +16,7 @@ import { CURRENT_ROW, type OutlineView, useOutlineView } from "./use-outline-vie
 import { versionsOf } from "./versions.js";
 
 interface RoundsViewProps
-  extends Pick<
-    TreeData,
-    "details" | "platform" | "previewing" | "roundActions" | "starters" | "onPreview" | "onRetryPreview"
-  > {
+  extends Pick<TreeData, "details" | "platform" | "previewing" | "roundActions" | "starters" | "onPreview"> {
   readonly tree: Tree;
   /** The asks with failed variants already left out. */
   readonly asks: readonly ShownAsk[];
