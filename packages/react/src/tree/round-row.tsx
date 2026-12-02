@@ -1,10 +1,14 @@
 import { ChevronRight, LoaderCircle, Smartphone } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { roundLabel } from "../ask-rounds.js";
+import { QueueButtons } from "../asks/queue-buttons.js";
 import { cn } from "../ui/cn.js";
 import { RoundBadge } from "./round-badge.js";
 import { roundStatus, roundTitle, roundWords, rowWords, type TreeData } from "./tree-data.js";
 import { CURRENT_ROW, type OutlineView } from "./use-outline-view.js";
+
+/** Said on a queued ask's row, whose buttons are for the pointer. */
+const QUEUED_HINT = " · select it for Edit and Remove";
 
 /** Where a round's chevron goes; kept on rows without one, so the numbers line up. */
 const CHEVRON_SLOT = "size-4.5 shrink-0";
@@ -140,7 +144,7 @@ function RoundRow({ round, setPlace, ...props }: RoundRowProps) {
       aria-selected={view.selected === round}
       aria-disabled={isContext || undefined}
       className={cn(isContext && "cursor-default opacity-55 hover:bg-transparent")}
-      aria-label={`${words}${isOnPhone ? " · on phone" : ""}${ledWords(data, view, round)}`}
+      aria-label={`${words}${isOnPhone ? " · on phone" : ""}${ledWords(data, view, round)}${ask.isQueued ? QUEUED_HINT : ""}`}
       title={words}
       tabIndex={tabStop === round ? 0 : -1}
       data-round={round}
@@ -164,7 +168,7 @@ function RoundRow({ round, setPlace, ...props }: RoundRowProps) {
               />
             )}
           </span>
-          <RoundBadge view={view} round={round}>
+          <RoundBadge view={view} round={round} className={cn(ask.isQueued && "border-dashed")}>
             {place.number}
           </RoundBadge>
           <span className="min-w-0 flex-1">
@@ -176,6 +180,7 @@ function RoundRow({ round, setPlace, ...props }: RoundRowProps) {
               <span className="truncate">{rowWords(data, ask)}</span>
             </span>
           </span>
+          {ask.isQueued && <QueueButtons ask={ask} actions={data.queueActions(ask)} tabIndex={-1} />}
         </>
       }
     >

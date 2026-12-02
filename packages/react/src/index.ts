@@ -7,6 +7,7 @@ export type {
   AppScreen,
   Ask,
   AskMode,
+  AskQueue,
   AskRequest,
   EmptyAsk,
   FindInspiration,

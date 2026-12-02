@@ -7,8 +7,11 @@ import { CURRENT_ROW, type OutlineView } from "./use-outline-view.js";
 
 const ROW_SELECTOR = '[role="treeitem"]';
 
+/** The row a click or key is on; none on a queued ask's buttons, which act on their own. */
 const rowAt = (target: EventTarget) =>
-  target instanceof Element ? target.closest<HTMLElement>(ROW_SELECTOR) : null;
+  target instanceof Element && target.closest("button") === null
+    ? target.closest<HTMLElement>(ROW_SELECTOR)
+    : null;
 
 const rowOf = (tree: HTMLElement, round: string) =>
   tree.querySelector<HTMLElement>(`[data-round="${CSS.escape(round)}"]`);

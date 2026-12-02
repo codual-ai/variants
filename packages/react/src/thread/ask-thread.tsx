@@ -63,6 +63,7 @@ function TurnItem({ data, turn, thread, onShowRound }: TurnItemProps) {
         ask={ask}
         title={askTitle(data, ask)}
         actions={data.roundActions(ask)}
+        queue={ask.isQueued ? data.queueActions(ask) : null}
         onShowRound={onShowRound}
       />
       <AnswerCards

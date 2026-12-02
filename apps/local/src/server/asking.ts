@@ -1,7 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { leavesRoom, NO_ROOM, type Reference, type Tree, type Variant } from "@codual/variants-core";
+import {
+  leavesRoom,
+  NO_ROOM,
+  QUEUE_FULL,
+  type Reference,
+  type Tree,
+  type Variant,
+} from "@codual/variants-core";
 import type {
   AppFacts,
   FactsProvider,
@@ -46,7 +53,8 @@ import { variantCode } from "./variant-view.js";
 
 const MS_PER_SECOND = 1000;
 const MAX_REASON_LENGTH = 160;
-export const QUEUE_FULL = `Up to ${MAX_QUEUED} asks can wait at once. Wait for one to start, or remove one.`;
+
+export { QUEUE_FULL };
 export const NOT_QUEUED = "That ask isn't in the queue any more.";
 export const STARTING = "That ask is starting, so it can't be taken out.";
 export const NOT_FIRST = "Only the first ask in the queue can start.";

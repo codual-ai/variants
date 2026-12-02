@@ -1,9 +1,10 @@
 import type { Platform, Variant } from "@codual/variants-core/browser";
 import { askText, quoted, roundLabel } from "../ask-rounds.js";
 import { askedAt } from "../asked-at.js";
+import type { QueueActions } from "../asks/queue-buttons.js";
 import type { RoundActions } from "../asks/round-actions.js";
 import type { StarterAsksProps } from "../asks/starter-asks.js";
-import type { ShownAsk } from "../shown-asks.js";
+import { isRunning, type ShownAsk } from "../shown-asks.js";
 import type { VariantDetails } from "../types.js";
 import { canPreview } from "../variant-state.js";
 import type { Stars } from "../workspace/use-stars.js";
@@ -26,6 +27,7 @@ export interface TreeData {
   readonly previewing: string;
   readonly versions: Versions | null;
   readonly roundActions: (ask: ShownAsk) => RoundActions;
+  readonly queueActions: (ask: ShownAsk) => QueueActions;
   /** The asks to start from on your current screen. */
   readonly starters: StarterAsksProps;
   /** The variants' stars; `null` when the source can't star. */
@@ -68,7 +70,7 @@ const readyNames = (data: TreeData, ask: ShownAsk): readonly string[] =>
 
 /** "1 of 3 ready" while a round is still being made; nothing once it is done. */
 export const roundStatus = (data: TreeData, ask: ShownAsk) =>
-  ask.seconds === null ? `${readyNames(data, ask).length} of ${ask.wanted} ready` : "";
+  isRunning(ask) ? `${readyNames(data, ask).length} of ${ask.wanted} ready` : "";
 
 export const nameOf = (data: TreeData, id: string) => data.details[id]?.name ?? id;
 
@@ -108,8 +110,12 @@ const joined = (...parts: readonly string[]) => parts.filter((part) => part !== 
 /** "Stopped": how a round ended early; or nothing. */
 const endWords = ({ ended }: ShownAsk) => (ended === undefined ? "" : ENDED_EARLY[ended]);
 
-/** A row's second line: how far the round is, or where it grew from, how it ended early, and when it was asked. */
+/**
+ * A row's second line: what a queued ask waits for, how far the round is, or where it grew from, how it ended early,
+ * and when it was asked.
+ */
 export function rowWords(data: TreeData, ask: ShownAsk): string {
+  if (ask.isQueued) return data.queueActions(ask).words;
   if (ask.seconds === null) return roundStatus(data, ask);
   return joined(originWords(data, ask), endWords(ask), timeWords(ask));
 }
@@ -121,5 +127,6 @@ export function roundWords(data: TreeData, ask: ShownAsk): string {
   const origin = originWords(data, ask);
   const name = ask.mode === "refine" ? "" : nameOf(data, ask.from);
   const from = origin === "" && name !== "" ? `from ${name}` : joined(origin, name);
-  return joined(roundLabel(ask), title, from, timeWords(ask), roundStatus(data, ask) || endWords(ask));
+  const status = ask.isQueued ? data.queueActions(ask).words : roundStatus(data, ask) || endWords(ask);
+  return joined(roundLabel(ask), title, from, timeWords(ask), status);
 }

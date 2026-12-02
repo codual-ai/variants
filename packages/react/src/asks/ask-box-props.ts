@@ -1,7 +1,6 @@
 import type { Reference } from "@codual/variants-core/browser";
 import type { RefObject } from "react";
 import type { AskMode } from "../types.js";
-import type { StopControl } from "./running-strip.js";
 import type { Renaming } from "./variant-name.js";
 
 /** Explore or Refine, and how many variants an Explore ask makes. */
@@ -27,8 +26,8 @@ export interface AskFrom {
 
 /** Whether an ask can be sent now, and what sends it. */
 export interface AskSending {
-  /** The ask running on this screen, which the send button stops whatever is typed. */
-  readonly running: StopControl | null;
+  /** Whether an ask runs or waits on this screen, so one sent now joins the queue. */
+  readonly isQueuing: boolean;
   /** An ask was just sent and hasn't shown yet, so nothing sends again. */
   readonly isSending: boolean;
   /** Why asking isn't possible right now, shown above the chips; `null` when it is. */

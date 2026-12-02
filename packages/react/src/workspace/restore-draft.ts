@@ -59,14 +59,14 @@ function isUnchanged(
  * stays as it is.
  */
 export function useRestoreDraft({ snapshot, askBox, selector, isEditing, sent, from }: RestoreDraftInput) {
-  const { screen, emptyAsk, asks } = snapshot;
+  const { screen, emptyAsk, asks, queue } = snapshot;
   const [restored, setRestored] = useState<RestoredDraft | null>(null);
   const loading = useRef<AbortController | null>(null);
   const openScreen = useRef<string | null>(null);
   const [ownFixed, setOwnFixed] = useState<Keep | null>(null);
   const isSentAgain =
     restored !== null &&
-    asks.some(
+    [...asks, ...queue.asks].some(
       ({ id, from, text }) => id === sent && from === restored.ask.from && text === restored.ask.text,
     );
   // biome-ignore lint/correctness/useExhaustiveDependencies: these say when; the box and the phone as they are then

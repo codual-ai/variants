@@ -9,6 +9,7 @@ export {
   leavesRoom,
   NO_ROOM,
 } from "./keep.js";
+export { MAX_QUEUED, QUEUE_FULL } from "./queue-limit.js";
 export {
   IMAGE_RULE,
   imageTypeOfBase64,

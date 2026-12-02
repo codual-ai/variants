@@ -37,6 +37,10 @@ export function useWorkspaceModel(source: VariantsSource) {
   const composerInput = useRef<HTMLTextAreaElement>(null);
   const findButton = useRef<HTMLButtonElement>(null);
   const [editing, setEditing] = useState<Editing | null>(null);
+  const now = useRef({ editing, askBox });
+  useEffect(() => {
+    now.current = { editing, askBox };
+  });
   // However an edit ends, its images stop loading into the box.
   const loading = editing?.loading;
   useEffect(() => () => loading?.abort(), [loading]);
@@ -60,7 +64,7 @@ export function useWorkspaceModel(source: VariantsSource) {
   return {
     source,
     snapshot,
-    asks: withoutSkipped(snapshot.asks, snapshot.tree),
+    asks: withoutSkipped(snapshot.asks, snapshot.tree, snapshot.queue.asks),
     view,
     mode,
     setMode,
@@ -80,6 +84,8 @@ export function useWorkspaceModel(source: VariantsSource) {
     /** The round being edited in the ask box; `null` otherwise. */
     editing,
     setEditing,
+    /** The edit and the ask box as they are now, not as this render saw them, for answers that come later. */
+    current: () => now.current,
     /** The ask that made nothing, put back in the box: its images that couldn't be loaded, and its locks. */
     restoredDraft,
     isFinding,

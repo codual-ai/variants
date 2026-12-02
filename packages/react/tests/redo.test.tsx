@@ -1,3 +1,4 @@
+import { QUEUE_FULL } from "@codual/variants-core/browser";
 import { act, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { Ask, VariantsSnapshot } from "../src/types.js";
@@ -57,12 +58,15 @@ describe("Redo", () => {
     expect(redo().nextElementSibling).toHaveTextContent("Apply to code");
   });
 
-  it("waits for a running ask, and for its variant to be drafted, saying which", async () => {
-    const running = onPhone([FIRST, redoRound("r", { seconds: null })]);
-    const { source, publish, user } = renderWorkspace(running);
+  it("waits for room in a full queue, and for its variant to be drafted, saying which", async () => {
+    const queued = [1, 2, 3, 4, 5].map((each) => redoRound(`q${each}`, { variants: [], seconds: null }));
+    const full = workspaceOf([FIRST, redoRound("r", { seconds: null })], "a1");
+    const { source, publish, user } = renderWorkspace(
+      fakeSource({ ...full, queue: { asks: queued, isHeld: false } }),
+    );
     const tip = () => screen.findByRole("tooltip");
     await user.hover(redo());
-    expect(await tip()).toHaveTextContent("Wait for this ask to finish, or stop it.");
+    expect(await tip()).toHaveTextContent(QUEUE_FULL);
     await user.click(redo());
     await user.unhover(redo());
     act(() => publish(drafting()));
@@ -79,7 +83,9 @@ describe("Redo", () => {
     const started = redoRound("r", { seconds: null });
     act(() => publish(workspaceOf([FIRST, started], "a1")));
     expect(row("1.1")).toHaveTextContent("Look a1: Redo");
-    await user.click(screen.getByRole("button", { name: "Stop this ask" }));
+    await user.click(
+      within(screen.getByRole("region", { name: "Running ask" })).getByRole("button", { name: "Stop" }),
+    );
     expect(source.stop).toHaveBeenCalledWith("r");
     act(() => publish(workspaceOf([FIRST, redoRound("r")], "a1")));
     expect(versionCard("Original")).toBeVisible();

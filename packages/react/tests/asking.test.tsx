@@ -53,25 +53,20 @@ describe("the ask box", () => {
 });
 
 describe("one ask at a time", () => {
-  it("stops the running ask once, from the send button or the strip above the box, whatever is typed", async () => {
+  it("stops the running ask once, from the strip above the box, whatever is typed", async () => {
     const { source, publish, user } = renderWorkspace();
     act(() => publish(running()));
     await user.click(card("Dark premium"));
-    expect(screen.getByRole("form", { name: "Ask for variants" })).toHaveTextContent(
-      "Wait for this ask to finish, or stop it.",
-    );
     const strip = screen.getByRole("region", { name: "Running ask" });
     expect(strip).toHaveTextContent("Round 1Making 2 variants · 1 of 2 ready");
-    await user.type(askBox(), "Bolder{Enter}");
-    expect(source.ask).not.toHaveBeenCalled();
-    await user.click(screen.getByRole("button", { name: "Stop this ask" }));
+    await user.type(askBox(), "Bolder");
+    await user.click(within(strip).getByRole("button", { name: "Stop" }));
     expect(source.stop).toHaveBeenCalledWith("r1");
     expect(within(strip).getByRole("button", { name: "Stopping…" })).toHaveAttribute("aria-disabled", "true");
     await user.click(within(strip).getByRole("button", { name: "Stopping…" }));
-    const form = screen.getByRole("form", { name: "Ask for variants" });
-    await user.click(within(form).getByRole("button", { name: "Stopping…" }));
     expect(askBox()).toHaveValue("Bolder");
     expect(source.stop).toHaveBeenCalledTimes(1);
+    expect(source.ask).not.toHaveBeenCalled();
   });
 
   it("says a stopped ask kept its ready variants, and announces it", async () => {

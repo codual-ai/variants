@@ -1,5 +1,5 @@
 import type { Reference } from "@codual/variants-core/browser";
-import { ArrowUp, LoaderCircle, Sparkles, Square } from "lucide-react";
+import { ArrowUp, Sparkles } from "lucide-react";
 import { ToggleGroup } from "radix-ui";
 import type { AskMode } from "../types.js";
 import { Button, SEGMENT, SEGMENTS } from "../ui/button.js";
@@ -7,7 +7,6 @@ import { cn } from "../ui/cn.js";
 import { Tooltip } from "../ui/tooltip.js";
 import type { AskFind, AskModeControl } from "./ask-box-props.js";
 import { AddReference } from "./references.js";
-import { STOPPING, type StopControl } from "./running-strip.js";
 
 /**
  * How much of their labels Add image and Find inspiration show, by the width of the ask box's one row of controls:
@@ -27,21 +26,21 @@ interface AskControlsProps {
   readonly onAddReference: (reference: Reference) => void;
   readonly onFiles: (files: FileList) => void;
   readonly find: AskFind;
-  /** The ask running on this screen, which the send button stops; `null` when none runs. */
-  readonly running: StopControl | null;
+  /** Whether what's sent joins the queue, as the send button says. */
+  readonly isQueuing: boolean;
   readonly canSend: boolean;
   /** Called when one of the controls takes focus, so the Selector steps aside. */
   readonly onControlFocus: () => void;
 }
 
-/** The ask box's one row of controls: Explore or Refine, Add image, Find inspiration, then send or Stop. */
+/** The ask box's one row of controls: Explore or Refine, Add image, Find inspiration, then send, or "Queue ↑". */
 export function AskControls({
   mode,
   isFull,
   onAddReference,
   onFiles,
   find,
-  running,
+  isQueuing,
   canSend,
   onControlFocus,
 }: AskControlsProps) {
@@ -72,39 +71,17 @@ export function AskControls({
           </Button>
         </Tooltip>
       )}
-      {running !== null ? (
-        <StopButton running={running} />
-      ) : (
-        <Button
-          type="submit"
-          size="icon-sm"
-          aria-label="Ask"
-          disabled={!canSend}
-          className="ml-auto rounded-full"
-        >
-          <ArrowUp aria-hidden />
-        </Button>
-      )}
+      <Button
+        type="submit"
+        size={isQueuing ? "sm" : "icon-sm"}
+        aria-label={isQueuing ? "Queue" : "Ask"}
+        disabled={!canSend}
+        className="ml-auto rounded-full"
+      >
+        {isQueuing && "Queue"}
+        <ArrowUp aria-hidden />
+      </Button>
     </div>
-  );
-}
-
-/** Stops the running ask: a square, then a spinner while it stops. */
-function StopButton({ running }: { readonly running: StopControl }) {
-  return (
-    <Button
-      size="icon-sm"
-      aria-label={running.isStopping ? STOPPING : "Stop this ask"}
-      aria-disabled={running.isStopping || undefined}
-      onClick={() => !running.isStopping && running.onStop()}
-      className="ml-auto rounded-full"
-    >
-      {running.isStopping ? (
-        <LoaderCircle aria-hidden className="animate-spin motion-reduce:animate-none" />
-      ) : (
-        <Square aria-hidden className="fill-current" />
-      )}
-    </Button>
   );
 }
 
