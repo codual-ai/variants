@@ -92,6 +92,41 @@ describe("Archive", () => {
     expect(row("1.2")).not.toHaveAttribute("aria-checked");
   });
 
+  it("lists the archived rounds, restoring each with what was archived under it, or all", async () => {
+    const { source, user, publish } = rendered("a1", { archived: ["b", "d", "c"] });
+    expect(numbersShown()).toEqual(["1", "1.2"]);
+    await user.click(button("Archived (3)"));
+    await user.click(button("Expand variants"));
+    expect(screen.getByRole("list", { name: "Archived rounds" })).toBeVisible();
+    await user.click(button("Restore Round 1.1"));
+    expect(source.archive.mock.lastCall).toEqual(["paywall", ["b", "d"], false]);
+    expect(button("Restore Round 2")).toHaveFocus();
+    await user.click(button("Restore all"));
+    expect(source.archive.mock.lastCall).toEqual(["paywall", ["c"], false]);
+    expect(button("Tree options")).toHaveFocus();
+    await user.click(button("Show rounds"));
+    act(() => publish({ ...source.snapshot(), archived: ["c"] }));
+    expect(button("Archived (1)")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Back to Variants" })).toBeNull();
+  });
+
+  it("leaves the thread where it is when a round archived before the page opened is restored", async () => {
+    const { user } = rendered("a1", { archived: ["b", "d"] });
+    await user.click(button("Archived (2)"));
+    await user.click(button("Restore Round 1.1"));
+    await user.click(screen.getByRole("tab", { name: "Thread" }));
+    const thread = screen.getByRole("list", { name: "Asks that led here" });
+    expect(thread).toHaveTextContent("Ask e");
+    expect(thread).not.toHaveTextContent("Ask b");
+  });
+
+  it("gives the keyboard back to Archived (n) with every round archived", async () => {
+    const { user } = rendered("original", { archived: ["a", "b", "c", "d", "e"] });
+    await user.click(button("Archived (5)"));
+    await user.click(button("Back to Variants"));
+    expect(button("Archived (5)")).toHaveFocus();
+  });
+
   it("keeps only an archived round's words in the thread, and doesn't end on one", async () => {
     const { source, user, publish } = rendered("b1", { archived: ["a"] });
     await user.click(screen.getByRole("tab", { name: "Thread" }));

@@ -10,7 +10,13 @@ import type { ThreadState } from "../thread/use-thread.js";
 import { SEGMENT, SEGMENTS } from "../ui/button.js";
 import { cn } from "../ui/cn.js";
 import { previewStatus } from "../variant-state.js";
-import { ArchiveNotes, ChoosingHeader } from "./archive-views.js";
+import {
+  ArchivedButton,
+  ArchivedHeader,
+  ArchivedList,
+  ArchiveNotes,
+  ChoosingHeader,
+} from "./archive-views.js";
 import { EmptyTree } from "./empty-tree.js";
 import { buildOutline } from "./outline.js";
 import { RoundSection } from "./round-section.js";
@@ -113,6 +119,7 @@ export function RoundsView({
     onPreview,
   });
   const options = useRef<HTMLButtonElement>(null);
+  const showsArchived = archive?.mode === "archived";
   if (root === undefined) return null;
   const data: TreeData = {
     ...shared,
@@ -142,18 +149,20 @@ export function RoundsView({
       />
       <Tabs.Content value="variants" className={VIEW}>
         {archive !== null && <ArchiveNotes data={data} archive={archive} />}
-        {asks.length === 0 ? (
+        {asks.length === 0 && !showsArchived ? (
           <div className="variants-scroll flex min-h-0 flex-1 flex-col gap-2 border-b border-border">
             <div className="mx-auto w-full max-w-120 px-4 pt-4">
               <StarterAsks {...shared.starters} />
             </div>
             <EmptyTree count={shared.starters.count} />
+            {archive !== null && <ArchivedButton archive={archive} />}
           </div>
         ) : (
           <TreeSplit
-            tree={<TreeOutline data={data} view={view} />}
+            tree={<RoundsList data={data} view={view} />}
             section={<RoundSection data={data} view={view} />}
-            isExpanded={view.isExpanded}
+            // The archived rounds have the tree's place, so they show whatever the cards have taken.
+            isExpanded={view.isExpanded && !showsArchived}
           />
         )}
       </Tabs.Content>
@@ -171,6 +180,12 @@ export function RoundsView({
   );
 }
 
+/** The rounds' tree, or the archived rounds in its place. */
+function RoundsList({ data, view }: { readonly data: TreeData; readonly view: OutlineView }) {
+  if (data.archive?.mode === "archived") return <ArchivedList data={data} archive={data.archive} />;
+  return <TreeOutline data={data} view={view} />;
+}
+
 interface PanelHeaderProps {
   readonly asks: readonly ShownAsk[];
   /** How many kept rounds there are, in Variants; `null` in the thread, which shows no counts. */
@@ -185,13 +200,19 @@ const HEADER = "flex h-12 shrink-0 items-center gap-2.5 border-b border-border p
 
 /**
  * The switch, then in Variants "18 rounds · 38 variants · 1 running · 2 in the queue", the Path only chip while it is
- * on, Starred and the ⋯ menu; while choosing what to archive, its own controls instead.
+ * on, Starred and the ⋯ menu; while choosing what to archive, or over what is, those instead.
  */
 function PanelHeader({ asks, rounds, view, archive, options }: PanelHeaderProps) {
   if (rounds !== null && archive?.mode === "choosing")
     return (
       <div className={HEADER}>
         <ChoosingHeader archive={archive} returnTo={options} />
+      </div>
+    );
+  if (rounds !== null && archive?.mode === "archived")
+    return (
+      <div className={HEADER}>
+        <ArchivedHeader archive={archive} returnTo={options} />
       </div>
     );
   return (

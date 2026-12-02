@@ -36,7 +36,13 @@ export function LeftPanel({ model, view, visited, panelView, onPanelViewChange }
   const asking = askingOf(model, view);
   const running = asks.find(isRunning);
   const root = tree.variants[0]?.id ?? "";
-  const thread = useThread({ screen: snapshot.screen, asks, shown: shown.id, root });
+  const thread = useThread({
+    screen: snapshot.screen,
+    asks,
+    archived: snapshot.archived,
+    shown: shown.id,
+    root,
+  });
   const startsBranch = panelView === "thread" && !thread.goesOnFrom(view.from.id);
   const isReady = (id: string) => tree.variants.some((variant) => variant.id === id && canPreview(variant));
   const emptyAsk = emptyAskLineOf(model);
