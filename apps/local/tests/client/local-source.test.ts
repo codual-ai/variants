@@ -15,6 +15,7 @@ const SNAPSHOT: Snapshot = {
   asks: [],
   emptyAsk: null,
   used: null,
+  starred: [],
   fixed: { concept: false, layout: false, look: true, text: true, journey: true },
   suggestions: [],
   error: null,

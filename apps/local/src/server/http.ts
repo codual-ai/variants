@@ -20,6 +20,7 @@ import {
   pickRequestSchema,
   REFUSED,
   renameRequestSchema,
+  starRequestSchema,
   variantRequestSchema,
 } from "../api.js";
 import { FindPictures } from "./find-pictures.js";
@@ -212,6 +213,13 @@ const ACTIONS = new Map<
     (workspace, body) => {
       const { screen, variant, name } = renameRequestSchema.parse(body);
       return workspace.rename(screen, variant, name);
+    },
+  ],
+  [
+    API.star,
+    (workspace, body) => {
+      const { screen, variant, starred } = starRequestSchema.parse(body);
+      return workspace.star(screen, variant, starred);
     },
   ],
 ]);

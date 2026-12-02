@@ -29,6 +29,7 @@ export const API = {
   references: "/api/references/",
   fixed: "/api/fixed",
   rename: "/api/rename",
+  star: "/api/star",
   stop: "/api/stop",
   dismissEmptyAsk: "/api/ask/dismiss",
   undoUse: "/api/use/undo",
@@ -196,6 +197,8 @@ export const snapshotSchema = z.strictObject({
       canUndo: z.boolean(),
     })
     .nullable(),
+  /** The open screen's starred variants that are still shown. */
+  starred: z.array(z.string().min(1)),
   fixed: keepSchema,
   suggestions: z.array(suggestionSchema),
   error: z.string().nullable(),
@@ -267,6 +270,13 @@ export const renameRequestSchema = z.strictObject({
   screen: z.string().min(1),
   variant: z.string().min(1),
   name: givenNameSchema,
+});
+
+/** Stars a variant, or takes its star away. */
+export const starRequestSchema = z.strictObject({
+  screen: z.string().min(1),
+  variant: z.string().min(1),
+  starred: z.boolean(),
 });
 
 /** A find as the page gets it: its picture, when Codual saved one, served by this server. */

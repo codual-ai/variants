@@ -62,6 +62,8 @@ const sizeOf = ({ isExpanded }: OutlineView): CardSize => (isExpanded ? "large" 
 function RoundCards({ data, view, ask }: RoundSectionProps & { readonly ask: ShownAsk }) {
   const { versions, phoneRound } = data;
   const size = sizeOf(view);
+  const versionCards =
+    versions === null ? [] : [versions.original, ...versions.refined].filter(view.showsCard);
   const heading = versions === null ? "" : `Versions of ${nameOf(data, versions.original)}`;
   return (
     <>
@@ -69,17 +71,17 @@ function RoundCards({ data, view, ask }: RoundSectionProps & { readonly ask: Sho
         data={data}
         label="Round variants"
         group={roundLabel(ask)}
-        cards={variantsIn(data, ask.variants)}
+        cards={variantsIn(data, ask.variants.filter(view.showsCard))}
         size={size}
       />
-      {versions !== null && view.selected === phoneRound && (
+      {versions !== null && versionCards.length > 0 && view.selected === phoneRound && (
         <div className="flex flex-col gap-1.5">
           <h4 className="wrap-anywhere text-variants-meta text-muted-foreground">{heading}</h4>
           <CardGroup
             data={data}
             label={heading}
             group={heading}
-            cards={variantsIn(data, [versions.original, ...versions.refined])}
+            cards={variantsIn(data, versionCards)}
             original={versions.original}
             size={size}
           />

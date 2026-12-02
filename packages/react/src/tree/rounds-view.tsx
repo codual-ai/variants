@@ -13,6 +13,7 @@ import { previewStatus } from "../variant-state.js";
 import { EmptyTree } from "./empty-tree.js";
 import { buildOutline } from "./outline.js";
 import { RoundSection } from "./round-section.js";
+import { StarredToggle } from "./starred.js";
 import { repeatedTitles, type TreeData } from "./tree-data.js";
 import { PathOnlyChip, TreeOptions } from "./tree-options.js";
 import { TreeOutline } from "./tree-outline.js";
@@ -23,7 +24,14 @@ import { versionsOf } from "./versions.js";
 interface RoundsViewProps
   extends Pick<
     TreeData,
-    "details" | "platform" | "previewing" | "roundActions" | "starters" | "onPreview" | "onLoadAgain"
+    | "details"
+    | "platform"
+    | "previewing"
+    | "roundActions"
+    | "starters"
+    | "stars"
+    | "onPreview"
+    | "onLoadAgain"
   > {
   readonly tree: Tree;
   /** The asks with failed variants already left out. */
@@ -70,13 +78,20 @@ export function RoundsView({
     const variant = byId.get(id);
     return variant !== undefined && previewStatus(variant, details[id], platform).kind === "ready";
   };
-  // What a round puts on the phone: the variant last shown from it, or else its first with a picture.
-  const variantFor = (round: string) =>
+  // What a round puts on the phone, of the cards that show: the one last shown from it, or else its first with a picture.
+  const variantFor = (round: string, showsCard: (id: string) => boolean) =>
     round === CURRENT_ROW
       ? root?.id
-      : (visited.findLast((id) => outline.roundOf.get(id) === round) ??
-        outline.rounds.get(round)?.variants.find(isDrawn));
-  const view = useOutlineView({ outline, previewing, phoneRound, variantFor, onPreview });
+      : (visited.findLast((id) => outline.roundOf.get(id) === round && showsCard(id)) ??
+        outline.rounds.get(round)?.variants.find((id) => isDrawn(id) && showsCard(id)));
+  const view = useOutlineView({
+    outline,
+    previewing,
+    phoneRound,
+    starred: shared.stars?.starred ?? null,
+    variantFor,
+    onPreview,
+  });
   if (root === undefined) return null;
   const data: TreeData = {
     ...shared,
@@ -134,7 +149,7 @@ interface PanelHeaderProps {
   readonly view: OutlineView;
 }
 
-/** The switch, then in Variants "18 rounds · 38 variants · 1 running", the Path only chip while it is on, and the ⋯ menu. */
+/** The switch, then in Variants "18 rounds · 38 variants · 1 running", the Path only chip while it is on, Starred and the ⋯ menu. */
 function PanelHeader({ asks, rounds, view }: PanelHeaderProps) {
   return (
     <div className="flex h-12 shrink-0 items-center gap-2.5 border-b border-border px-4">
@@ -150,7 +165,7 @@ function PanelHeader({ asks, rounds, view }: PanelHeaderProps) {
   );
 }
 
-/** "18 rounds · 38 variants · 1 running", the Path only chip while it is on, and the ⋯ menu. */
+/** "18 rounds · 38 variants · 1 running", the Path only chip while it is on, Starred and the ⋯ menu. */
 function RoundCounts({ asks, rounds, view }: PanelHeaderProps & { readonly rounds: number }) {
   const options = useRef<HTMLButtonElement>(null);
   const made = asks.reduce((total, ask) => total + ask.variants.length, 0);
@@ -177,7 +192,8 @@ function RoundCounts({ asks, rounds, view }: PanelHeaderProps & { readonly round
           }}
         />
       )}
-      <span className="ml-auto flex shrink-0 items-center">
+      <span className="ml-auto flex shrink-0 items-center gap-1">
+        {rounds > 0 && view.starred !== null && <StarredToggle view={view.starred} />}
         {rounds > 0 && <TreeOptions view={view} triggerRef={options} />}
       </span>
     </>

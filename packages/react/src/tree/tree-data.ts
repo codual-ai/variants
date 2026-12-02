@@ -6,6 +6,7 @@ import type { StarterAsksProps } from "../asks/starter-asks.js";
 import type { ShownAsk } from "../shown-asks.js";
 import type { VariantDetails } from "../types.js";
 import { canPreview } from "../variant-state.js";
+import type { Stars } from "../workspace/use-stars.js";
 import type { Outline } from "./outline.js";
 import type { Versions } from "./versions.js";
 
@@ -27,6 +28,8 @@ export interface TreeData {
   readonly roundActions: (ask: ShownAsk) => RoundActions;
   /** The asks to start from on your current screen. */
   readonly starters: StarterAsksProps;
+  /** The variants' stars; `null` when the source can't star. */
+  readonly stars: Pick<Stars, "starred" | "toggle"> | null;
   readonly onPreview: (variantId: string) => void;
   /** Draws a preview again, once the simulator failed it every time; absent when the source can't. */
   readonly onLoadAgain: ((variantId: string) => void) | undefined;

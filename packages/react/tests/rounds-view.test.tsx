@@ -298,7 +298,7 @@ describe("the versions of the variant on the phone", () => {
   ];
   const names = () =>
     within(screen.getByRole("list", { name: "Versions of Look a1" }))
-      .getAllByRole("button")
+      .getAllByRole("button", { name: /^Versions of / })
       .map((each) => each.textContent);
 
   it("follow its round's cards, the original first, then versions of versions too", async () => {
@@ -546,7 +546,7 @@ describe("expanding a round", () => {
     await user.click(expand());
     act(() => publish(running(["a1", "a2"])));
     expect(section("Round 1")).toHaveTextContent("2 of 3 ready");
-    expect(within(section("Round 1")).getByRole("button", { name: /Look a2/ })).toBeVisible();
+    expect(within(section("Round 1")).getByRole("button", { name: /, Look a2/ })).toBeVisible();
     expect(isTreeShown()).toBe(false);
   });
 

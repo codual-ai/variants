@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { ActionOutcome, VariantsSnapshot, VariantsSource } from "../types.js";
 import { NO_ANSWER } from "./pending-action.js";
 
-/** How long a name may take to save before it counts as failed. */
+/** How long a name or star may take to save before it counts as failed. */
 const SAVE_TIMEOUT_MS = 10_000;
 
 /** Where a name can be changed: above the phone, or the ask box's top line. */
@@ -59,8 +59,8 @@ export function renamingOf(naming: Naming | null, { screen, details }: VariantsS
   return { variant, screen, naming };
 }
 
-/** How the save went; one that fails or never answers counts as not saved. */
-function answered(saving: Promise<ActionOutcome>): Promise<ActionOutcome> {
+/** How a save went; one that fails or never answers counts as not saved. */
+export function answered(saving: Promise<ActionOutcome>): Promise<ActionOutcome> {
   const noAnswer: ActionOutcome = { ok: false, reason: NO_ANSWER };
   const timeout = new Promise<ActionOutcome>((resolve) => setTimeout(resolve, SAVE_TIMEOUT_MS, noAnswer));
   return Promise.race([saving.catch(() => noAnswer), timeout]);

@@ -22,6 +22,7 @@ describe("snapshotOf", () => {
       used: null,
       fixed: {},
       names: {},
+      starred: ["run/1", "run/2"],
     } as unknown as ScreenState;
     const snapshot = snapshotOf({
       project: { name: "Acme Habits", branch: "main", agent: "Coding agent", canFind: false },
@@ -39,6 +40,7 @@ describe("snapshotOf", () => {
       unscanned: undefined,
       error: null,
     } as never);
+    expect(snapshot.starred).toEqual(["run/2"]);
     expect(snapshot.project.screens[0]).toMatchObject({ kind: "screen", variants: 1 });
     expect(snapshot.asks[0]?.variants).toEqual(["run/2"]);
   });

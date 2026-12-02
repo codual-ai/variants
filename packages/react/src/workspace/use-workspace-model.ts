@@ -12,6 +12,7 @@ import { shownView } from "./shown-view.js";
 import { useNaming } from "./use-naming.js";
 import { usePhone } from "./use-phone.js";
 import { useSelection } from "./use-selection.js";
+import { useStars } from "./use-stars.js";
 
 /**
  * Everything the workspace's parts share: the source and its snapshot, what is on the phone, the Selector, the ask
@@ -30,6 +31,7 @@ export function useWorkspaceModel(source: VariantsSource) {
   const pending = usePendingAction(snapshot);
   const finds = useFinds(source);
   const naming = useNaming(source);
+  const stars = useStars(source, snapshot);
   const composerInput = useRef<HTMLTextAreaElement>(null);
   const findButton = useRef<HTMLButtonElement>(null);
   const [editing, setEditing] = useState<Editing | null>(null);
@@ -69,6 +71,8 @@ export function useWorkspaceModel(source: VariantsSource) {
     finds,
     /** The variants' names being changed; `null` when the source can't rename. */
     naming,
+    /** The open screen's stars; `null` when the source can't star. */
+    stars,
     /** The round being edited in the ask box; `null` otherwise. */
     editing,
     setEditing,

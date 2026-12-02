@@ -107,3 +107,6 @@ and versions follow [Semantic Versioning](https://semver.org/).
   simulator failed again by itself, at most 3 times per design each session, once another preview draws, its screen
   opens or Codual starts, restarting its own simulator before the last try. After the last, it reads "No preview. The
   simulator didn't respond." with Load again, which draws it once more with fresh tries.
+- Star: ☆ on a design's card (in Variants, the thread and its versions) and beside its name above the phone. Stars are saved
+  with the screen and show in every window; one that can't be saved goes back and says so. **★ Starred** at the top of
+  Variants shows only the rounds with a starred design, and their starred cards; the phone stays as it is.

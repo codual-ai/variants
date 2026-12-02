@@ -1,6 +1,7 @@
 import { type KeyboardEvent, type MouseEvent, useEffect, useRef, useState } from "react";
 import { revealIn } from "../ui/reveal.js";
 import { CurrentRow, RoundGroup } from "./round-row.js";
+import { NoStarred } from "./starred.js";
 import type { TreeData } from "./tree-data.js";
 import { CURRENT_ROW, type OutlineView } from "./use-outline-view.js";
 
@@ -17,9 +18,10 @@ const rowOf = (tree: HTMLElement, round: string) =>
  * between rows, → and ← open and close them, Enter selects one for the section below.
  */
 export function TreeOutline({ data, view }: { readonly data: TreeData; readonly view: OutlineView }) {
+  const { starred } = view;
   const scroller = useRef<HTMLDivElement>(null);
   const [hasFocus, setHasFocus] = useState(false);
-  const entry = view.isSelectedVisible ? view.selected : CURRENT_ROW;
+  const entry = view.isSelectedVisible ? view.selected : view.firstRow;
   // Tab reaches the tree on the selected row; once inside, no row is a stop, so Tab leaves from whichever has focus.
   const tabStop = hasFocus ? null : entry;
   // Scrolls only the tree to the row asked for.
@@ -38,7 +40,7 @@ export function TreeOutline({ data, view }: { readonly data: TreeData; readonly 
   });
 
   const activate = ({ dataset: { round, older } }: HTMLElement) => {
-    if (round !== undefined) view.select(round);
+    if (round !== undefined && !view.isContext(round)) view.select(round);
     else if (older !== undefined) view.showOlder(older === CURRENT_ROW ? null : older);
   };
 
@@ -100,6 +102,7 @@ export function TreeOutline({ data, view }: { readonly data: TreeData; readonly 
       tabIndex={-1}
       className="size-full overflow-auto px-2 pt-2 pb-2.5 text-variants-body outline-none"
     >
+      {starred?.isOnly === true && starred.rounds.size === 0 && <NoStarred view={starred} />}
       <div
         role="tree"
         aria-label="Rounds"
@@ -108,7 +111,7 @@ export function TreeOutline({ data, view }: { readonly data: TreeData; readonly 
         onKeyDown={browse}
         onClick={click}
       >
-        <CurrentRow data={data} view={view} tabStop={tabStop} />
+        {starred?.isOnly !== true && <CurrentRow data={data} view={view} tabStop={tabStop} />}
         <RoundGroup under={null} data={data} view={view} tabStop={tabStop} />
       </div>
     </div>
