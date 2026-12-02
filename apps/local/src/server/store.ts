@@ -85,6 +85,8 @@ const stateSchema = z.strictObject({
   version: z.literal(1),
   screen: z.string().min(1).nullable(),
   screens: z.record(z.string(), screenStateSchema),
+  /** Asks by default, which also covers states saved before this existed. */
+  asksBeforePullRequest: z.boolean().default(true),
 });
 
 export type VariantView = z.infer<typeof viewSchema>;
@@ -112,7 +114,7 @@ export class Store {
       if (error instanceof Error && "code" in error && error.code === "ENOENT") return undefined;
       throw error;
     });
-    if (text === undefined) return { version: 1, screen: null, screens: {} };
+    if (text === undefined) return { version: 1, screen: null, screens: {}, asksBeforePullRequest: true };
     const state = stateSchema.parse(JSON.parse(text));
     for (const screen of Object.values(state.screens)) {
       screen.tree.variants = screen.tree.variants.map((variant) =>

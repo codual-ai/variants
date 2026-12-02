@@ -109,7 +109,10 @@ describe("reopening Codual", () => {
     await writeFiles(dir, {
       "workspace.json": JSON.stringify({ version: 1, screen: null, screens: { s: screen } }),
     });
-    const loaded = (await new Store(dir).load()).screens.s;
+    const state = await new Store(dir).load();
+    // Saved before the project kept whether to ask before a pull request: it asks.
+    expect(state.asksBeforePullRequest).toBe(true);
+    const loaded = state.screens.s;
     expect(loaded?.fixed).toEqual({ ...fixed, layout: false });
     // Saved when one variant written into the working files was kept: dropped, with nothing saved as a branch.
     expect(loaded).toMatchObject({ saved: {} });
