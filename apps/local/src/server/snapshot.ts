@@ -1,6 +1,7 @@
 import type { Platform, Tree, Variant } from "@codual/variants-core";
 import { type AppFacts, type ScreenSummary, unreadableLayoutMessage } from "@codual/variants-runner";
 import { API, type PreviewPhase, type SavedReference, type Snapshot, type SuggestionRecord } from "../api.js";
+import { emptyWhy } from "./empty-why.js";
 import type { ScreenState, VariantView, WorkspaceState } from "./store.js";
 
 /** The original screen's id in every variants tree. */
@@ -109,11 +110,11 @@ export function snapshotOf(input: SnapshotInput): Snapshot {
     screen: screen.id,
     tree: { ...input.tree, variants },
     details,
-    asks: screenState.asks.map(({ references, ...ask }) => ({
-      ...ask,
-      variants: ask.variants.filter((id) => kept.has(id)),
-      ...(references !== undefined && { references: references.map(shownReference) }),
-    })),
+    asks: screenState.asks.map((ask) => shownAsk(ask, kept)),
+    emptyAsk:
+      screenState.emptyAsk === null
+        ? null
+        : { ask: shownAsk(screenState.emptyAsk, kept), why: emptyWhy(screenState.emptyAsk) },
     fixed: screenState.fixed,
     used:
       screenState.used === null
@@ -147,6 +148,13 @@ function previewOf(
   if (variant.status.state === "drafting") return {};
   return { preview: { phase: "failed", reason: view?.previewReason ?? "" } };
 }
+
+/** A saved ask as the page gets it, with only the variants still shown. */
+const shownAsk = ({ references, ...ask }: ScreenState["asks"][number], kept: ReadonlySet<string>) => ({
+  ...ask,
+  variants: ask.variants.filter((id) => kept.has(id)),
+  ...(references !== undefined && { references: references.map(shownReference) }),
+});
 
 /** A saved reference as the page gets it: an image at the address this server serves it from. */
 function shownReference(reference: SavedReference) {

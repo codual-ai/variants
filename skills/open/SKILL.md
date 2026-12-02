@@ -17,3 +17,4 @@ When the user asks to open Codual Variants or to try variants of a screen throug
    count of 2 to 5 for several directions, `refine` for one change. It starts from what's on the phone in Codual Variants, or the variant
    the user names, which doesn't change the phone, and keeps what's Fixed there unless the user says what to keep. Tell
    the user the starting variant it names; the variants appear in the workspace, and `variants_status` shows their progress.
+   If the ask made nothing, its `emptyAsk` says why; tell the user plainly.

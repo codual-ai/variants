@@ -24,6 +24,8 @@ function newsOf(
         : `${variantCount(ask.variants.length)} ready`;
     }
   }
+  const { emptyAsk } = after;
+  if (emptyAsk !== null && emptyAsk.ask.id !== before.emptyAsk?.ask.id) return emptyAsk.why;
   if (after.used !== null && after.used.variant !== before.used?.variant) {
     return `${nameOf(after.used.variant)} is now in your code`;
   }

@@ -31,6 +31,7 @@ export const API = {
   rename: "/api/rename",
   retryPreview: "/api/preview/retry",
   stop: "/api/stop",
+  dismissEmptyAsk: "/api/ask/dismiss",
   undoUse: "/api/use/undo",
   previews: "/api/previews/",
 } as const;
@@ -178,6 +179,8 @@ export const snapshotSchema = z.strictObject({
   tree: treeSchema,
   details: z.record(z.string(), variantDetailsSchema),
   asks: z.array(askSchema),
+  /** The last ask on this screen, when it made nothing, and why; `null` once it's dismissed or another starts. */
+  emptyAsk: z.strictObject({ ask: askSchema, why: z.string().min(1) }).nullable(),
   used: z
     .strictObject({
       variant: z.string(),
@@ -240,7 +243,8 @@ export const startedAskSchema = z.strictObject({
 
 export const openRequestSchema = z.strictObject({ screen: z.string().min(1) });
 export const variantRequestSchema = z.strictObject({ variant: z.string().min(1) });
-export const stopRequestSchema = z.strictObject({ ask: z.string().min(1) });
+/** An ask to stop, or one that made nothing to let go of. */
+export const askIdRequestSchema = z.strictObject({ ask: z.string().min(1) });
 /** A variant put on a screen's phone. */
 export const pickRequestSchema = z.strictObject({ screen: z.string().min(1), variant: z.string().min(1) });
 

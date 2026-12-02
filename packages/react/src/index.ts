@@ -8,6 +8,7 @@ export type {
   Ask,
   AskMode,
   AskRequest,
+  EmptyAsk,
   FindInspiration,
   Mode,
   MoreFinds,

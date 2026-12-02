@@ -12,6 +12,7 @@ import {
 import { z } from "zod";
 import {
   API,
+  askIdRequestSchema,
   askRequestSchema,
   findRequestSchema,
   fixedRequestSchema,
@@ -19,7 +20,6 @@ import {
   pickRequestSchema,
   REFUSED,
   renameRequestSchema,
-  stopRequestSchema,
   variantRequestSchema,
 } from "../api.js";
 import { FindPictures } from "./find-pictures.js";
@@ -194,7 +194,11 @@ const ACTIONS = new Map<
   ],
   [API.use, (workspace, body) => workspace.use(variantRequestSchema.parse(body).variant)],
   [API.undoUse, (workspace, body) => workspace.undoUse(variantRequestSchema.parse(body).variant)],
-  [API.stop, (workspace, body) => workspace.stop(stopRequestSchema.parse(body).ask)],
+  [
+    API.dismissEmptyAsk,
+    async (workspace, body) => workspace.dismissEmptyAsk(askIdRequestSchema.parse(body).ask),
+  ],
+  [API.stop, (workspace, body) => workspace.stop(askIdRequestSchema.parse(body).ask)],
   [
     API.retryPreview,
     async (workspace, body) => workspace.retryPreview(variantRequestSchema.parse(body).variant),

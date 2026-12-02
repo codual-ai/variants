@@ -31,6 +31,8 @@ interface Tracked {
   readonly pending: Pending | null;
   /** Why the last action failed, kept until the next one. */
   readonly failure: Failure | null;
+  /** The last ask sent from this page, once it showed. */
+  readonly sentAsk: string | null;
 }
 
 /** What an action returns: how it went once the source can say, or nothing when it says only in snapshots. */
@@ -49,6 +51,8 @@ export interface PendingAction {
   readonly actionOf: (variantId: string) => VariantAction;
   /** Why the last ask failed, when no snapshot says so; `null` otherwise. */
   readonly askFailure: string | null;
+  /** The last ask sent from this page, once it showed; `null` before one. */
+  readonly sentAsk: string | null;
 }
 
 /**
@@ -57,16 +61,21 @@ export interface PendingAction {
  */
 export function usePendingAction(snapshot: VariantsSnapshot): PendingAction {
   // One state, so an action and its failure always change together.
-  const [{ pending, failure }, setTracked] = useState<Tracked>({ pending: null, failure: null });
+  const [{ pending, failure, sentAsk }, setTracked] = useState<Tracked>({
+    pending: null,
+    failure: null,
+    sentAsk: null,
+  });
   const outcome = pending === null ? "waiting" : outcomeOf(pending, snapshot);
   // Once the error showing when it was sent is cleared, the same words again are this action's own failure.
   const isErrorCleared = pending !== null && pending.since.error !== null && snapshot.error === null;
   if (pending !== null && outcome === "waiting" && isErrorCleared)
-    setTracked({ pending: { ...pending, since: snapshot }, failure });
+    setTracked({ pending: { ...pending, since: snapshot }, failure, sentAsk });
   if (pending !== null && outcome !== "waiting") {
     const failed =
       outcome === "done" ? null : { kind: pending.kind, target: pending.target, reason: outcome.failed };
-    setTracked({ pending: null, failure: failed });
+    const started = outcome === "done" ? startedAsk(pending, snapshot) : undefined;
+    setTracked({ pending: null, failure: failed, sentAsk: started ?? sentAsk });
   }
   const token = pending?.token;
   useEffect(() => {
@@ -82,7 +91,7 @@ export function usePendingAction(snapshot: VariantsSnapshot): PendingAction {
     run: (kind, target, action) => {
       if (pending !== null) return false;
       const sent: Pending = { kind, target, since: snapshot, token: Symbol(kind) };
-      setTracked({ pending: sent, failure: null });
+      setTracked({ pending: sent, failure: null, sentAsk });
       void Promise.resolve(action()).then((said) => {
         if (said === undefined) return;
         if (!said.ok) return setTracked(endedAs(sent.token, said.reason));
@@ -103,6 +112,7 @@ export function usePendingAction(snapshot: VariantsSnapshot): PendingAction {
       return isOwn ? { kind: "failed", reason: failure.reason } : { kind: "idle" };
     },
     askFailure: failure?.kind === "ask" && failure.reason !== snapshot.error ? failure.reason : null,
+    sentAsk,
   };
 }
 
@@ -112,7 +122,7 @@ const endedAs =
   (tracked: Tracked): Tracked => {
     const current = tracked.pending;
     if (current?.token !== token) return tracked;
-    return { pending: null, failure: { kind: current.kind, target: current.target, reason } };
+    return { ...tracked, pending: null, failure: { kind: current.kind, target: current.target, reason } };
   };
 
 /**
@@ -130,12 +140,22 @@ function outcomeOf(
   return { failed: error };
 }
 
+/** The ask an action started, now that it shows: the one the source said, or else the newest from its variant. */
+function startedAsk({ kind, target, since, askId }: Pending, snapshot: VariantsSnapshot): string | undefined {
+  if (kind !== "ask") return undefined;
+  return askId ?? newEmptyAsk(since, snapshot) ?? snapshot.asks.findLast((ask) => ask.from === target)?.id;
+}
+
+/** The ask that made nothing since, which may never have shown as running. */
+const newEmptyAsk = (since: VariantsSnapshot, { emptyAsk }: VariantsSnapshot) =>
+  emptyAsk === null || emptyAsk.ask.id === since.emptyAsk?.ask.id ? undefined : emptyAsk.ask.id;
+
 function isDone({ kind, target, since, askId }: Pending, snapshot: VariantsSnapshot): boolean {
   switch (kind) {
     case "ask":
       return askId === undefined
-        ? snapshot.asks.length > since.asks.length
-        : snapshot.asks.some((ask) => ask.id === askId);
+        ? snapshot.asks.length > since.asks.length || newEmptyAsk(since, snapshot) !== undefined
+        : [...snapshot.asks, snapshot.emptyAsk?.ask].some((ask) => ask?.id === askId);
     case "use":
       return snapshot.used?.variant === target;
     case "undo":

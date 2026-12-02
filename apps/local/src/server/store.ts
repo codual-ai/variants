@@ -32,6 +32,8 @@ const screenStateSchema = z.strictObject({
   rootCommit: z.string().min(1),
   tree: treeSchema,
   asks: z.array(savedAskSchema),
+  /** The last ask, when it made nothing, until it's dismissed or another starts; it's not among `asks`. */
+  emptyAsk: savedAskSchema.nullable().default(null),
   views: z.record(z.string(), viewSchema),
   used: z.string().min(1).nullable(),
   /** What stays fixed for the next ask; states saved before it was kept take the default, and ones saved with no
@@ -64,7 +66,8 @@ export class Store {
 
   /**
    * The saved state, or an empty one the first time. Variants still drafting when Codual stopped are failed, and
-   * their asks end when the last variant that finished did.
+   * their asks end when the last variant that finished did. One cut off so with nothing made is its screen's empty ask;
+   * ones saved before those were left out are dropped.
    */
   async load(): Promise<WorkspaceState> {
     const text = await readFile(this.#file(), "utf8").catch((error: unknown) => {
@@ -79,12 +82,15 @@ export class Store {
           ? { ...variant, status: { state: "failed", reason: STOPPED } }
           : variant,
       );
+      const cutOff = screen.asks.find((ask) => ask.seconds === null)?.id;
       screen.asks = screen.asks.map((ask) => {
         if (ask.seconds !== null) return ask;
         const ended = endingOf(ask, screen.tree.variants);
         const seconds = Math.max(0, ...ask.variants.map((id) => screen.views[id]?.seconds ?? 0));
         return { ...ask, seconds, ...(ended !== undefined && { ended }) };
       });
+      const empty = dropEmptyAsks(screen).find((ask) => ask.id === cutOff);
+      if (empty !== undefined) screen.emptyAsk = empty;
     }
     return state;
   }
@@ -124,6 +130,18 @@ export function endingOf(ask: SavedAsk, variants: readonly Variant[]): SavedAsk[
   if (made >= (ask.count ?? made)) return undefined;
   return states.some((state) => state !== "accepted" && state !== "rejected") ? "interrupted" : "exhausted";
 }
+
+/** Takes the asks that are over and made nothing out of a screen's asks, and returns them. */
+export function dropEmptyAsks(screen: ScreenState): readonly SavedAsk[] {
+  const made = new Set(screen.tree.variants.filter(isReady).map((variant) => variant.id));
+  const isEmpty = (ask: SavedAsk) => ask.seconds !== null && !ask.variants.some((id) => made.has(id));
+  const dropped = screen.asks.filter(isEmpty);
+  screen.asks = screen.asks.filter((ask) => !isEmpty(ask));
+  return dropped;
+}
+
+/** Whether a variant passed its checks, with or without a preview. */
+export const isReady = ({ status: { state } }: Variant) => state === "accepted" || state === "built";
 
 /** Whether `file` names a preview the state shows, the only files the server sends from the previews folder. */
 export function isRendered(state: WorkspaceState, file: string): boolean {

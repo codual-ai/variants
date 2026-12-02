@@ -53,7 +53,7 @@ export function shownView({ snapshot, phone, editedFrom, chosenPlatform, selecto
     /** Whether asks grow from the variant on the phone, so the Selector works on it. */
     isFromShown,
     /** What asks grow from, in words: a variant's name, or "your current screen". */
-    fromName: from.parent === null ? CURRENT_SCREEN : (details[from.id]?.name ?? from.id),
+    fromName: nameOfStart(snapshot, from.id),
     platform,
     shownDetails: isFromShown ? fromDetails : details[shown.id],
     screen,
@@ -69,6 +69,12 @@ export function shownView({ snapshot, phone, editedFrom, chosenPlatform, selecto
 }
 
 export type ShownView = NonNullable<ReturnType<typeof shownView>>;
+
+/** What an ask from a variant grows from, mid-sentence: its name, or "your current screen". */
+export const nameOfStart = ({ tree, details }: VariantsSnapshot, from: string) =>
+  tree.variants.find((variant) => variant.id === from)?.parent === null
+    ? CURRENT_SCREEN
+    : (details[from]?.name ?? from);
 
 const platformFor = ({ platforms }: Variant, chosen: Platform) =>
   platforms.includes(chosen) ? chosen : (platforms[0] ?? chosen);

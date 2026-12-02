@@ -1,6 +1,5 @@
 import type { Platform, Variant } from "@codual/variants-core/browser";
 import { askText, quoted, roundLabel } from "../ask-rounds.js";
-import { NO_VARIANTS } from "../ask-summary.js";
 import { askedAt } from "../asked-at.js";
 import type { RoundActions } from "../asks/round-actions.js";
 import type { StarterAsksProps } from "../asks/starter-asks.js";
@@ -98,17 +97,13 @@ const timeWords = ({ startedAt }: ShownAsk) => (startedAt === undefined ? "" : a
 
 const joined = (...parts: readonly string[]) => parts.filter((part) => part !== "").join(" · ");
 
-/** "Stopped · No variants": how a round ended early, or that it has nothing; or nothing. */
-const endWords = (data: TreeData, ask: ShownAsk) =>
-  joined(
-    ask.ended === undefined ? "" : ENDED_EARLY[ask.ended],
-    readyNames(data, ask).length === 0 ? NO_VARIANTS : "",
-  );
+/** "Stopped": how a round ended early; or nothing. */
+const endWords = ({ ended }: ShownAsk) => (ended === undefined ? "" : ENDED_EARLY[ended]);
 
 /** A row's second line: how far the round is, or where it grew from, how it ended early, and when it was asked. */
 export function rowWords(data: TreeData, ask: ShownAsk): string {
   if (ask.seconds === null) return roundStatus(data, ask);
-  return joined(originWords(data, ask), endWords(data, ask), timeWords(ask));
+  return joined(originWords(data, ask), endWords(ask), timeWords(ask));
 }
 
 /** A round in words, for screen readers and its tooltip: "Round 1.2 · “Calmer” · from Warm glow table · Nov 30, …". */
@@ -118,5 +113,5 @@ export function roundWords(data: TreeData, ask: ShownAsk): string {
   const origin = originWords(data, ask);
   const name = ask.mode === "refine" ? "" : nameOf(data, ask.from);
   const from = origin === "" && name !== "" ? `from ${name}` : joined(origin, name);
-  return joined(roundLabel(ask), title, from, timeWords(ask), roundStatus(data, ask) || endWords(data, ask));
+  return joined(roundLabel(ask), title, from, timeWords(ask), roundStatus(data, ask) || endWords(ask));
 }

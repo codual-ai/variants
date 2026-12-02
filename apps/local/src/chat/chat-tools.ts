@@ -102,8 +102,9 @@ export function registerChatTools(server: McpServer, project: ProjectFinder, wai
     {
       description:
         "Whether a Codual Variants workspace is running for this project, and what it shows: the project's screens, the " +
-        "open screen with the variant on the phone (asks grow from it), its parts and what's fixed, and every variant's " +
-        "state, with the kind of ask that made it (madeBy: explore, refine or redo) and from which variant.",
+        "open screen with the variant on the phone (asks grow from it), its parts and what's fixed, every variant's " +
+        "state, with the kind of ask that made it (madeBy: explore, refine or redo) and from which variant, and the " +
+        "last ask there when it made nothing (emptyAsk), with why.",
       inputSchema: z.strictObject({}),
     },
     () => withWorkspace(async (workspace) => statusOf(await workspace.next(() => true), workspace.page)),
@@ -148,8 +149,16 @@ function statusOf(snapshot: Snapshot, page: string) {
       ...status,
       ...made.get(id),
     })),
+    emptyAsk: emptyAskOf(snapshot),
     error: snapshot.error,
   };
+}
+
+/** The last ask when it made nothing: what was asked, and why nothing came. */
+function emptyAskOf({ emptyAsk }: Snapshot) {
+  if (emptyAsk === null) return null;
+  const { id, text, from } = emptyAsk.ask;
+  return { ask: id, text, kind: askKind(emptyAsk.ask), from, why: emptyAsk.why };
 }
 
 /** What kind of ask made each variant, and from which; nothing for the screen as it is. */
@@ -188,7 +197,7 @@ async function ask(workspace: WorkspaceConnection, input: AskInput, root: string
     ask: started.id,
     from,
     variants: started.variants,
-    note: `${asked} They appear in the workspace as they're drafted; variants_status shows their progress.`,
+    note: `${asked} They appear in the workspace as they're drafted; variants_status shows their progress, and says why if none is made.`,
   };
 }
 

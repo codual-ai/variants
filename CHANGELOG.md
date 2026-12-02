@@ -97,5 +97,9 @@ and versions follow [Semantic Versioning](https://semver.org/).
   phone as messages, each with its round's number (which opens it in Variants), Ask again, Edit, and its answer; a round
   you went on from folds to your choice, with "2 more" and "Show less", and stays open while its other design is on the
   phone. The ask box adds "starts a new branch" when sending would leave later asks out.
+- An ask that makes nothing (stopped, its agent stopped, or nothing fit) is no longer a round: its number is free, and
+  rounds saved that way are dropped once. A line above the ask box says why, with Ask again, which sends the same ask,
+  and ×; its words, pictures, links, mode, count, section and locks go back in an empty ask box. `variants_status`
+  reports it as `emptyAsk`. A stopped ask now runs until its agent has stopped.
 - A failed preview says why, with no button to draw it again. The branch above the phone is a copy icon at every width, named in
   its tooltip.

@@ -1,5 +1,6 @@
 import { roundLabel } from "../ask-rounds.js";
 import { Composer } from "../asks/composer.js";
+import { EmptyAskLine } from "../asks/empty-ask-line.js";
 import { RunningStrip } from "../asks/running-strip.js";
 import { NameFailure } from "../asks/variant-name.js";
 import { useThread } from "../thread/use-thread.js";
@@ -7,6 +8,7 @@ import { type PanelView, RoundsView } from "../tree/rounds-view.js";
 import { canPreview } from "../variant-state.js";
 import { roundActionsOf } from "../workspace/ask-again.js";
 import { askingOf } from "../workspace/asking.js";
+import { emptyAskLineOf } from "../workspace/empty-ask.js";
 import type { ShownView } from "../workspace/shown-view.js";
 import type { WorkspaceModel } from "../workspace/use-workspace-model.js";
 
@@ -34,6 +36,7 @@ export function LeftPanel({ model, view, visited, panelView, onPanelViewChange }
   const thread = useThread({ screen: snapshot.screen, asks, shown: shown.id, root });
   const startsBranch = panelView === "thread" && running === undefined && !thread.goesOnFrom(view.from.id);
   const isReady = (id: string) => tree.variants.some((variant) => variant.id === id && canPreview(variant));
+  const emptyAsk = emptyAskLineOf(model);
   const error = pending.actionOf(shown.id).kind === "failed" ? null : (pending.askFailure ?? snapshot.error);
   return (
     <aside
@@ -73,6 +76,7 @@ export function LeftPanel({ model, view, visited, panelView, onPanelViewChange }
         {naming?.edits.map((edit) => (
           <NameFailure key={edit.variant} edit={edit} naming={naming} onAnswered={model.focusComposer} />
         ))}
+        {emptyAsk !== null && <EmptyAskLine {...emptyAsk} />}
         <Composer
           {...asking.composer}
           from={{ ...asking.composer.from, note: startsBranch ? NEW_BRANCH : null }}

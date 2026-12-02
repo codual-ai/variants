@@ -117,6 +117,9 @@ describe("reopening Codual", () => {
     const workDir = await tempDir();
     const first = await openWorkspace(app, workDir);
     await first.workspace.ask(explore(1) as Parameters<typeof first.workspace.ask>[0]);
+    await first.runs[0]!.accept(1, {
+      [SCREEN_FILE]: "export default function PaywallScreen() { return 5; }\n",
+    });
     await first.workspace.close();
     const reopened = (await openWorkspace(app, workDir)).workspace.snapshot();
     expect(snapshotSchema.parse(reopened).asks[0]).toMatchObject({ mode: "explore", count: 1 });
@@ -138,10 +141,12 @@ describe("reopening Codual", () => {
       mode: "explore",
       quickAsk: "new-looks",
       from: "root",
+      variants: ["r1/1"],
     };
+    const made = { ...variant, id: "r1/1", parent: "root", status: { state: "accepted" } };
     const selection = { kind: "screen", screen: SCREEN_ID };
-    const saved = { ...ask, selection, keep: old, variants: [], seconds: 1 };
-    const tree = { current: "root", variants: [variant] };
+    const saved = { ...ask, selection, keep: old, seconds: 1 };
+    const tree = { current: "root", variants: [variant, made] };
     const screen = { rootCommit: "abc", tree, asks: [saved], views: {}, used: null, fixed: old };
     await writeFiles(dir, {
       "workspace.json": JSON.stringify({ version: 1, screen: null, screens: { s: screen } }),
@@ -206,6 +211,6 @@ describe("going back to an earlier round", () => {
 
     const reopened = (await openWorkspace(app, workDir)).workspace.snapshot();
     expect(reopened.tree.current).toBe("run1/2");
-    expect(reopened.asks).toHaveLength(4);
+    expect(reopened.asks).toHaveLength(3);
   });
 });

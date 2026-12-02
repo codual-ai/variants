@@ -241,10 +241,7 @@ describe("the round section", () => {
   });
 
   it.each([
-    [undefined, [], "No variants", "No variants"],
-    ["stopped", [], "Stopped · No variants", "No variants. You stopped this ask."],
-    ["interrupted", [], "Stopped early · No variants", "No variants: it stopped early."],
-    ["exhausted", [], "No variants", "No variants fit what you’ve locked."],
+    ["interrupted", ["e1"], "Stopped early", "Stopped early. Ask again to continue."],
     ["stopped", ["e1"], "Stopped", "You stopped this ask. Ready variants are kept."],
   ] as const)(
     "says how a round ended (%s, with %j), on its row too",
@@ -413,7 +410,7 @@ describe("scrolling", () => {
       fakeSource(
         workspaceOf([
           roundFrom("a", "original", { variants: ["a1", "a2", "a3"] }),
-          roundFrom("e", "original", { variants: [], ended: "stopped" }),
+          roundFrom("e", "original", { variants: [], seconds: null }),
         ]),
       ),
     );
