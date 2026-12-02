@@ -1,3 +1,4 @@
+export { archivedVariants, nearestKept } from "./archive.js";
 export { EXPLORE_COUNT_RULE, MAX_EXPLORE, MIN_EXPLORE } from "./explore-count.js";
 export { type Find, findSchema, findsSchema, MAX_FINDS } from "./find.js";
 export {

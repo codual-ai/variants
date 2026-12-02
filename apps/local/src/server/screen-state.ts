@@ -59,6 +59,7 @@ export async function freshScreen(
     fixed: DEFAULT_FIXED,
     names: {},
     starred: [],
+    archived: [],
   };
 }
 

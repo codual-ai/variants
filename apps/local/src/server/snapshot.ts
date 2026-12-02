@@ -1,6 +1,7 @@
-import type { Platform, Tree, Variant } from "@codual/variants-core";
+import { archivedVariants, type Platform, type Tree, type Variant } from "@codual/variants-core";
 import { type AppFacts, type ScreenSummary, unreadableLayoutMessage } from "@codual/variants-runner";
 import { API, type PreviewPhase, type SavedReference, type Snapshot, type SuggestionRecord } from "../api.js";
+import { notArchivable } from "./archive.js";
 import { emptyWhy } from "./empty-why.js";
 import { afterLastTry, classifyFailure } from "./preview-failure.js";
 import type { EmptyAsk, ScreenState, VariantView, WorkspaceState } from "./store.js";
@@ -110,7 +111,7 @@ export function snapshotOf(input: SnapshotInput): Snapshot {
         kind: "screen",
         id: each.id,
         name: each.name,
-        variants: (state.screens[each.id]?.tree.variants.filter(isShown).length ?? 1) - 1,
+        variants: keptVariants(state.screens[each.id]),
       })),
     },
     screen: screen.id,
@@ -123,6 +124,8 @@ export function snapshotOf(input: SnapshotInput): Snapshot {
     },
     emptyAsk: emptyAsk === undefined ? null : { ask: shownAsk(emptyAsk, kept), why: emptyWhy(emptyAsk) },
     starred: screenState.starred.filter((id) => kept.has(id)),
+    archived: screenState.archived,
+    notArchivable: Object.fromEntries(notArchivable(screenState)),
     fixed: screenState.fixed,
     used:
       screenState.used === null
@@ -137,6 +140,15 @@ export function snapshotOf(input: SnapshotInput): Snapshot {
     suggestions: input.suggestions,
     error: input.error,
   };
+}
+
+/** How many designs a screen shows, leaving out your current screen and archived rounds. */
+function keptVariants(screenState: ScreenState | undefined): number {
+  if (screenState === undefined) return 0;
+  const archived = archivedVariants(screenState.asks, screenState.archived);
+  return screenState.tree.variants.filter(
+    (each) => each.parent !== null && isShown(each) && !archived.has(each.id),
+  ).length;
 }
 
 /** The name the person gave a variant, or else the agent's own label. */
