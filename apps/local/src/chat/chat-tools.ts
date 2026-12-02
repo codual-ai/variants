@@ -114,7 +114,8 @@ export function registerChatTools(server: McpServer, project: ProjectFinder, wai
     {
       description:
         "Asks the running Codual Variants workspace for variants of a screen or one of its parts, as the user would in " +
-        "the workspace; they appear there as they're drafted. Codual's checks decide what's accepted.",
+        "the workspace; they appear there as they're drafted. Codual's checks decide what's accepted. Asking about " +
+        "another screen than the open one opens it in every workspace window.",
       inputSchema: askInputSchema,
     },
     (input) => withWorkspace(async (workspace) => ask(workspace, input, await project.root())),

@@ -77,6 +77,11 @@ function serveImagesLater() {
   return () => release();
 }
 
+async function openScreen(user: ReturnType<typeof renderWorkspace>["user"], search: string) {
+  await user.keyboard("{Meta>}k{/Meta}");
+  await user.type(screen.getByRole("combobox", { name: "Search screens and flows" }), `${search}{Enter}`);
+}
+
 async function showBoldPrice(user: ReturnType<typeof renderWorkspace>["user"]) {
   await user.click(card("Bold price"));
 }
@@ -192,6 +197,7 @@ describe("Edit", () => {
       from: "dark",
       selection: PLANS,
       keep: KEEP_DIRECTION,
+      keepOnce: true,
       mode: "explore",
       count: 2,
       references: [{ kind: "image", data: PNG_DATA }],
@@ -247,6 +253,65 @@ describe("Edit", () => {
     expect(source.pick).toHaveBeenLastCalledWith("paywall", "bold");
     expect(screen.getByRole("img", { name: "Bold price" })).toBeVisible();
     expect(source.ask).not.toHaveBeenCalled();
+  });
+
+  it("offers no starter asks on your current screen while a round is edited", async () => {
+    const { user } = renderWorkspace(fakeSource(twoRounds()));
+    await showBoldPrice(user);
+    await user.click(action("Round 1.1", "Edit"));
+    await user.click(screen.getByRole("treeitem", { name: "Your current screen" }));
+    expect(screen.queryByRole("button", { name: "Try different layouts" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await user.click(screen.getByRole("treeitem", { name: "Your current screen" }));
+    expect(screen.getByRole("button", { name: "Try different layouts" })).toBeVisible();
+  });
+
+  it.each<[string, (rendered: ReturnType<typeof renderWorkspace>) => Promise<unknown>]>([
+    ["Cancel", ({ user }) => user.click(screen.getByRole("button", { name: "Cancel" }))],
+    ["a send", ({ user }) => user.type(askBox(), "{Enter}")],
+    [
+      "another screen",
+      async ({ source, publish, user }) => {
+        const saved = source.snapshot().fixed;
+        source.open.mockImplementation((id) => publish({ ...source.snapshot(), screen: id }));
+        await openScreen(user, "onbo");
+        expect(screen.queryByRole("region", { name: "Editing a round" })).not.toBeInTheDocument();
+        expect(lockChip()).toHaveAccessibleName("3 locked: Layout, Text, User journey");
+        await user.type(askBox(), "{Enter}");
+        expect(source.ask).toHaveBeenLastCalledWith(expect.objectContaining({ keep: saved }));
+        expect(source.ask.mock.lastCall?.[0]).not.toHaveProperty("keepOnce");
+      },
+    ],
+    [
+      "another window",
+      async ({ source, publish }) => act(() => publish({ ...source.snapshot(), screen: "home" })),
+    ],
+  ])("locks the round's own things for its ask alone, as they were after %s", async (_, leave) => {
+    const rendered = renderWorkspace(fakeSource(twoRounds()));
+    const { source, user } = rendered;
+    const saved = source.snapshot().fixed;
+    await showBoldPrice(user);
+    await user.click(action("Round 1.1", "Edit"));
+    expect(lockChip()).toHaveAccessibleName("3 locked: Design direction, Text, User journey");
+    await leave(rendered);
+    expect(source.fix).not.toHaveBeenCalled();
+    expect(source.snapshot().fixed).toEqual(saved);
+  });
+
+  it("changes only the edit's locks from the lock chip, for this ask", async () => {
+    const { source, user } = renderWorkspace(fakeSource(twoRounds()));
+    await showBoldPrice(user);
+    await user.click(action("Round 1.1", "Edit"));
+    await user.click(lockChip());
+    expect(screen.getByRole("heading", { name: "Locked for this ask" })).toBeVisible();
+    await user.click(screen.getByRole("switch", { name: "Text" }));
+    await user.keyboard("{Escape}");
+    expect(lockChip()).toHaveAccessibleName("2 locked: Design direction, User journey");
+    await user.type(askBox(), "{Enter}");
+    expect(source.fix).not.toHaveBeenCalled();
+    expect(source.ask).toHaveBeenCalledWith(
+      expect.objectContaining({ keep: { ...KEEP_DIRECTION, text: false }, keepOnce: true }),
+    );
   });
 
   it("drops images that finish loading after the edit was cancelled", async () => {

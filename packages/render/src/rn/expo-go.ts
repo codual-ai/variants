@@ -25,9 +25,13 @@ export const EXPO_GO_FOLDER = "expo-go";
 
 /**
  * The Expo Go app for the simulator, downloaded into the cache once. The archive is unpacked into a staging
- * folder and only moved into place once its checksum matches.
+ * folder and only moved into place once its checksum matches. Aborting `signal` stops the download.
  */
-export async function ensureExpoGo(cacheDir: string, source: HostAppSource = EXPO_GO): Promise<string> {
+export async function ensureExpoGo(
+  cacheDir: string,
+  source: HostAppSource = EXPO_GO,
+  signal?: AbortSignal,
+): Promise<string> {
   const folder = path.join(cacheDir, EXPO_GO_FOLDER, source.version);
   const app = path.join(folder, "Expo Go.app");
   if (await isFolder(app)) return app;
@@ -35,7 +39,7 @@ export async function ensureExpoGo(cacheDir: string, source: HostAppSource = EXP
   await rm(staging, { recursive: true, force: true });
   await mkdir(staging, { recursive: true });
   try {
-    const sha256 = await download(source.url, staging);
+    const sha256 = await download(source.url, staging, signal);
     if (sha256 !== source.sha256) {
       throw new Error(
         `The Expo Go download doesn't match its checksum (got ${sha256}), so it wasn't installed.`,
@@ -50,8 +54,8 @@ export async function ensureExpoGo(cacheDir: string, source: HostAppSource = EXP
 }
 
 /** Unpacks the archive at `url` into `into` and returns the archive's SHA-256. */
-async function download(url: string, into: string): Promise<string> {
-  const response = await fetch(url);
+async function download(url: string, into: string, signal: AbortSignal | undefined): Promise<string> {
+  const response = await fetch(url, { signal: signal ?? null });
   if (!response.ok || response.body === null) {
     throw new Error(
       `Couldn't download Expo Go (HTTP ${response.status}). Check the connection and try again.`,

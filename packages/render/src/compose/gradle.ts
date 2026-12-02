@@ -111,8 +111,11 @@ export async function findAndroidSdk(): Promise<string> {
 export const gradleExecutable = (root: string) =>
   path.join(root, DISTRIBUTION_FOLDER, `gradle-${GRADLE_VERSION}`, "bin", "gradle");
 
-/** The pinned Gradle in the harness, downloaded and checked against its SHA-256 the first time. */
-export async function ensureGradle(root: string): Promise<string> {
+/**
+ * The pinned Gradle in the harness, downloaded and checked against its SHA-256 the first time. Aborting `signal`
+ * stops the download.
+ */
+export async function ensureGradle(root: string, signal?: AbortSignal): Promise<string> {
   const executable = gradleExecutable(root);
   try {
     await access(executable);
@@ -125,7 +128,7 @@ export async function ensureGradle(root: string): Promise<string> {
   const zip = `${staging}.zip`;
   await mkdir(folder, { recursive: true });
   try {
-    const response = await fetch(GRADLE_URL);
+    const response = await fetch(GRADLE_URL, { signal: signal ?? null });
     if (!response.ok)
       throw new Error(`Downloading Gradle ${GRADLE_VERSION} failed: HTTP ${response.status}.`);
     const bytes = new Uint8Array(await response.arrayBuffer());

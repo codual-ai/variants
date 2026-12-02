@@ -106,7 +106,7 @@ async function startHost(
     }),
   );
   await prepareHarness(root);
-  const gradle = createGradle(gradlePath ?? (await ensureGradle(root)), root, sdk);
+  const gradle = createGradle(gradlePath ?? (await ensureGradle(root, teardown.signal)), root, sdk);
   await teardown.add(() => gradle.stop());
   const host: Host = { root, gradle, server: undefined, resources: new Map(), serverKey: "" };
   await teardown.add(() => host.server?.stop() ?? Promise.resolve());

@@ -81,7 +81,7 @@ describe("an ask that makes nothing", () => {
     expect(screen.getByRole("button", { name: "Variants per ask: 4" })).toBeVisible();
     expect(scopeChip()).toHaveTextContent("Plans");
     await vi.waitFor(() => expect(references()).toHaveLength(1));
-    expect(source.fix).toHaveBeenCalledWith("concept", true);
+    expect(source.fix).not.toHaveBeenCalled();
     expect(lockChip()).toHaveAccessibleName("3 locked: Design direction, Text, User journey");
   });
 
@@ -149,16 +149,17 @@ describe("an ask that makes nothing", () => {
     expect(references()).toHaveLength(0);
   });
 
-  it("restores its locks only on the page that sent it, and sends them before they show", async () => {
-    expect(renderWorkspace(fakeSource(emptied())).source.fix).not.toHaveBeenCalled();
+  it("puts its locks back only on the page that sent it, for its ask alone", async () => {
+    renderWorkspace(fakeSource(emptied()));
+    expect(lockChip()).toHaveAccessibleName("3 locked: Layout, Text, User journey");
     cleanup();
     const { source, user, end } = await sent();
-    source.fix.mockImplementation(() => {});
     end();
     await vi.waitFor(() => expect(references()).toHaveLength(1));
     await user.type(box(), "{Enter}");
+    expect(source.fix).not.toHaveBeenCalled();
     expect(source.ask).toHaveBeenLastCalledWith(
-      expect.objectContaining({ text: "Calmer", keep: KEEP_DIRECTION }),
+      expect.objectContaining({ text: "Calmer", keep: KEEP_DIRECTION, keepOnce: true }),
     );
   });
 

@@ -1,5 +1,5 @@
 import { Tooltip as TooltipPrimitive } from "radix-ui";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { cn } from "./cn.js";
 import { MENU_SURFACE } from "./popover.js";
 
@@ -18,9 +18,17 @@ export function Tooltip({
   readonly onOpenChange?: ((open: boolean) => void) | undefined;
   readonly children: ReactNode;
 }) {
+  const [isOpen, setOpen] = useState(false);
+  const changeOpen = (next: boolean) => {
+    // With nothing to say it never opens, nor opens later once it has something.
+    if (next && content === null) return;
+    setOpen(next);
+    onOpenChange?.(next);
+  };
   return (
     <TooltipPrimitive.Provider delayDuration={200} disableHoverableContent>
-      <TooltipPrimitive.Root open={open} onOpenChange={onOpenChange}>
+      {/* Kept closed with nothing to say, so the trigger points at no note; it stays mounted, keeping its focus. */}
+      <TooltipPrimitive.Root open={content !== null && (open ?? isOpen)} onOpenChange={changeOpen}>
         <TooltipPrimitive.Trigger asChild>{children}</TooltipPrimitive.Trigger>
         {content !== null && (
           <TooltipPrimitive.Portal>

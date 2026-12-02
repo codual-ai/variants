@@ -68,7 +68,11 @@ export function VariantCard(props: VariantCardProps) {
           aria-disabled={isDrafting || undefined}
           tabIndex={isTabStop ? 0 : -1}
           data-variant={variant.id}
-          onClick={() => !isDrafting && onPreview(variant.id)}
+          onClick={(event) => {
+            // Safari doesn't focus a clicked button, and the focused card is the one kept in view.
+            event.currentTarget.focus();
+            if (!isDrafting) onPreview(variant.id);
+          }}
           className={cn("block w-full cursor-pointer rounded-lg text-left", FOCUS_RING)}
         >
           <span className="@container grid place-items-center rounded-md bg-muted py-1">

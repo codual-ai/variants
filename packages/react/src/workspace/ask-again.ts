@@ -1,13 +1,12 @@
-import { type Keep, MIN_EXPLORE } from "@codual/variants-core/browser";
+import { MIN_EXPLORE } from "@codual/variants-core/browser";
 import { roundLabel } from "../ask-rounds.js";
 import { WAIT_OR_STOP } from "../asks/composer.js";
 import type { RoundActions } from "../asks/round-actions.js";
 import { loadReferences } from "../asks/saved-references.js";
 import type { AskBox } from "../asks/use-ask-box.js";
-import { ASPECT_ORDER } from "../fixed.js";
 import type { ShownAsk } from "../shown-asks.js";
 import type { ActionOutcome, Ask, AskMode, AskRequest, VariantsSource } from "../types.js";
-import { type BeforeEdit, type Editing, sameKeep } from "./editing.js";
+import type { BeforeEdit, Editing } from "./editing.js";
 import type { ShownView } from "./shown-view.js";
 import type { WorkspaceModel } from "./use-workspace-model.js";
 
@@ -82,14 +81,14 @@ function editRound(model: WorkspaceModel, view: ShownView, ask: ShownAsk) {
   const before = model.editing?.before ?? boxBefore(model, view);
   const loading = new AbortController();
   showStart(model, ask);
-  const fixed = fillBox(model, ask);
-  model.setEditing({ ask, round: roundLabel(ask), before, fixed, missing: 0, loading });
+  fillBox(model, ask);
+  model.setEditing({ ask, round: roundLabel(ask), before, fixed: ask.keep, missing: 0, loading });
   loadIntoBox(model, ask, loading.signal);
   model.focusComposer();
 }
 
 /** The ask box and workspace as they are now, for Cancel to put back. */
-function boxBefore({ snapshot, askBox, selector }: WorkspaceModel, view: ShownView): BeforeEdit {
+function boxBefore({ askBox, selector }: WorkspaceModel, view: ShownView): BeforeEdit {
   return {
     draft: askBox.draft.contents,
     references: askBox.references.references,
@@ -97,7 +96,6 @@ function boxBefore({ snapshot, askBox, selector }: WorkspaceModel, view: ShownVi
     count: askBox.count,
     part: selector.part,
     shown: view.shown.id,
-    fixed: snapshot.fixed,
   };
 }
 
@@ -107,15 +105,10 @@ function showStart({ selector, preview }: WorkspaceModel, ask: Ask) {
   selector.choose(ask.from, ask.selection);
 }
 
-/**
- * Fills the box with the round's words, mode and count, and sets Fixed to the round's. Returns the Fixed to send until
- * the workspace shows it, or `null` when it already does.
- */
-function fillBox({ source, snapshot, askBox }: WorkspaceModel, ask: Ask): Keep | null {
+/** Fills the box with the round's words, mode and count. */
+function fillBox({ askBox }: WorkspaceModel, ask: Ask) {
   askBox.references.clear();
   fillWords(askBox, ask);
-  fixTo(source, snapshot.fixed, ask.keep);
-  return sameKeep(snapshot.fixed, ask.keep) ? null : ask.keep;
 }
 
 /** Fills the box with an ask's words, mode and count. */
@@ -153,7 +146,7 @@ const withMissing = (ask: Ask, missing: number) => (editing: Editing | null) =>
 
 /** Puts the ask box and the workspace back as they were before Edit. */
 export function cancelEdit(model: WorkspaceModel, editing: Editing) {
-  const { source, snapshot, askBox, selector } = model;
+  const { askBox, selector } = model;
   const { before } = editing;
   askBox.changeMode(before.mode);
   askBox.setCount(before.count);
@@ -162,14 +155,6 @@ export function cancelEdit(model: WorkspaceModel, editing: Editing) {
   askBox.references.add(before.references);
   model.preview(before.shown);
   selector.restore(before.part);
-  fixTo(source, snapshot.fixed, before.fixed);
   model.setEditing(null);
   model.focusComposer();
-}
-
-/** Sets Fixed to `next`, freeing aspects before fixing others so it always leaves room to explore. */
-export function fixTo(source: VariantsSource, current: Keep, next: Keep) {
-  const changed = ASPECT_ORDER.filter((aspect) => current[aspect] !== next[aspect]);
-  for (const aspect of changed.filter((each) => !next[each])) source.fix(aspect, false);
-  for (const aspect of changed.filter((each) => next[each])) source.fix(aspect, true);
 }

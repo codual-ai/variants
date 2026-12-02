@@ -1,6 +1,7 @@
 import { act, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { NO_ANSWER } from "../src/workspace/pending-action.js";
+import { fakeSource } from "./helpers/acme.js";
 import { card, renderWorkspace } from "./helpers/render.js";
 
 const heading = (name: string) =>
@@ -75,6 +76,38 @@ describe("renaming a variant", () => {
     expect(yourAsk()).toHaveFocus();
     expect(card("Cozy")).toBeVisible();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("says so plainly when bringing back the agent's name couldn't be saved", async () => {
+    const { source, user } = await renaming();
+    source.rename.mockResolvedValueOnce({ ok: false, reason: "That variant is gone." });
+    await user.keyboard("{Backspace}{Enter}");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Dark premium couldn’t go back to your agent’s name. That variant is gone.",
+    );
+  });
+
+  it("saves nothing on reopening a name that wasn't saved, in StrictMode too", async () => {
+    const { source, user } = renderWorkspace(fakeSource(), { isStrict: true });
+    await user.click(card("Dark premium"));
+    await user.click(heading("Dark premium"));
+    source.rename.mockResolvedValueOnce({ ok: false, reason: "No." });
+    await user.keyboard("Cozy{Enter}");
+    await user.click(heading("Dark premium"));
+    expect(box()).toHaveValue("Cozy");
+    await act(async () => {});
+    expect(source.rename).toHaveBeenCalledTimes(1);
+  });
+
+  it("saves what was typed when another window or chat takes its name away", async () => {
+    const { source, user, publish } = await renaming();
+    await user.keyboard("Cozy");
+    const opened = source.snapshot();
+    await act(async () =>
+      publish({ ...opened, screen: "home", tree: { ...opened.tree, current: "original" } }),
+    );
+    expect(screen.queryByRole("textbox", { name: "Variant name" })).not.toBeInTheDocument();
+    expect(source.rename.mock.calls).toEqual([["paywall", "dark", "Cozy"]]);
   });
 
   it("counts a save that never answers as failed, and keeps what was typed for another go", async () => {

@@ -68,10 +68,30 @@ interface NameBoxProps extends Pick<VariantNameProps, "naming" | "className"> {
 
 function NameBox({ edit, naming, className, closedByKey }: NameBoxProps) {
   const box = useRef<HTMLInputElement>(null);
+  const isDone = useRef(false);
+  const latest = useRef({ edit, naming });
   useEffect(() => {
+    latest.current = { edit, naming };
+  });
+  const isMounted = useRef(false);
+  useEffect(() => {
+    isMounted.current = true;
     box.current?.focus();
     box.current?.select();
+    // Another window or chat can take the box away mid-edit, as by opening another screen: what was typed is saved,
+    // once it's really gone rather than mounted again at once, as StrictMode does.
+    return () => {
+      isMounted.current = false;
+      queueMicrotask(() => {
+        const { edit: last, naming: saving } = latest.current;
+        if (!isMounted.current && !isDone.current && last.text !== last.name) saving.save(last);
+      });
+    };
   }, []);
+  const finish = (act: (edit: NameEdit) => void) => {
+    isDone.current = true;
+    act(edit);
+  };
   const press = (event: KeyboardEvent<HTMLInputElement>) => {
     // Nothing typed here is a shortcut.
     event.stopPropagation();
@@ -80,8 +100,7 @@ function NameBox({ edit, naming, className, closedByKey }: NameBoxProps) {
     // The name takes the keyboard next, and the same press must not open it again.
     event.preventDefault();
     closedByKey.current = true;
-    if (event.key === "Enter") naming.save(edit);
-    else naming.cancel(edit);
+    finish(event.key === "Enter" ? naming.save : naming.cancel);
   };
   return (
     <input
@@ -96,7 +115,7 @@ function NameBox({ edit, naming, className, closedByKey }: NameBoxProps) {
       onKeyDown={press}
       onBlur={({ currentTarget }: FocusEvent<HTMLInputElement>) => {
         // The window losing focus isn't clicking away.
-        if (currentTarget !== document.activeElement) naming.save(edit);
+        if (currentTarget !== document.activeElement) finish(naming.save);
       }}
       className={cn(PLACE, className, "h-[1lh] self-start bg-transparent outline-none", BOX_RING)}
     />
@@ -119,7 +138,10 @@ export function NameFailure({ edit, naming, onAnswered }: NameFailureProps) {
   };
   return (
     <p role="alert" className="pb-2 text-variants-meta text-muted-foreground">
-      “{edit.text.trim() || edit.name}” wasn’t saved as {edit.name}’s name. {edit.state.reason}{" "}
+      {edit.text.trim() === ""
+        ? `${edit.name} couldn’t go back to your agent’s name.`
+        : `“${edit.text.trim()}” wasn’t saved as ${edit.name}’s name.`}{" "}
+      {edit.state.reason}{" "}
       <Button variant="outline" size="xs" className="h-6 rounded-full" onClick={answer(naming.save)}>
         Try again
       </Button>

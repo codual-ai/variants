@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Snapshot } from "../../src/api.js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { REFUSED, type Snapshot } from "../../src/api.js";
 import { connectSource } from "../../src/client/local-source.js";
 
 const SNAPSHOT: Snapshot = {
@@ -35,20 +35,34 @@ async function connected() {
       }
     },
   );
-  const answers: (() => void)[] = [];
+  const answers: ((response: Response) => void)[] = [];
   const sent: unknown[] = [];
   vi.stubGlobal("fetch", (_url: string, { body }: { body: string }) => {
     sent.push(JSON.parse(body));
-    return new Promise((resolve) => answers.push(() => resolve(new Response())));
+    return new Promise((resolve) => answers.push(resolve));
   });
   const source = await connectSource();
-  return { source, sent, answer: () => answers.shift()?.(), reconnect: () => streams[0]?.onopen?.() };
+  return {
+    source,
+    sent,
+    answer: (response = new Response()) => answers.shift()?.(response),
+    reconnect: () => streams[0]?.onopen?.(),
+  };
 }
+
+/** Whether this page's window is the one in use. */
+let isInUse = true;
 
 const FIRST = { screen: "paywall", variant: "first" };
 const SECOND = { screen: "paywall", variant: "second" };
+const THIRD = { screen: "paywall", variant: "third" };
+const REFUSAL = "Codual couldn't save what's on the phone.";
 
 describe("the page's source", () => {
+  beforeEach(() => {
+    isInUse = true;
+    vi.stubGlobal("document", { hasFocus: () => isInUse });
+  });
   afterEach(() => {
     vi.unstubAllGlobals();
   });
@@ -63,8 +77,6 @@ describe("the page's source", () => {
   });
 
   it("says it again once reconnected, only in the window in use", async () => {
-    let isInUse = true;
-    vi.stubGlobal("document", { hasFocus: () => isInUse });
     const { source, sent, answer, reconnect } = await connected();
     reconnect();
     source.pick(FIRST.screen, FIRST.variant);
@@ -77,5 +89,33 @@ describe("the page's source", () => {
     reconnect();
     await new Promise((resolve) => setTimeout(resolve));
     expect(sent).toHaveLength(2);
+  });
+
+  it("says only the newest of the picks made while one was on its way", async () => {
+    const { source, sent, answer } = await connected();
+    source.pick(FIRST.screen, FIRST.variant);
+    source.pick(SECOND.screen, SECOND.variant);
+    source.pick(THIRD.screen, THIRD.variant);
+    await vi.waitFor(() => expect(sent).toEqual([FIRST]));
+    answer();
+    await vi.waitFor(() => expect(sent).toEqual([FIRST, THIRD]));
+  });
+
+  it("drops a pick waiting its turn once the window is no longer in use", async () => {
+    const { source, sent, answer } = await connected();
+    source.pick(FIRST.screen, FIRST.variant);
+    source.pick(SECOND.screen, SECOND.variant);
+    await vi.waitFor(() => expect(sent).toEqual([FIRST]));
+    isInUse = false;
+    answer();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(sent).toEqual([FIRST]);
+  });
+
+  it("says why a pick was refused", async () => {
+    const { source, answer } = await connected();
+    source.pick(FIRST.screen, FIRST.variant);
+    answer(new Response(REFUSAL, { status: REFUSED }));
+    await vi.waitFor(() => expect(source.snapshot().error).toBe(REFUSAL));
   });
 });

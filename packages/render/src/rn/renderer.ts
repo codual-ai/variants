@@ -88,7 +88,7 @@ export function createReactNativeRenderer(options: ReactNativeRendererOptions = 
 
 async function startHost(cacheDir: string, deviceType: string, teardown: Teardown): Promise<Host> {
   const project = await prepareHarness(cacheDir);
-  const appPath = await ensureExpoGo(cacheDir);
+  const appPath = await ensureExpoGo(cacheDir, EXPO_GO, teardown.signal);
   const signals = await startSignalServer();
   await teardown.add(() => signals.close());
   await clearScreen(project.root);
