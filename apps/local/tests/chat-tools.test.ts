@@ -83,8 +83,7 @@ describe("the chat tools", () => {
       screens: [{ id: SCREEN_ID, name: "PaywallScreen", kind: "screen" }],
       open: {
         screen: SCREEN_ID,
-        base: { id: "original", name: "Current" },
-        viewing: { id: "original", name: "Current" },
+        phone: { id: "original", name: "Current" },
         parts: [
           { id: "stack-v/text", label: "Build better habits" },
           { id: "stack-v/lazy-list", label: "Middle area" },
@@ -105,7 +104,7 @@ describe("the chat tools", () => {
     expect(runs).toHaveLength(0);
   });
 
-  it("ask as the page does, from the variant the user continues from, holding what the user says is fixed", async () => {
+  it("ask as the page does, from the variant on the phone, holding what the user says is fixed", async () => {
     const { tools, runs, snapshots } = await runningWorkspace();
     const fixed = ["concept", "look", "text", "journey"];
     const asked = await tools.call("variants_ask", { ...TRY_LAYOUTS, fixed });
@@ -115,7 +114,7 @@ describe("the chat tools", () => {
       from: "original",
       variants: ["run1/1", "run1/2", "run1/3"],
       note: expect.stringMatching(
-        /^Asked for 3 variants of "Current", the one you continue from in Codual Variants\./,
+        /^Asked for 3 variants of "Current", the one on the phone in Codual Variants\./,
       ),
     });
     expect(runs[0]?.request).toMatchObject({
@@ -220,40 +219,39 @@ describe("the chat tools", () => {
     expect(runs[0]?.request.keep).toEqual(fixed);
   });
 
-  it("start from the variant the user continues from, not the one on the phone, and name it", async () => {
-    const { tools, runs, page, app, snapshots, post } = await runningWorkspace();
+  it("start from the variant on the phone, and name it", async () => {
+    const { tools, runs, app, snapshots, pick } = await runningWorkspace();
     await tools.call("variants_ask", { ...TRY_LAYOUTS, count: 2 });
     await runs[0]!.accept(1, { [SCREEN_FILE]: "export default function PaywallScreen() { return 7; }\n" });
-    await runs[0]!.accept(2, { [SCREEN_FILE]: "export default function PaywallScreen() { return 9; }\n" });
     await finishAll(runs, snapshots);
-    expect((await post("/api/pick", { variant: "run1/1" })).status).toBe(202);
-    expect((await (await page("tab")).view("run1/2")).status).toBe(202);
+    expect((await pick("run1/1")).status).toBe(202);
     const status = JSON.parse((await tools.call("variants_status")).text);
-    expect(status.open.base).toEqual({ id: "run1/1", name: "Direction 1" });
-    expect(status.open.viewing).toEqual({ id: "run1/2", name: "Direction 2" });
+    expect(status.open.phone).toEqual({ id: "run1/1", name: "Direction 1" });
+    expect(status.open.parts).toEqual([]);
 
     const refine = { screen: SCREEN_ID, text: "Bolder", mode: "refine" };
     const asked = await tools.call("variants_ask", refine);
     expect(JSON.parse(asked.text)).toMatchObject({
       from: "run1/1",
       note: expect.stringMatching(
-        /^Asked to refine "Direction 1", the one you continue from in Codual Variants\./,
+        /^Asked to refine "Direction 1", the one on the phone in Codual Variants\./,
       ),
     });
     expect(runs[1]?.request.baseCommit).toBe(gitIn(app.repo, "rev-parse", "variants/run1/1"));
   });
 
-  it("start from a variant the user names", async () => {
-    const { tools, runs, page, snapshots } = await runningWorkspace();
+  it("start from a variant the user names, leaving the phone as it is", async () => {
+    const { tools, runs, pick, snapshots } = await runningWorkspace();
     await tools.call("variants_ask", { ...TRY_LAYOUTS, count: 2 });
     await runs[0]!.accept(1, { [SCREEN_FILE]: "export default function PaywallScreen() { return 8; }\n" });
     await finishAll(runs, snapshots);
-    await (await page("tab")).view("run1/1");
+    await pick("run1/1");
     const asked = await tools.call("variants_ask", { ...TRY_LAYOUTS, from: "Current" });
     expect(JSON.parse(asked.text)).toMatchObject({
       from: "original",
       note: expect.stringMatching(/^Asked for 3 variants of "Current"\./),
     });
+    expect(JSON.parse((await tools.call("variants_status")).text).open.phone.id).toBe("run1/1");
   });
 
   it("say an ask is already running on the screen, rather than start a second", async () => {

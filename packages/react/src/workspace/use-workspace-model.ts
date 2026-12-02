@@ -1,5 +1,5 @@
 import type { Platform } from "@codual/variants-core/browser";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAskBox } from "../asks/use-ask-box.js";
 import { useFinds } from "../finds/use-finds.js";
 import { withoutSkipped } from "../shown-asks.js";
@@ -9,6 +9,7 @@ import { type Editing, sameKeep } from "./editing.js";
 import { usePendingAction } from "./pending-action.js";
 import { shownView } from "./shown-view.js";
 import { useNaming } from "./use-naming.js";
+import { usePhone } from "./use-phone.js";
 import { useSelection } from "./use-selection.js";
 
 /**
@@ -21,7 +22,7 @@ export function useWorkspaceModel(source: VariantsSource) {
     snapshot.project.screens.find((each) => each.id === snapshot.screen)?.kind === "flow" ? "flow" : "screen",
   );
   const [chosenPlatform, setPlatform] = useState<Platform>("ios");
-  const [previewing, setPreviewing] = useState<string | null>(null);
+  const { phone, isNewScreen, preview } = usePhone(source, snapshot);
   const [isFinding, setFinding] = useState(false);
   const selector = useSelection();
   const askBox = useAskBox();
@@ -34,15 +35,28 @@ export function useWorkspaceModel(source: VariantsSource) {
   // Once the workspace shows the round's Fixed, it no longer needs sending in its place.
   if (editing?.fixed != null && sameKeep(editing.fixed, snapshot.fixed))
     setEditing({ ...editing, fixed: null });
+  // However an edit ends, its images stop loading into the box.
+  const loading = editing?.loading;
+  useEffect(() => () => loading?.abort(), [loading]);
+  const isEditOver =
+    isNewScreen || !snapshot.tree.variants.some((variant) => variant.id === editing?.ask.from);
+  if (editing !== null && isEditOver) setEditing(null);
+  const editedFrom = editing === null || isEditOver ? null : editing.ask.from;
+  const view = shownView({ snapshot, phone, editedFrom, chosenPlatform, selector, mode });
+  // A part or area belongs to the variant it was picked on, so it goes once asks grow from another.
+  const isPartOver = isNewScreen || selector.part?.variant !== view?.from.id;
+  if (selector.part !== null && isPartOver) selector.clear();
+  if (selector.isSelecting && view?.isFromShown === false) selector.setSelecting(false);
   return {
     source,
     snapshot,
     asks: withoutSkipped(snapshot.asks, snapshot.tree),
-    view: shownView({ snapshot, previewing, chosenPlatform, selector, mode }),
+    view,
     mode,
     setMode,
     setPlatform,
-    preview: setPreviewing,
+    /** Puts a variant on the phone, which the next ask then grows from. */
+    preview,
     selector,
     askBox,
     pending,

@@ -4,29 +4,25 @@ import type { ActionOutcome } from "../src/types.js";
 import { NO_ANSWER } from "../src/workspace/pending-action.js";
 import { acmeSnapshot, fakeSource, variant } from "./helpers/acme.js";
 import { lockChip, scopeChip } from "./helpers/ask-chips.js";
-import { card, continueFrom, preview, renderWorkspace } from "./helpers/render.js";
+import { card, preview, renderWorkspace } from "./helpers/render.js";
 
 describe("VariantsWorkspace", () => {
   it("tells the workspace which variant it shows, and what is locked", async () => {
-    const { source, user, publish } = renderWorkspace();
-    expect(source.view).toHaveBeenLastCalledWith("paywall", "original");
-    act(() => publish({ ...acmeSnapshot(), screen: "home" }));
-    expect(source.view).toHaveBeenLastCalledWith("home", "original");
-    act(() => publish(acmeSnapshot()));
+    const { source, user } = renderWorkspace();
     await user.click(card("Dark premium"));
-    expect(source.view).toHaveBeenLastCalledWith("paywall", "dark");
+    expect(source.pick).toHaveBeenLastCalledWith("paywall", "dark");
 
     await user.click(lockChip());
     await user.click(screen.getByRole("switch", { name: /^Text/ }));
     expect(source.fix).toHaveBeenLastCalledWith("text", false);
   });
 
-  it("explores by default, and Refine asks for one change to the base, without a count", async () => {
+  it("explores by default, and Refine asks for one change to the variant on the phone, without a count", async () => {
     const { source, user } = renderWorkspace();
     const form = screen.getByRole("form", { name: "Ask for variants" });
     expect(form).toHaveTextContent("Explore from your current screen");
     expect(screen.getByRole("radio", { name: "Refine" })).toBeDisabled();
-    await continueFrom(user, "Dark premium");
+    await user.click(card("Dark premium"));
     const box = screen.getByRole("textbox", { name: "Your ask" });
     expect(form).toHaveTextContent("Explore from Dark premium·3 variants");
     expect(screen.getByRole("button", { name: "Variants per ask: 3" })).toHaveTextContent("3 variants");

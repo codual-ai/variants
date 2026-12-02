@@ -1,0 +1,46 @@
+import { useEffect, useState } from "react";
+import type { VariantsSnapshot, VariantsSource } from "../types.js";
+import { isSkipped } from "../variant-state.js";
+
+/** The variant on this window's phone, on one screen. */
+interface OnPhone {
+  readonly screen: string;
+  readonly variant: string;
+}
+
+/**
+ * What the phone shows: as this window left it, while that screen is open and that variant is still here; else as the
+ * screen was last left in any window, or your current screen.
+ */
+function phoneOn({ screen, tree }: VariantsSnapshot, left: OnPhone | null): OnPhone {
+  const isHere = (id: string) =>
+    tree.variants.some((variant) => variant.id === id && (variant.parent === null || !isSkipped(variant)));
+  if (left?.screen === screen && isHere(left.variant)) return left;
+  return { screen, variant: isHere(tree.current) ? tree.current : (tree.variants[0]?.id ?? tree.current) };
+}
+
+/**
+ * The variant on this window's phone, which its next ask grows from. Each window has its own, so no other window, ask
+ * or chat changes it under someone typing; the window in use says what it shows, for the chat and for a reload.
+ */
+export function usePhone(source: VariantsSource, snapshot: VariantsSnapshot) {
+  const { screen } = snapshot;
+  const [left, setLeft] = useState(() => phoneOn(snapshot, null));
+  const phone = phoneOn(snapshot, left);
+  const isNewScreen = phone.screen !== left.screen;
+  if (isNewScreen || phone.variant !== left.variant) setLeft(phone);
+  useEffect(() => {
+    const say = () => source.pick(screen, phone.variant);
+    window.addEventListener("focus", say);
+    return () => window.removeEventListener("focus", say);
+  }, [source, screen, phone.variant]);
+  return {
+    phone: phone.variant,
+    /** Whether another screen just opened, so nothing about the one before holds. */
+    isNewScreen,
+    preview: (variant: string) => {
+      setLeft({ screen, variant });
+      source.pick(screen, variant);
+    },
+  };
+}

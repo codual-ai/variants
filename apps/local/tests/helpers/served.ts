@@ -96,19 +96,11 @@ export async function servedWorkspace(facts?: AppFacts, startRun?: StartRun, pic
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
     });
-  /** A page connected on its own event stream, which says which variant it shows. */
-  const page = async (id: string) => {
-    const stream = await call(`/api/events?page=${id}`);
-    const close = async () => stream.body?.cancel();
-    closing.push(close);
-    return {
-      view: (variant: string, screen = SCREEN_ID) => post("/api/view", { page: id, screen, variant }),
-      close,
-    };
-  };
+  /** Puts a variant on a screen's phone, as a page does. */
+  const pick = (variant: string, screen = SCREEN_ID) => post("/api/pick", { screen, variant });
   return {
     ...opened,
-    page,
+    pick,
     app,
     workDir,
     server,

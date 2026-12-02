@@ -81,10 +81,4 @@ describe("the preview under the phone", () => {
     await user.click(within(preview).getByRole("button", { name: "Try again" }));
     expect(source.retryPreview).toHaveBeenCalledWith("minimal");
   });
-
-  it("opens on a real picture: the remembered variant's nearest ancestor while its own isn't drawn", () => {
-    const snapshot = withDetails({ preview: { phase: "waiting", position: 1 } });
-    renderWorkspace(fakeSource({ ...snapshot, tree: { ...snapshot.tree, current: "minimal" } }));
-    expect(screen.getByRole("img", { name: "Your current screen" })).toBeVisible();
-  });
 });

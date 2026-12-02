@@ -95,7 +95,6 @@ export function acmeSnapshot(): VariantsSnapshot {
     },
     screen: "paywall",
     tree,
-    viewing: "original",
     details: {
       original: details("Current", "main"),
       dark: details("Dark premium", "near-black with gold accents"),
@@ -122,11 +121,10 @@ export function fakeSource(first: VariantsSnapshot = acmeSnapshot()) {
     snapshot: () => current,
     open: vi.fn<VariantsSource["open"]>(),
     ask: vi.fn<VariantsSource["ask"]>(),
-    pick: vi.fn<VariantsSource["pick"]>((id) =>
+    pick: vi.fn<VariantsSource["pick"]>((_screen, id) =>
       publish({ ...current, tree: { ...current.tree, current: id } }),
     ),
     use: vi.fn<VariantsSource["use"]>(),
-    view: vi.fn<VariantsSource["view"]>(),
     retryPreview: vi.fn<NonNullable<VariantsSource["retryPreview"]>>(),
     stop: vi.fn<NonNullable<VariantsSource["stop"]>>(),
     undoUse: vi.fn<NonNullable<VariantsSource["undoUse"]>>(),

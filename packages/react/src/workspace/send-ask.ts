@@ -14,18 +14,18 @@ export interface AskOptions {
 
 interface Asker {
   readonly source: VariantsSource;
-  /** The base: the variant the person continues from, which every ask grows from. */
+  /** The variant the ask grows from. */
   readonly from: string;
   /** How many variants an Explore ask makes. */
   readonly count: number;
-  /** The screen on the phone, whose parts an ask can be about. */
+  /** Its screen, whose parts an ask can be about. */
   readonly screen: PreviewScreen | undefined;
   /** What the ask is about when a selected area can't be named: the whole screen or flow. */
   readonly whole: Selection;
 }
 
 /**
- * Sends an ask from the base. An ask about an area the code doesn't name is sent once the area is described in words.
+ * Sends an ask. One about an area the code doesn't name is sent once the area is described in words.
  */
 export function askFrom({ source, from, count, screen, whole }: Asker) {
   const send = (options: AskOptions): Promise<ActionOutcome> | undefined => {

@@ -25,8 +25,6 @@ export interface TreeData {
   /** The variant on the phone, and its design's versions; `null` when it has none. */
   readonly previewing: string;
   readonly versions: Versions | null;
-  /** The variant asks grow from. */
-  readonly base: string;
   readonly roundActions: (ask: ShownAsk) => RoundActions;
   /** The asks to start from on your current screen. */
   readonly starters: StarterAsksProps;

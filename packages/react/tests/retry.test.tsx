@@ -109,7 +109,7 @@ describe("Retry", () => {
         references: [{ kind: "image", data: PNG_DATA }, LINK],
       }),
     );
-    expect(source.pick).not.toHaveBeenCalled();
+    expect(screen.getByRole("img", { name: "Bold price" })).toBeVisible();
   });
 
   it("repeats an older round without its images, and says they weren't saved", async () => {
@@ -247,7 +247,8 @@ describe("Edit", () => {
       expect(screen.getByRole("button", { name: "Variants per ask: 3" })).toBeVisible();
       expect(screen.queryByRole("region", { name: "Editing a round" })).not.toBeInTheDocument();
     }
-    expect(source.pick).toHaveBeenLastCalledWith("original");
+    expect(source.pick).toHaveBeenLastCalledWith("paywall", "bold");
+    expect(screen.getByRole("img", { name: "Bold price" })).toBeVisible();
     expect(source.ask).not.toHaveBeenCalled();
   });
 
@@ -265,6 +266,17 @@ describe("Edit", () => {
     // Once the late load has settled, the box can send again, and kept only what was there before.
     await vi.waitFor(() => expect(screen.getByRole("button", { name: "Ask" })).toBeEnabled());
     expect(boxReferences()).toHaveLength(1);
+  });
+
+  it("drops images that finish loading after another screen ended the edit", async () => {
+    const release = serveImagesLater();
+    const { publish, user } = renderWorkspace(fakeSource(twoRounds()));
+    await showBoldPrice(user);
+    await user.click(action("Round 1.1", "Edit"));
+    act(() => publish({ ...twoRounds(), screen: "home" }));
+    await act(async () => release());
+    await vi.waitFor(() => expect(screen.getByRole("button", { name: "Ask" })).toBeEnabled());
+    expect(screen.queryByRole("list", { name: "References" })).not.toBeInTheDocument();
   });
 
   it("loads a saved chip's round as its words and locks, to send as a typed ask", async () => {

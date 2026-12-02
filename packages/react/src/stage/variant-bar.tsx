@@ -1,13 +1,5 @@
 import type { Variant } from "@codual/variants-core/browser";
-import {
-  ApplyChip,
-  ContinueButton,
-  ContinueChip,
-  isBusy,
-  replacesLine,
-  UsedLine,
-  type VariantAction,
-} from "../asks/variant-actions.js";
+import { ApplyChip, isBusy, replacesLine, UsedLine, type VariantAction } from "../asks/variant-actions.js";
 import { VariantBranch } from "../asks/variant-branch.js";
 import { type Renaming, VariantName } from "../asks/variant-name.js";
 import type { UsedVariant } from "../types.js";
@@ -21,8 +13,6 @@ interface CurrentSubject {
   readonly kind: "current";
   readonly status: PreviewStatus;
   readonly onRetryPreview: (() => void) | undefined;
-  /** Makes it the one the next ask grows from; absent while it already is. */
-  readonly onContinue: (() => void) | undefined;
 }
 
 interface VariantSubject {
@@ -40,9 +30,6 @@ interface VariantSubject {
   readonly action: VariantAction;
   /** Where its code changes can be read; absent when the source can't say. */
   readonly diffUrl: string | undefined;
-  /** Whether the next ask grows from it. */
-  readonly isBase: boolean;
-  readonly onContinue: () => void;
   readonly onUse: () => void;
   /** Puts the files it wrote back; absent when the source can't. */
   readonly onUndo: (() => void) | undefined;
@@ -72,16 +59,11 @@ const NAME = "min-w-0 py-1.25 text-variants-title";
 const ACTIONS = "flex shrink-0 items-center gap-2";
 const LINES = "max-w-sm text-variants-meta";
 
-function CurrentRows({ status, onRetryPreview, onContinue }: CurrentSubject) {
+function CurrentRows({ status, onRetryPreview }: CurrentSubject) {
   return (
     <>
       <div className={ROW}>
         <h2 className={NAME}>Your current screen</h2>
-        {onContinue !== undefined && (
-          <div className={ACTIONS}>
-            <ContinueButton isReady onContinue={onContinue} />
-          </div>
-        )}
       </div>
       <div className={LINES}>
         <PreviewFailure status={status} onRetry={onRetryPreview} diffUrl={undefined} />
@@ -97,7 +79,6 @@ function VariantRows(subject: VariantSubject) {
       <div className={ROW}>
         <VariantHeading {...subject} />
         <div className={ACTIONS}>
-          <ContinueChip {...subject} />
           {used?.variant !== variant.id && <ApplyChip {...subject} />}
           <VariantBranch key={variant.branch} branch={variant.branch} />
         </div>

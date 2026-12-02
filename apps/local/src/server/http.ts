@@ -16,12 +16,11 @@ import {
   findRequestSchema,
   fixedRequestSchema,
   openRequestSchema,
-  PAGE_STREAM,
+  pickRequestSchema,
   REFUSED,
   renameRequestSchema,
   stopRequestSchema,
   variantRequestSchema,
-  viewRequestSchema,
 } from "../api.js";
 import { FindPictures } from "./find-pictures.js";
 import {
@@ -128,11 +127,7 @@ async function route(
     if (url.pathname === "/") return sendFile(response, path.join(options.clientDir, "index.html"));
     if (url.pathname.startsWith(ASSETS))
       return sendNamed(response, options.clientDir, "assets", url.pathname);
-    if (url.pathname === API.events) {
-      const page = url.searchParams.get(PAGE_STREAM);
-      if (page !== null && page !== "") request.on("close", workspace.pageOpened(page));
-      return streamSnapshots(request, response, workspace);
-    }
+    if (url.pathname === API.events) return streamSnapshots(request, response, workspace);
     if (url.pathname.startsWith(API.previews)) {
       const file = url.pathname.slice(API.previews.length);
       if (!workspace.hasPreview(file)) return notFound(response);
@@ -190,7 +185,13 @@ const ACTIONS = new Map<
   [API.ask, (workspace, body) => workspace.ask(askRequestSchema.parse(body))],
   [API.find, findAndSave],
   [API.clearFinds, async (_workspace, _body, _signal, pictures) => pictures.clear()],
-  [API.pick, (workspace, body) => workspace.pick(variantRequestSchema.parse(body).variant)],
+  [
+    API.pick,
+    async (workspace, body) => {
+      const { screen, variant } = pickRequestSchema.parse(body);
+      workspace.pick(screen, variant);
+    },
+  ],
   [API.use, (workspace, body) => workspace.use(variantRequestSchema.parse(body).variant)],
   [API.undoUse, (workspace, body) => workspace.undoUse(variantRequestSchema.parse(body).variant)],
   [API.stop, (workspace, body) => workspace.stop(stopRequestSchema.parse(body).ask)],
@@ -203,13 +204,6 @@ const ACTIONS = new Map<
     (workspace, body) => {
       const { aspect, fixed } = fixedRequestSchema.parse(body);
       return workspace.fix(aspect, fixed);
-    },
-  ],
-  [
-    API.view,
-    async (workspace, body) => {
-      const { page, screen, variant } = viewRequestSchema.parse(body);
-      workspace.view(page, screen, variant);
     },
   ],
   [

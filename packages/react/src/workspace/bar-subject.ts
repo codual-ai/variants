@@ -10,13 +10,11 @@ import type { WorkspaceModel } from "./use-workspace-model.js";
 export function barSubjectOf(model: WorkspaceModel, view: ShownView): BarSubject {
   const { source, snapshot, asks, pending, naming } = model;
   const { details, used } = snapshot;
-  const { shown, shownDetails, platform, isShownBase } = view;
+  const { shown, shownDetails, platform } = view;
   const retryPreview = source.retryPreview?.bind(source);
   const onRetryPreview = retryPreview && (() => retryPreview(shown.id));
-  const onContinue = () => source.pick(shown.id);
   const status = previewStatus(shown, shownDetails, platform);
-  if (shown.parent === null)
-    return { kind: "current", status, onRetryPreview, onContinue: isShownBase ? undefined : onContinue };
+  if (shown.parent === null) return { kind: "current", status, onRetryPreview };
   const nameOf = (id: string) => details[id]?.name ?? id;
   const round = roundmatesOf(asks, snapshot.tree, shown.id);
   const undoUse = source.undoUse?.bind(source);
@@ -33,8 +31,6 @@ export function barSubjectOf(model: WorkspaceModel, view: ShownView): BarSubject
     used,
     action: pending.actionOf(shown.id),
     diffUrl: source.diffUrl?.(shown.id),
-    isBase: isShownBase,
-    onContinue,
     onUse: () => act("use", (id) => source.use(id)),
     onUndo: undoUse && (() => act("undo", undoUse)),
     onRetryPreview,

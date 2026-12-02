@@ -61,9 +61,6 @@ export async function freshScreen(
   };
 }
 
-/** Whether new variants can grow from `variant`: the original, or one that passed its checks. */
-export const canGrowFrom = (variant: Variant) => variant.parent === null || USABLE.has(variant.status.state);
-
 /** The variant `id`, which must have passed its checks to be used or grown from. */
 export function usable(tree: Tree, id: string): Variant {
   const variant = tree.variants.find((each) => each.id === id);

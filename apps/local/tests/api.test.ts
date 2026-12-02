@@ -252,17 +252,16 @@ describe("the local API", () => {
     expect(refined.tree.variants.at(-1)).toMatchObject({ id: "run2/1", parent: "run1/1" });
   });
 
-  it("picks a variant, and says why it can't pick one that hasn't passed", async () => {
-    const { post, snapshots, runs } = await servedWorkspace();
+  it("puts a variant on the phone once it has passed, and tells only the page that asked why not", async () => {
+    const { post, pick, snapshots, runs } = await servedWorkspace();
     const stream = await snapshots();
     await post("/api/ask", explore(2));
     await stream.until((snapshot) => snapshot.asks.length === 1);
-    const refused = await post("/api/pick", { variant: "run1/2" });
+    const refused = await pick("run1/2");
     expect(refused.status).toBe(409);
     expect(await refused.text()).toContain("not accepted");
-    expect((await stream.until((snapshot) => snapshot.error !== null)).error).toContain("not accepted");
     await runs[0]!.accept(2, { [SCREEN_FILE]: "export default function PaywallScreen() { return 4; }\n" });
-    await post("/api/pick", { variant: "run1/2" });
+    await pick("run1/2");
     expect((await stream.until((snapshot) => snapshot.tree.current === "run1/2")).error).toBeNull();
   });
 
@@ -325,13 +324,13 @@ describe("the local API", () => {
   });
 
   it("uses a variant, then a refine of it after you commit, and starts again from your branch", async () => {
-    const { post, snapshots, runs, app } = await servedWorkspace();
+    const { post, pick, snapshots, runs, app } = await servedWorkspace();
     const stream = await snapshots();
     await post("/api/ask", explore(2));
     await stream.until((snapshot) => snapshot.asks.length === 1);
     const used = "export default function PaywallScreen() { return 'used'; }\n";
     await runs[0]!.accept(1, { [SCREEN_FILE]: used });
-    await post("/api/pick", { variant: "run1/1" });
+    await pick("run1/1");
     await post("/api/use", { variant: "run1/1" });
     const first = await stream.until(
       (snapshot) => snapshot.used?.variant === "run1/1" || snapshot.error !== null,

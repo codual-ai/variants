@@ -78,7 +78,7 @@ and versions follow [Semantic Versioning](https://semver.org/).
   2 and say so; a new Explore of 1 is refused from the page, the API, chat and `@codual/variants-runner`.
 - Every Refine is a round in the tree, under the round its variant came from. The versions of the variant on the phone
   follow its round's cards. Some rounds' numbers shift once in sessions saved with Refines.
-- The name, the why, Continue, Apply to code and the branch of the variant on the phone are above it, with what applying
+- The name, the why, Apply to code and the branch of the variant on the phone are above it, with what applying
   did and why a preview failed; clicking the branch copies its name. The platform picker is in the top bar. The ⋯
   variant options, with "Redraw preview", are gone.
 - One panel on the left holds the rounds, the selected round's cards and the ask box, at every width, with the phone on
@@ -86,3 +86,5 @@ and versions follow [Semantic Versioning](https://semver.org/).
   asks. A round's row says when it was stopped. The Details column, the drawer, the resize bar, ‹ 2 of 3 › and "Kept
   your layout, text and journey" are gone.
 - A long list in the tree hides one run of its older rounds, so its numbers skip only there.
+- An ask starts from what's on the phone, which the ask box names, and so do your agent's asks from its chat. Each window
+  has its own phone; the last one used is saved for each screen. Continue is gone.

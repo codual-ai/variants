@@ -2,10 +2,9 @@ import type { Reference, Selection } from "@codual/variants-core/browser";
 import { partName, scopeLabel } from "../ask-summary.js";
 import { selectedAreaOf } from "../asks/area-ask.js";
 import type { AskMode, Region, Suggestion } from "../types.js";
-import { askTarget } from "./editing.js";
 import { cancelEdit, editingNotes } from "./retry.js";
 import { askFrom, boxAsk } from "./send-ask.js";
-import { CURRENT_SCREEN, type ShownView } from "./shown-view.js";
+import type { ShownView } from "./shown-view.js";
 import { renamingOf } from "./use-naming.js";
 import type { WorkspaceModel } from "./use-workspace-model.js";
 
@@ -13,20 +12,20 @@ import type { WorkspaceModel } from "./use-workspace-model.js";
 export function askingOf(model: WorkspaceModel, view: ShownView) {
   const { source, snapshot, asks, askBox, pending, selector, naming } = model;
   const { draft, count } = askBox;
-  const { whole, regions } = view;
+  const { whole, regions, selection, fromName } = view;
   const { editing } = model;
-  const { from, fixed, selection, hasBase } = askTarget(editing, view, snapshot.fixed, snapshot.tree);
-  // Refine changes the base itself, so there is nothing to refine before you continue from a variant.
-  const askMode = hasBase ? askBox.chosenMode : "explore";
+  const from = view.from.id;
+  const isFromVariant = view.from.parent !== null;
+  const fixed = editing?.fixed ?? snapshot.fixed;
+  // Refine changes one variant, so there is nothing to refine on your current screen.
+  const askMode = isFromVariant ? askBox.chosenMode : "explore";
   const ask = askFrom({ source, from, count, screen: view.screen, whole });
   const send = (text: string, references: readonly Reference[], preset: Suggestion | null) => {
     const options = boxAsk({ text, references, preset }, { fixed, selection, mode: askMode });
     if (!pending.run("ask", from, () => ask(options))) return;
-    selector.choose(null);
-    editing?.loading.abort();
+    selector.restore(null);
     model.setEditing(null);
   };
-  const fromName = hasBase ? (snapshot.details[from]?.name ?? from) : CURRENT_SCREEN;
   const running = asks.find((each) => each.seconds === null);
   const stopAsk = source.stop?.bind(source);
   const stop =
@@ -50,14 +49,14 @@ export function askingOf(model: WorkspaceModel, view: ShownView) {
       references: askBox.references,
       mode: {
         askMode,
-        canRefine: hasBase,
+        canRefine: isFromVariant,
         onAskModeChange: askBox.changeMode,
         count,
         onCountChange: askBox.setCount,
       },
       from: {
         name: fromName,
-        renaming: hasBase ? renamingOf(naming, snapshot, from) : null,
+        renaming: isFromVariant ? renamingOf(naming, snapshot, from) : null,
         placeholder: placeholderFor(askMode, selection, regions),
       },
       sending: {
@@ -102,7 +101,7 @@ export function askingOf(model: WorkspaceModel, view: ShownView) {
           : {
               label: `Editing ${editing.round} · from ${fromName}`,
               notes: editingNotes(editing, askMode, count),
-              onCancel: () => cancelEdit(model, view, editing),
+              onCancel: () => cancelEdit(model, editing),
             },
       inputRef: model.composerInput,
       onControlFocus: () => selector.setSelecting(false),

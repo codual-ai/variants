@@ -31,12 +31,6 @@ export function card(name: string): HTMLElement {
   throw new Error(`No round has a card for ${name}.`);
 }
 
-/** Shows a variant on the phone and continues from it, so the next ask grows from it. */
-export async function continueFrom(user: UserEvent, name: string) {
-  await user.click(card(name));
-  await user.click(within(preview()).getByRole("button", { name: "Continue" }));
-}
-
 /** Picks an item of the variants header's ⋯ menu. */
 export async function pickTreeOption(user: UserEvent, role: "menuitem" | "menuitemcheckbox", name: string) {
   await user.click(screen.getByRole("button", { name: "Tree options" }));

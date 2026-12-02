@@ -29,7 +29,6 @@ describe("snapshotOf", () => {
       screen,
       screenState,
       tree,
-      viewing: "original",
       rejected: new Set(),
       livePreview: () => undefined,
       lastUse: undefined,
