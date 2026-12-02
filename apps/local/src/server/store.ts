@@ -2,7 +2,7 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { DEFAULT_FIXED, keepSchema, leavesRoom, treeSchema, type Variant } from "@codual/variants-core";
 import { z } from "zod";
-import { namesSchema, regionSchema, savedAskSchema } from "../api.js";
+import { namesSchema, pullRequestSchema, regionSchema, savedAskSchema } from "../api.js";
 import { PREVIEW_FILE } from "./previews.js";
 
 const STATE_FILE = "workspace.json";
@@ -57,6 +57,8 @@ const savedScreenSchema = z.strictObject({
   views: z.record(z.string(), viewSchema),
   /** The branch each variant was saved as, by its id; states saved before that have none. */
   saved: z.record(z.string(), z.string().min(1)).default({}),
+  /** The pull request opened for each variant, by its id; states saved before that have none. */
+  pullRequests: z.record(z.string(), pullRequestSchema).default({}),
   /** What stays fixed for the next ask; states saved before it was kept take the default, and ones saved with no
    * room to explore get their layout freed. */
   fixed: keepSchema

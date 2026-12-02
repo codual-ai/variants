@@ -56,6 +56,7 @@ export async function freshScreen(
     emptyAsks: [],
     views: { [ROOT_ID]: original },
     saved: {},
+    pullRequests: {},
     fixed: DEFAULT_FIXED,
     names: {},
     starred: [],

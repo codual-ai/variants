@@ -3,7 +3,13 @@ import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { git, gitWithIndex } from "@codual/variants-runner";
-import { DESIGN_FOLDER, freeDesignBranch, hasBranch, MAX_SAME_NAME } from "./design-branch.js";
+import {
+  DESIGN_FOLDER,
+  DESIGN_REF_UPDATE,
+  freeDesignBranch,
+  hasBranch,
+  MAX_SAME_NAME,
+} from "./design-branch.js";
 import { changedFiles, headCommit, LITERAL } from "./repo.js";
 
 type Refused = { ok: false; reason: string };
@@ -99,7 +105,7 @@ export async function applyVariant({ repo, chain, commit, name }: ApplyRequest):
     `Design: ${name}`,
   );
   // The empty old value makes git refuse when the branch appeared meanwhile.
-  await git(repo, ["update-ref", `refs/heads/${branch}`, design, ""]);
+  await git(repo, [...DESIGN_REF_UPDATE, `refs/heads/${branch}`, design, ""]);
   return { ok: true, branch, commit: design };
 }
 
@@ -169,7 +175,12 @@ function indexEntries(
  * A commit on `parent` whose tree is the parent's with `entries` (lines for `git update-index -z --index-info`) put
  * in. Built in an index of its own, in a temporary folder removed afterwards.
  */
-async function commitOn(repo: string, parent: string, entries: string, message: string): Promise<string> {
+export async function commitOn(
+  repo: string,
+  parent: string,
+  entries: string,
+  message: string,
+): Promise<string> {
   const folder = await mkdtemp(path.join(tmpdir(), "variants-apply-"));
   try {
     const index = path.join(folder, "index");
