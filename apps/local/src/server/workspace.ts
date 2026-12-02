@@ -63,6 +63,8 @@ export class Workspace {
   readonly #suggestions = new Map<string, SuggestionRecord[]>();
   readonly #asking: Asking;
   #using: Promise<void> = Promise.resolve();
+  /** Stars change one at a time, each saved before the next, so one that fails puts back only its own change. */
+  #starring: Promise<void> = Promise.resolve();
   #search: AbortController | undefined;
   /** Searches still stopping their agent and removing their folder, which closing waits for. */
   readonly #searches = new Set<Promise<void>>();
@@ -187,13 +189,40 @@ export class Workspace {
    * asked.
    */
   async rename(screenId: string, variantId: string, name: string): Promise<void> {
-    const screenState = this.state.screens[screenId];
-    const variant = this.#asking.treeOf(screenId).variants.find(({ id }) => id === variantId);
-    if (screenState === undefined || variant === undefined) throw new Error("That variant is gone.");
-    if (variant.parent === null) throw new Error("Your current screen keeps its name.");
+    const screenState = this.#markable(screenId, variantId, "Your current screen keeps its name.");
     const { [variantId]: _replaced, ...others } = screenState.names;
     screenState.names = name === "" ? others : { ...others, [variantId]: name };
     this.#changed();
+  }
+
+  /**
+   * Stars a variant, or takes its star away, once that's saved; one that can't be saved goes back, and only the page
+   * that asked hears why.
+   */
+  star(screenId: string, variantId: string, isStarred: boolean): Promise<void> {
+    const starring = this.#starring.then(() => this.#star(screenId, variantId, isStarred));
+    this.#starring = starring.catch(() => undefined);
+    return starring;
+  }
+
+  async #star(screenId: string, variantId: string, isStarred: boolean) {
+    const screenState = this.#markable(screenId, variantId, "Your current screen can't be starred.");
+    const wasStarred = screenState.starred.includes(variantId);
+    const setStar = (isOn: boolean) => {
+      const others = screenState.starred.filter((id) => id !== variantId);
+      screenState.starred = isOn ? [...others, variantId] : others;
+    };
+    setStar(isStarred);
+    this.#publish();
+    try {
+      await this.options.store.save(this.#saved());
+    } catch (error) {
+      console.error(`Codual couldn't save a star: ${messageOf(error)}`);
+      setStar(wasStarred);
+      // Saved again, since another change may have saved this star meanwhile.
+      this.#changed();
+      throw new Error("Codual couldn't save it to disk.");
+    }
   }
 
   use(variantId: string): Promise<void> {
@@ -229,7 +258,7 @@ export class Workspace {
   async close() {
     // An ask still starting adds its run first; closed runs send no more events, so no preview starts after these.
     this.#search?.abort();
-    await Promise.all([...this.#acting, ...this.#searches]);
+    await Promise.all([...this.#acting, ...this.#searches, this.#starring]);
     await this.#asking.close();
     await this.options.previews.stop();
     await this.options.store.idle();
@@ -280,6 +309,15 @@ export class Workspace {
     // Undoing a use that replaced another puts that one back in the code, and it can be undone in turn.
     screenState.used = replaced?.variant ?? null;
     this.#lastUse = replaced && { screen: screen.id, ...replaced };
+  }
+
+  /** A screen's state, when the person can name or star this variant of it. */
+  #markable(screenId: string, variantId: string, notOnCurrent: string): ScreenState {
+    const screenState = this.state.screens[screenId];
+    const variant = this.#asking.treeOf(screenId).variants.find(({ id }) => id === variantId);
+    if (screenState === undefined || variant === undefined) throw new Error("That variant is gone.");
+    if (variant.parent === null) throw new Error(notOnCurrent);
+    return screenState;
   }
 
   #open(): { screen: ScreenSummary; state: ScreenState } {

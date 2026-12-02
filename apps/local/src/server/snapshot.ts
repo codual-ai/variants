@@ -118,6 +118,7 @@ export function snapshotOf(input: SnapshotInput): Snapshot {
       screenState.emptyAsk === null
         ? null
         : { ask: shownAsk(screenState.emptyAsk, kept), why: emptyWhy(screenState.emptyAsk) },
+    starred: screenState.starred.filter((id) => kept.has(id)),
     fixed: screenState.fixed,
     used:
       screenState.used === null

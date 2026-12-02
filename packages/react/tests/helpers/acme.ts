@@ -105,6 +105,7 @@ export function acmeSnapshot(): VariantsSnapshot {
     asks: [ask],
     emptyAsk: null,
     used: null,
+    starred: [],
     fixed: KEEP_LOOKS,
     suggestions: SUGGESTIONS,
     error: null,
@@ -134,6 +135,11 @@ export function fakeSource(first: VariantsSnapshot = acmeSnapshot()) {
     rename: vi.fn<NonNullable<VariantsSource["rename"]>>(async (_screen, id, name) => {
       const details = { ...current.details[id]!, name: name || "Agent name" };
       publish({ ...current, details: { ...current.details, [id]: details } });
+      return { ok: true };
+    }),
+    star: vi.fn<NonNullable<VariantsSource["star"]>>(async (_screen, id, isStarred) => {
+      const others = current.starred.filter((each) => each !== id);
+      publish({ ...current, starred: isStarred ? [...others, id] : others });
       return { ok: true };
     }),
     diffUrl: vi.fn<NonNullable<VariantsSource["diffUrl"]>>((id) => `/diff/${id}`),

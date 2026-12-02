@@ -11,6 +11,7 @@ import {
 import { VariantBranch } from "../asks/variant-branch.js";
 import { type Renaming, VariantName } from "../asks/variant-name.js";
 import type { UsedVariant } from "../types.js";
+import { StarButton, type StarProps } from "../ui/star-button.js";
 import { canPreview, type PreviewStatus } from "../variant-state.js";
 import { PreviewFailure } from "./preview-status.js";
 
@@ -31,6 +32,8 @@ interface VariantSubject {
   readonly why: string;
   /** It, to rename; `null` while its name can't be changed. */
   readonly renaming: Renaming | null;
+  /** Its star; `null` while it's drafting, or when the source can't star. */
+  readonly star: StarProps | null;
   /** Any variant's name, for the one already in your code. */
   readonly nameOf: (variantId: string) => string;
   readonly status: PreviewStatus;
@@ -87,7 +90,10 @@ function VariantRows(subject: VariantSubject) {
   return (
     <>
       <div className={ROW}>
-        <VariantHeading {...subject} />
+        <div className="flex min-w-0 items-start gap-1">
+          <VariantHeading {...subject} />
+          {subject.star !== null && <StarButton key={variant.id} {...subject.star} className="mt-1" />}
+        </div>
         <div className={ACTIONS}>
           <RedoButton {...subject.redo} />
           {used?.variant !== variant.id && <ApplyChip {...subject} />}

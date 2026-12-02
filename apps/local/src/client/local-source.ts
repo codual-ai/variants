@@ -103,6 +103,7 @@ function sourceFrom(first: VariantsSnapshot, canFind: boolean) {
     dismissEmptyAsk: (askId) => post(API.dismissEmptyAsk, { ask: askId }),
     undoUse: (variant) => send(API.undoUse, { variant }),
     rename: (screen, variant, name) => send(API.rename, { screen, variant, name }),
+    star: (screen, variant, starred) => send(API.star, { screen, variant, starred }),
     fix: (aspect, isFixed) => post(API.fixed, { aspect, fixed: isFixed }),
     ...findFor(canFind),
   };

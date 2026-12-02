@@ -43,6 +43,8 @@ const screenStateSchema = z.strictObject({
     .transform((keep) => (leavesRoom(keep) ? keep : { ...keep, layout: false })),
   /** Names the person gave variants, shown instead of the agent's; states saved before they were kept have none. */
   names: namesSchema.default({}),
+  /** The starred variants; states saved before stars were kept have none. */
+  starred: z.array(z.string().min(1)).default([]),
 });
 
 const stateSchema = z.strictObject({

@@ -27,7 +27,7 @@ const NEW_BRANCH = "starts a new branch";
 
 /** The left panel: the rounds and their variants, or the thread, then the running ask and the ask box. */
 export function LeftPanel({ model, view, visited, panelView, onPanelViewChange }: LeftPanelProps) {
-  const { snapshot, asks, pending, naming } = model;
+  const { snapshot, asks, pending, naming, stars } = model;
   const { tree, details } = snapshot;
   const { shown } = view;
   const asking = askingOf(model, view);
@@ -63,6 +63,7 @@ export function LeftPanel({ model, view, visited, panelView, onPanelViewChange }
           suggestions: model.editing === null ? snapshot.suggestions : [],
           onSuggest: asking.suggest,
         }}
+        stars={stars}
         onPreview={model.preview}
         onLoadAgain={model.source.retryPreview?.bind(model.source)}
       />
@@ -78,6 +79,11 @@ export function LeftPanel({ model, view, visited, panelView, onPanelViewChange }
         {naming?.edits.map((edit) => (
           <NameFailure key={edit.variant} edit={edit} naming={naming} onAnswered={model.focusComposer} />
         ))}
+        {stars !== null && stars.failure !== null && (
+          <p role="alert" className="pb-1 text-variants-meta text-muted-foreground">
+            {stars.failure}
+          </p>
+        )}
         {emptyAsk !== null && <EmptyAskLine {...emptyAsk} />}
         <Composer
           {...asking.composer}

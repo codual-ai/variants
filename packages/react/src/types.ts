@@ -167,6 +167,8 @@ export interface VariantsSnapshot {
   readonly emptyAsk: EmptyAsk | null;
   /** The variant last put into the project's files; `null` before that. */
   readonly used: UsedVariant | null;
+  /** The open screen's starred variants. */
+  readonly starred: readonly string[];
   /** What stays fixed on the open screen for the next ask, shared by everyone asking there. */
   readonly fixed: Keep;
   /** Asks to start from on the open screen, read from its code. */
@@ -220,6 +222,8 @@ export interface VariantsSource {
   undoUse?(variantId: string): Promise<ActionOutcome> | undefined;
   /** Names a variant; an empty name gives back the agent's own. Resolves once it's taken, or with why it wasn't. */
   rename?(screenId: string, variantId: string, name: string): Promise<ActionOutcome>;
+  /** Stars a variant, or takes its star away. Resolves once it's saved, or with why it wasn't. */
+  star?(screenId: string, variantId: string, isStarred: boolean): Promise<ActionOutcome>;
   /** Fixes or frees one aspect on the open screen; an ask sets all of them to its own too. */
   fix(aspect: Aspect, isFixed: boolean): void;
   /** Asks the user's coding agent to search the web for examples to borrow style from; the signal cancels it. */

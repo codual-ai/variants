@@ -31,7 +31,7 @@ export function stepCards(event: KeyboardEvent<HTMLUListElement>, onPreview: (va
 
 /** Scrolls `scroller` to the phone's card, the one just used when both groups have it. Returns whether either does. */
 export function revealPhoneCard(scroller: HTMLElement): boolean {
-  const cards = [...scroller.querySelectorAll<HTMLElement>('[aria-pressed="true"]')];
+  const cards = [...scroller.querySelectorAll<HTMLElement>('[data-variant][aria-pressed="true"]')];
   const card = cards.find((each) => each === document.activeElement) ?? cards[0];
   const item = card?.closest("li");
   if (!item) return false;

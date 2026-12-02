@@ -9,7 +9,7 @@ import type { WorkspaceModel } from "./use-workspace-model.js";
 
 /** What the bar above the phone shows and does, wired to the workspace. */
 export function barSubjectOf(model: WorkspaceModel, view: ShownView): BarSubject {
-  const { source, snapshot, asks, pending, naming } = model;
+  const { source, snapshot, asks, pending, naming, stars } = model;
   const { details, used } = snapshot;
   const { shown, shownDetails, platform } = view;
   const status = previewStatus(shown, shownDetails, platform);
@@ -30,6 +30,14 @@ export function barSubjectOf(model: WorkspaceModel, view: ShownView): BarSubject
     name: shownDetails?.name,
     why: shownDetails?.summary ?? "",
     renaming: renamingOf(naming, snapshot, shown.id),
+    star:
+      stars === null || !canPreview(shown)
+        ? null
+        : {
+            name: nameOf(shown.id),
+            isStarred: stars.starred.has(shown.id),
+            onToggle: () => stars.toggle(shown.id, nameOf(shown.id)),
+          },
     nameOf,
     status,
     used,

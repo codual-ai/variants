@@ -85,8 +85,8 @@ export function CurrentRow({ data, view, tabStop }: RowProps) {
 export function RoundGroup({ under, ...props }: RowProps & { readonly under: string | null }) {
   const { rounds, older } = props.view.groupUnder(under);
   const [firstOlder] = older;
-  // The top rows come after your current screen, which counts as one of them.
-  const before = under === null ? 1 : 0;
+  // The top rows come after your current screen, which counts as one of them while it shows.
+  const before = under === null && props.view.starred?.isOnly !== true ? 1 : 0;
   return rounds.map((round, index) => {
     const setPlace = { "aria-posinset": before + index + 1, "aria-setsize": before + rounds.length };
     if (!older.has(round)) return <RoundRow key={round} round={round} setPlace={setPlace} {...props} />;
@@ -118,7 +118,8 @@ interface RoundRowProps extends RowProps {
 }
 
 /**
- * One round: a chevron when rows nest under it, its number, its title, and when it was asked.
+ * One round: a chevron when rows nest under it, its number, its title, and when it was asked; dimmed while it shows
+ * only because a starred round is nested in it.
  */
 function RoundRow({ round, setPlace, ...props }: RoundRowProps) {
   const { data, view, tabStop } = props;
@@ -128,6 +129,7 @@ function RoundRow({ round, setPlace, ...props }: RoundRowProps) {
   const hasRows = view.groupUnder(round).rounds.length > 0;
   const isOpen = hasRows && view.isOpen(round);
   const isOnPhone = data.phoneRound === round;
+  const isContext = view.isContext(round);
   const status = roundStatus(data, ask);
   const words = roundWords(data, ask);
   return (
@@ -136,6 +138,8 @@ function RoundRow({ round, setPlace, ...props }: RoundRowProps) {
       {...setPlace}
       aria-expanded={hasRows ? isOpen : undefined}
       aria-selected={view.selected === round}
+      aria-disabled={isContext || undefined}
+      className={cn(isContext && "cursor-default opacity-55 hover:bg-transparent")}
       aria-label={`${words}${isOnPhone ? " · on phone" : ""}${ledWords(data, view, round)}`}
       title={words}
       tabIndex={tabStop === round ? 0 : -1}
