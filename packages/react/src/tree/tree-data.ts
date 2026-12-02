@@ -30,6 +30,9 @@ export interface TreeData {
   readonly starters: StarterAsksProps;
   /** The variants' stars; `null` when the source can't star. */
   readonly stars: Pick<Stars, "starred" | "toggle"> | null;
+  /** The design compared with the one on the phone; `null` when none is. */
+  readonly compared: string | null;
+  /** Puts a variant on the phone, or beside it while comparing. */
   readonly onPreview: (variantId: string) => void;
   /** Draws a preview again, once the simulator failed it every time; absent when the source can't. */
   readonly onLoadAgain: ((variantId: string) => void) | undefined;

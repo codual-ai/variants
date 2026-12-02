@@ -27,7 +27,7 @@ const NEW_BRANCH = "starts a new branch";
 
 /** The left panel: the rounds and their variants, or the thread, then the running ask and the ask box. */
 export function LeftPanel({ model, view, visited, panelView, onPanelViewChange }: LeftPanelProps) {
-  const { snapshot, asks, pending, naming, stars } = model;
+  const { snapshot, asks, pending, naming, stars, compare } = model;
   const { tree, details } = snapshot;
   const { shown } = view;
   const asking = askingOf(model, view);
@@ -64,7 +64,9 @@ export function LeftPanel({ model, view, visited, panelView, onPanelViewChange }
           onSuggest: asking.suggest,
         }}
         stars={stars}
-        onPreview={model.preview}
+        isComparing={compare.isOn}
+        compared={compare.state.kind === "comparing" ? compare.state.second.id : null}
+        onPreview={compare.isOn ? compare.choose : model.preview}
         onLoadAgain={model.source.retryPreview?.bind(model.source)}
       />
       <div className="shrink-0 px-3 pt-2 pb-3">

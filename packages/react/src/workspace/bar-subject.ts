@@ -1,5 +1,7 @@
+import type { Variant } from "@codual/variants-core/browser";
 import type { BarSubject } from "../stage/variant-bar.js";
 import type { ActionOutcome } from "../types.js";
+import type { StarProps } from "../ui/star-button.js";
 import { canPreview, previewStatus } from "../variant-state.js";
 import { waitsFor } from "./ask-again.js";
 import { type ShownView, STILL_DRAFTING } from "./shown-view.js";
@@ -7,9 +9,16 @@ import { roundmatesOf } from "./siblings.js";
 import { renamingOf } from "./use-naming.js";
 import type { WorkspaceModel } from "./use-workspace-model.js";
 
+/** A design's star; `null` on your current screen, while it's drafting, or when the source can't star. */
+export function starOf({ stars, snapshot }: WorkspaceModel, variant: Variant): StarProps | null {
+  if (stars === null || variant.parent === null || !canPreview(variant)) return null;
+  const name = snapshot.details[variant.id]?.name ?? variant.id;
+  return { name, isStarred: stars.starred.has(variant.id), onToggle: () => stars.toggle(variant.id, name) };
+}
+
 /** What the bar above the phone shows and does, wired to the workspace. */
 export function barSubjectOf(model: WorkspaceModel, view: ShownView): BarSubject {
-  const { source, snapshot, asks, pending, naming, stars } = model;
+  const { source, snapshot, asks, pending, naming } = model;
   const { details, used } = snapshot;
   const { shown, shownDetails, platform } = view;
   const status = previewStatus(shown, shownDetails, platform);
@@ -30,14 +39,7 @@ export function barSubjectOf(model: WorkspaceModel, view: ShownView): BarSubject
     name: shownDetails?.name,
     why: shownDetails?.summary ?? "",
     renaming: renamingOf(naming, snapshot, shown.id),
-    star:
-      stars === null || !canPreview(shown)
-        ? null
-        : {
-            name: nameOf(shown.id),
-            isStarred: stars.starred.has(shown.id),
-            onToggle: () => stars.toggle(shown.id, nameOf(shown.id)),
-          },
+    star: starOf(model, shown),
     nameOf,
     status,
     used,

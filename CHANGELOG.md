@@ -110,3 +110,6 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - Star: ☆ on a design's card (in Variants, the thread and its versions) and beside its name above the phone. Stars are saved
   with the screen and show in every window; one that can't be saved goes back and says so. **★ Starred** at the top of
   Variants shows only the rounds with a starred design, and their starred cards; the phone stays as it is.
+- Compare: above the phone, beside Redo. Press it, then click any other design, in Variants or the thread, to see the two
+  side by side at one size, each with its name and star. Clicking more designs swaps the second. The phone, and so what
+  asks start from, stays as it is; Done or Escape closes.

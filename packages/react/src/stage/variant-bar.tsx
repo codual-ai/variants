@@ -1,6 +1,8 @@
 import type { Variant } from "@codual/variants-core/browser";
 import {
   ApplyChip,
+  CompareButton,
+  type CompareButtonProps,
   isBusy,
   RedoButton,
   type RedoProps,
@@ -52,12 +54,22 @@ interface VariantSubject {
 }
 
 /** Above the phone: the name of what it shows beside what you can do with it, then its why or what happened to it. */
-export function VariantBar({ subject }: { readonly subject: BarSubject }) {
+export function VariantBar({
+  subject,
+  compare,
+}: {
+  readonly subject: BarSubject;
+  readonly compare: CompareButtonProps;
+}) {
   return (
     <div className="shrink-0 px-6 py-2">
       {/* Holds a why of three lines, so a longer one rarely changes the phone's size. */}
       <div className="flex min-h-21.5 flex-col">
-        {subject.kind === "current" ? <CurrentRows {...subject} /> : <VariantRows {...subject} />}
+        {subject.kind === "current" ? (
+          <CurrentRows {...subject} compare={compare} />
+        ) : (
+          <VariantRows {...subject} compare={compare} />
+        )}
       </div>
       <p aria-live="polite" className="sr-only select-none">
         {subject.kind === "variant" && subject.place}
@@ -72,11 +84,17 @@ const NAME = "min-w-0 py-1.25 text-variants-title";
 const ACTIONS = "flex shrink-0 items-center gap-2";
 const LINES = "max-w-sm text-variants-meta";
 
-function CurrentRows({ status, onLoadAgain }: CurrentSubject) {
+/** A subject's rows, with the Compare button beside Redo. */
+type RowsProps<Subject> = Subject & { readonly compare: CompareButtonProps };
+
+function CurrentRows({ status, onLoadAgain, compare }: RowsProps<CurrentSubject>) {
   return (
     <>
       <div className={ROW}>
         <h2 className={NAME}>Your current screen</h2>
+        <div className={ACTIONS}>
+          <CompareButton {...compare} />
+        </div>
       </div>
       <div className={LINES}>
         <PreviewFailure status={status} diffUrl={undefined} onLoadAgain={onLoadAgain} />
@@ -85,7 +103,7 @@ function CurrentRows({ status, onLoadAgain }: CurrentSubject) {
   );
 }
 
-function VariantRows(subject: VariantSubject) {
+function VariantRows({ compare, ...subject }: RowsProps<VariantSubject>) {
   const { variant, used } = subject;
   return (
     <>
@@ -95,6 +113,7 @@ function VariantRows(subject: VariantSubject) {
           {subject.star !== null && <StarButton key={variant.id} {...subject.star} className="mt-1" />}
         </div>
         <div className={ACTIONS}>
+          <CompareButton {...compare} />
           <RedoButton {...subject.redo} />
           {used?.variant !== variant.id && <ApplyChip {...subject} />}
           <VariantBranch key={variant.branch} branch={variant.branch} />

@@ -6,6 +6,9 @@ import type { AppScreen } from "../types.js";
 import { IS_FLOW_ASKING_READY, type ShownView } from "./shown-view.js";
 import type { WorkspaceModel } from "./use-workspace-model.js";
 
+/** Why the Selector is off while designs are compared. */
+const FINISH_COMPARING = "Finish comparing to select a section.";
+
 interface WorkspaceTopBarProps {
   readonly model: WorkspaceModel;
   readonly view: ShownView;
@@ -60,6 +63,7 @@ export function WorkspaceTopBar({ model, view, theme, onThemeChange, picker }: W
         isSelecting={selector.isSelecting}
         onSelectingChange={selector.setSelecting}
         disabled={model.isFinding || !view.isFromShown}
+        off={model.compare.isOn ? FINISH_COMPARING : null}
         sections={{
           regions: view.regions,
           selectedId: part?.part,

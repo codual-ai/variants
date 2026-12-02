@@ -9,6 +9,7 @@ import type { Editing } from "./editing.js";
 import { usePendingAction } from "./pending-action.js";
 import { useRestoreDraft } from "./restore-draft.js";
 import { shownView } from "./shown-view.js";
+import { useCompare } from "./use-compare.js";
 import { useNaming } from "./use-naming.js";
 import { usePhone } from "./use-phone.js";
 import { useSelection } from "./use-selection.js";
@@ -30,6 +31,7 @@ export function useWorkspaceModel(source: VariantsSource) {
   const askBox = useAskBox();
   const pending = usePendingAction(snapshot);
   const finds = useFinds(source);
+  const compare = useCompare(snapshot, phone);
   const naming = useNaming(source);
   const stars = useStars(source, snapshot);
   const composerInput = useRef<HTMLTextAreaElement>(null);
@@ -46,7 +48,7 @@ export function useWorkspaceModel(source: VariantsSource) {
   // A part or area belongs to the variant it was picked on, so it goes once asks grow from another.
   const isPartOver = isNewScreen || selector.part?.variant !== view?.from.id;
   if (selector.part !== null && isPartOver) selector.clear();
-  if (selector.isSelecting && view?.isFromShown === false) selector.setSelecting(false);
+  if (selector.isSelecting && (view?.isFromShown === false || compare.isOn)) selector.setSelecting(false);
   const restoredDraft = useRestoreDraft({
     snapshot,
     askBox,
@@ -66,6 +68,8 @@ export function useWorkspaceModel(source: VariantsSource) {
     /** Puts a variant on the phone, which the next ask then grows from. */
     preview,
     selector,
+    /** Two designs side by side, which leaves the phone as it is. */
+    compare,
     askBox,
     pending,
     finds,

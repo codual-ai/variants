@@ -1,6 +1,8 @@
 import { CircleCheck, LoaderCircle } from "lucide-react";
+import type { Ref } from "react";
 import type { UsedVariant } from "../types.js";
 import { Button } from "../ui/button.js";
+import { cn } from "../ui/cn.js";
 import { LINK } from "../ui/link.js";
 import { Tooltip } from "../ui/tooltip.js";
 import type { PreviewStatus } from "../variant-state.js";
@@ -8,8 +10,10 @@ import { unless } from "./round-actions.js";
 
 const WAIT_FOR_PREVIEW = "Wait for the preview to apply it";
 const REDO_TIP = "Makes another take on this design. This one stays.";
+const COMPARE_TIP = "Puts another design beside this one.";
+const CHOOSING_TIP = "Press again to leave.";
 /** A button above the phone. */
-const BAR_BUTTON = "h-8 rounded-md px-3 text-variants-meta";
+export const BAR_BUTTON = "h-8 rounded-md px-3 text-variants-meta";
 const NO_PREVIEW = "No preview. Check the code changes before applying it.";
 
 /** What happened to the last Apply to code or Undo of the variant on the phone. */
@@ -36,6 +40,32 @@ export function RedoButton({ off, onRedo }: RedoProps) {
     <Tooltip content={off ?? REDO_TIP}>
       <Button variant="outline" {...unless(off, onRedo)} className={BAR_BUTTON}>
         Redo
+      </Button>
+    </Tooltip>
+  );
+}
+
+export interface CompareButtonProps {
+  /** Whether it waits for another design to be clicked. */
+  readonly isChoosing: boolean;
+  /** Why it's off: there's no other design; `null` when it's on. */
+  readonly off: string | null;
+  readonly onToggle: () => void;
+  readonly ref: Ref<HTMLButtonElement>;
+}
+
+/** Compare: the next design clicked goes beside the one on the phone; pressed again before that, it leaves. */
+export function CompareButton({ isChoosing, off, onToggle, ref }: CompareButtonProps) {
+  return (
+    <Tooltip content={off ?? (isChoosing ? CHOOSING_TIP : COMPARE_TIP)}>
+      <Button
+        ref={ref}
+        variant="outline"
+        aria-pressed={isChoosing}
+        {...unless(off, onToggle)}
+        className={cn(BAR_BUTTON, "aria-pressed:border-foreground aria-pressed:bg-accent")}
+      >
+        {isChoosing ? "Click another design" : "Compare"}
       </Button>
     </Tooltip>
   );
