@@ -2,7 +2,8 @@ import { roundLabel } from "../ask-rounds.js";
 import { Composer } from "../asks/composer.js";
 import { RunningStrip } from "../asks/running-strip.js";
 import { NameFailure } from "../asks/variant-name.js";
-import { RoundsView } from "../tree/rounds-view.js";
+import { useThread } from "../thread/use-thread.js";
+import { type PanelView, RoundsView } from "../tree/rounds-view.js";
 import { canPreview } from "../variant-state.js";
 import { roundActionsOf } from "../workspace/ask-again.js";
 import { askingOf } from "../workspace/asking.js";
@@ -14,15 +15,24 @@ interface LeftPanelProps {
   readonly view: ShownView;
   /** The variants shown on the phone in this visit, the latest last. */
   readonly visited: readonly string[];
+  /** Variants or the thread, kept while the page is open. */
+  readonly panelView: PanelView;
+  readonly onPanelViewChange: (panelView: PanelView) => void;
 }
 
-/** The left panel: the rounds and their variants, then the running ask and the ask box. */
-export function LeftPanel({ model, view, visited }: LeftPanelProps) {
+/** Said where the thread shows what a send would leave out; in Variants a send only adds a round. */
+const NEW_BRANCH = "starts a new branch";
+
+/** The left panel: the rounds and their variants, or the thread, then the running ask and the ask box. */
+export function LeftPanel({ model, view, visited, panelView, onPanelViewChange }: LeftPanelProps) {
   const { snapshot, asks, pending, naming } = model;
   const { tree, details } = snapshot;
   const { shown } = view;
   const asking = askingOf(model, view);
   const running = asks.find((ask) => ask.seconds === null);
+  const root = tree.variants[0]?.id ?? "";
+  const thread = useThread({ screen: snapshot.screen, asks, shown: shown.id, root });
+  const startsBranch = panelView === "thread" && running === undefined && !thread.goesOnFrom(view.from.id);
   const isReady = (id: string) => tree.variants.some((variant) => variant.id === id && canPreview(variant));
   const error = pending.actionOf(shown.id).kind === "failed" ? null : (pending.askFailure ?? snapshot.error);
   return (
@@ -39,6 +49,9 @@ export function LeftPanel({ model, view, visited }: LeftPanelProps) {
         platform={view.platform}
         previewing={shown.id}
         visited={visited}
+        panelView={panelView}
+        onPanelViewChange={onPanelViewChange}
+        thread={thread}
         roundActions={roundActionsOf(model, view)}
         starters={{
           screenName: view.screenName,
@@ -60,7 +73,10 @@ export function LeftPanel({ model, view, visited }: LeftPanelProps) {
         {naming?.edits.map((edit) => (
           <NameFailure key={edit.variant} edit={edit} naming={naming} onAnswered={model.focusComposer} />
         ))}
-        <Composer {...asking.composer}>
+        <Composer
+          {...asking.composer}
+          from={{ ...asking.composer.from, note: startsBranch ? NEW_BRANCH : null }}
+        >
           {error !== null && (
             <p role="alert" className="border-b border-border bg-muted/50 px-3 py-2 text-variants-meta">
               {error}

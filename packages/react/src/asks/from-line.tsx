@@ -47,6 +47,12 @@ export function FromLine({ askMode, from, count, onCountChange }: FromLineProps)
           <CountMenu count={count} onCountChange={onCountChange} />
         </>
       )}
+      {from.note !== null && (
+        <>
+          <span aria-hidden>·</span>
+          <span className="shrink-0 font-medium text-foreground">{from.note}</span>
+        </>
+      )}
     </div>
   );
 }

@@ -16,12 +16,12 @@ const COLUMNS = {
 
 export type CardSize = keyof typeof COLUMNS;
 
-/** ← → step along a list's cards, putting each on the phone. */
-function stepCards(event: KeyboardEvent<HTMLUListElement>, onPreview: (variantId: string) => void) {
+/** ← → step along a list's cards that show, putting each on the phone. */
+export function stepCards(event: KeyboardEvent<HTMLUListElement>, onPreview: (variantId: string) => void) {
   const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
   const focused = event.target instanceof HTMLElement ? event.target.dataset.variant : undefined;
   if (step === undefined || focused === undefined || event.altKey || event.ctrlKey || event.metaKey) return;
-  const cards = [...event.currentTarget.querySelectorAll<HTMLElement>("[data-variant]")];
+  const cards = [...event.currentTarget.querySelectorAll<HTMLElement>("li:not([inert]) [data-variant]")];
   const next = cards[cards.findIndex((card) => card.dataset.variant === focused) + step];
   if (next?.dataset.variant === undefined) return;
   event.preventDefault();

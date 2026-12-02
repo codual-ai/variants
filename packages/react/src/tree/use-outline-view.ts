@@ -32,6 +32,8 @@ export interface OutlineView {
   readonly selected: string;
   /** Selects a round, putting one of its variants on the phone. */
   readonly select: (round: string) => void;
+  /** Selects a round and moves focus to its row, for a control that leaves the tree's view to show it. */
+  readonly show: (round: string) => void;
   /** Whether the selected round grew, at some remove, from this one. */
   readonly ledToSelected: (round: string) => boolean;
   readonly isOpen: (round: string) => boolean;
@@ -127,6 +129,10 @@ export function useOutlineView(input: OutlineViewInput): OutlineView {
   return {
     selected,
     select,
+    show: (round) => {
+      select(round);
+      setReveal({ round, takesFocus: true });
+    },
     ledToSelected: (round) => round !== selected && onPath.has(round),
     isOpen,
     setOpen: (round, isRoundOpen) =>

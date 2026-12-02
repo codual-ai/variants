@@ -100,7 +100,7 @@ describe("one ask at a time", () => {
     const { publish, user } = renderWorkspace();
     act(() => publish(running()));
     const tree = screen.getByRole("complementary", { name: "Variants" });
-    expect(within(tree).getByRole("heading", { name: /Variants/ })).toHaveTextContent("1 running");
+    expect(within(tree).getByRole("tablist", { name: "View" }).parentElement).toHaveTextContent("1 running");
     await user.click(card("Dark premium"));
     expect(screen.getByRole("region", { name: "Running ask" })).toHaveTextContent("Round 1");
     expect(card("Dark premium")).toHaveAttribute("aria-pressed", "true");
