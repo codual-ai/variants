@@ -1,5 +1,6 @@
 import { type KeyboardEvent, type MouseEvent, useEffect, useRef, useState } from "react";
 import { revealIn } from "../ui/reveal.js";
+import { ArchivedButton } from "./archive-views.js";
 import { CurrentRow, RoundGroup } from "./round-row.js";
 import { NoStarred } from "./starred.js";
 import type { TreeData } from "./tree-data.js";
@@ -123,6 +124,7 @@ export function TreeOutline({ data, view }: { readonly data: TreeData; readonly 
         {starred?.isOnly !== true && <CurrentRow data={data} view={view} tabStop={tabStop} />}
         <RoundGroup under={null} data={data} view={view} tabStop={tabStop} />
       </div>
+      {data.archive !== null && starred?.isOnly !== true && <ArchivedButton archive={data.archive} />}
     </div>
   );
 }

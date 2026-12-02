@@ -11,6 +11,8 @@ export interface Turn {
 interface Followed {
   readonly screen: string;
   readonly asks: readonly ShownAsk[];
+  /** The archived rounds' ids, which are no new asks once restored. */
+  readonly archived: readonly string[];
   /** What's on the phone, and your current screen, where every thread starts. */
   readonly shown: string;
   readonly root: string;
@@ -48,11 +50,11 @@ function tipAt(asks: readonly ShownAsk[], shown: string): string | null {
   return newest?.from === shown ? newest.id : roundOf(asks, shown);
 }
 
-const opening = ({ screen, asks, shown }: Followed): Held => ({
+const opening = ({ screen, asks, archived, shown }: Followed): Held => ({
   screen,
   shown,
   tip: tipAt(asks, shown),
-  known: new Set(asks.map(({ id }) => id)),
+  known: new Set([...asks.map(({ id }) => id), ...archived]),
   opened: new Set(),
 });
 

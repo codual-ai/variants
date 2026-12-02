@@ -131,3 +131,5 @@ and versions follow [Semantic Versioning](https://semver.org/).
   it, with Select all; rows that can't be archived say why. Archived rounds leave the list, counts, Starred and Compare,
   and numbers never change or come back. One with kept rounds under it stays as a thin gray row with Restore, and the
   thread keeps only its words. A phone on an archived design moves to the nearest kept one; the draft stays.
+- Archived (n), at the end of Variants: lists the archived rounds, each with Restore, which brings back what was
+  archived under it too, and Restore all; Back to Variants returns.
