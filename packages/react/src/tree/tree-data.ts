@@ -9,6 +9,7 @@ import type { VariantDetails } from "../types.js";
 import { canPreview } from "../variant-state.js";
 import type { Stars } from "../workspace/use-stars.js";
 import type { Outline } from "./outline.js";
+import type { Archive } from "./use-archive.js";
 import type { Versions } from "./versions.js";
 
 /** What the tree and the round section share, worked out once per render. */
@@ -32,6 +33,10 @@ export interface TreeData {
   readonly starters: StarterAsksProps;
   /** The variants' stars; `null` when the source can't star. */
   readonly stars: Pick<Stars, "starred" | "toggle"> | null;
+  /** The variant last put into your code; `null` before one is. */
+  readonly used: string | null;
+  /** Archive; `null` when the source can't archive. */
+  readonly archive: Archive | null;
   /** The design compared with the one on the phone; `null` when none is. */
   readonly compared: string | null;
   /** Puts a variant on the phone, or beside it while comparing. */
@@ -110,11 +115,17 @@ const joined = (...parts: readonly string[]) => parts.filter((part) => part !== 
 /** "Stopped": how a round ended early; or nothing. */
 const endWords = ({ ended }: ShownAsk) => (ended === undefined ? "" : ENDED_EARLY[ended]);
 
+/** Why a round can't be archived, while choosing what to; else nothing. */
+const whyNotWords = ({ archive }: TreeData, { id }: ShownAsk) =>
+  (archive?.mode === "choosing" ? archive.whyNot(id) : undefined) ?? "";
+
 /**
- * A row's second line: what a queued ask waits for, how far the round is, or where it grew from, how it ended early,
- * and when it was asked.
+ * A row's second line: why it can't be archived while choosing, what a queued ask waits for, how far the round is, or
+ * where it grew from, how it ended early, and when it was asked.
  */
 export function rowWords(data: TreeData, ask: ShownAsk): string {
+  const whyNot = whyNotWords(data, ask);
+  if (whyNot !== "") return whyNot;
   if (ask.isQueued) return data.queueActions(ask).words;
   if (ask.seconds === null) return roundStatus(data, ask);
   return joined(originWords(data, ask), endWords(ask), timeWords(ask));
@@ -128,5 +139,6 @@ export function roundWords(data: TreeData, ask: ShownAsk): string {
   const name = ask.mode === "refine" ? "" : nameOf(data, ask.from);
   const from = origin === "" && name !== "" ? `from ${name}` : joined(origin, name);
   const status = ask.isQueued ? data.queueActions(ask).words : roundStatus(data, ask) || endWords(ask);
-  return joined(roundLabel(ask), title, from, timeWords(ask), status);
+  const archived = ask.isArchived ? "archived" : whyNotWords(data, ask);
+  return joined(roundLabel(ask), title, from, timeWords(ask), status, archived);
 }

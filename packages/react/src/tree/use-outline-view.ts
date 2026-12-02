@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { lineage, type Outline, rowsAbove } from "./outline.js";
+import { inTreeOrder, isKept, lineage, type Outline, rowsAbove } from "./outline.js";
 
 /** The tree's first row, which stands for your current screen wherever a round id goes. */
 export const CURRENT_ROW = "current";
@@ -58,7 +58,7 @@ export interface OutlineView {
   readonly setPathOnly: (isPathOnly: boolean) => void;
   /** `null` when the source can't star. */
   readonly starred: StarredView | null;
-  /** Whether a round shows only because a starred one is nested in it, dimmed and not to be selected. */
+  /** Whether a round shows only because a starred or kept one is nested in it, and isn't to be selected. */
   readonly isContext: (round: string) => boolean;
   /** Whether a variant's card shows: with Starred on and something to show, only starred ones do. */
   readonly showsCard: (variantId: string) => boolean;
@@ -84,6 +84,11 @@ interface OutlineViewInput {
   readonly phoneRound: string | null;
   /** The starred variants; `null` when the source can't star. */
   readonly starred: ReadonlySet<string> | null;
+  /**
+   * Whether every round has a row for now, as while choosing what to archive: Path only and Starred are off, every
+   * round is open and none is behind "Show older". What was set before comes back after.
+   */
+  readonly showsEveryRow: boolean;
   /** The variant, of those whose cards show, that selecting a round puts on the phone; `undefined` while none can. */
   readonly variantFor: (round: string, showsCard: (variantId: string) => boolean) => string | undefined;
   readonly onPreview: (variantId: string) => void;
@@ -101,10 +106,6 @@ function longestRun(rounds: readonly string[], fits: (round: string) => boolean)
   return longest;
 }
 
-/** Every round, as its row comes in the tree. */
-const inTreeOrder = (outline: Outline, under: string | null = null): readonly string[] =>
-  (outline.rowsUnder.get(under) ?? []).flatMap((round) => [round, ...inTreeOrder(outline, round)]);
-
 /**
  * What the tree shows: the selected round, which rounds are open, Path only and Starred. The selected round is the
  * phone's, except one picked before it has anything to show, until the phone changes, or one picked while comparing,
@@ -112,7 +113,8 @@ const inTreeOrder = (outline: Outline, under: string | null = null): readonly st
  * without a starred design. A new round only scrolls into view.
  */
 export function useOutlineView(input: OutlineViewInput): OutlineView {
-  const { outline, previewing, isComparing, phoneRound, starred, variantFor, onPreview } = input;
+  const { outline, previewing, isComparing, phoneRound, starred, showsEveryRow, variantFor, onPreview } =
+    input;
   const newest = [...outline.rounds.keys()].at(-1) ?? null;
   const following = phoneRound ?? CURRENT_ROW;
   // The round selected that the phone doesn't show.
@@ -121,9 +123,12 @@ export function useOutlineView(input: OutlineViewInput): OutlineView {
     () => new Set(lineage(outline, phoneRound ?? newest)),
   );
   const [fullGroups, setFullGroups] = useState<ReadonlySet<string | null>>(new Set());
-  const [isExpanded, setExpanded] = useState(false);
-  const [isPathOnly, setPathOnly] = useState(false);
-  const [isStarredOnly, setStarredOnly] = useState(false);
+  const [wantsExpanded, setExpanded] = useState(false);
+  const [wantsPathOnly, setPathOnly] = useState(false);
+  const [wantsStarredOnly, setStarredOnly] = useState(false);
+  const isExpanded = wantsExpanded && !showsEveryRow;
+  const isPathOnly = wantsPathOnly && !showsEveryRow;
+  const isStarredOnly = wantsStarredOnly && !showsEveryRow;
   const [reveal, setReveal] = useState<Reveal>(() => ({
     round: phoneRound ?? newest ?? CURRENT_ROW,
     takesFocus: false,
@@ -133,7 +138,7 @@ export function useOutlineView(input: OutlineViewInput): OutlineView {
     setOpened((current) => new Set([...current, ...rowsAbove(outline, round)]));
     setReveal({ round, takesFocus: false });
   };
-  const followed = held !== null && (held === CURRENT_ROW || outline.rounds.has(held)) ? held : following;
+  const followed = held !== null && (held === CURRENT_ROW || isKept(outline, held)) ? held : following;
   const onPath = new Set(lineage(outline, followed));
   const starredIds = [...(starred ?? [])].filter((id) => outline.roundOf.has(id));
   const roundsWithStar = new Set(starredIds.map((id) => outline.roundOf.get(id)));
@@ -165,13 +170,13 @@ export function useOutlineView(input: OutlineViewInput): OutlineView {
     if (reveal.round !== next) goTo(next);
   }
   const kept = new Set([...ledHere, ...lineage(outline, phoneRound), ...lineage(outline, newest)]);
-  const isOpen = (round: string) => opened.has(round);
+  const isOpen = (round: string) => showsEveryRow || opened.has(round);
   const groupUnder = (under: string | null): RowGroup => {
     const rounds = (outline.rowsUnder.get(under) ?? []).filter(
       (round) => (!isPathOnly || onPath.has(round)) && (!isStarredOnly || starredRows.has(round)),
     );
     // Starred is short enough to show in full.
-    if (rounds.length <= LONGEST_GROUP || fullGroups.has(under) || isStarredOnly)
+    if (rounds.length <= LONGEST_GROUP || fullGroups.has(under) || isStarredOnly || showsEveryRow)
       return { rounds, older: new Set() };
     const older = longestRun(rounds.slice(0, -NEWEST_SHOWN), (round) => !kept.has(round));
     return { rounds, older: new Set(older.length < SHORTEST_RUN ? [] : older) };
@@ -185,13 +190,16 @@ export function useOutlineView(input: OutlineViewInput): OutlineView {
     },
     ledToSelected: (round) => round !== selected && ledHere.has(round),
     isOpen,
-    setOpen: (round, isRoundOpen) =>
+    setOpen: (round, isRoundOpen) => {
+      // Every round stays open for now, and what was open before comes back as it was.
+      if (showsEveryRow) return;
       setOpened((current) => {
         const next = new Set(current);
         if (isRoundOpen) next.add(round);
         else next.delete(round);
         return next;
-      }),
+      });
+    },
     isExpanded,
     setExpanded,
     isPathOnly,
@@ -211,7 +219,8 @@ export function useOutlineView(input: OutlineViewInput): OutlineView {
       },
       rounds: starredRounds,
     },
-    isContext: (round) => isStarredOnly && !starredRounds.has(round),
+    isContext: (round) =>
+      outline.rounds.get(round)?.isArchived === true || (isStarredOnly && !starredRounds.has(round)),
     showsCard,
     firstRow: isStarredOnly ? (groupUnder(null).rounds[0] ?? CURRENT_ROW) : CURRENT_ROW,
     groupUnder,

@@ -178,6 +178,10 @@ export interface VariantsSnapshot {
   readonly used: UsedVariant | null;
   /** The open screen's starred variants. */
   readonly starred: readonly string[];
+  /** The archived rounds, by their asks' ids; their asks still come, so no number changes. */
+  readonly archived: readonly string[];
+  /** The rounds that can't be archived now, and why. */
+  readonly notArchivable: Readonly<Record<string, string>>;
   /** What stays fixed on the open screen for the next ask, shared by everyone asking there. */
   readonly fixed: Keep;
   /** Asks to start from on the open screen, read from its code. */
@@ -237,6 +241,8 @@ export interface VariantsSource {
   rename?(screenId: string, variantId: string, name: string): Promise<ActionOutcome>;
   /** Stars a variant, or takes its star away. Resolves once it's saved, or with why it wasn't. */
   star?(screenId: string, variantId: string, isStarred: boolean): Promise<ActionOutcome>;
+  /** Archives rounds, by their asks' ids, or restores them. Resolves once it's saved, or with why it wasn't. */
+  archive?(screenId: string, rounds: readonly string[], isArchived: boolean): Promise<ActionOutcome>;
   /** Fixes or frees one aspect on the open screen; an ask sets all of them to its own too. */
   fix(aspect: Aspect, isFixed: boolean): void;
   /** Asks the user's coding agent to search the web for examples to borrow style from; the signal cancels it. */

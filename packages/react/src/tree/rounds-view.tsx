@@ -1,7 +1,7 @@
 import type { Tree } from "@codual/variants-core/browser";
 import { LoaderCircle } from "lucide-react";
 import { Tabs } from "radix-ui";
-import { useRef } from "react";
+import { type RefObject, useRef } from "react";
 import { variantCount } from "../ask-summary.js";
 import { StarterAsks } from "../asks/starter-asks.js";
 import { isRunning, queuedCount, type ShownAsk } from "../shown-asks.js";
@@ -10,6 +10,7 @@ import type { ThreadState } from "../thread/use-thread.js";
 import { SEGMENT, SEGMENTS } from "../ui/button.js";
 import { cn } from "../ui/cn.js";
 import { previewStatus } from "../variant-state.js";
+import { ArchiveNotes, ChoosingHeader } from "./archive-views.js";
 import { EmptyTree } from "./empty-tree.js";
 import { buildOutline } from "./outline.js";
 import { RoundSection } from "./round-section.js";
@@ -18,6 +19,7 @@ import { repeatedTitles, type TreeData } from "./tree-data.js";
 import { PathOnlyChip, TreeOptions } from "./tree-options.js";
 import { TreeOutline } from "./tree-outline.js";
 import { TreeSplit } from "./tree-split.js";
+import { type Archive, type SaveArchived, useArchive } from "./use-archive.js";
 import { CURRENT_ROW, type OutlineView, useOutlineView } from "./use-outline-view.js";
 import { versionsOf } from "./versions.js";
 
@@ -31,13 +33,20 @@ interface RoundsViewProps
     | "queueActions"
     | "starters"
     | "stars"
+    | "used"
     | "compared"
     | "onPreview"
     | "onLoadAgain"
   > {
   readonly tree: Tree;
-  /** The asks with failed variants already left out. */
+  /** The rounds listed, with failed variants already left out. */
   readonly asks: readonly ShownAsk[];
+  /** The archived rounds, in the order asked. */
+  readonly archived: readonly ShownAsk[];
+  /** The rounds that can't be archived now, and why. */
+  readonly notArchivable: Readonly<Record<string, string>>;
+  /** Archives or restores rounds; `null` when the source can't. */
+  readonly onArchive: SaveArchived | null;
   /** The variants shown on the phone in this visit, the latest last. */
   readonly visited: readonly string[];
   readonly panelView: PanelView;
@@ -72,6 +81,9 @@ export function RoundsView({
   onPanelViewChange,
   thread,
   isComparing,
+  archived,
+  notArchivable,
+  onArchive,
   ...shared
 }: RoundsViewProps) {
   const { details, platform, previewing, onPreview } = shared;
@@ -89,24 +101,28 @@ export function RoundsView({
       ? root?.id
       : (visited.findLast((id) => outline.roundOf.get(id) === round && showsCard(id)) ??
         outline.rounds.get(round)?.variants.find((id) => isDrawn(id) && showsCard(id)));
+  const archive = useArchive({ outline, archived, notArchivable, save: onArchive });
   const view = useOutlineView({
     outline,
     previewing,
     isComparing,
     phoneRound,
     starred: shared.stars?.starred ?? null,
+    showsEveryRow: archive?.mode === "choosing",
     variantFor,
     onPreview,
   });
+  const options = useRef<HTMLButtonElement>(null);
   if (root === undefined) return null;
   const data: TreeData = {
     ...shared,
+    archive,
     outline,
     byId,
     repeatedTitles: repeatedTitles(asks),
     root,
     phoneRound,
-    versions: versionsOf(previewing, root.id, asks),
+    versions: versionsOf(previewing, root.id, asks, new Set(archived.flatMap(({ variants }) => variants))),
   };
   return (
     <Tabs.Root
@@ -117,8 +133,15 @@ export function RoundsView({
       }}
       className="flex min-h-0 flex-1 flex-col"
     >
-      <PanelHeader asks={asks} rounds={panelView === "variants" ? outline.rounds.size : null} view={view} />
+      <PanelHeader
+        asks={asks}
+        rounds={panelView === "variants" ? asks.filter(({ isArchived }) => !isArchived).length : null}
+        view={view}
+        archive={archive}
+        options={options}
+      />
       <Tabs.Content value="variants" className={VIEW}>
+        {archive !== null && <ArchiveNotes data={data} archive={archive} />}
         {asks.length === 0 ? (
           <div className="variants-scroll flex min-h-0 flex-1 flex-col gap-2 border-b border-border">
             <div className="mx-auto w-full max-w-120 px-4 pt-4">
@@ -150,15 +173,29 @@ export function RoundsView({
 
 interface PanelHeaderProps {
   readonly asks: readonly ShownAsk[];
-  /** How many rounds there are, in Variants; `null` in the thread, which shows no counts. */
+  /** How many kept rounds there are, in Variants; `null` in the thread, which shows no counts. */
   readonly rounds: number | null;
   readonly view: OutlineView;
+  readonly archive: Archive | null;
+  /** The ⋯ menu's button, which takes the keyboard back from the chip and from choosing what to archive. */
+  readonly options: RefObject<HTMLButtonElement | null>;
 }
 
-/** The switch, then in Variants "18 rounds · 38 variants · 1 running · 2 in the queue", the Path only chip while it is on, Starred and the ⋯ menu. */
-function PanelHeader({ asks, rounds, view }: PanelHeaderProps) {
+const HEADER = "flex h-12 shrink-0 items-center gap-2.5 border-b border-border px-4 text-variants-body";
+
+/**
+ * The switch, then in Variants "18 rounds · 38 variants · 1 running · 2 in the queue", the Path only chip while it is
+ * on, Starred and the ⋯ menu; while choosing what to archive, its own controls instead.
+ */
+function PanelHeader({ asks, rounds, view, archive, options }: PanelHeaderProps) {
+  if (rounds !== null && archive?.mode === "choosing")
+    return (
+      <div className={HEADER}>
+        <ChoosingHeader archive={archive} returnTo={options} />
+      </div>
+    );
   return (
-    <div className="flex h-12 shrink-0 items-center gap-2.5 border-b border-border px-4">
+    <div className={HEADER}>
       <Tabs.List aria-label="View" className={SEGMENTS}>
         {PANEL_VIEWS.map(({ value, label }) => (
           <Tabs.Trigger key={value} value={value} className={cn(SEGMENT, "px-3 text-variants-body")}>
@@ -166,14 +203,21 @@ function PanelHeader({ asks, rounds, view }: PanelHeaderProps) {
           </Tabs.Trigger>
         ))}
       </Tabs.List>
-      {rounds !== null && <RoundCounts asks={asks} rounds={rounds} view={view} />}
+      {rounds !== null && (
+        <RoundCounts asks={asks} rounds={rounds} view={view} archive={archive} options={options} />
+      )}
     </div>
   );
 }
 
 /** "18 rounds · 38 variants · 1 running · 2 in the queue", the Path only chip while it is on, Starred and the ⋯ menu. */
-function RoundCounts({ asks, rounds, view }: PanelHeaderProps & { readonly rounds: number }) {
-  const options = useRef<HTMLButtonElement>(null);
+function RoundCounts({
+  asks,
+  rounds,
+  view,
+  archive,
+  options,
+}: PanelHeaderProps & { readonly rounds: number }) {
   const made = asks.reduce((total, ask) => total + ask.variants.length, 0);
   const running = asks.filter(isRunning).length;
   const queued = queuedCount(asks);
@@ -206,7 +250,9 @@ function RoundCounts({ asks, rounds, view }: PanelHeaderProps & { readonly round
       )}
       <span className="ml-auto flex shrink-0 items-center gap-1">
         {rounds > 0 && view.starred !== null && <StarredToggle view={view.starred} />}
-        {rounds > 0 && <TreeOptions view={view} triggerRef={options} />}
+        {rounds > 0 && (
+          <TreeOptions view={view} onStartChoosing={archive?.choose ?? null} triggerRef={options} />
+        )}
       </span>
     </>
   );

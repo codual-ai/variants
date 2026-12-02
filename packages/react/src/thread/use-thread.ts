@@ -70,7 +70,7 @@ function heldAfter(was: Held, now: Followed): Held {
   const fresh = asks.filter(({ id }) => !was.known.has(id));
   let { tip } = was;
   const opened = new Set(was.opened);
-  if (tip !== null && !asks.some(({ id }) => id === tip)) tip = tipAt(asks, shown);
+  if (tip !== null && !asks.some(({ id, isArchived }) => id === tip && !isArchived)) tip = tipAt(asks, shown);
   for (const ask of fresh) {
     // One from your current screen joins only while it's on the phone: another window or chat could have sent it.
     const joins = ask.from === root ? shown === root : has(turnsTo(asks, tip), ask.from);
@@ -87,7 +87,9 @@ function heldAfter(was: Held, now: Followed): Held {
   if (hidden !== undefined) opened.add(hidden.ask.id);
   const isSame = opened.size === was.opened.size && [...opened].every((round) => was.opened.has(round));
   if (fresh.length === 0 && tip === was.tip && shown === was.shown && isSame) return was;
-  return { screen: now.screen, shown, tip, known: new Set(asks.map(({ id }) => id)), opened };
+  // An archived round that's gone from the asks stays known, so restoring it isn't a new ask.
+  const known = new Set([...was.known, ...asks.map(({ id }) => id)]);
+  return { screen: now.screen, shown, tip, known, opened };
 }
 
 /** The thread in view, each screen's own, held while the page is open: the asks on the path to what's on the phone. */

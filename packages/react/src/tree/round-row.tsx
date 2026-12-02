@@ -2,7 +2,10 @@ import { ChevronRight, LoaderCircle, Smartphone } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { roundLabel } from "../ask-rounds.js";
 import { QueueButtons } from "../asks/queue-buttons.js";
+import type { ShownAsk } from "../shown-asks.js";
+import { Button } from "../ui/button.js";
 import { cn } from "../ui/cn.js";
+import { CheckBox } from "./archive-views.js";
 import { RoundBadge } from "./round-badge.js";
 import { roundStatus, roundTitle, roundWords, rowWords, type TreeData } from "./tree-data.js";
 import { CURRENT_ROW, type OutlineView } from "./use-outline-view.js";
@@ -51,15 +54,19 @@ function TreeItem({ row, title, className, children, ...item }: TreeItemProps) {
   );
 }
 
+const CANT_ARCHIVE_CURRENT = "Can’t be archived";
+
 /** The tree's first row: your current screen, as it is in your branch now. */
 export function CurrentRow({ data, view, tabStop }: RowProps) {
+  const isChoosing = data.archive?.mode === "choosing";
   return (
     <TreeItem
       aria-level={1}
+      aria-disabled={isChoosing || undefined}
       aria-posinset={1}
       aria-setsize={1 + view.groupUnder(null).rounds.length}
       aria-selected={view.selected === CURRENT_ROW}
-      aria-label="Your current screen"
+      aria-label={isChoosing ? `Your current screen · ${CANT_ARCHIVE_CURRENT}` : "Your current screen"}
       tabIndex={tabStop === CURRENT_ROW ? 0 : -1}
       data-round={CURRENT_ROW}
       row={
@@ -73,7 +80,7 @@ export function CurrentRow({ data, view, tabStop }: RowProps) {
               title={data.root.branch}
               className="block truncate font-mono text-variants-meta text-muted-foreground"
             >
-              {data.root.branch}
+              {isChoosing ? CANT_ARCHIVE_CURRENT : data.root.branch}
             </span>
           </span>
         </>
@@ -123,7 +130,8 @@ interface RoundRowProps extends RowProps {
 
 /**
  * One round: a chevron when rows nest under it, its number, its title, and when it was asked; dimmed while it shows
- * only because a starred round is nested in it.
+ * only because a starred round is nested in it, and a thin gray line once archived, while a kept round is nested in it.
+ * While choosing what to archive, a box says whether it's chosen.
  */
 function RoundRow({ round, setPlace, ...props }: RoundRowProps) {
   const { data, view, tabStop } = props;
@@ -136,14 +144,22 @@ function RoundRow({ round, setPlace, ...props }: RoundRowProps) {
   const isContext = view.isContext(round);
   const status = roundStatus(data, ask);
   const words = roundWords(data, ask);
+  const choosing = data.archive?.mode === "choosing" && !ask.isArchived ? data.archive : null;
+  const isOff = isContext || choosing?.whyNot(round) !== undefined;
+  const check = choosing?.checkOf(round);
   return (
     <TreeItem
       aria-level={place.level}
       {...setPlace}
       aria-expanded={hasRows ? isOpen : undefined}
       aria-selected={view.selected === round}
-      aria-disabled={isContext || undefined}
-      className={cn(isContext && "cursor-default opacity-55 hover:bg-transparent")}
+      aria-disabled={isOff || undefined}
+      aria-checked={check}
+      className={cn(
+        isOff && "cursor-default hover:bg-transparent",
+        isContext && !ask.isArchived && "opacity-55",
+        ask.isArchived && "group/archived py-0 text-muted-foreground",
+      )}
       aria-label={`${words}${isOnPhone ? " · on phone" : ""}${ledWords(data, view, round)}${ask.isQueued ? QUEUED_HINT : ""}`}
       title={words}
       tabIndex={tabStop === round ? 0 : -1}
@@ -168,18 +184,27 @@ function RoundRow({ round, setPlace, ...props }: RoundRowProps) {
               />
             )}
           </span>
+          {check !== undefined && (
+            <span className={cn("mt-0.5", isOff && "opacity-45")}>
+              <CheckBox check={check} />
+            </span>
+          )}
           <RoundBadge view={view} round={round} className={cn(ask.isQueued && "border-dashed")}>
             {place.number}
           </RoundBadge>
-          <span className="min-w-0 flex-1">
-            <span className="block truncate font-medium">{roundTitle(data, ask)}</span>
-            <span className="flex min-w-0 items-center gap-1 text-variants-meta text-muted-foreground">
-              {status !== "" && (
-                <LoaderCircle aria-hidden className="size-3 shrink-0 animate-spin motion-reduce:hidden" />
-              )}
-              <span className="truncate">{rowWords(data, ask)}</span>
+          {ask.isArchived ? (
+            <ArchivedWords data={data} ask={ask} />
+          ) : (
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-medium">{roundTitle(data, ask)}</span>
+              <span className="flex min-w-0 items-center gap-1 text-variants-meta text-muted-foreground">
+                {status !== "" && (
+                  <LoaderCircle aria-hidden className="size-3 shrink-0 animate-spin motion-reduce:hidden" />
+                )}
+                <span className="truncate">{rowWords(data, ask)}</span>
+              </span>
             </span>
-          </span>
+          )}
           {ask.isQueued && <QueueButtons ask={ask} actions={data.queueActions(ask)} tabIndex={-1} />}
         </>
       }
@@ -198,4 +223,27 @@ function RoundRow({ round, setPlace, ...props }: RoundRowProps) {
 function ledWords(data: TreeData, view: OutlineView, round: string): string {
   const selected = data.outline.rounds.get(view.selected);
   return selected !== undefined && view.ledToSelected(round) ? ` · led to ${roundLabel(selected)}` : "";
+}
+
+/** An archived round's title on one line, with Restore on hover, focus or touch. */
+function ArchivedWords({ data, ask }: { readonly data: TreeData; readonly ask: ShownAsk }) {
+  const { archive } = data;
+  return (
+    <>
+      <span className="min-w-0 truncate text-variants-meta">{roundTitle(data, ask)}</span>
+      <span className="flex-1 text-variants-meta whitespace-nowrap">· archived</span>
+      {archive?.mode === "list" && (
+        <Button
+          variant="ghost"
+          size="xs"
+          aria-label={`Restore ${roundLabel(ask)}`}
+          disabled={archive.isSaving}
+          onClick={() => archive.restore(ask.id)}
+          className="h-6 px-1.5 font-normal opacity-0 group-hover/archived:opacity-100 focus-visible:opacity-100 [:focus-visible>div>&]:opacity-100 [@media(hover:none)]:opacity-100"
+        >
+          Restore
+        </Button>
+      )}
+    </>
+  );
 }

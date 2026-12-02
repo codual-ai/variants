@@ -1,8 +1,8 @@
-import type { Platform } from "@codual/variants-core/browser";
+import { archivedVariants, nearestKept, type Platform } from "@codual/variants-core/browser";
 import { useEffect, useRef, useState } from "react";
 import { useAskBox } from "../asks/use-ask-box.js";
 import { useFinds } from "../finds/use-finds.js";
-import { withoutSkipped } from "../shown-asks.js";
+import { listedAsks, withoutSkipped } from "../shown-asks.js";
 import type { Mode, VariantsSource } from "../types.js";
 import { useVariantsSnapshot } from "../use-variants.js";
 import type { Editing } from "./editing.js";
@@ -47,7 +47,11 @@ export function useWorkspaceModel(source: VariantsSource) {
   const isEditOver =
     isNewScreen || !snapshot.tree.variants.some((variant) => variant.id === editing?.ask.from);
   if (editing !== null && isEditOver) setEditing(null);
-  const editedFrom = editing === null || isEditOver ? null : editing.ask.from;
+  // An edited round whose start is archived starts from the nearest kept design, as the phone does.
+  const editedFrom =
+    editing === null || isEditOver
+      ? null
+      : nearestKept(snapshot.tree, editing.ask.from, archivedVariants(snapshot.asks, snapshot.archived));
   const view = shownView({ snapshot, phone, editedFrom, chosenPlatform, selector, mode });
   // A part or area belongs to the variant it was picked on, so it goes once asks grow from another.
   const isPartOver = isNewScreen || selector.part?.variant !== view?.from.id;
@@ -61,10 +65,14 @@ export function useWorkspaceModel(source: VariantsSource) {
     sent: pending.sentAsk,
     from: view?.from.id,
   });
+  const shownAsks = withoutSkipped(snapshot.asks, snapshot.tree, snapshot.queue.asks, snapshot.archived);
   return {
     source,
     snapshot,
-    asks: withoutSkipped(snapshot.asks, snapshot.tree, snapshot.queue.asks),
+    /** The rounds listed, a thin archived one among them while a kept one is nested in it. */
+    asks: listedAsks(shownAsks),
+    /** The archived rounds, in the order asked. */
+    archived: shownAsks.filter(({ isArchived }) => isArchived),
     view,
     mode,
     setMode,

@@ -127,3 +127,7 @@ and versions follow [Semantic Versioning](https://semver.org/).
   queued, or one a running or queued ask grows from, can't be archived, and the snapshot says why for each. A phone on
   an archived design moves to the nearest kept one up its path, and asks from archived designs are refused. The
   workspace's Archive follows.
+- Archive, in the workspace: **Archive…** in the Variants ⋯ menu checks rounds to archive, a round with what's under
+  it, with Select all; rows that can't be archived say why. Archived rounds leave the list, counts, Starred and Compare,
+  and numbers never change or come back. One with kept rounds under it stays as a thin gray row with Restore, and the
+  thread keeps only its words. A phone on an archived design moves to the nearest kept one; the draft stays.

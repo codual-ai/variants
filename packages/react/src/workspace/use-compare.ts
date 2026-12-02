@@ -1,4 +1,4 @@
-import type { Variant } from "@codual/variants-core/browser";
+import { archivedVariants, type Variant } from "@codual/variants-core/browser";
 import { useCallback, useRef, useState } from "react";
 import type { VariantsSnapshot } from "../types.js";
 import { canPreview, isSkipped } from "../variant-state.js";
@@ -16,21 +16,25 @@ interface Asked {
   readonly second: string | null;
 }
 
-const isHere = (variant: Variant) => variant.parent === null || !isSkipped(variant);
+/** The designs that can be compared: neither left out nor archived. */
+function choicesIn({ tree, asks, archived }: VariantsSnapshot): readonly Variant[] {
+  const hidden = archivedVariants(asks, archived);
+  return tree.variants.filter((each) => each.parent === null || !(isSkipped(each) || hidden.has(each.id)));
+}
 
-function stateOf(asked: Asked | null, { screen, tree }: VariantsSnapshot, phone: string): CompareState {
-  if (asked === null || asked.screen !== screen || asked.first !== phone) return { kind: "off" };
+function stateOf(asked: Asked | null, snapshot: VariantsSnapshot, phone: string): CompareState {
+  if (asked === null || asked.screen !== snapshot.screen || asked.first !== phone) return { kind: "off" };
   if (asked.second === null) return { kind: "choosing" };
-  const second = tree.variants.find((each) => each.id === asked.second && isHere(each));
+  const second = choicesIn(snapshot).find(({ id }) => id === asked.second);
   return second === undefined ? { kind: "off" } : { kind: "comparing", second };
 }
 
 /**
  * Compare, which leaves the phone, and so what asks start from, as it is. It ends once the phone or the screen changes,
- * or the second design is gone.
+ * or the second design is gone or archived.
  */
 export function useCompare(snapshot: VariantsSnapshot, phone: string) {
-  const { screen, tree } = snapshot;
+  const { screen } = snapshot;
   const [asked, setAsked] = useState<Asked | null>(null);
   // Whether someone just closed it, rather than another window or a design that went.
   const [wasLeft, setLeft] = useState(false);
@@ -43,7 +47,7 @@ export function useCompare(snapshot: VariantsSnapshot, phone: string) {
     /** Whether clicking a design compares it, rather than putting it on the phone. */
     isOn: state.kind !== "off",
     /** Whether there's another design to compare with. */
-    canStart: tree.variants.some((each) => each.id !== phone && isHere(each) && canPreview(each)),
+    canStart: choicesIn(snapshot).some((each) => each.id !== phone && canPreview(each)),
     start: () => setAsked({ screen, first: phone, second: null }),
     /** Puts a design beside the one on the phone, in place of any other. */
     choose: (second: string) => {

@@ -13,11 +13,13 @@ import type { OutlineView } from "./use-outline-view.js";
 
 interface TreeOptionsProps {
   readonly view: OutlineView;
+  /** Starts choosing what to archive; `null` when the source can't archive. */
+  readonly onStartChoosing: (() => void) | null;
   readonly triggerRef: RefObject<HTMLButtonElement | null>;
 }
 
-/** The header's ⋯ menu: Path only and Collapse all. */
-export function TreeOptions({ view, triggerRef }: TreeOptionsProps) {
+/** The header's ⋯ menu: Path only, Collapse all and Archive…. */
+export function TreeOptions({ view, onStartChoosing, triggerRef }: TreeOptionsProps) {
   const hint = useId();
   return (
     <DropdownMenu>
@@ -45,6 +47,11 @@ export function TreeOptions({ view, triggerRef }: TreeOptionsProps) {
         <DropdownMenuItem onSelect={view.collapseAll} className="pl-8.5">
           Collapse all
         </DropdownMenuItem>
+        {onStartChoosing !== null && (
+          <DropdownMenuItem onSelect={onStartChoosing} className="pl-8.5">
+            Archive…
+          </DropdownMenuItem>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );
