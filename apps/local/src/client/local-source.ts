@@ -72,7 +72,7 @@ function sourceFrom(first: VariantsSnapshot, canFind: boolean) {
    * Says what is on the phone one at a time, so the last one said is the last to arrive: only the newest, and only
    * from the window in use, so an idle window's late pick never overwrites it. A refused one says why.
    */
-  const sayOnPhone = async () => {
+  const reportShownDesign = async () => {
     if (isSaying) return;
     isSaying = true;
     for (let next = toSay; next !== undefined; next = toSay) {
@@ -94,7 +94,7 @@ function sourceFrom(first: VariantsSnapshot, canFind: boolean) {
     pick: (screen, variant) => {
       onPhone = { screen, variant };
       toSay = onPhone;
-      void sayOnPhone();
+      void reportShownDesign();
     },
     use: (variant) => send(API.use, { variant }),
     retryPreview: (variant) => post(API.retryPreview, { variant }),
@@ -108,7 +108,7 @@ function sourceFrom(first: VariantsSnapshot, canFind: boolean) {
   };
   const sayAgain = () => {
     toSay = onPhone;
-    void sayOnPhone();
+    void reportShownDesign();
   };
   return { source, publish, fail, sayAgain };
 }
