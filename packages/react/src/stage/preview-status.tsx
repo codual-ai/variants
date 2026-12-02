@@ -4,7 +4,7 @@ import { StatusIcon, statusLine, useIsSlowPreview } from "./preview-placeholder.
 
 interface PreviewFailureProps {
   readonly status: PreviewStatus;
-  /** Draws the preview again; without it, there is no "Try again". */
+  /** Draws the preview again; without it, there is no "Load again". */
   readonly onRetry: (() => void) | undefined;
   /** Where the variant's code changes can be read. */
   readonly diffUrl: string | undefined;
@@ -21,7 +21,7 @@ export function PreviewFailure({ status, onRetry, diffUrl }: PreviewFailureProps
       </span>
       {onRetry !== undefined && (
         <button type="button" onClick={onRetry} className={LINK}>
-          Try again
+          Load again
         </button>
       )}
       {diffUrl !== undefined && (

@@ -1,5 +1,13 @@
 import type { Variant } from "@codual/variants-core/browser";
-import { ApplyChip, isBusy, replacesLine, UsedLine, type VariantAction } from "../asks/variant-actions.js";
+import {
+  ApplyChip,
+  isBusy,
+  RedoButton,
+  type RedoProps,
+  replacesLine,
+  UsedLine,
+  type VariantAction,
+} from "../asks/variant-actions.js";
 import { VariantBranch } from "../asks/variant-branch.js";
 import { type Renaming, VariantName } from "../asks/variant-name.js";
 import type { UsedVariant } from "../types.js";
@@ -31,6 +39,7 @@ interface VariantSubject {
   /** Where its code changes can be read; absent when the source can't say. */
   readonly diffUrl: string | undefined;
   readonly onUse: () => void;
+  readonly redo: RedoProps;
   /** Puts the files it wrote back; absent when the source can't. */
   readonly onUndo: (() => void) | undefined;
   readonly onRetryPreview: (() => void) | undefined;
@@ -41,7 +50,7 @@ interface VariantSubject {
 /** Above the phone: the name of what it shows beside what you can do with it, then its why or what happened to it. */
 export function VariantBar({ subject }: { readonly subject: BarSubject }) {
   return (
-    <div className="@container/bar shrink-0 px-6 py-2">
+    <div className="shrink-0 px-6 py-2">
       {/* Holds a why of three lines, so a longer one rarely changes the phone's size. */}
       <div className="flex min-h-21.5 flex-col">
         {subject.kind === "current" ? <CurrentRows {...subject} /> : <VariantRows {...subject} />}
@@ -79,6 +88,7 @@ function VariantRows(subject: VariantSubject) {
       <div className={ROW}>
         <VariantHeading {...subject} />
         <div className={ACTIONS}>
+          <RedoButton {...subject.redo} />
           {used?.variant !== variant.id && <ApplyChip {...subject} />}
           <VariantBranch key={variant.branch} branch={variant.branch} />
         </div>

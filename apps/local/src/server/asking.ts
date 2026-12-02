@@ -9,7 +9,7 @@ import type {
   ScreenSummary,
   VariantPreview,
 } from "@codual/variants-runner";
-import type { AskRequestBody, PreviewPhase, StartedAsk } from "../api.js";
+import { type AskRequestBody, askKind, type PreviewPhase, type StartedAsk, type WordedAsk } from "../api.js";
 import type { AskRun, StartRun } from "./ask-run.js";
 import { placedRegions } from "./placed-regions.js";
 import { PreviewLine } from "./preview-line.js";
@@ -22,6 +22,7 @@ import {
   withinBudget,
 } from "./preview-retries.js";
 import { type Previews, RENDER_VERSION } from "./previews.js";
+import { NOTHING_TO_REDO, redoOf } from "./redo.js";
 import { branchCommit, changedFiles, headCommit } from "./repo.js";
 import type { SavedReferences } from "./saved-references.js";
 import { emptyView, freshScreen, usable } from "./screen-state.js";
@@ -45,7 +46,7 @@ export interface AskingOptions {
   factsCommit: string;
   factsProvider: FactsProvider;
   previews: Previews;
-  /** Where each ask's references are kept, for Retry and Edit. */
+  /** Where each ask's references are kept, for Ask again, Edit and Redo. */
   references: SavedReferences;
   startRun: StartRun;
   state: WorkspaceState;
@@ -132,19 +133,25 @@ export class Asking {
 
   /** Starts the ask's run and returns the ask's id and its variants' ids. */
   async ask(screen: ScreenSummary, body: AskRequestBody): Promise<StartedAsk> {
-    const screens = body.selection.kind === "flow" ? body.selection.screens : [body.selection.screen];
-    if (screens.some((id) => id !== screen.id)) throw new Error("Ask about the screen that's open.");
-    if (!leavesRoom(body.keep)) throw new Error(NO_ROOM);
+    if (body.mode !== "redo") checkAsk(screen, body);
     if (this.isAsking(screen.id)) throw new Error(ONE_ASK_AT_A_TIME);
     this.#starting.add(screen.id);
     try {
-      return await this.#start(screen, body);
+      return await this.#start(screen, body.mode === "redo" ? await this.#redo(screen, body.from) : body);
     } finally {
       this.#starting.delete(screen.id);
     }
   }
 
-  async #start(screen: ScreenSummary, body: AskRequestBody): Promise<StartedAsk> {
+  #redo(screen: ScreenSummary, from: string) {
+    if (from === ROOT_ID) throw new Error(NOTHING_TO_REDO);
+    return redoOf(screen.id, from, this.#screenState(screen.id), this.options.references);
+  }
+
+  async #start(
+    screen: ScreenSummary,
+    body: WordedAsk | Awaited<ReturnType<typeof redoOf>>,
+  ): Promise<StartedAsk> {
     const screenState = await this.#current(screen, body.from);
     const tree = this.treeOf(screen.id);
     const from = tree.variants.find((variant) => variant.id === body.from);
@@ -163,7 +170,7 @@ export class Asking {
       selection,
       ask: text,
       keep,
-      mode,
+      mode: askKind(body),
       count,
       references,
     };
@@ -177,7 +184,7 @@ export class Asking {
       facts: factsProvider,
       preview,
     });
-    // A quick or starter ask's preset, or a Retry's, is for that ask alone; Fixed stays as the user set it.
+    // A quick or starter ask's preset, or an Ask again's, is for that ask alone; Fixed stays as the user set it.
     if (quickAsk === null && keepOnce === undefined) screenState.fixed = keep;
     const variants = run.variants.map((variant) => variant.id);
     for (const id of variants) screenState.views[id] = emptyView();
@@ -307,7 +314,7 @@ export class Asking {
 
   /**
    * Draws again every ready variant of the screen with no picture to show (one cut off when Codual stopped, say),
-   * newest round first. A variant whose preview failed waits for "Try again".
+   * newest round first. A variant whose preview failed waits for "Load again".
    */
   redrawMissing(screen: ScreenSummary) {
     const screenState = this.#screenState(screen.id);
@@ -463,4 +470,11 @@ const leftUnfinished = (variant: Variant): Variant =>
 /** A stopped ask that made its count before it stopped ended as any other; one short of it was stopped. */
 function stoppedEnding(ask: ScreenState["asks"][number], variants: readonly Variant[]) {
   return endingOf(ask, variants) === undefined ? undefined : ("stopped" as const);
+}
+
+/** Whether an ask is about the open screen, with something left free to change. */
+function checkAsk(screen: ScreenSummary, { selection, keep }: WordedAsk) {
+  const screens = selection.kind === "flow" ? selection.screens : [selection.screen];
+  if (screens.some((id) => id !== screen.id)) throw new Error("Ask about the screen that's open.");
+  if (!leavesRoom(keep)) throw new Error(NO_ROOM);
 }

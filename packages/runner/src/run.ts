@@ -22,6 +22,7 @@ import {
   sameFiles,
   within,
 } from "./preview-review.js";
+import { redoProblems } from "./redo.js";
 import { retriesLeft, reviewDraft } from "./review.js";
 import { launchAgent } from "./run-agent.js";
 import { draftsToPlan, earlierOf, runContext } from "./run-context.js";
@@ -127,7 +128,7 @@ export class Run {
       ...this.#earlier(field),
       ...planned.map((each) => each[field]),
     ];
-    // A refine keeps the concept and change of the variant it refines, so only an explore must find new ones.
+    // A refine or a redo keeps the concept of the variant it starts from, so only an explore must find new ones.
     const isExplore = this.request.mode === "explore";
     const problems = planProblems(plan, {
       ...this.request,
@@ -139,6 +140,8 @@ export class Run {
       planned: isExplore ? planned : [],
       replaced: isExplore ? [] : planned,
     });
+    if (this.request.mode === "redo")
+      problems.push(...plan.directions.flatMap((each) => redoProblems(each, this.parent.hierarchy)));
     if (problems.length > 0) return { ok: false, problems };
     open.forEach((draft, index) => {
       const direction = plan.directions[index];
@@ -221,7 +224,7 @@ export class Run {
     // Replacements' folders too, which the run adds only when a variant is rejected for good.
     const numbers = VARIANT_NUMBERS.slice(0, this.request.count + MAX_REPLACEMENTS);
     const worktrees = numbers.map((number) => resolveInside(this.dir, worktreeFolder(number)));
-    const instruction = agentInstruction(this.request.count, options.skill, this.request.keep.concept);
+    const instruction = agentInstruction(this.request, options.skill);
     for (const draft of this.drafts) this.#emit({ type: "drafting", variant: draft.number });
     const agent = launchAgent({
       adapter,
@@ -322,7 +325,7 @@ export class Run {
       status,
     });
     this.#emit({ type: "replacing", variant: number, replaces: rejected.number });
-    return replacementOf(rejected.number, number, this.request.keep.concept);
+    return replacementOf(rejected.number, number, this.request);
   }
 
   #earlier(field: "label" | "concept"): string[] {

@@ -19,7 +19,7 @@ const MS_PER_SECOND = 1000;
 /** How long a warm renderer with nothing to draw keeps the simulator before letting it go. */
 export const IDLE_RELEASE_MS = 90_000;
 /** Why a preview failed when another Codual process kept the simulator the whole time it waited. */
-export const SIMULATOR_BUSY = "Another Codual window is using the simulator. Close it, then Try again.";
+export const SIMULATOR_BUSY = "Another Codual window is using the simulator. Close it, then Load again.";
 const NAME_LENGTH = 24;
 /** Bumped whenever the renderers draw the same code differently, so no older picture is reused. */
 export const RENDER_VERSION = 7;

@@ -16,7 +16,7 @@ import {
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
-import { API, type AskRequestBody, askRequestSchema, type Snapshot, startedAskSchema } from "../api.js";
+import { API, askKind, type Snapshot, startedAskSchema, type WordedAsk, wordedAskSchema } from "../api.js";
 import { readSessionFile } from "../session-file.js";
 import { connectWorkspace, type WorkspaceConnection } from "./workspace-client.js";
 
@@ -103,7 +103,7 @@ export function registerChatTools(server: McpServer, project: ProjectFinder, wai
       description:
         "Whether a Codual Variants workspace is running for this project, and what it shows: the project's screens, the " +
         "open screen with the variant on the phone (asks grow from it), its parts and what's fixed, and every variant's " +
-        "state.",
+        "state, with the kind of ask that made it (madeBy: explore, refine or redo) and from which variant.",
       inputSchema: z.strictObject({}),
     },
     () => withWorkspace(async (workspace) => statusOf(await workspace.next(() => true), workspace.page)),
@@ -129,6 +129,7 @@ async function connect(file: string, waitMs: number): Promise<WorkspaceConnectio
 }
 
 function statusOf(snapshot: Snapshot, page: string) {
+  const made = madeBy(snapshot);
   return {
     page,
     project: snapshot.project.name,
@@ -145,10 +146,17 @@ function statusOf(snapshot: Snapshot, page: string) {
       id,
       name: nameOf(snapshot, id),
       ...status,
+      ...made.get(id),
     })),
     error: snapshot.error,
   };
 }
+
+/** What kind of ask made each variant, and from which; nothing for the screen as it is. */
+const madeBy = ({ asks }: Snapshot) =>
+  new Map(
+    asks.flatMap((ask) => ask.variants.map((id) => [id, { madeBy: askKind(ask), from: ask.from }] as const)),
+  );
 
 const nameOf = (snapshot: Snapshot, variant: string) => snapshot.details[variant]?.name ?? variant;
 
@@ -162,7 +170,7 @@ const partsOf = (snapshot: Snapshot, variant: string) =>
 async function ask(workspace: WorkspaceConnection, input: AskInput, root: string) {
   const opened = await openScreen(workspace, input.screen);
   const from = input.from === undefined ? opened.tree.current : variantNamed(opened, input.from);
-  const request = askRequestSchema.parse({
+  const request = wordedAskSchema.parse({
     ...requestFor(input, opened, from),
     ...(await referencesOf(input, root)),
   });
@@ -209,7 +217,7 @@ async function openScreen(workspace: WorkspaceConnection, screen: string): Promi
 }
 
 /** The ask the page would send, with the screen's Fixed unless the input says otherwise. */
-function requestFor(input: AskInput, opened: Snapshot, from: string): AskRequestBody {
+function requestFor(input: AskInput, opened: Snapshot, from: string): WordedAsk {
   const keep = input.fixed === undefined ? opened.fixed : keepOf(input.fixed);
   const selection =
     input.part === undefined

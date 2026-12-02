@@ -7,6 +7,7 @@ import type {
   VariantDetails,
   VariantsSnapshot,
   VariantsSource,
+  WordedAskRequest,
 } from "../../src/types.js";
 
 const PLATFORMS = ["ios", "android", "react-native"] as const;
@@ -143,4 +144,11 @@ export function fakeSource(first: VariantsSnapshot = acmeSnapshot()) {
     for (const listener of listeners) listener();
   }
   return { source, publish };
+}
+
+/** The first ask sent to a fake source, which must be a worded one. */
+export function firstAsk({ ask }: ReturnType<typeof fakeSource>["source"]): WordedAskRequest {
+  const request = ask.mock.calls[0]?.[0];
+  if (request === undefined || request.mode === "redo") throw new Error("No worded ask was sent.");
+  return request;
 }

@@ -10,7 +10,7 @@ export const IS_FLOW_ASKING_READY = false;
 /** How the ask box names your current screen as where an ask grows from. */
 const CURRENT_SCREEN = "your current screen";
 const NO_FLOW_SCREENS = "This flow has no screens to preview yet.";
-const STILL_DRAFTING = "Wait for this variant to be drafted, or show another one.";
+export const STILL_DRAFTING = "Wait for this variant to be drafted, or show another one.";
 
 interface ShownViewInput {
   readonly snapshot: VariantsSnapshot;

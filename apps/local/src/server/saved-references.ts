@@ -4,7 +4,7 @@ import { imageTypeOfBase64, type Reference, resolveInside } from "@codual/varian
 import { SAVED_IMAGE_FILE, type SavedReference } from "../api.js";
 
 /**
- * The references each ask was sent with, kept in Codual's own folder so Retry and Edit can send them again: images as
+ * The references each ask was sent with, kept in Codual's own folder so Ask again, Edit and Redo can send them again: images as
  * files named by their content, links as they are. Only files named like a saved image are ever read.
  */
 export class SavedReferences {

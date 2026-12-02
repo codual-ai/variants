@@ -4,8 +4,8 @@ import { RunningStrip } from "../asks/running-strip.js";
 import { NameFailure } from "../asks/variant-name.js";
 import { RoundsView } from "../tree/rounds-view.js";
 import { canPreview } from "../variant-state.js";
+import { roundActionsOf } from "../workspace/ask-again.js";
 import { askingOf } from "../workspace/asking.js";
-import { roundActionsOf } from "../workspace/retry.js";
 import type { ShownView } from "../workspace/shown-view.js";
 import type { WorkspaceModel } from "../workspace/use-workspace-model.js";
 

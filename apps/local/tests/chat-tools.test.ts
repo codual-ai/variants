@@ -240,6 +240,18 @@ describe("the chat tools", () => {
     expect(runs[1]?.request.baseCommit).toBe(gitIn(app.repo, "rev-parse", "variants/run1/1"));
   });
 
+  it("say what made each variant: an explore, a refine or a redo, and from which", async () => {
+    const { tools, runs, snapshots, post } = await runningWorkspace();
+    await tools.call("variants_ask", TRY_LAYOUTS);
+    await runs[0]!.accept(1, { [SCREEN_FILE]: "export default function PaywallScreen() { return 8; }\n" });
+    await finishAll(runs, snapshots);
+    await post("/api/ask", { mode: "redo", from: "run1/1" });
+    const { variants } = JSON.parse((await tools.call("variants_status")).text);
+    expect(variants[0]).not.toHaveProperty("madeBy");
+    expect(variants[1]).toMatchObject({ id: "run1/1", madeBy: "explore", from: "original" });
+    expect(variants.at(-1)).toMatchObject({ id: "run2/1", madeBy: "redo", from: "run1/1" });
+  });
+
   it("start from a variant the user names, leaving the phone as it is", async () => {
     const { tools, runs, pick, snapshots } = await runningWorkspace();
     await tools.call("variants_ask", { ...TRY_LAYOUTS, count: 2 });

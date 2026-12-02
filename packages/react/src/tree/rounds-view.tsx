@@ -1,16 +1,14 @@
-import type { Tree, Variant } from "@codual/variants-core/browser";
-import { LoaderCircle, RotateCw } from "lucide-react";
-import { useRef, useState } from "react";
+import type { Tree } from "@codual/variants-core/browser";
+import { LoaderCircle } from "lucide-react";
+import { useRef } from "react";
 import { variantCount } from "../ask-summary.js";
 import { StarterAsks } from "../asks/starter-asks.js";
 import type { ShownAsk } from "../shown-asks.js";
-import { Button } from "../ui/button.js";
-import { cn } from "../ui/cn.js";
 import { previewStatus } from "../variant-state.js";
 import { EmptyTree } from "./empty-tree.js";
 import { buildOutline } from "./outline.js";
 import { RoundSection } from "./round-section.js";
-import { repeatedTitles, type TreeData, variantsIn } from "./tree-data.js";
+import { repeatedTitles, type TreeData } from "./tree-data.js";
 import { PathOnlyChip, TreeOptions } from "./tree-options.js";
 import { TreeOutline } from "./tree-outline.js";
 import { TreeSplit } from "./tree-split.js";
@@ -36,7 +34,7 @@ const roundCount = (count: number) => (count === 1 ? "1 round" : `${count} round
  * below.
  */
 export function RoundsView({ tree, asks, visited, ...shared }: RoundsViewProps) {
-  const { details, platform, previewing, onPreview, onRetryPreview } = shared;
+  const { details, platform, previewing, onPreview } = shared;
   const [root] = tree.variants;
   const outline = buildOutline(asks);
   const phoneRound = outline.roundOf.get(previewing) ?? null;
@@ -62,16 +60,9 @@ export function RoundsView({ tree, asks, visited, ...shared }: RoundsViewProps) 
     phoneRound,
     versions: versionsOf(previewing, root.id, asks),
   };
-  const failed = asks
-    .flatMap((ask) => variantsIn(data, ask.variants))
-    .filter((variant) => previewStatus(variant, details[variant.id], platform).kind === "failed");
-
   return (
     <>
       <PanelHeader asks={asks} rounds={outline.rounds.size} view={view} />
-      {failed.length > 0 && onRetryPreview !== undefined && (
-        <RetryAll failed={failed} onRetryPreview={onRetryPreview} />
-      )}
       {asks.length === 0 ? (
         <div className="variants-scroll flex min-h-0 flex-1 flex-col gap-2 border-b border-border">
           <div className="mx-auto w-full max-w-120 px-4 pt-4">
@@ -127,40 +118,6 @@ function PanelHeader({ asks, rounds, view }: PanelHeaderProps) {
       <span className="ml-auto flex shrink-0 items-center">
         {rounds > 0 && <TreeOptions view={view} triggerRef={options} />}
       </span>
-    </div>
-  );
-}
-
-/**
- * "2 without a preview · Try again", which draws each again once: it stays off until the failed previews change, so
- * a second click sends nothing more.
- */
-function RetryAll({
-  failed,
-  onRetryPreview,
-}: {
-  readonly failed: readonly Variant[];
-  readonly onRetryPreview: (variantId: string) => void;
-}) {
-  const ids = failed.map((variant) => variant.id).join("\n");
-  const [retried, setRetried] = useState<string | null>(null);
-  const isRetrying = retried === ids;
-  return (
-    <div className="shrink-0 border-b border-border px-3 py-1">
-      <Button
-        variant="ghost"
-        size="xs"
-        className="font-normal"
-        aria-disabled={isRetrying || undefined}
-        onClick={() => {
-          if (isRetrying) return;
-          setRetried(ids);
-          for (const variant of failed) onRetryPreview(variant.id);
-        }}
-      >
-        <RotateCw aria-hidden className={cn(isRetrying && "animate-spin motion-reduce:animate-none")} />
-        {failed.length} without a preview · Try again
-      </Button>
     </div>
   );
 }

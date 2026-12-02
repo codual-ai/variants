@@ -18,7 +18,7 @@ interface RoundTitleProps {
   readonly end: ReactNode;
 }
 
-/** "Round 1: Make the table calm · 3 variants", which opens the whole ask, then Retry, Edit and what goes at the end. */
+/** "Round 1: Make the table calm · 3 variants", which opens the whole ask, then Ask again, Edit and what goes at the end. */
 export function RoundTitle({ data, ask, end }: RoundTitleProps) {
   const actions = data.roundActions(ask);
   const status = roundStatus(data, ask);
@@ -61,10 +61,16 @@ export function TitleRow({ end, children }: { readonly end: ReactNode; readonly 
   );
 }
 
+/** How an ask came from where it started: "Explored from", "Refined", or "Another take on" for a redo. */
+function originVerb({ mode, quickAsk }: ShownAsk): string {
+  if (quickAsk === "redo") return "Another take on";
+  return mode === "refine" ? "Refined" : "Explored from";
+}
+
 interface WholeAskProps {
   readonly data: TreeData;
   readonly ask: ShownAsk;
-  /** What Retry and Edit can't repeat exactly. */
+  /** What Ask again and Edit can't repeat exactly. */
   readonly notes: readonly string[];
   /** The title, which opens it. */
   readonly children: ReactNode;
@@ -91,7 +97,7 @@ function WholeAsk({ data, ask, notes, children }: WholeAskProps) {
       >
         <p className="whitespace-pre-line wrap-anywhere">{askText(ask)}</p>
         <p className="wrap-anywhere text-variants-meta text-muted-foreground">
-          {ask.mode === "refine" ? "Refined" : "Explored from"} {fromName(data, ask)}
+          {originVerb(ask)} {fromName(data, ask)}
           {startedAt !== undefined && (
             <>
               {" · "}

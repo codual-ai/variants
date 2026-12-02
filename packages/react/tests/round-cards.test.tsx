@@ -32,16 +32,13 @@ describe("a round's cards", () => {
     expect(card("Warm minimal").querySelector(".animate-spin") !== null).toBe(isSpinning);
   });
 
-  it("tries a failed preview again from its card without previewing it, and from the header for all once", async () => {
+  it("tries a failed preview again from its card without previewing it", async () => {
     const failed = { phase: "failed", reason: "" } as const;
     const { source, user } = renderWorkspace(fakeSource(withDetails({ preview: failed })));
     expect(card("Warm minimal")).toHaveAccessibleName(/, no preview$/);
-    await user.click(screen.getByRole("button", { name: "Try again: Warm minimal, Round 1" }));
+    await user.click(screen.getByRole("button", { name: "Load again: Warm minimal, Round 1" }));
     expect(source.retryPreview).toHaveBeenCalledWith("minimal");
     expect(card("Warm minimal")).toHaveAttribute("aria-pressed", "false");
-    const all = screen.getByRole("button", { name: "1 without a preview · Try again" });
-    await user.dblClick(all);
-    expect(source.retryPreview).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -68,7 +65,7 @@ describe("the preview under the phone", () => {
     expect(preview).not.toHaveTextContent(/\d:\d\d/);
   });
 
-  it("says why a preview failed, with Try again and the code changes", async () => {
+  it("says why a preview failed, with Load again and the code changes", async () => {
     const failed = { phase: "failed", reason: "The simulator took too long" } as const;
     const { source, user } = renderWorkspace(fakeSource(withDetails({ preview: failed })));
     await user.click(card("Warm minimal"));
@@ -78,7 +75,7 @@ describe("the preview under the phone", () => {
       "href",
       "/diff/minimal",
     );
-    await user.click(within(preview).getByRole("button", { name: "Try again" }));
+    await user.click(within(preview).getByRole("button", { name: "Load again" }));
     expect(source.retryPreview).toHaveBeenCalledWith("minimal");
   });
 });

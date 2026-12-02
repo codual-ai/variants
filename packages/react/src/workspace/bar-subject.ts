@@ -1,7 +1,8 @@
 import type { BarSubject } from "../stage/variant-bar.js";
 import type { ActionOutcome } from "../types.js";
-import { previewStatus } from "../variant-state.js";
-import type { ShownView } from "./shown-view.js";
+import { canPreview, previewStatus } from "../variant-state.js";
+import { waitsFor } from "./ask-again.js";
+import { type ShownView, STILL_DRAFTING } from "./shown-view.js";
 import { roundmatesOf } from "./siblings.js";
 import { renamingOf } from "./use-naming.js";
 import type { WorkspaceModel } from "./use-workspace-model.js";
@@ -32,6 +33,10 @@ export function barSubjectOf(model: WorkspaceModel, view: ShownView): BarSubject
     action: pending.actionOf(shown.id),
     diffUrl: source.diffUrl?.(shown.id),
     onUse: () => act("use", (id) => source.use(id)),
+    redo: {
+      off: canPreview(shown) ? waitsFor(model) : STILL_DRAFTING,
+      onRedo: () => void pending.run("ask", shown.id, () => source.ask({ mode: "redo", from: shown.id })),
+    },
     onUndo: undoUse && (() => act("undo", undoUse)),
     onRetryPreview,
     place: round.length > 1 ? `${nameOf(shown.id)}, ${round.indexOf(shown.id) + 1} of ${round.length}` : "",

@@ -50,7 +50,7 @@ interface PreviewPlaceholderProps {
   readonly status: PreviewStatus;
   /** A tree card's small picture, or the big phone. */
   readonly size: "card" | "phone";
-  /** Whether it says its status in words; a failed card leaves room for Try again, and its name says it. */
+  /** Whether it says its status in words; a failed card leaves room for Load again, and its name says it. */
   readonly showsLabel?: boolean;
 }
 

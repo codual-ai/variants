@@ -24,7 +24,7 @@ export interface WorkspaceOptions {
   factsProvider: FactsProvider;
   store: Store;
   previews: Previews;
-  /** Where each ask's references are kept, for Retry and Edit. */
+  /** Where each ask's references are kept, for Ask again, Edit and Redo. */
   references: SavedReferences;
   startRun: StartRun;
   /** Asks the user's coding agent to search the web for examples to borrow style from; absent when it can't. */

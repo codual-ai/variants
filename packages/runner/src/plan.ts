@@ -3,7 +3,7 @@ import { MIN_DIFFERING_CHOICES } from "@codual/variants-fingerprint";
 import { z } from "zod";
 import { ASPECT_NAMES } from "./aspect-names.js";
 
-/** A run makes up to this many variants: one to refine a variant, several to explore. */
+/** A run makes up to this many variants: one to refine or redo a variant, several to explore. */
 export const MAX_VARIANTS = MAX_EXPLORE;
 /** A run starts at most this many replacements, each for a variant rejected for good. */
 export const MAX_REPLACEMENTS = 6;
@@ -192,4 +192,5 @@ function differingCount(first: Direction, second: Direction): number {
 
 const choiceKey = (choice: Choice) => `${choice.aspect}:${normalized(choice.name)}`;
 
-const normalized = (text: string) => text.toLowerCase().replace(WHITESPACE, " ").trim();
+/** Text as plans compare it: case and spacing aside. */
+export const normalized = (text: string) => text.toLowerCase().replace(WHITESPACE, " ").trim();

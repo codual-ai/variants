@@ -41,7 +41,7 @@ const SIZES = {
 
 /**
  * One variant: its first screen (or its preview status in words) and its name. Clicking it puts it on the
- * phone; a failed preview has its own Try again.
+ * phone; a failed preview has its own Load again.
  */
 export function VariantCard(props: VariantCardProps) {
   const { data, variant, label, group, place, isTabStop, size } = props;
@@ -81,7 +81,7 @@ export function VariantCard(props: VariantCardProps) {
                 <PreviewPlaceholder
                   status={status}
                   size={SIZES[size].placeholder}
-                  // A small failed card only has room for Try again.
+                  // A small failed card only has room for Load again.
                   showsLabel={size === "large" || !canRetry}
                 />
               }
@@ -94,12 +94,12 @@ export function VariantCard(props: VariantCardProps) {
         <Button
           variant="outline"
           size="xs"
-          aria-label={`Try again: ${name}, ${group}`}
+          aria-label={`Load again: ${name}, ${group}`}
           onClick={() => onRetryPreview(variant.id)}
           className="mt-1.5 self-start"
         >
           <RotateCw aria-hidden />
-          Try again
+          Load again
         </Button>
       )}
     </div>
