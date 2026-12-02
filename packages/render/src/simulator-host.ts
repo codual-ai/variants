@@ -82,7 +82,7 @@ export async function bootDevice(
   const udid = await simulator.ownSimulator(cacheDir, deviceType);
   // Recorded before booting, so a boot that times out still gets shut down.
   await teardown.add(() => closeDevice(udid, bundleId));
-  await simulator.boot(udid);
+  await simulator.boot(udid, teardown.signal);
   await simulator.fixStatusBar(udid);
   return udid;
 }

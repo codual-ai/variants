@@ -17,7 +17,7 @@ import { OUT_OF_TIME, withinBudget } from "./preview-budget.js";
 import { classifyFailure, TOOK_TOO_LONG } from "./preview-failure.js";
 import { type LinePlace, PreviewLine } from "./preview-line.js";
 import { drawOrder, PreviewQueue } from "./preview-queue.js";
-import type { FailedPreview, PreviewTries } from "./preview-retries.js";
+import type { FailedPreview, PreviewTries, SimulatorBeforeTry } from "./preview-retries.js";
 import { type Previews, RENDER_VERSION } from "./previews.js";
 import { NOTHING_TO_REDO, redoOf } from "./redo.js";
 import { branchCommit, changedFiles, headCommit } from "./repo.js";
@@ -105,7 +105,7 @@ export class Asking {
     this.#autoRetries = new AutoRetries(
       {
         failedPreviews: () => this.#failedDesigns(),
-        redraw: (design) => this.#redraw(design),
+        redraw: (design, simulator) => this.#redraw(design, simulator),
         fail: options.fail,
       },
       options.previewTries?.retryWaitMs,
@@ -357,12 +357,26 @@ export class Asking {
   }
 
   #showVariant(screen: ScreenSummary, variantId: string, place: LinePlace = "back"): Promise<void> {
-    return this.#show(
-      screen,
-      variantId,
-      () => branchCommit(this.options.repo, usable(this.treeOf(screen.id), variantId).branch),
-      place,
-    );
+    return this.#show(screen, variantId, this.#commitOf(screen, variantId), place);
+  }
+
+  /** Where a design's code is: the screen's root commit for its current code, else its variant's branch. */
+  #commitOf(screen: ScreenSummary, variantId: string): () => Promise<string> {
+    if (variantId === ROOT_ID) return async () => this.#screenState(screen.id).rootCommit;
+    return () => branchCommit(this.options.repo, usable(this.treeOf(screen.id), variantId).branch);
+  }
+
+  /** Whether the design's failed preview has had every automatic try, so only Load again draws it. */
+  isOutOfTries(screenId: string, variantId: string): boolean {
+    return this.#autoRetries.isOutOfTries(this.#keyOf(screenId, variantId));
+  }
+
+  /** Load again: draws a failed preview once more, with a fresh set of automatic tries. */
+  retryPreview(screen: ScreenSummary, variantId: string) {
+    if (variantId !== ROOT_ID) usable(this.treeOf(screen.id), variantId);
+    if (this.#screenState(screen.id).views[variantId]?.previewFailed !== true) return;
+    this.#autoRetries.forget(this.#keyOf(screen.id, variantId));
+    void this.#show(screen, variantId, this.#commitOf(screen, variantId));
   }
 
   /** The open screen's failed previews, newest first: its ready variants', then its current code's. */
@@ -382,19 +396,27 @@ export class Asking {
       .reverse();
   }
 
-  /** Draws a failed preview again, behind every other; taken out of line, it stays failed as it was. */
-  async #redraw({ key, screen, variantId }: FailedDesign): Promise<void> {
+  /**
+   * Draws a failed preview again, behind every other, counting the try and restarting Codual's simulator first (if
+   * `simulator` says so) when its turn comes; taken out of line before that, it stays failed as it was.
+   */
+  async #redraw({ key, screen, variantId }: FailedDesign, simulator: SimulatorBeforeTry): Promise<void> {
     const screenState = this.#screenState(screen.id);
     const reason = screenState.views[variantId]?.previewReason ?? null;
-    const drawing =
-      variantId === ROOT_ID
-        ? this.#show(screen, ROOT_ID, async () => screenState.rootCommit, "last")
-        : this.#showVariant(screen, variantId, "last");
+    const commitOf = this.#commitOf(screen, variantId);
+    const restartingFirst = async () => {
+      this.#autoRetries.noteTry(key);
+      if (simulator === "restarted") await this.options.previews.restart(platformOf(screen));
+      return commitOf();
+    };
+    const drawing = this.#show(screen, variantId, restartingFirst, "last");
+    // Failed again before it leaves the line, so no snapshot shows it with neither a picture nor a reason.
     const leave = () => {
       const view = screenState.views[variantId];
-      if (!this.#line.drop(key) || view === undefined) return;
+      if (this.#line.position(key) === undefined || view === undefined) return;
       view.previewFailed = true;
       view.previewReason = reason;
+      this.#line.drop(key);
     };
     this.#retrying = { screen: screen.id, leave };
     await drawing.finally(() => {

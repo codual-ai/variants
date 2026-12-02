@@ -251,6 +251,34 @@ describe("the simulator", () => {
     expect(events.indexOf("stopped")).toBe(1);
   });
 
+  it("restarts only its own started, idle renderer, never one still starting or waiting for another window", async () => {
+    const { renderer } = fakeRenderer();
+    let letGo = () => {};
+    const waiting = (hooks: RendererHooks): Renderer => ({
+      ...renderer,
+      start: vi.fn(async () => {
+        hooks.onLockWait();
+        await new Promise<void>((resolve) => {
+          letGo = resolve;
+        });
+      }),
+    });
+    const previews = new Previews(
+      (_platform, hooks) => waiting(hooks),
+      path.join(await tempDir(), "previews"),
+    );
+    await previews.restart("ios");
+    expect(renderer.stop).not.toHaveBeenCalled();
+    const readying = previews.ready("ios");
+    await vi.waitFor(() => expect(previews.isBlocked("ios")).toBe(true));
+    await previews.restart("ios");
+    expect(renderer.stop).not.toHaveBeenCalled();
+    letGo();
+    expect(await readying).toBe(true);
+    await previews.restart("ios");
+    expect(renderer.stop).toHaveBeenCalledTimes(1);
+  });
+
   it("says it is waiting while another Codual window holds the simulator, then fails in the renderer's words", async () => {
     const { renderer } = fakeRenderer();
     const busyError = "Another Codual preview host (process 1) is still using it.";

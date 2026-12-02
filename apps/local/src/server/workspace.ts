@@ -159,6 +159,11 @@ export class Workspace {
     this.#changed();
   }
 
+  /** Load again: draws a failed preview of the open screen once more, with a fresh set of automatic tries. */
+  retryPreview(variantId: string): Promise<void> {
+    return this.#act(async () => this.#asking.retryPreview(this.#open().screen, variantId));
+  }
+
   /** Fixes or frees one aspect on the open screen for the next ask. */
   fix(aspect: Aspect, isFixed: boolean): Promise<void> {
     return this.#act(async () => {
@@ -346,6 +351,7 @@ export class Workspace {
       tree,
       rejected: this.#asking.rejectedOn(screen.id),
       livePreview: (variantId) => this.#asking.previewPhase(screen, variantId),
+      isOutOfTries: (variantId) => this.#asking.isOutOfTries(screen.id, variantId),
       lastUse:
         this.#lastUse?.screen === screen.id && this.#lastUse.variant === screenState.used
           ? { files: this.#lastUse.files.length, replaced: this.#lastUse.replaced?.variant }

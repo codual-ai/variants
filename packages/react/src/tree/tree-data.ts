@@ -28,6 +28,8 @@ export interface TreeData {
   /** The asks to start from on your current screen. */
   readonly starters: StarterAsksProps;
   readonly onPreview: (variantId: string) => void;
+  /** Draws a preview again, once the simulator failed it every time; absent when the source can't. */
+  readonly onLoadAgain: ((variantId: string) => void) | undefined;
 }
 
 /** What a round that didn't run to its end says on its row. */

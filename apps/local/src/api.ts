@@ -32,6 +32,7 @@ export const API = {
   stop: "/api/stop",
   dismissEmptyAsk: "/api/ask/dismiss",
   undoUse: "/api/use/undo",
+  retryPreview: "/api/preview/retry",
   previews: "/api/previews/",
 } as const;
 
@@ -80,7 +81,11 @@ export const previewPhaseSchema = z.discriminatedUnion("phase", [
   z.strictObject({ phase: z.literal("drawing"), startedAt: z.number().nonnegative() }),
   z.strictObject({ phase: z.literal("blocked"), reason: z.string().min(1) }),
   z.strictObject({ phase: z.literal("ready") }),
-  z.strictObject({ phase: z.literal("failed"), reason: z.string() }),
+  z.strictObject({
+    phase: z.literal("failed"),
+    reason: z.string(),
+    canLoadAgain: z.literal(true).optional(),
+  }),
 ]);
 
 const variantDetailsSchema = z.strictObject({

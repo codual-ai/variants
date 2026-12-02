@@ -9,6 +9,10 @@ export type PreviewFailure =
 
 export type FailureKind = PreviewFailure["kind"];
 
+/** Why a preview the simulator failed still has none after every automatic try. */
+export const NO_RESPONSE = "The simulator didn't respond.";
+const WAS_BUSY = "Another Codual window was using the simulator.";
+
 /** Why a preview failed when it ran out of time. */
 export const TOOK_TOO_LONG = "The simulator took too long.";
 
@@ -44,16 +48,20 @@ const RULES: readonly (readonly [RegExp, PreviewFailure])[] = [
   [NO_SWIFT_PREVIEW, setup("Previews need a #Preview for this screen. Add one to its file.")],
   [UNUSABLE_SWIFT_PREVIEW, setup("Codual can't use this screen's #Preview yet.")],
   [UNREADABLE_SCREEN, setup("Codual can't read this screen's code yet.")],
-  [SIMULATOR_BUSY, simulator("Another Codual window was using the simulator.")],
+  [SIMULATOR_BUSY, simulator(WAS_BUSY)],
   [TOO_LONG, simulator(TOOK_TOO_LONG)],
   [OFFLINE, simulator("Codual couldn't download what previews need. Check your internet connection.")],
-  [NOT_RESPONDING, simulator("The simulator didn't respond.")],
+  [NOT_RESPONDING, simulator(NO_RESPONSE)],
   [DOESNT_BUILD, code("This design's code doesn't build.")],
   [CRASH, code("This design crashed when it opened.")],
 ];
 
 /** What any other failure is: the design's, never retried, so an unknown failure can't loop. */
 const UNKNOWN = code("This design's preview couldn't be drawn.");
+
+/** Why a simulator failure still has no preview after every automatic try: another window, or no answer. */
+export const afterLastTry = ({ reason }: PreviewFailure) =>
+  reason === WAS_BUSY ? "Another Codual window is using the simulator." : NO_RESPONSE;
 
 /** Sorts a renderer's error, or a saved reason from an older version, by the words the renderers use. */
 export function classifyFailure(error: string): PreviewFailure {

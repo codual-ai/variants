@@ -20,6 +20,7 @@ export type BarSubject = CurrentSubject | VariantSubject;
 interface CurrentSubject {
   readonly kind: "current";
   readonly status: PreviewStatus;
+  readonly onLoadAgain: (() => void) | undefined;
 }
 
 interface VariantSubject {
@@ -39,6 +40,8 @@ interface VariantSubject {
   readonly diffUrl: string | undefined;
   readonly onUse: () => void;
   readonly redo: RedoProps;
+  /** Draws its preview again, once the simulator failed it every time; absent otherwise. */
+  readonly onLoadAgain: (() => void) | undefined;
   /** Puts the files it wrote back; absent when the source can't. */
   readonly onUndo: (() => void) | undefined;
   /** Where it landed in its round, for screen readers: "Warm glow table, 2 of 3". */
@@ -66,14 +69,14 @@ const NAME = "min-w-0 py-1.25 text-variants-title";
 const ACTIONS = "flex shrink-0 items-center gap-2";
 const LINES = "max-w-sm text-variants-meta";
 
-function CurrentRows({ status }: CurrentSubject) {
+function CurrentRows({ status, onLoadAgain }: CurrentSubject) {
   return (
     <>
       <div className={ROW}>
         <h2 className={NAME}>Your current screen</h2>
       </div>
       <div className={LINES}>
-        <PreviewFailure status={status} diffUrl={undefined} />
+        <PreviewFailure status={status} diffUrl={undefined} onLoadAgain={onLoadAgain} />
       </div>
     </>
   );
@@ -139,7 +142,7 @@ function BarLines(subject: VariantSubject) {
           {action.reason}
         </p>
       )}
-      <PreviewFailure status={status} diffUrl={subject.diffUrl} />
+      <PreviewFailure status={status} diffUrl={subject.diffUrl} onLoadAgain={subject.onLoadAgain} />
       <p className="text-pretty text-muted-foreground">
         {[!hasNews && why, replaces].filter(Boolean).join(" · ")}
       </p>

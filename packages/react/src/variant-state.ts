@@ -10,7 +10,7 @@ export type PreviewStatus =
   | { readonly kind: "waiting"; readonly position: number }
   | { readonly kind: "drawing"; readonly startedAt: number }
   | { readonly kind: "blocked"; readonly reason: string }
-  | { readonly kind: "failed"; readonly reason: string }
+  | { readonly kind: "failed"; readonly reason: string; readonly canLoadAgain: boolean }
   | { readonly kind: "ready" };
 
 export type PlatformState = "ready" | "rendering";
@@ -50,7 +50,7 @@ export function previewStatus(
     case "blocked":
       return { kind: "blocked", reason: preview.reason };
     case "failed":
-      return { kind: "failed", reason: preview.reason };
+      return { kind: "failed", reason: preview.reason, canLoadAgain: preview.canLoadAgain === true };
     default:
       return { kind: "waiting", position: 1 };
   }

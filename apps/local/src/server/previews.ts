@@ -84,7 +84,10 @@ export const STOPPED_WHILE_WAITING = "The previews stopped before this one could
 
 export class Previews {
   /** Each platform's renderer, with its start; a failed start is forgotten, so the next render tries again. */
-  readonly #running = new Map<Platform, { renderer: Renderer; started: Promise<void> }>();
+  readonly #running = new Map<
+    Platform,
+    { renderer: Renderer; started: Promise<void>; hasStarted: boolean }
+  >();
   /** The previews drawn or being drawn, by name; a failed one is forgotten, so the next render tries again. */
   readonly #drawn = new Map<string, Promise<Preview>>();
   /** How many renders each platform has under way, and the timer that stops it once it has none. */
@@ -135,6 +138,17 @@ export class Previews {
     if (running === undefined) return;
     this.#running.delete(job.platform);
     this.#setBlocked(job.platform, false);
+    await this.#stopRenderer(running.renderer);
+  }
+
+  /**
+   * Stops the platform's renderer, shutting down the simulator Codual booted for it, so the next render starts both
+   * afresh. Nothing while it renders or is still starting (waiting for another Codual window, say), or isn't running.
+   */
+  async restart(platform: Platform): Promise<void> {
+    const running = this.#running.get(platform);
+    if (running?.hasStarted !== true || (this.#busy.get(platform) ?? 0) > 0) return;
+    this.#running.delete(platform);
     await this.#stopRenderer(running.renderer);
   }
 
@@ -235,10 +249,13 @@ export class Previews {
 
   /** Whether the platform's renderer starts, so its previews can be drawn here at all. */
   ready(platform: Platform): Promise<boolean> {
-    return this.#start(platform).then(
-      () => true,
-      () => false,
-    );
+    this.#claim(platform);
+    return this.#start(platform)
+      .then(
+        () => true,
+        () => false,
+      )
+      .finally(() => this.#letGo(platform));
   }
 
   /** The picture of a preview `render` drew. */
@@ -268,6 +285,7 @@ export class Previews {
     };
     const entry = {
       renderer,
+      hasStarted: false,
       started: Promise.all(this.#stopping)
         .then(ownsIt)
         .then(() => this.#handOver(platform))
@@ -277,6 +295,7 @@ export class Previews {
     this.#running.set(platform, entry);
     try {
       await entry.started;
+      entry.hasStarted = true;
     } catch (error) {
       if (this.#running.get(platform) === entry) this.#running.delete(platform);
       throw error;

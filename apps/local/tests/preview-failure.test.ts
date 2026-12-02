@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classifyFailure, TOOK_TOO_LONG } from "../src/server/preview-failure.js";
+import { afterLastTry, classifyFailure, TOOK_TOO_LONG } from "../src/server/preview-failure.js";
 
 // What the renderers and the previews really say, word for word.
 const SAID = {
@@ -68,5 +68,13 @@ describe("why a preview failed", () => {
   it("reads a compile error that only mentions the simulator's words as the code's", () => {
     expect(classifyFailure("Timer.swift:4:2: 'took too long' is not a member").kind).toBe("code");
     expect(classifyFailure("Paywall.kt:9:1 Unresolved reference: simctl").kind).toBe("code");
+  });
+
+  it("says, after every try, that another window is using the simulator, or that it didn't respond", () => {
+    const busy = classifyFailure(
+      "Another Codual preview host (process 7) is still using this cache's simulators.",
+    );
+    expect(afterLastTry(busy)).toBe("Another Codual window is using the simulator.");
+    expect(afterLastTry(classifyFailure("Metro exited with code 1."))).toBe("The simulator didn't respond.");
   });
 });

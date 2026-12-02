@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createQueue } from "../src/queue.js";
 import { createTeardown } from "../src/teardown.js";
+import { warmRenderer } from "../src/warm-renderer.js";
 
 async function collect<T>(stream: AsyncIterable<T>) {
   const all: T[] = [];
@@ -72,5 +73,46 @@ describe("createTeardown", () => {
       }),
     ).rejects.toThrow(/stopped while it was starting/);
     expect(stopped).toEqual(["metro"]);
+  });
+});
+
+describe("stopping a renderer that is still starting", () => {
+  it("shuts its simulator down before it lets the lock go, so never after another window took it", async () => {
+    const stopped: string[] = [];
+    let booted = () => {};
+    const renderer = warmRenderer({
+      platform: "ios",
+      async start(teardown) {
+        await teardown.add(async () => void stopped.push("lock"));
+        await new Promise<void>((resolve) => {
+          booted = resolve;
+        });
+        await teardown.add(async () => void stopped.push("simulator"));
+      },
+      async *render() {},
+    });
+    const starting = renderer.start().catch(() => undefined);
+    await Promise.resolve();
+    const stopping = renderer.stop();
+    booted();
+    await Promise.all([starting, stopping]);
+    expect(stopped).toEqual(["simulator", "lock"]);
+  });
+
+  it("returns promptly when what the start waits on ends as stopping begins, as the first build does", async () => {
+    const renderer = warmRenderer({
+      platform: "ios",
+      async start(teardown) {
+        // A build of many minutes, which ends when the renderer starts stopping.
+        await new Promise<void>((_resolve, reject) => {
+          teardown.signal.addEventListener("abort", () => reject(teardown.signal.reason), { once: true });
+        });
+      },
+      async *render() {},
+    });
+    const starting = renderer.start().catch((error: unknown) => error);
+    await Promise.resolve();
+    await renderer.stop();
+    expect(await starting).toBeInstanceOf(Error);
   });
 });

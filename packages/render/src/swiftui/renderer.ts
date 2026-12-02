@@ -71,19 +71,18 @@ async function startHost(cacheDir: string, deviceType: string, teardown: Teardow
   const root = await prepareHarness(cacheDir);
   const signals = await startSignalServer();
   await teardown.add(() => signals.close());
-  const builds = new AbortController();
-  await teardown.add(async () => builds.abort());
   // The first build and the first boot each take a while, so they run side by side; both finish before a
   // failure is thrown, so stopping never races a boot still in progress.
   const [built, booted] = await Promise.allSettled([
-    buildEmptyHost(root, builds.signal),
+    buildEmptyHost(root, teardown.signal),
     bootDevice(cacheDir, deviceType, BUNDLE_ID, teardown),
   ]);
   if (built.status === "rejected") throw built.reason;
   if (booted.status === "rejected") throw booted.reason;
   const device = { type: deviceType, udid: booted.value };
   const stubs = { types: new Set<string>(), modules: new Set<string>() };
-  const host: Host = { root, signals, builds: builds.signal, stubs, teardown, device, running: undefined };
+  // Builds stop as soon as the renderer starts stopping, so a stop never waits for one, first build included.
+  const host: Host = { root, signals, builds: teardown.signal, stubs, teardown, device, running: undefined };
   await openApp(host);
   return host;
 }

@@ -49,14 +49,13 @@ export class PreviewLine {
     return done;
   }
 
-  /** Takes the preview under `key` out of line if it is still waiting, settling it; whether it was. */
-  drop(key: string): boolean {
+  /** Takes the preview under `key` out of line, settling it, if it is still waiting. */
+  drop(key: string) {
     const index = this.#waiting.findIndex((each) => each.key === key);
-    if (index === -1) return false;
+    if (index === -1) return;
     const [dropped] = this.#waiting.splice(index, 1);
     dropped?.settle();
     this.changed();
-    return true;
   }
 
   /** Its place among the previews waiting, from 1; undefined when it isn't waiting. */

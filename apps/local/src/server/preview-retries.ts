@@ -23,15 +23,22 @@ export interface RetryRecord {
   failedAt: number;
 }
 
+/** Whether a try first restarts Codual's own simulator: only the last, when trying again alone hasn't helped. */
+export type SimulatorBeforeTry = "as is" | "restarted";
+
 export type RetryDecision<T> =
-  | { action: "retry"; preview: T }
+  | { action: "retry"; preview: T; simulator: SimulatorBeforeTry }
   | { action: "wait"; until: number }
   | { action: "none" };
+
+/** Whether a preview has had every automatic try this session, so only Load again draws it. */
+export const isOutOfTries = (record: RetryRecord | undefined) => (record?.tries ?? 0) >= MAX_AUTO_TRIES;
 
 /**
  * Which failed preview to draw again now. Only a simulator failure may pass, so only it is retried: at most
  * `MAX_AUTO_TRIES` times, and never sooner than `waitMs` after it last failed. One failed before this session is due
- * at once. The first due in `failed`'s order goes; with none due, the soonest says when to look again.
+ * at once. The first due in `failed`'s order goes, restarting the simulator first if it is the last try; with none
+ * due, the soonest says when to look again.
  */
 export function nextRetry<T extends FailedPreview>(
   failed: readonly T[],
@@ -40,14 +47,17 @@ export function nextRetry<T extends FailedPreview>(
   waitMs = RETRY_WAIT_MS,
 ): RetryDecision<T> {
   const retryable = failed.filter(
-    ({ key, failure }) => failure === "simulator" && (records.get(key)?.tries ?? 0) < MAX_AUTO_TRIES,
+    ({ key, failure }) => failure === "simulator" && !isOutOfTries(records.get(key)),
   );
   const dueAt = ({ key }: T) => {
     const record = records.get(key);
     return record === undefined ? now : record.failedAt + waitMs;
   };
   const due = retryable.find((preview) => dueAt(preview) <= now);
-  if (due !== undefined) return { action: "retry", preview: due };
+  if (due !== undefined) {
+    const isLastTry = (records.get(due.key)?.tries ?? 0) === MAX_AUTO_TRIES - 1;
+    return { action: "retry", preview: due, simulator: isLastTry ? "restarted" : "as is" };
+  }
   if (retryable.length === 0) return { action: "none" };
   return { action: "wait", until: Math.min(...retryable.map(dueAt)) };
 }

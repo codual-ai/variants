@@ -3,7 +3,7 @@ import { Check } from "lucide-react";
 import { Phone } from "../stage/phone.js";
 import { PreviewPlaceholder, statusLabel } from "../stage/preview-placeholder.js";
 import type { VariantDetails } from "../types.js";
-import { FOCUS_RING } from "../ui/button.js";
+import { Button, FOCUS_RING } from "../ui/button.js";
 import { cn } from "../ui/cn.js";
 import { Tooltip } from "../ui/tooltip.js";
 import { type PreviewStatus, previewStatus } from "../variant-state.js";
@@ -45,12 +45,13 @@ const SIZES = {
  */
 export function VariantCard(props: VariantCardProps) {
   const { data, variant, label, group, place, isTabStop, size } = props;
-  const { platform, previewing, onPreview } = data;
+  const { platform, previewing, onPreview, onLoadAgain } = data;
   const details = data.details[variant.id];
   const status = previewStatus(variant, details, platform);
   const name = nameOf(data, variant.id);
   const isOnPhone = previewing === variant.id;
   const isDrafting = status.kind === "drafting";
+  const canLoadAgain = status.kind === "failed" && status.canLoadAgain && onLoadAgain !== undefined;
   return (
     <div
       className={cn(
@@ -82,6 +83,17 @@ export function VariantCard(props: VariantCardProps) {
           <span className="mt-1.5 block truncate text-variants-meta font-medium">{label}</span>
         </button>
       </Tooltip>
+      {canLoadAgain && (
+        <Button
+          variant="outline"
+          size="xs"
+          aria-label={`Load again: ${name}, ${group}`}
+          onClick={() => onLoadAgain(variant.id)}
+          className="mt-1.5 self-start"
+        >
+          Load again
+        </Button>
+      )}
     </div>
   );
 }

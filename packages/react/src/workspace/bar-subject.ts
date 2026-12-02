@@ -13,7 +13,12 @@ export function barSubjectOf(model: WorkspaceModel, view: ShownView): BarSubject
   const { details, used } = snapshot;
   const { shown, shownDetails, platform } = view;
   const status = previewStatus(shown, shownDetails, platform);
-  if (shown.parent === null) return { kind: "current", status };
+  const retryPreview = source.retryPreview?.bind(source);
+  const onLoadAgain =
+    status.kind === "failed" && status.canLoadAgain && retryPreview
+      ? () => retryPreview(shown.id)
+      : undefined;
+  if (shown.parent === null) return { kind: "current", status, onLoadAgain };
   const nameOf = (id: string) => details[id]?.name ?? id;
   const round = roundmatesOf(asks, snapshot.tree, shown.id);
   const undoUse = source.undoUse?.bind(source);
@@ -35,6 +40,7 @@ export function barSubjectOf(model: WorkspaceModel, view: ShownView): BarSubject
       off: canPreview(shown) ? waitsFor(model) : STILL_DRAFTING,
       onRedo: () => void pending.run("ask", shown.id, () => source.ask({ mode: "redo", from: shown.id })),
     },
+    onLoadAgain,
     onUndo: undoUse && (() => act("undo", undoUse)),
     place: round.length > 1 ? `${nameOf(shown.id)}, ${round.indexOf(shown.id) + 1} of ${round.length}` : "",
   };
