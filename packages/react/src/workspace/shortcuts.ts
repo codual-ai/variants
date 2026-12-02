@@ -3,7 +3,7 @@ import { WORKSPACE_LAYER_SELECTOR } from "../ui/layer.js";
 interface Shortcuts {
   /** S, outside a text box. */
   readonly onSelector: () => void;
-  /** Escape: leaves the Selector, or clears the selected part. */
+  /** Escape: leaves Compare or the Selector, or clears the selected part. */
   readonly onEscape: () => void;
   /** ⌘K or Ctrl+K. */
   readonly onPicker: () => void;

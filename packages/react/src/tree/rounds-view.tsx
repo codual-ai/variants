@@ -30,6 +30,7 @@ interface RoundsViewProps
     | "roundActions"
     | "starters"
     | "stars"
+    | "compared"
     | "onPreview"
     | "onLoadAgain"
   > {
@@ -41,6 +42,8 @@ interface RoundsViewProps
   readonly panelView: PanelView;
   readonly onPanelViewChange: (panelView: PanelView) => void;
   readonly thread: ThreadState;
+  /** Whether Compare is on, so selecting a round only shows its cards. */
+  readonly isComparing: boolean;
 }
 
 /** The panel's two views, in order, as its switch names them. */
@@ -67,6 +70,7 @@ export function RoundsView({
   panelView,
   onPanelViewChange,
   thread,
+  isComparing,
   ...shared
 }: RoundsViewProps) {
   const { details, platform, previewing, onPreview } = shared;
@@ -87,6 +91,7 @@ export function RoundsView({
   const view = useOutlineView({
     outline,
     previewing,
+    isComparing,
     phoneRound,
     starred: shared.stars?.starred ?? null,
     variantFor,

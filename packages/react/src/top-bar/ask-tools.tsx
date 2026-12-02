@@ -1,11 +1,13 @@
 import { MousePointer2, Route, Smartphone } from "lucide-react";
 import { ToggleGroup } from "radix-ui";
+import { unless } from "../asks/round-actions.js";
 import { type ChoiceProps, ListedRegions } from "../stage/regions.js";
 import type { Mode } from "../types.js";
 import { Button, SEGMENT, SEGMENTS } from "../ui/button.js";
 import { cn } from "../ui/cn.js";
 import { Kbd } from "../ui/kbd.js";
 import { Popover, PopoverAnchor, PopoverContent } from "../ui/popover.js";
+import { Tooltip } from "../ui/tooltip.js";
 
 const MODES = [
   { value: "screen", label: "Screen", icon: Smartphone },
@@ -46,12 +48,20 @@ interface SelectorButtonProps {
   readonly onSelectingChange: (isSelecting: boolean) => void;
   /** While Find inspiration covers the phone, there's no section to select. */
   readonly disabled?: boolean;
+  /** Why it's off while it can still be pointed at, such as while comparing; `null` when it's on. */
+  readonly off: string | null;
   /** The sections only the code locates, listed beside the button while selecting, so the phone stays clear. */
   readonly sections: ChoiceProps;
 }
 
 /** Turns the Selector on and off; S does the same while focus is in the workspace. */
-export function SelectorButton({ isSelecting, onSelectingChange, disabled, sections }: SelectorButtonProps) {
+export function SelectorButton({
+  isSelecting,
+  onSelectingChange,
+  disabled,
+  off,
+  sections,
+}: SelectorButtonProps) {
   const hasList = sections.regions.some((region) => region.rect === null);
   return (
     <Popover open={isSelecting && hasList} onOpenChange={(isOpen) => !isOpen && onSelectingChange(false)}>
@@ -59,6 +69,7 @@ export function SelectorButton({ isSelecting, onSelectingChange, disabled, secti
         <SelectorToggle
           isSelecting={isSelecting}
           onSelectingChange={onSelectingChange}
+          off={off}
           {...(disabled !== undefined && { disabled })}
         />
       </PopoverAnchor>
@@ -79,22 +90,25 @@ function SelectorToggle({
   isSelecting,
   onSelectingChange,
   disabled,
+  off,
   ...rest
 }: Omit<SelectorButtonProps, "sections">) {
   return (
-    <Button
-      {...rest}
-      variant="outline"
-      size="sm"
-      disabled={disabled}
-      aria-pressed={isSelecting}
-      aria-keyshortcuts="S"
-      onClick={() => onSelectingChange(!isSelecting)}
-      className="aria-pressed:border-foreground aria-pressed:bg-accent"
-    >
-      <MousePointer2 aria-hidden />
-      Selector
-      <Kbd keys="S" className="ml-1 @max-[1279px]/workspace:hidden" />
-    </Button>
+    <Tooltip content={off}>
+      <Button
+        {...rest}
+        variant="outline"
+        size="sm"
+        disabled={disabled}
+        aria-pressed={isSelecting}
+        aria-keyshortcuts="S"
+        {...unless(off, () => onSelectingChange(!isSelecting))}
+        className="aria-pressed:border-foreground aria-pressed:bg-accent"
+      >
+        <MousePointer2 aria-hidden />
+        Selector
+        <Kbd keys="S" className="ml-1 @max-[1279px]/workspace:hidden" />
+      </Button>
+    </Tooltip>
   );
 }

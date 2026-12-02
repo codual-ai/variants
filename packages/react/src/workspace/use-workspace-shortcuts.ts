@@ -5,10 +5,11 @@ import type { WorkspaceModel } from "./use-workspace-model.js";
 
 /**
  * The workspace's shortcuts, listened for on the whole page so they work before anything has focus: S for the
- * Selector, Escape, ⌘K for the screen picker, and [ ] through the round on the phone.
+ * Selector, Escape, which leaves Compare first, ⌘K for the screen picker, and [ ] through the round on the phone, but for
+ * the Selector and [ ] while comparing, which leaves the phone as it is.
  */
 export function useWorkspaceShortcuts(
-  { view, asks, snapshot, selector, isFinding, preview }: WorkspaceModel,
+  { view, asks, snapshot, selector, compare, isFinding, preview }: WorkspaceModel,
   root: RefObject<HTMLElement | null>,
   onPicker: () => void,
 ) {
@@ -16,12 +17,17 @@ export function useWorkspaceShortcuts(
   const roundmates = shownId === undefined ? [] : roundmatesOf(asks, snapshot.tree, shownId);
   const onKeyDown = shortcutsHandler({
     root: () => root.current,
-    onSelector: () => !isFinding && view?.isFromShown === true && selector.setSelecting((on) => !on),
-    onEscape: () => (selector.isSelecting ? selector.setSelecting(false) : selector.clear()),
+    onSelector: () =>
+      !isFinding && !compare.isOn && view?.isFromShown === true && selector.setSelecting((on) => !on),
+    onEscape: () => {
+      if (compare.isOn && !isFinding) compare.leave();
+      else if (selector.isSelecting) selector.setSelecting(false);
+      else selector.clear();
+    },
     onPicker,
     onStep: (step) => {
       const next = shownId === undefined ? undefined : roundmates[roundmates.indexOf(shownId) + step];
-      if (next !== undefined) preview(next);
+      if (next !== undefined && !compare.isOn) preview(next);
     },
   });
   useEffect(() => {

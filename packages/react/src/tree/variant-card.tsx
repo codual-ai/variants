@@ -42,15 +42,16 @@ const SIZES = {
 
 /**
  * One variant: its first screen (or its preview status in words) and its name. Clicking it puts it on the
- * phone; its star leaves the phone as it is.
+ * phone, or beside it while comparing; its star leaves the phone as it is.
  */
 export function VariantCard(props: VariantCardProps) {
   const { data, variant, label, group, place, isTabStop, size } = props;
-  const { platform, previewing, stars, onPreview, onLoadAgain } = data;
+  const { platform, previewing, compared, stars, onPreview, onLoadAgain } = data;
   const details = data.details[variant.id];
   const status = previewStatus(variant, details, platform);
   const name = nameOf(data, variant.id);
   const isOnPhone = previewing === variant.id;
+  const isCompared = compared === variant.id;
   const isDrafting = status.kind === "drafting";
   const canLoadAgain = status.kind === "failed" && status.canLoadAgain && onLoadAgain !== undefined;
   return (
@@ -58,13 +59,15 @@ export function VariantCard(props: VariantCardProps) {
       className={cn(
         "relative flex h-full flex-col rounded-lg border border-border bg-card p-1.5 transition-colors hover:border-input",
         isOnPhone && "border-foreground outline outline-foreground hover:border-foreground",
+        isCompared &&
+          "border-dashed border-foreground outline outline-dashed outline-foreground hover:border-foreground",
       )}
     >
       {isOnPhone && <OnPhoneCheck />}
       <Tooltip content={describe(name, details)}>
         <button
           type="button"
-          aria-label={`${group}, ${label}, ${place}${spokenStatus(status)}`}
+          aria-label={`${group}, ${label}, ${place}${isCompared ? ", compared" : ""}${spokenStatus(status)}`}
           aria-pressed={isOnPhone}
           aria-disabled={isDrafting || undefined}
           tabIndex={isTabStop ? 0 : -1}

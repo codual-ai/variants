@@ -9,13 +9,13 @@ import { PreviewProgress } from "./preview-status.js";
 import { Regions } from "./regions.js";
 
 /** A phone screen's height over its width. */
-const PHONE_ASPECT = "844 / 390";
+export const PHONE_ASPECT = "844 / 390";
 
 /** The phone fills the height left under the bar, but for the status line's room below it; never wider than its side. */
 const PHONE_HEIGHT = `min(100cqh, calc((100cqw - 48px) * ${PHONE_ASPECT}))`;
 
 /** Outlines the phone while the ask box's whole-screen chip is pointed at. */
-const WHOLE_SCOPE_OUTLINE =
+export const WHOLE_SCOPE_OUTLINE =
   "outline-offset-4 outline-variants-selection group-has-[[data-whole-scope]:hover]/workspace:outline-2";
 
 export interface StageProps {
@@ -60,7 +60,7 @@ export function Stage({ variant, details, platform, bar, ...selector }: StagePro
 }
 
 /** What the phone shows, in words: "Your current screen", or the variant's name. */
-function shownName(variant: Variant, details: VariantDetails | undefined): string {
+export function shownName(variant: Variant, details: VariantDetails | undefined): string {
   if (variant.parent === null) return "Your current screen";
   return details?.name ?? variant.id;
 }
