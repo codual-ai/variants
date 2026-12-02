@@ -113,3 +113,9 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - Compare: above the phone, beside Redo. Press it, then click any other design, in Variants or the thread, to see the two
   side by side at one size, each with its name and star. Clicking more designs swaps the second. The phone, and so what
   asks start from, stays as it is; Done or Escape closes.
+- Queue, on the server: an ask sent while another runs or waits on its screen joins the screen's queue, up to 5, and
+  starts by itself once the one before ends, however it ended. Each runs once, exactly as it was sent, from the design
+  it was sent from; if that design or a picture is gone by its turn, it doesn't run, its words come back with why, and the
+  next starts. The queue is saved; after Codual restarts it waits for Start. Asks that made nothing one after another each
+  keep their words, shown latest first. Chat asks join the queue, and `variants_status` shows it (`queue`). The
+  workspace's queue rows, Edit, Remove and Start follow.

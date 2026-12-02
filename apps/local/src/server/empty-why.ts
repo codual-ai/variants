@@ -1,6 +1,4 @@
-import type { ScreenState } from "./store.js";
-
-type SavedAsk = ScreenState["asks"][number];
+import type { EmptyAsk, SavedAsk } from "./store.js";
 
 /** Why an ask made nothing, in plain words that never say a variant failed. */
 const WHY: Readonly<Record<NonNullable<SavedAsk["ended"]>, string>> = {
@@ -11,6 +9,7 @@ const WHY: Readonly<Record<NonNullable<SavedAsk["ended"]>, string>> = {
 // A redo's locks come from its variant, so there's nothing to unlock.
 const NO_TAKE = "No new take on this variant fit its locks.";
 
-export function emptyWhy({ ended = "interrupted", quickAsk }: SavedAsk): string {
+export function emptyWhy({ ended = "interrupted", quickAsk, unstarted }: EmptyAsk): string {
+  if (unstarted !== undefined) return unstarted;
   return ended === "exhausted" && quickAsk === "redo" ? NO_TAKE : WHY[ended];
 }

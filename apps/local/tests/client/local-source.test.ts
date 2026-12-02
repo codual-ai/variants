@@ -13,6 +13,7 @@ const SNAPSHOT: Snapshot = {
   },
   details: {},
   asks: [],
+  queue: { asks: [], isHeld: false },
   emptyAsk: null,
   used: null,
   starred: [],

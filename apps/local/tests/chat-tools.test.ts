@@ -11,7 +11,6 @@ import { afterEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { gitIn, tempDir } from "../../../packages/runner/tests/helpers/repo.js";
 import { registerChatTools } from "../src/chat/chat-tools.js";
-import { ONE_ASK_AT_A_TIME } from "../src/server/asking.js";
 import { writeSessionFile } from "../src/session-file.js";
 import { fakeFacts, SCREEN_FILE, SCREEN_ID } from "./helpers/fakes.js";
 import { servedWorkspace } from "./helpers/served.js";
@@ -266,14 +265,17 @@ describe("the chat tools", () => {
     expect(JSON.parse((await tools.call("variants_status")).text).open.phone.id).toBe("run1/1");
   });
 
-  it("say an ask is already running on the screen, rather than start a second", async () => {
+  it("queue an ask while one runs on the screen, rather than start a second, and say so", async () => {
     const { tools, runs } = await runningWorkspace();
     await tools.call("variants_ask", { ...TRY_LAYOUTS, count: 2 });
-    expect(await tools.call("variants_ask", { ...TRY_LAYOUTS, count: 2 })).toEqual({
-      isError: true,
-      text: ONE_ASK_AT_A_TIME,
-    });
+    const queued = JSON.parse((await tools.call("variants_ask", { ...TRY_LAYOUTS, count: 2 })).text);
+    expect(queued).toMatchObject({ variants: [], note: expect.stringContaining("It's in the queue") });
     expect(runs).toHaveLength(1);
+    const { queue } = JSON.parse((await tools.call("variants_status")).text);
+    expect(queue).toEqual({
+      asks: [expect.objectContaining({ ask: queued.ask, kind: "explore" })],
+      isHeld: false,
+    });
   });
 
   it("say why the workspace refused an ask, each time it does", async () => {

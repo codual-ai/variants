@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { tempDir, writeFiles } from "../../../packages/runner/tests/helpers/repo.js";
-import { ONE_ASK_AT_A_TIME } from "../src/server/asking.js";
 import { Store } from "../src/server/store.js";
 import { explore, KEEP_TEXT, SCREEN_FILE, SCREEN_ID } from "./helpers/fakes.js";
 import { appRepo, openWorkspace, servedWorkspace, snapshotWhere } from "./helpers/served.js";
@@ -59,7 +58,7 @@ describe("an ask that ends with nothing", () => {
     expect(emptyAsk?.why).toBe(why);
   });
 
-  it("is shown running until its agent has stopped, when its screen takes another", async () => {
+  it("is shown running until its agent has stopped, with the next ask waiting behind it", async () => {
     const { workspace, runs } = await openWorkspace(await appRepo(), await tempDir());
     type Body = Parameters<typeof workspace.ask>[0];
     await workspace.ask(explore(2) as Body);
@@ -70,13 +69,15 @@ describe("an ask that ends with nothing", () => {
       });
     const stopping = workspace.stop("run1");
     runs[0]!.finish();
-    await expect(workspace.ask(explore(2) as Body)).rejects.toThrow(ONE_ASK_AT_A_TIME);
+    await expect(workspace.ask(explore(2) as Body)).resolves.toMatchObject({ variants: [] });
     expect(workspace.snapshot()).toMatchObject({ asks: [{ id: "run1", seconds: null }], emptyAsk: null });
+    expect(runs).toHaveLength(1);
     await expect(workspace.stop("run1")).rejects.toThrow("That ask isn't running any more.");
+    const next = snapshotWhere(workspace, ({ asks }) => asks[0]?.variants[0] === "run2/1");
     closed();
     await stopping;
-    expect(workspace.snapshot()).toMatchObject({ asks: [], emptyAsk: { ask: { id: "run1" } } });
-    await expect(workspace.ask(explore(2) as Body)).resolves.toMatchObject({ id: "run2" });
+    expect(await next).toMatchObject({ asks: [{ seconds: null }], emptyAsk: { ask: { id: "run1" } } });
+    expect(runs).toHaveLength(2);
   });
 
   it("ends once, as stopped, when its agent finishes while Stop waits", async () => {
@@ -179,8 +180,12 @@ describe("the empty ask", () => {
     };
     const old = await load([ask("b", 9), ask("a", 9)]);
     expect(old.asks.map(({ id }) => id)).toEqual(["a"]);
-    expect(old.emptyAsk).toBeNull();
+    expect(old.emptyAsks).toEqual([]);
     const cutOff = await load([ask("b", 9), ask("a", 9), ask("c", null)]);
-    expect(cutOff.emptyAsk?.id).toBe("c");
+    expect(cutOff.emptyAsks.map(({ id }) => id)).toEqual(["c"]);
+    const beforeItsRun = await load([ask("a", 9), { ...ask("d", null), variants: [] }]);
+    expect(beforeItsRun.emptyAsks).toMatchObject([
+      { id: "d", ended: "interrupted", unstarted: "Codual stopped before this ask started." },
+    ]);
   });
 });

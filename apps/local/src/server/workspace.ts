@@ -80,7 +80,8 @@ export class Workspace {
   ) {
     const changed = () => this.#changed();
     const fail = (error: unknown) => this.#fail(error);
-    this.#asking = new Asking({ ...options, factsCommit, state, branch, changed, fail });
+    const save = () => options.store.save(this.#saved());
+    this.#asking = new Asking({ ...options, factsCommit, state, branch, changed, save, fail });
     this.#snapshot = this.#build();
   }
 
@@ -129,11 +130,23 @@ export class Workspace {
     return this.#act(() => this.#asking.stop(this.#open().screen.id, askId));
   }
 
+  /** Start: starts a queue waiting since Codual started, with its first ask. */
+  startQueue(askId: string): Promise<void> {
+    return this.#act(async () => this.#asking.startQueue(askId));
+  }
+
+  /** Takes an ask out of the queue, before it starts. */
+  unqueue(askId: string): Promise<void> {
+    return this.#act(async () => this.#asking.unqueue(askId));
+  }
+
   /** Lets go of an ask that made nothing. Its run's logs stay. */
   dismissEmptyAsk(askId: string) {
-    const screenState = Object.values(this.state.screens).find(({ emptyAsk }) => emptyAsk?.id === askId);
+    const screenState = Object.values(this.state.screens).find(({ emptyAsks }) =>
+      emptyAsks.some(({ id }) => id === askId),
+    );
     if (screenState === undefined) return;
-    screenState.emptyAsk = null;
+    screenState.emptyAsks = screenState.emptyAsks.filter(({ id }) => id !== askId);
     this.#changed();
   }
 
@@ -258,6 +271,8 @@ export class Workspace {
   async close() {
     // An ask still starting adds its run first; closed runs send no more events, so no preview starts after these.
     this.#search?.abort();
+    // First, so a run ending meanwhile starts no other.
+    this.#asking.stopStarting();
     await Promise.all([...this.#acting, ...this.#searches, this.#starring]);
     await this.#asking.close();
     await this.options.previews.stop();
@@ -374,7 +389,7 @@ export class Workspace {
   #saved(): WorkspaceState {
     const screens = Object.entries(this.state.screens).map(([id, screenState]) => [
       id,
-      { ...screenState, tree: this.#asking.treeOf(id) },
+      this.#asking.savedScreen(id, screenState),
     ]);
     return { ...this.state, screens: Object.fromEntries(screens) };
   }
@@ -396,6 +411,7 @@ export class Workspace {
       screenState,
       tree,
       rejected: this.#asking.rejectedOn(screen.id),
+      isQueueHeld: this.#asking.isHeld(screen.id),
       livePreview: (variantId) => this.#asking.previewPhase(screen, variantId),
       isOutOfTries: (variantId) => this.#asking.isOutOfTries(screen.id, variantId),
       lastUse:

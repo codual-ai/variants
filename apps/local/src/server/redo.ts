@@ -1,5 +1,4 @@
-import { type Keep, leavesRoom, type Reference } from "@codual/variants-core";
-import type { SavedReference } from "../api.js";
+import { type Keep, leavesRoom } from "@codual/variants-core";
 import type { SavedReferences } from "./saved-references.js";
 import type { ScreenState } from "./store.js";
 
@@ -12,6 +11,8 @@ const PICTURES_GONE =
 export async function redoOf(screen: string, from: string, { asks }: ScreenState, kept: SavedReferences) {
   const made = asks.find((ask) => ask.variants.includes(from));
   if (made === undefined) throw new Error(NO_ASK_KEPT);
+  const references = await kept.load(made.references ?? []);
+  if (references === undefined) throw new Error(PICTURES_GONE);
   return {
     text: made.text,
     mode: "refine",
@@ -21,7 +22,7 @@ export async function redoOf(screen: string, from: string, { asks }: ScreenState
     selection: { kind: "screen", screen },
     keep: redoKeep(made.keep),
     keepOnce: true,
-    references: await referencesFrom(made.references ?? [], kept),
+    references,
   } as const;
 }
 
@@ -32,17 +33,4 @@ export async function redoOf(screen: string, from: string, { asks }: ScreenState
 function redoKeep(keep: Keep): Keep {
   const held = { ...keep, concept: true, journey: true, text: true };
   return leavesRoom(held) ? held : { ...held, text: false };
-}
-
-/** The references as they were sent, or a refusal when a picture is gone, so none is ever left out unsaid. */
-function referencesFrom(saved: readonly SavedReference[], kept: SavedReferences): Promise<Reference[]> {
-  return Promise.all(saved.map((reference) => referenceFrom(reference, kept)));
-}
-
-async function referenceFrom(saved: SavedReference, kept: SavedReferences): Promise<Reference> {
-  if (saved.kind === "link") return saved;
-  const picture = await kept.read(saved.file);
-  if (picture === undefined) throw new Error(PICTURES_GONE);
-  const source = saved.source === undefined ? {} : { source: saved.source };
-  return { kind: "image", data: picture.data.toString("base64"), ...source };
 }

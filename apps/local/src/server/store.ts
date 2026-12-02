@@ -7,6 +7,7 @@ import { PREVIEW_FILE } from "./previews.js";
 
 const STATE_FILE = "workspace.json";
 const STOPPED = "Codual stopped before this variant was finished.";
+const STOPPED_BEFORE_START = "Codual stopped before this ask started.";
 
 const viewSchema = z.strictObject({
   /** The preview's file name in the previews folder, once rendered, and the renderers' version that drew it. */
@@ -27,13 +28,32 @@ const viewSchema = z.strictObject({
   previewReason: z.string().nullable().default(null),
 });
 
-const screenStateSchema = z.strictObject({
+/** An ask waiting its turn, with the commit its start design was at when it was sent, which it runs from. */
+const queuedAskSchema = savedAskSchema.extend({ baseCommit: z.string().min(1) });
+
+/** An ask that made nothing; one that left the queue without starting says why in a sentence. */
+const emptyAskSchema = savedAskSchema.extend({ unstarted: z.string().min(1).exactOptional() });
+
+/** A screen saved when it kept one ask that made nothing, as it's saved now. */
+function withEmptyAsks(saved: unknown): unknown {
+  if (typeof saved !== "object" || saved === null || !("emptyAsk" in saved)) return saved;
+  const { emptyAsk, ...rest } = saved;
+  return { ...rest, emptyAsks: emptyAsk === null ? [] : [emptyAsk] };
+}
+
+const savedScreenSchema = z.strictObject({
   /** The commit the tree grows from: the user's HEAD at the first ask. */
   rootCommit: z.string().min(1),
   tree: treeSchema,
+  /** The asks over and the one running, in the order they started. */
   asks: z.array(savedAskSchema),
-  /** The last ask, when it made nothing, until it's dismissed or another starts; it's not among `asks`. */
-  emptyAsk: savedAskSchema.nullable().default(null),
+  /** The asks waiting to start, the next first; states saved before the queue have none. */
+  queue: z.array(queuedAskSchema).default([]),
+  /**
+   * The asks that made nothing, the latest last, none among `asks`. The latest shows until it's dismissed or another
+   * ask is sent, then the one before it, so asks ending one after another never drop each other's words.
+   */
+  emptyAsks: z.array(emptyAskSchema).default([]),
   views: z.record(z.string(), viewSchema),
   used: z.string().min(1).nullable(),
   /** What stays fixed for the next ask; states saved before it was kept take the default, and ones saved with no
@@ -47,6 +67,8 @@ const screenStateSchema = z.strictObject({
   starred: z.array(z.string().min(1)).default([]),
 });
 
+const screenStateSchema = z.preprocess(withEmptyAsks, savedScreenSchema);
+
 const stateSchema = z.strictObject({
   version: z.literal(1),
   screen: z.string().min(1).nullable(),
@@ -54,7 +76,9 @@ const stateSchema = z.strictObject({
 });
 
 export type VariantView = z.infer<typeof viewSchema>;
-export type ScreenState = z.infer<typeof screenStateSchema>;
+export type ScreenState = z.infer<typeof savedScreenSchema>;
+export type QueuedAsk = z.infer<typeof queuedAskSchema>;
+export type EmptyAsk = z.infer<typeof emptyAskSchema>;
 export type WorkspaceState = z.infer<typeof stateSchema>;
 
 /**
@@ -68,8 +92,8 @@ export class Store {
 
   /**
    * The saved state, or an empty one the first time. Variants still drafting when Codual stopped are failed, and
-   * their asks end when the last variant that finished did. One cut off so with nothing made is its screen's empty ask;
-   * ones saved before those were left out are dropped.
+   * their asks end when the last variant that finished did. One cut off so with nothing made is its screen's latest
+   * empty ask; ones saved before those were left out are dropped. Nothing here starts the queue.
    */
   async load(): Promise<WorkspaceState> {
     const text = await readFile(this.#file(), "utf8").catch((error: unknown) => {
@@ -92,7 +116,10 @@ export class Store {
         return { ...ask, seconds, ...(ended !== undefined && { ended }) };
       });
       const empty = dropEmptyAsks(screen).find((ask) => ask.id === cutOff);
-      if (empty !== undefined) screen.emptyAsk = empty;
+      if (empty !== undefined)
+        screen.emptyAsks.push(
+          empty.variants.length === 0 ? { ...empty, unstarted: STOPPED_BEFORE_START } : empty,
+        );
     }
     return state;
   }
@@ -119,15 +146,16 @@ export class Store {
   }
 }
 
-type SavedAsk = ScreenState["asks"][number];
+export type SavedAsk = ScreenState["asks"][number];
 
 /**
- * How an ask that is over ended, from its variants: nothing once it made its count; "interrupted" when any was
- * left unsettled (still drafting, or missing) as it stopped; otherwise every one settled and its replacements ran
- * out, "exhausted".
+ * How an ask that is over ended, from its variants: nothing once it made its count; "interrupted" when none was
+ * started, or any was left unsettled (still drafting, or missing) as it stopped; otherwise every one settled and its
+ * replacements ran out, "exhausted".
  */
 export function endingOf(ask: SavedAsk, variants: readonly Variant[]): SavedAsk["ended"] {
   const states = ask.variants.map((id) => variants.find((variant) => variant.id === id)?.status.state);
+  if (states.length === 0) return "interrupted";
   const made = states.filter((state) => state === "accepted").length;
   if (made >= (ask.count ?? made)) return undefined;
   return states.some((state) => state !== "accepted" && state !== "rejected") ? "interrupted" : "exhausted";

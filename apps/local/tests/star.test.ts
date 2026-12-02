@@ -56,7 +56,12 @@ describe("starring a variant", () => {
   it("goes back when it can't be saved, and says so to the page that asked", async () => {
     const { post, workspace } = await asked();
     vi.spyOn(console, "error").mockImplementation(() => {});
-    vi.spyOn(Store.prototype, "save").mockRejectedValueOnce(new Error("ENOSPC"));
+    // Only saves holding the star fail, so a preview's save meanwhile can't take the failure.
+    const save = Store.prototype.save;
+    vi.spyOn(Store.prototype, "save").mockImplementation(function (this: Store, state) {
+      const isStarred = state.screens[SCREEN_ID]?.starred.includes("run1/1") === true;
+      return isStarred ? Promise.reject(new Error("ENOSPC")) : save.call(this, state);
+    });
     const failed = await post("/api/star", star(true));
     expect(failed.status).toBe(409);
     expect(await failed.text()).toBe("Codual couldn't save it to disk.");

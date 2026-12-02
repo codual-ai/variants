@@ -16,7 +16,15 @@ import {
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
-import { API, askKind, type Snapshot, startedAskSchema, type WordedAsk, wordedAskSchema } from "../api.js";
+import {
+  API,
+  askKind,
+  MAX_QUEUED,
+  type Snapshot,
+  startedAskSchema,
+  type WordedAsk,
+  wordedAskSchema,
+} from "../api.js";
 import { readSessionFile } from "../session-file.js";
 import { connectWorkspace, type WorkspaceConnection } from "./workspace-client.js";
 
@@ -103,8 +111,9 @@ export function registerChatTools(server: McpServer, project: ProjectFinder, wai
       description:
         "Whether a Codual Variants workspace is running for this project, and what it shows: the project's screens, the " +
         "open screen with the variant on the phone (asks grow from it), its parts and what's fixed, every variant's " +
-        "state, with the kind of ask that made it (madeBy: explore, refine or redo) and from which variant, and the " +
-        "last ask there when it made nothing (emptyAsk), with why.",
+        "state, with the kind of ask that made it (madeBy: explore, refine or redo) and from which variant, the asks " +
+        "waiting in the queue there (queue; isHeld while they wait for the user to press Start), and the last ask " +
+        "there that made nothing (emptyAsk), with why.",
       inputSchema: z.strictObject({}),
     },
     () => withWorkspace(async (workspace) => statusOf(await workspace.next(() => true), workspace.page)),
@@ -114,8 +123,10 @@ export function registerChatTools(server: McpServer, project: ProjectFinder, wai
     {
       description:
         "Asks the running Codual Variants workspace for variants of a screen or one of its parts, as the user would in " +
-        "the workspace; they appear there as they're drafted. Codual's checks decide what's accepted. Asking about " +
-        "another screen than the open one opens it in every workspace window.",
+        "the workspace; they appear there as they're drafted. Codual's checks decide what's accepted. While an ask " +
+        `runs or waits on that screen, it joins the queue (up to ${MAX_QUEUED}) and starts once the asks before it ` +
+        "are over; after Codual restarts, the queue waits until the user presses Start. Asking about another screen " +
+        "than the open one opens it in every workspace window.",
       inputSchema: askInputSchema,
     },
     (input) => withWorkspace(async (workspace) => ask(workspace, input, await project.root())),
@@ -150,17 +161,23 @@ function statusOf(snapshot: Snapshot, page: string) {
       ...status,
       ...made.get(id),
     })),
+    queue: { asks: snapshot.queue.asks.map(namedAsk), isHeld: snapshot.queue.isHeld },
     emptyAsk: emptyAskOf(snapshot),
     error: snapshot.error,
   };
 }
 
-/** The last ask when it made nothing: what was asked, and why nothing came. */
+/** The last ask that made nothing: what was asked, and why nothing came. */
 function emptyAskOf({ emptyAsk }: Snapshot) {
-  if (emptyAsk === null) return null;
-  const { id, text, from } = emptyAsk.ask;
-  return { ask: id, text, kind: askKind(emptyAsk.ask), from, why: emptyAsk.why };
+  return emptyAsk === null ? null : { ...namedAsk(emptyAsk.ask), why: emptyAsk.why };
 }
+
+const namedAsk = (ask: Snapshot["asks"][number]) => ({
+  ask: ask.id,
+  text: ask.text,
+  kind: askKind(ask),
+  from: ask.from,
+});
 
 /** What kind of ask made each variant, and from which; nothing for the screen as it is. */
 const madeBy = ({ asks }: Snapshot) =>
@@ -194,12 +211,11 @@ async function ask(workspace: WorkspaceConnection, input: AskInput, root: string
     request.mode === "refine"
       ? `Asked to refine ${which}.`
       : `Asked for ${request.count} variants of ${which}.`;
-  return {
-    ask: started.id,
-    from,
-    variants: started.variants,
-    note: `${asked} They appear in the workspace as they're drafted; variants_status shows their progress, and says why if none is made.`,
-  };
+  const next =
+    started.variants.length === 0
+      ? "It's in the queue; variants_status shows it, and whether it waits for the user to press Start."
+      : "They appear in the workspace as they're drafted; variants_status shows their progress, and says why if none is made.";
+  return { ask: started.id, from, variants: started.variants, note: `${asked} ${next}` };
 }
 
 /** The variant with this id, or else the one variant with this name. */

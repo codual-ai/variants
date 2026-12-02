@@ -32,6 +32,8 @@ export const API = {
   star: "/api/star",
   stop: "/api/stop",
   dismissEmptyAsk: "/api/ask/dismiss",
+  startQueue: "/api/queue/start",
+  unqueue: "/api/queue/remove",
   undoUse: "/api/use/undo",
   retryPreview: "/api/preview/retry",
   previews: "/api/previews/",
@@ -184,7 +186,12 @@ export const snapshotSchema = z.strictObject({
   tree: treeSchema,
   details: z.record(z.string(), variantDetailsSchema),
   asks: z.array(askSchema),
-  /** The last ask on this screen, when it made nothing, and why; `null` once it's dismissed or another starts. */
+  /** The asks waiting to start on this screen, the next first, and whether they wait for Start. */
+  queue: z.strictObject({ asks: z.array(askSchema), isHeld: z.boolean() }),
+  /**
+   * The latest ask on this screen that made nothing, and why; once it's dismissed or another ask is sent, the one before
+   * it, or `null`.
+   */
   emptyAsk: z.strictObject({ ask: askSchema, why: z.string().min(1) }).nullable(),
   used: z
     .strictObject({
@@ -239,10 +246,13 @@ export const askRequestSchema = z.discriminatedUnion("mode", [
   z.strictObject({ mode: z.literal("redo"), from: z.string().min(1) }),
 ]);
 
+/** How many asks can wait in a screen's queue at once. */
+export const MAX_QUEUED = 5;
+
 /** The status of an action the workspace refused; its reason is in the snapshot as well as the response. */
 export const REFUSED = 409;
 
-/** What an ask's request answers with once its run has started. */
+/** What an ask's request answers with once its run has started; with no variants, it's in the queue. */
 export const startedAskSchema = z.strictObject({
   id: z.string().min(1),
   variants: z.array(z.string().min(1)),
@@ -250,7 +260,7 @@ export const startedAskSchema = z.strictObject({
 
 export const openRequestSchema = z.strictObject({ screen: z.string().min(1) });
 export const variantRequestSchema = z.strictObject({ variant: z.string().min(1) });
-/** An ask to stop, or one that made nothing to let go of. */
+/** An ask to stop, to start or take out of the queue, or one that made nothing to let go of. */
 export const askIdRequestSchema = z.strictObject({ ask: z.string().min(1) });
 /** A variant put on a screen's phone. */
 export const pickRequestSchema = z.strictObject({ screen: z.string().min(1), variant: z.string().min(1) });
