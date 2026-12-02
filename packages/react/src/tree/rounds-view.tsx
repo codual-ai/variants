@@ -4,7 +4,7 @@ import { Tabs } from "radix-ui";
 import { useRef } from "react";
 import { variantCount } from "../ask-summary.js";
 import { StarterAsks } from "../asks/starter-asks.js";
-import type { ShownAsk } from "../shown-asks.js";
+import { isRunning, queuedCount, type ShownAsk } from "../shown-asks.js";
 import { AskThread } from "../thread/ask-thread.js";
 import type { ThreadState } from "../thread/use-thread.js";
 import { SEGMENT, SEGMENTS } from "../ui/button.js";
@@ -28,6 +28,7 @@ interface RoundsViewProps
     | "platform"
     | "previewing"
     | "roundActions"
+    | "queueActions"
     | "starters"
     | "stars"
     | "compared"
@@ -154,7 +155,7 @@ interface PanelHeaderProps {
   readonly view: OutlineView;
 }
 
-/** The switch, then in Variants "18 rounds · 38 variants · 1 running", the Path only chip while it is on, Starred and the ⋯ menu. */
+/** The switch, then in Variants "18 rounds · 38 variants · 1 running · 2 in the queue", the Path only chip while it is on, Starred and the ⋯ menu. */
 function PanelHeader({ asks, rounds, view }: PanelHeaderProps) {
   return (
     <div className="flex h-12 shrink-0 items-center gap-2.5 border-b border-border px-4">
@@ -170,22 +171,28 @@ function PanelHeader({ asks, rounds, view }: PanelHeaderProps) {
   );
 }
 
-/** "18 rounds · 38 variants · 1 running", the Path only chip while it is on, Starred and the ⋯ menu. */
+/** "18 rounds · 38 variants · 1 running · 2 in the queue", the Path only chip while it is on, Starred and the ⋯ menu. */
 function RoundCounts({ asks, rounds, view }: PanelHeaderProps & { readonly rounds: number }) {
   const options = useRef<HTMLButtonElement>(null);
   const made = asks.reduce((total, ask) => total + ask.variants.length, 0);
-  const running = asks.filter((ask) => ask.seconds === null).length;
+  const running = asks.filter(isRunning).length;
+  const queued = queuedCount(asks);
   return (
     <>
       <span className="flex min-w-0 items-center gap-2">
         <span className="truncate text-variants-meta font-normal text-muted-foreground">
-          {rounds > 0 && `${roundCount(rounds)} · `}
+          {rounds > queued && `${roundCount(rounds - queued)} · `}
           {variantCount(made)}
         </span>
         {running > 0 && (
           <span className="inline-flex items-center gap-1 text-variants-meta font-normal whitespace-nowrap text-muted-foreground">
             <LoaderCircle aria-hidden className="size-3.5 animate-spin motion-reduce:hidden" />
             {running} running
+          </span>
+        )}
+        {queued > 0 && (
+          <span className="text-variants-meta font-normal whitespace-nowrap text-muted-foreground">
+            {queued} in the queue
           </span>
         )}
       </span>

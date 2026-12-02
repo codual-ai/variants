@@ -246,8 +246,7 @@ export const askRequestSchema = z.discriminatedUnion("mode", [
   z.strictObject({ mode: z.literal("redo"), from: z.string().min(1) }),
 ]);
 
-/** How many asks can wait in a screen's queue at once. */
-export const MAX_QUEUED = 5;
+export { MAX_QUEUED } from "@codual/variants-core/browser";
 
 /** The status of an action the workspace refused; its reason is in the snapshot as well as the response. */
 export const REFUSED = 409;

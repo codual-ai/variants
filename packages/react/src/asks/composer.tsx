@@ -9,8 +9,6 @@ import type { LockChipProps } from "./lock-chip.js";
 import { type AskReferences, useReferenceInput } from "./references.js";
 import type { ScopeChipProps } from "./scope-chip.js";
 
-export const WAIT_OR_STOP = "Wait for this ask to finish, or stop it.";
-
 interface ComposerProps {
   /** What is in the box: typed words, or a starter ask filled in. */
   readonly draft: AskDraft;
@@ -36,11 +34,7 @@ export function Composer(props: ComposerProps) {
   const input = useReferenceInput(references);
   const typed = draft.text.trim();
   const canSend =
-    sending.unavailable === null &&
-    sending.running === null &&
-    !sending.isSending &&
-    typed !== "" &&
-    references.reading === 0;
+    sending.unavailable === null && !sending.isSending && typed !== "" && references.reading === 0;
   const send = (event?: FormEvent) => {
     event?.preventDefault();
     if (!canSend) return;
@@ -91,12 +85,12 @@ export function Composer(props: ComposerProps) {
           onAddReference={(reference) => references.add([reference])}
           onFiles={input.addFiles}
           find={props.find}
-          running={sending.running}
+          isQueuing={sending.isQueuing}
           canSend={canSend}
           onControlFocus={props.onControlFocus}
         />
         <AskChips
-          unavailable={sending.unavailable ?? (sending.running === null ? null : WAIT_OR_STOP)}
+          unavailable={sending.unavailable}
           scope={props.scope}
           lock={props.lock}
           onControlFocus={props.onControlFocus}

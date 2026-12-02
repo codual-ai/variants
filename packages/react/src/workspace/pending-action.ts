@@ -1,17 +1,20 @@
 import { useEffect, useState } from "react";
 import type { VariantAction } from "../asks/variant-actions.js";
-import type { ActionOutcome, VariantsSnapshot } from "../types.js";
+import type { ActionOutcome, Ask, VariantsSnapshot } from "../types.js";
 
 /** How long an action may wait to show before it counts as failed, so the page never stays busy. */
 const PENDING_TIMEOUT_MS = 60_000;
 export const NO_ANSWER = "Codual didn't answer. Try again.";
 
-export type PendingKind = "ask" | "use" | "undo" | "stop";
+export type PendingKind = "ask" | "use" | "undo" | "stop" | "unqueue" | "start";
+
+/** The actions whose failure shows above the ask box. */
+const ASK_BOX_FAILURES: ReadonlySet<PendingKind> = new Set(["ask", "unqueue", "start"]);
 
 /** An action sent from the page, until a snapshot after it shows how it went. */
 interface Pending {
   readonly kind: PendingKind;
-  /** The variant it acts on, or the ask it stops. */
+  /** The variant it acts on, or the ask it stops, takes out of the queue or starts. */
   readonly target: string;
   /** The snapshot when it was sent; a newer one can say how it went. */
   readonly since: VariantsSnapshot;
@@ -49,15 +52,17 @@ export interface PendingAction {
   readonly run: (kind: PendingKind, target: string, action: () => SentAction) => boolean;
   /** What is said above the phone about the variant's Apply to code or Undo: working, why it failed, or nothing. */
   readonly actionOf: (variantId: string) => VariantAction;
-  /** Why the last ask failed, when no snapshot says so; `null` otherwise. */
+  /** Says why an action that already ended didn't go as it seemed, as if it had failed so. */
+  readonly note: (kind: PendingKind, target: string, reason: string) => void;
+  /** Why the last ask or change to the queue failed, when no snapshot says so; `null` otherwise. */
   readonly askFailure: string | null;
   /** The last ask sent from this page, once it showed; `null` before one. */
   readonly sentAsk: string | null;
 }
 
 /**
- * The one action sent from the page and not yet seen in a snapshot: an ask, Apply to code, Undo or Stop. A failed one
- * keeps its reason until the next action.
+ * The one action sent from the page and not yet seen in a snapshot: an ask, Apply to code, Undo, Stop, Remove or Edit
+ * of a queued ask, or Start. A failed one keeps its reason until the next action.
  */
 export function usePendingAction(snapshot: VariantsSnapshot): PendingAction {
   // One state, so an action and its failure always change together.
@@ -105,13 +110,18 @@ export function usePendingAction(snapshot: VariantsSnapshot): PendingAction {
       });
       return true;
     },
+    note: (kind, target, reason) =>
+      setTracked((tracked) => ({ ...tracked, failure: { kind, target, reason } })),
     actionOf: (variantId) => {
       const isBusy = pending?.target === variantId && (pending.kind === "use" || pending.kind === "undo");
       if (isBusy) return { kind: "busy", action: pending.kind };
       const isOwn = failure?.target === variantId && (failure.kind === "use" || failure.kind === "undo");
       return isOwn ? { kind: "failed", reason: failure.reason } : { kind: "idle" };
     },
-    askFailure: failure?.kind === "ask" && failure.reason !== snapshot.error ? failure.reason : null,
+    askFailure:
+      failure !== null && ASK_BOX_FAILURES.has(failure.kind) && failure.reason !== snapshot.error
+        ? failure.reason
+        : null,
     sentAsk,
   };
 }
@@ -140,22 +150,37 @@ function outcomeOf(
   return { failed: error };
 }
 
-/** The ask an action started, now that it shows: the one the source said, or else the newest from its variant. */
+/**
+ * The ask an action started, now that it shows: the one the source said, or else the newest from its variant, one
+ * that made nothing last, as it may never have shown as running.
+ */
 function startedAsk({ kind, target, since, askId }: Pending, snapshot: VariantsSnapshot): string | undefined {
   if (kind !== "ask") return undefined;
-  return askId ?? newEmptyAsk(since, snapshot) ?? snapshot.asks.findLast((ask) => ask.from === target)?.id;
+  return askId ?? newAsks(since, snapshot).findLast((ask) => ask.from === target)?.id;
 }
 
-/** The ask that made nothing since, which may never have shown as running. */
-const newEmptyAsk = (since: VariantsSnapshot, { emptyAsk }: VariantsSnapshot) =>
-  emptyAsk === null || emptyAsk.ask.id === since.emptyAsk?.ask.id ? undefined : emptyAsk.ask.id;
+/** Every ask on the screen: over, running, waiting, and the latest that made nothing. */
+const allAsks = ({ asks, queue, emptyAsk }: VariantsSnapshot) =>
+  emptyAsk === null ? [...asks, ...queue.asks] : [...asks, ...queue.asks, emptyAsk.ask];
+
+/** The asks that weren't there `since`; an earlier one ending with nothing made isn't new. */
+function newAsks(since: VariantsSnapshot, snapshot: VariantsSnapshot): readonly Ask[] {
+  const known = new Set(allAsks(since).map(({ id }) => id));
+  return allAsks(snapshot).filter(({ id }) => !known.has(id));
+}
+
+const isInQueue = ({ queue }: VariantsSnapshot, askId: string) => queue.asks.some(({ id }) => id === askId);
 
 function isDone({ kind, target, since, askId }: Pending, snapshot: VariantsSnapshot): boolean {
   switch (kind) {
     case "ask":
       return askId === undefined
-        ? snapshot.asks.length > since.asks.length || newEmptyAsk(since, snapshot) !== undefined
-        : [...snapshot.asks, snapshot.emptyAsk?.ask].some((ask) => ask?.id === askId);
+        ? newAsks(since, snapshot).length > 0
+        : allAsks(snapshot).some(({ id }) => id === askId);
+    case "unqueue":
+      return !isInQueue(snapshot, target);
+    case "start":
+      return !snapshot.queue.isHeld || !isInQueue(snapshot, target);
     case "use":
       return snapshot.used?.variant === target;
     case "undo":

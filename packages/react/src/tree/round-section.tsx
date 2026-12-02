@@ -49,6 +49,9 @@ function AskedSection({ data, view, ask }: RoundSectionProps & { readonly ask: S
         end={<ExpandButton data={data} view={view} variants={ask.variants} />}
       />
       <AskEndLine ask={ask} />
+      {ask.isQueued && (
+        <p className="text-variants-meta text-muted-foreground">{data.queueActions(ask).words}</p>
+      )}
       <div ref={list} className={SECTION_LIST}>
         <RoundCards data={data} view={view} ask={ask} />
       </div>

@@ -117,5 +117,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
   starts by itself once the one before ends, however it ended. Each runs once, exactly as it was sent, from the design
   it was sent from; if that design or a picture is gone by its turn, it doesn't run, its words come back with why, and the
   next starts. The queue is saved; after Codual restarts it waits for Start. Asks that made nothing one after another each
-  keep their words, shown latest first. Chat asks join the queue, and `variants_status` shows it (`queue`). The
-  workspace's queue rows, Edit, Remove and Start follow.
+  keep their words, shown latest first. Chat asks join the queue, and `variants_status` shows it (`queue`).
+- Queue, in the workspace: while an ask runs, the send button reads "Queue ↑", and asks sent then, Ask again and Redo
+  included, show as rows where their rounds will be, in Variants and the thread, with Edit and Remove, and "2 in the
+  queue" beside the counts. Edit puts the whole ask back in the box, if it's empty. After a restart, Start on the first
+  starts the queue. Stop is on the running ask's strip.

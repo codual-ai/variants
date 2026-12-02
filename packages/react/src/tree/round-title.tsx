@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { askText, roundLabel } from "../ask-rounds.js";
 import { variantCount } from "../ask-summary.js";
 import { askedAt } from "../asked-at.js";
+import { QueueButtons } from "../asks/queue-buttons.js";
 import { RoundActionButtons } from "../asks/round-actions.js";
 import { SentReferences } from "../asks/sent-references.js";
 import type { ShownAsk } from "../shown-asks.js";
@@ -18,17 +19,24 @@ interface RoundTitleProps {
   readonly end: ReactNode;
 }
 
-/** "Round 1: Make the table calm · 3 variants", which opens the whole ask, then Ask again, Edit and what goes at the end. */
+/**
+ * "Round 1: Make the table calm · 3 variants", which opens the whole ask, then Ask again and Edit, or a queued ask's
+ * buttons, and what goes at the end.
+ */
 export function RoundTitle({ data, ask, end }: RoundTitleProps) {
   const actions = data.roundActions(ask);
   const status = roundStatus(data, ask);
-  const isCounted = ask.mode === "explore" && status === "";
+  const isCounted = ask.mode === "explore" && status === "" && !ask.isQueued;
   const count = isCounted ? variantCount(ask.variants.length) : "";
   return (
     <TitleRow
       end={
         <>
-          <RoundActionButtons {...actions} />
+          {ask.isQueued ? (
+            <QueueButtons ask={ask} actions={data.queueActions(ask)} />
+          ) : (
+            <RoundActionButtons {...actions} />
+          )}
           {end}
         </>
       }

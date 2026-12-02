@@ -1,8 +1,9 @@
 import type { Aspect, Reference, Selection } from "@codual/variants-core/browser";
 import { partName, scopeLabel } from "../ask-summary.js";
 import { selectedAreaOf } from "../asks/area-ask.js";
+import { isRunning, queueFull } from "../shown-asks.js";
 import type { AskMode, Region, Suggestion } from "../types.js";
-import { cancelEdit, editingNotes } from "./ask-again.js";
+import { cancelEdit, editingNotes, ONE_MOMENT } from "./ask-again.js";
 import { askFrom, boxAsk } from "./send-ask.js";
 import type { ShownView } from "./shown-view.js";
 import { renamingOf } from "./use-naming.js";
@@ -35,7 +36,7 @@ export function askingOf(model: WorkspaceModel, view: ShownView) {
     selector.restore(null);
     model.setEditing(null);
   };
-  const running = asks.find((each) => each.seconds === null);
+  const running = asks.find(isRunning);
   const stopAsk = source.stop?.bind(source);
   const stop =
     running === undefined || stopAsk === undefined
@@ -70,9 +71,10 @@ export function askingOf(model: WorkspaceModel, view: ShownView) {
         note: null,
       },
       sending: {
-        running: stop,
+        isQueuing: asks.some((each) => each.seconds === null),
         isSending: pending.isWaiting,
-        unavailable: view.unavailable,
+        // What's typed while the last action is taken stays in the box, saying why it waits.
+        unavailable: view.unavailable ?? queueFull(asks) ?? (pending.isWaiting ? ONE_MOMENT : null),
         onAsk: (text: string, references: readonly Reference[]) => send(text, references, draft.preset),
       },
       scope: {
@@ -107,7 +109,7 @@ export function askingOf(model: WorkspaceModel, view: ShownView) {
         buttonRef: model.findButton,
       },
       editing:
-        editing === null
+        editing === null || editing.queueLabel === "dropped"
           ? null
           : {
               label: `Editing ${editing.round} · from ${fromName}`,

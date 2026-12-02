@@ -100,6 +100,8 @@ function sourceFrom(first: VariantsSnapshot, canFind: boolean) {
     retryPreview: (variant) => post(API.retryPreview, { variant }),
     diffUrl: (variant) => `${API.diff}?variant=${encodeURIComponent(variant)}`,
     stop: (askId) => send(API.stop, { ask: askId }),
+    startQueue: (askId) => send(API.startQueue, { ask: askId }),
+    unqueue: (askId) => send(API.unqueue, { ask: askId }),
     dismissEmptyAsk: (askId) => post(API.dismissEmptyAsk, { ask: askId }),
     undoUse: (variant) => send(API.undoUse, { variant }),
     rename: (screen, variant, name) => send(API.rename, { screen, variant, name }),

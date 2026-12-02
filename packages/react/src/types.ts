@@ -98,6 +98,13 @@ export interface Ask {
   readonly references?: readonly ShownReference[];
 }
 
+/** The asks waiting their turn on the open screen, the next first. */
+export interface AskQueue {
+  readonly asks: readonly Ask[];
+  /** Whether it waits for Start, as after Codual restarted. */
+  readonly isHeld: boolean;
+}
+
 /** An ask that ended with no variant, which is no round, and why. */
 export interface EmptyAsk {
   readonly ask: Ask;
@@ -162,8 +169,10 @@ export interface VariantsSnapshot {
   /** The variants; its `current` is the one last put on a phone, in any window, which the screen opens on. */
   readonly tree: Tree;
   readonly details: Readonly<Record<string, VariantDetails>>;
+  /** The asks over and the one running, in the order they started. */
   readonly asks: readonly Ask[];
-  /** The last ask on this screen, when it made nothing, until it's dismissed or another starts; not among `asks`. */
+  readonly queue: AskQueue;
+  /** The latest ask on this screen that made nothing, until it's dismissed or another is sent; not among `asks`. */
   readonly emptyAsk: EmptyAsk | null;
   /** The variant last put into the project's files; `null` before that. */
   readonly used: UsedVariant | null;
@@ -216,6 +225,10 @@ export interface VariantsSource {
   diffUrl?(variantId: string): string;
   /** Stops an ask still running, keeping the variants that are ready. */
   stop?(askId: string): Promise<ActionOutcome> | undefined;
+  /** Start: starts a queue that waits for it, with its first ask. */
+  startQueue(askId: string): Promise<ActionOutcome> | undefined;
+  /** Takes an ask out of the queue before it starts. */
+  unqueue(askId: string): Promise<ActionOutcome> | undefined;
   /** Lets go of an ask that made nothing. */
   dismissEmptyAsk(askId: string): void;
   /** Puts back the files the used variant wrote. */

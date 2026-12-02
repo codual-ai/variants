@@ -3,12 +3,14 @@ import { Composer } from "../asks/composer.js";
 import { EmptyAskLine } from "../asks/empty-ask-line.js";
 import { RunningStrip } from "../asks/running-strip.js";
 import { NameFailure } from "../asks/variant-name.js";
+import { isRunning } from "../shown-asks.js";
 import { useThread } from "../thread/use-thread.js";
 import { type PanelView, RoundsView } from "../tree/rounds-view.js";
 import { canPreview } from "../variant-state.js";
 import { roundActionsOf } from "../workspace/ask-again.js";
 import { askingOf } from "../workspace/asking.js";
 import { emptyAskLineOf } from "../workspace/empty-ask.js";
+import { queueActionsOf } from "../workspace/queue.js";
 import type { ShownView } from "../workspace/shown-view.js";
 import type { WorkspaceModel } from "../workspace/use-workspace-model.js";
 
@@ -31,10 +33,10 @@ export function LeftPanel({ model, view, visited, panelView, onPanelViewChange }
   const { tree, details } = snapshot;
   const { shown } = view;
   const asking = askingOf(model, view);
-  const running = asks.find((ask) => ask.seconds === null);
+  const running = asks.find(isRunning);
   const root = tree.variants[0]?.id ?? "";
   const thread = useThread({ screen: snapshot.screen, asks, shown: shown.id, root });
-  const startsBranch = panelView === "thread" && running === undefined && !thread.goesOnFrom(view.from.id);
+  const startsBranch = panelView === "thread" && !thread.goesOnFrom(view.from.id);
   const isReady = (id: string) => tree.variants.some((variant) => variant.id === id && canPreview(variant));
   const emptyAsk = emptyAskLineOf(model);
   const error = pending.actionOf(shown.id).kind === "failed" ? null : (pending.askFailure ?? snapshot.error);
@@ -56,6 +58,7 @@ export function LeftPanel({ model, view, visited, panelView, onPanelViewChange }
         onPanelViewChange={onPanelViewChange}
         thread={thread}
         roundActions={roundActionsOf(model, view)}
+        queueActions={queueActionsOf(model, view)}
         starters={{
           screenName: view.screenName,
           count: model.askBox.count,

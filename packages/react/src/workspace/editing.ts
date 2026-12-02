@@ -14,7 +14,7 @@ export interface BeforeEdit {
   readonly shown: string;
 }
 
-/** A round loaded into the ask box to edit and send again as a new round beside it. */
+/** A round loaded into the ask box to edit and send again as a new round beside it, or an ask taken out of the queue. */
 export interface Editing {
   readonly ask: Ask;
   /** "Round 1.1". */
@@ -26,4 +26,9 @@ export interface Editing {
   readonly missing: number;
   /** Stops loading its images into the box once the edit ends or another starts. */
   readonly loading: AbortController;
+  /**
+   * For an ask taken out of the queue, whether its "Editing" label still shows: Cancel only drops it, leaving the ask
+   * in the box, as it's no longer queued. `null` for a round, which Cancel puts back as the box was.
+   */
+  readonly queueLabel: "shown" | "dropped" | null;
 }

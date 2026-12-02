@@ -1,10 +1,9 @@
 import { MIN_EXPLORE } from "@codual/variants-core/browser";
 import { roundLabel } from "../ask-rounds.js";
-import { WAIT_OR_STOP } from "../asks/composer.js";
 import type { RoundActions } from "../asks/round-actions.js";
 import { loadReferences } from "../asks/saved-references.js";
 import type { AskBox } from "../asks/use-ask-box.js";
-import type { ShownAsk } from "../shown-asks.js";
+import { queueFull, type ShownAsk } from "../shown-asks.js";
 import type { ActionOutcome, Ask, AskMode, AskRequest, VariantsSource } from "../types.js";
 import type { BeforeEdit, Editing } from "./editing.js";
 import type { ShownView } from "./shown-view.js";
@@ -50,9 +49,11 @@ export async function sendRepeat(source: VariantsSource, ask: Ask) {
   return source.ask(references.length === 0 ? request : { ...request, references });
 }
 
-/** Why nothing can be sent with one click now: an ask is running, or an action is on its way; `null` when it can. */
+export const ONE_MOMENT = "One moment: Codual is taking the last action.";
+
+/** Why nothing can be sent with one click now: an action is on its way, or the queue is full; `null` when it can. */
 export const waitsFor = ({ asks, pending }: WorkspaceModel): string | null =>
-  pending.isWaiting || asks.some((ask) => ask.seconds === null) ? WAIT_OR_STOP : null;
+  pending.isWaiting ? ONE_MOMENT : queueFull(asks);
 
 /** Each round's Ask again, sent as a new round beside it, and Edit, which loads it into the ask box; a redo has none. */
 export function roundActionsOf(model: WorkspaceModel, view: ShownView) {
@@ -68,7 +69,7 @@ export function roundActionsOf(model: WorkspaceModel, view: ShownView) {
       ask.quickAsk === "redo"
         ? null
         : () => {
-            if (off === null) editRound(model, view, ask);
+            if (off === null) editRound(model, view, ask, null);
           },
   });
 }
@@ -77,14 +78,22 @@ export function roundActionsOf(model: WorkspaceModel, view: ShownView) {
  * Loads a round into the ask box: its words and references, mode, count, Fixed and section, with its starting point
  * on the phone. Cancel puts back what was there before the first Edit.
  */
-function editRound(model: WorkspaceModel, view: ShownView, ask: ShownAsk) {
-  const before = model.editing?.before ?? boxBefore(model, view);
+export function editRound(
+  model: WorkspaceModel,
+  view: ShownView,
+  ask: ShownAsk,
+  queueLabel: Editing["queueLabel"],
+): Editing {
+  // An ask taken out of the queue is the box's own, so Cancel of another edit puts it back.
+  const before = model.editing?.queueLabel === null ? model.editing.before : boxBefore(model, view);
   const loading = new AbortController();
   showStart(model, ask);
   fillBox(model, ask);
-  model.setEditing({ ask, round: roundLabel(ask), before, fixed: ask.keep, missing: 0, loading });
+  const editing = { ask, round: roundLabel(ask), before, fixed: ask.keep, missing: 0, loading, queueLabel };
+  model.setEditing(editing);
   loadIntoBox(model, ask, loading.signal);
   model.focusComposer();
+  return editing;
 }
 
 /** The ask box and workspace as they are now, for Cancel to put back. */
@@ -144,8 +153,15 @@ export const missingNotes = (missing: number): readonly string[] =>
 const withMissing = (ask: Ask, missing: number) => (editing: Editing | null) =>
   editing?.ask.id === ask.id ? { ...editing, missing } : editing;
 
-/** Puts the ask box and the workspace back as they were before Edit. */
+/** Ends an edit: an ask taken out of the queue stays in the box, without its label; a round's puts the box back. */
 export function cancelEdit(model: WorkspaceModel, editing: Editing) {
+  if (editing.queueLabel === null) return restoreBox(model, editing);
+  model.setEditing((current) => current && { ...current, queueLabel: "dropped" });
+  model.focusComposer();
+}
+
+/** Puts the ask box and the workspace back as they were before Edit. */
+export function restoreBox(model: WorkspaceModel, editing: Editing) {
   const { askBox, selector } = model;
   const { before } = editing;
   askBox.changeMode(before.mode);

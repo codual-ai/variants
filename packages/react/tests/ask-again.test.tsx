@@ -1,4 +1,4 @@
-import type { Selection } from "@codual/variants-core/browser";
+import { QUEUE_FULL, type Selection } from "@codual/variants-core/browser";
 import { act, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Ask, VariantsSnapshot } from "../src/types.js";
@@ -12,7 +12,6 @@ const LINK = { kind: "link", url: "https://example.com/pricing" } as const;
 const PNG_BYTES = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]);
 const PNG_DATA = btoa(String.fromCharCode(...PNG_BYTES));
 const SAVED_IMAGE = { kind: "image", src: `/api/references/${"a".repeat(64)}.png` } as const;
-const WAIT = "Wait for this ask to finish, or stop it.";
 
 const askBox = () => screen.getByRole("textbox", { name: "Your ask" });
 const section = (round: string) => screen.getByRole("region", { name: round });
@@ -395,12 +394,19 @@ describe("a round saved when an Explore could make 1", () => {
 });
 
 describe("Ask again and Edit wait their turn", () => {
-  it("are off while an ask runs, with why", async () => {
+  it("are off while the queue is full, with why", async () => {
     const running = twoRounds();
+    const queued = [1, 2, 3, 4, 5].map((each) => ({
+      ...ROUND_TWO,
+      id: `q${each}`,
+      variants: [],
+      seconds: null,
+    }));
     const { source, user } = renderWorkspace(
       fakeSource({
         ...running,
         asks: running.asks.map((ask) => ({ ...ask, seconds: ask.id === "r2" ? null : 41 })),
+        queue: { asks: queued, isHeld: false },
       }),
     );
     await showBoldPrice(user);
@@ -409,7 +415,7 @@ describe("Ask again and Edit wait their turn", () => {
       await user.click(action("Round 1.1", name));
     }
     await user.hover(action("Round 1.1", "Ask again"));
-    expect(await screen.findByRole("tooltip")).toHaveTextContent(WAIT);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(QUEUE_FULL);
     expect(source.ask).not.toHaveBeenCalled();
     expect(askBox()).toHaveValue("");
   });

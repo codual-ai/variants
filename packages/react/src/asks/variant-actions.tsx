@@ -29,7 +29,7 @@ export const isBusy = (action: VariantAction, kind: "use" | "undo") =>
   action.kind === "busy" && action.action === kind;
 
 export interface RedoProps {
-  /** Why it's off: an ask is running, or the variant is still drafting; `null` when it's on. */
+  /** Why it's off: an action is on its way, the queue is full, or the variant is still drafting; `null` when it's on. */
   readonly off: string | null;
   readonly onRedo: () => void;
 }

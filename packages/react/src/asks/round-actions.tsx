@@ -6,7 +6,7 @@ export const ASK_AGAIN_TIP = "Sends the same ask again as a new round. This one 
 
 /** A round's Ask again and Edit. */
 export interface RoundActions {
-  /** Why Ask again and Edit are off: an ask is running; `null` when they're on. */
+  /** Why Ask again and Edit are off: an action is on its way, or the queue is full; `null` when they're on. */
   readonly off: string | null;
   /** What Ask again and Edit can't repeat exactly: a count Explore no longer makes. */
   readonly notes: readonly string[];

@@ -16,6 +16,10 @@ function newsOf(
 ): string | undefined {
   const nameOf = (id: string) => after.details[id]?.name ?? id;
   for (const ask of asks) {
+    if (ask.isQueued) {
+      if (before.queue.asks.some(({ id }) => id === ask.id)) continue;
+      return "Added to the queue";
+    }
     const was = before.asks.find((each) => each.id === ask.id);
     if (was === undefined && ask.seconds === null) return `Asking for ${variantCount(ask.wanted)}`;
     if (was?.seconds === null && ask.seconds !== null) {
@@ -35,7 +39,7 @@ function newsOf(
   return failed === undefined ? undefined : `No preview for ${nameOf(failed)}`;
 }
 
-/** A polite live region saying what just happened: an ask starting, finishing or stopping, a preview failing. */
+/** A polite live region saying what just happened: an ask queued, starting, finishing or stopping, a preview failing. */
 export function Announcer({
   snapshot,
   asks,
