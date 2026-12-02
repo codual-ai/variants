@@ -51,11 +51,11 @@ describe("Redo", () => {
     expect(screen.getByRole("img", { name: "Look a1" })).toBeVisible();
   });
 
-  it("is offered for a variant, beside Apply to code, and not for your current screen", () => {
+  it("is offered for a variant, beside Save as branch, and not for your current screen", () => {
     const { publish } = renderWorkspace(onPhone([FIRST], "original"));
     expect(screen.queryByRole("button", { name: "Redo" })).not.toBeInTheDocument();
     act(() => publish({ ...workspaceOf([FIRST], "a1"), screen: "home" }));
-    expect(redo().nextElementSibling).toHaveTextContent("Apply to code");
+    expect(redo().nextElementSibling).toHaveTextContent("Save as branch");
   });
 
   it("waits for room in a full queue, and for its variant to be drafted, saying which", async () => {

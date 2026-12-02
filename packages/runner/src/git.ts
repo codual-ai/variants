@@ -31,14 +31,34 @@ export function pickEnv(names: readonly string[]): Record<string, string> {
   return picked;
 }
 
+/** Reads paths after `--` as exact names, so `app/post/[id].tsx` isn't taken for a pattern. */
+export const LITERAL = "--literal-pathspecs";
+
 /**
  * Runs git with an argument array (never a shell), feeding it `input`, and returns its standard output. `cwd` must be
  * a folder Codual trusts; for a variant's worktree, use `worktreeGit`.
  */
-/** Reads paths after `--` as exact names, so `app/post/[id].tsx` isn't taken for a pattern. */
-export const LITERAL = "--literal-pathspecs";
-
 export function git(cwd: string, args: readonly string[], input = ""): Promise<string> {
+  return run(cwd, args, input, {});
+}
+
+/** As `git`, with `indexFile` as the index, so the checkout's own index and files are never read or written. */
+export function gitWithIndex(
+  indexFile: string,
+  cwd: string,
+  args: readonly string[],
+  input = "",
+): Promise<string> {
+  // Unsplit, so git writes this index as one file and leaves none of its parts in the repository.
+  return run(cwd, ["-c", "core.splitIndex=false", ...args], input, { GIT_INDEX_FILE: indexFile });
+}
+
+function run(
+  cwd: string,
+  args: readonly string[],
+  input: string,
+  env: Readonly<Record<string, string>>,
+): Promise<string> {
   return new Promise((resolve, reject) => {
     const child = execFile(
       "git",
@@ -47,7 +67,7 @@ export function git(cwd: string, args: readonly string[], input = ""): Promise<s
         cwd,
         timeout: GIT_TIMEOUT_MS,
         maxBuffer: MAX_GIT_OUTPUT_BYTES,
-        env: { ...pickEnv(PASSED_ENV), GIT_TERMINAL_PROMPT: "0" },
+        env: { ...pickEnv(PASSED_ENV), GIT_TERMINAL_PROMPT: "0", ...env },
       },
       (error, stdout, stderr) => {
         if (error === null) resolve(stdout);

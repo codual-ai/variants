@@ -50,11 +50,6 @@ export interface SnapshotInput {
   livePreview: (variantId: string) => PreviewPhase | undefined;
   /** Whether a variant's failed preview has had every automatic try. */
   isOutOfTries: (variantId: string) => boolean;
-  /**
-   * While this session remembers the used variant's use, so it can be undone: how many files it wrote, and the
-   * variant it replaced, if any.
-   */
-  lastUse: { files: number; replaced: string | undefined } | undefined;
   suggestions: SuggestionRecord[];
   /** Why the open screen's parts can't be picked, when its layout can't be read. */
   layoutNote: string | undefined;
@@ -127,16 +122,7 @@ export function snapshotOf(input: SnapshotInput): Snapshot {
     archived: screenState.archived,
     notArchivable: Object.fromEntries(notArchivable(screenState)),
     fixed: screenState.fixed,
-    used:
-      screenState.used === null
-        ? null
-        : {
-            variant: screenState.used,
-            diffUrl: `${API.diff}?variant=${encodeURIComponent(screenState.used)}`,
-            ...(input.lastUse !== undefined && { files: input.lastUse.files }),
-            ...(input.lastUse?.replaced !== undefined && { replaced: input.lastUse.replaced }),
-            canUndo: input.lastUse !== undefined,
-          },
+    saved: screenState.saved,
     suggestions: input.suggestions,
     error: input.error,
   };
@@ -151,8 +137,8 @@ function keptVariants(screenState: ScreenState | undefined): number {
   ).length;
 }
 
-/** The name the person gave a variant, or else the agent's own label. */
-const givenOrOwnName = ({ names }: ScreenState, { id, label }: Variant) => names[id] ?? label ?? id;
+/** The name the person gave a variant, or the agent's, or its id until it has one. */
+export const givenOrOwnName = ({ names }: ScreenState, { id, label }: Variant) => names[id] ?? label ?? id;
 
 /**
  * Where a variant's preview is: live while it waits or is drawn, else drawn or failed as saved, with why in plain

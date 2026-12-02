@@ -20,7 +20,7 @@ describe("snapshotOf", () => {
       asks: [{ id: "run", variants: ["run/1", "run/2"], count: 1, seconds: 10 }],
       queue: [],
       emptyAsks: [],
-      used: null,
+      saved: {},
       fixed: {},
       names: {},
       starred: ["run/1", "run/2"],

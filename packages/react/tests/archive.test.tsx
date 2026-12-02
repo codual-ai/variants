@@ -64,13 +64,12 @@ describe("Archive", () => {
     expect(within(askForm()).getByRole("textbox")).toHaveValue("Warmer");
   });
 
-  it("says why a round can't be archived, that your code stays, and when it wasn't saved", async () => {
+  it("says why a round can't be archived, and when it wasn't saved", async () => {
     const notArchivable = {
       a: "Can’t be archived while a round from it is being made",
       c: "Can’t be archived while it’s being made",
     };
-    const used = { variant: "e1", diffUrl: "", canUndo: false };
-    const { source, user } = rendered("a1", { notArchivable, used });
+    const { source, user } = rendered("a1", { notArchivable });
     await choose(user, "2", "1");
     expect(row("2")).toHaveTextContent(notArchivable.c);
     for (const number of ["1", "1.2", "2"]) expect(row(number)).toHaveAttribute("aria-checked", "false");
@@ -79,9 +78,6 @@ describe("Archive", () => {
     );
     await user.click(screen.getByRole("checkbox", { name: "Select all" }));
     expect(screen.getByText("3 selected")).toBeInTheDocument();
-    expect(
-      screen.getByText("Look e1 is in your code. Archiving it leaves your code as it is."),
-    ).toBeInTheDocument();
     source.archive.mockResolvedValueOnce({ ok: false, reason: "Codual couldn't save it to disk." });
     await user.click(button("Archive 3"));
     expect(screen.getByRole("alert")).toHaveTextContent("Not archived. Codual couldn't save it to disk.");

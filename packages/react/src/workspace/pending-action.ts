@@ -6,7 +6,7 @@ import type { ActionOutcome, Ask, VariantsSnapshot } from "../types.js";
 const PENDING_TIMEOUT_MS = 60_000;
 export const NO_ANSWER = "Codual didn't answer. Try again.";
 
-export type PendingKind = "ask" | "use" | "undo" | "stop" | "unqueue" | "start";
+export type PendingKind = "ask" | "use" | "stop" | "unqueue" | "start";
 
 /** The actions whose failure shows above the ask box. */
 const ASK_BOX_FAILURES: ReadonlySet<PendingKind> = new Set(["ask", "unqueue", "start"]);
@@ -50,7 +50,7 @@ export interface PendingAction {
    * false, and nothing sent, while another is waiting.
    */
   readonly run: (kind: PendingKind, target: string, action: () => SentAction) => boolean;
-  /** What is said above the phone about the variant's Apply to code or Undo: working, why it failed, or nothing. */
+  /** What is said above the phone about the variant's Save as branch: working, why it failed, or nothing. */
   readonly actionOf: (variantId: string) => VariantAction;
   /** Says why an action that already ended didn't go as it seemed, as if it had failed so. */
   readonly note: (kind: PendingKind, target: string, reason: string) => void;
@@ -61,7 +61,7 @@ export interface PendingAction {
 }
 
 /**
- * The one action sent from the page and not yet seen in a snapshot: an ask, Apply to code, Undo, Stop, Remove or Edit
+ * The one action sent from the page and not yet seen in a snapshot: an ask, Save as branch, Stop, Remove or Edit
  * of a queued ask, or Start. A failed one keeps its reason until the next action.
  */
 export function usePendingAction(snapshot: VariantsSnapshot): PendingAction {
@@ -113,9 +113,8 @@ export function usePendingAction(snapshot: VariantsSnapshot): PendingAction {
     note: (kind, target, reason) =>
       setTracked((tracked) => ({ ...tracked, failure: { kind, target, reason } })),
     actionOf: (variantId) => {
-      const isBusy = pending?.target === variantId && (pending.kind === "use" || pending.kind === "undo");
-      if (isBusy) return { kind: "busy", action: pending.kind };
-      const isOwn = failure?.target === variantId && (failure.kind === "use" || failure.kind === "undo");
+      if (pending?.target === variantId && pending.kind === "use") return { kind: "busy" };
+      const isOwn = failure?.target === variantId && failure.kind === "use";
       return isOwn ? { kind: "failed", reason: failure.reason } : { kind: "idle" };
     },
     askFailure:
@@ -182,9 +181,7 @@ function isDone({ kind, target, since, askId }: Pending, snapshot: VariantsSnaps
     case "start":
       return !snapshot.queue.isHeld || !isInQueue(snapshot, target);
     case "use":
-      return snapshot.used?.variant === target;
-    case "undo":
-      return snapshot.used?.variant !== target;
+      return target in snapshot.saved;
     case "stop":
       return snapshot.asks.find((ask) => ask.id === target)?.seconds !== null;
   }

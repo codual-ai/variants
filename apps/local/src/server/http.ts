@@ -195,7 +195,6 @@ const ACTIONS = new Map<
     },
   ],
   [API.use, (workspace, body) => workspace.use(variantRequestSchema.parse(body).variant)],
-  [API.undoUse, (workspace, body) => workspace.undoUse(variantRequestSchema.parse(body).variant)],
   [
     API.dismissEmptyAsk,
     async (workspace, body) => workspace.dismissEmptyAsk(askIdRequestSchema.parse(body).ask),
@@ -255,6 +254,12 @@ function streamSnapshots(request: IncomingMessage, response: ServerResponse, wor
   const push = () => response.write(`data: ${JSON.stringify(workspace.snapshot())}\n\n`);
   push();
   const stop = workspace.subscribe(push);
+  // A page that opens or reloads sees the branches as they are now; it gets a new snapshot if any is gone.
+  workspace.forgetDeletedBranches().catch((error: unknown) => {
+    console.error(
+      `Codual couldn't check the saved branches: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  });
   request.on("close", stop);
 }
 

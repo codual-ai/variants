@@ -33,8 +33,8 @@ export interface TreeData {
   readonly starters: StarterAsksProps;
   /** The variants' stars; `null` when the source can't star. */
   readonly stars: Pick<Stars, "starred" | "toggle"> | null;
-  /** The variant last put into your code; `null` before one is. */
-  readonly used: string | null;
+  /** The branch each variant was saved as, by its id. */
+  readonly saved: Readonly<Record<string, string>>;
   /** Archive; `null` when the source can't archive. */
   readonly archive: Archive | null;
   /** The design compared with the one on the phone; `null` when none is. */

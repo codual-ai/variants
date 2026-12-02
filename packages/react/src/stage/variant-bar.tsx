@@ -1,18 +1,14 @@
 import type { Variant } from "@codual/variants-core/browser";
 import {
-  ApplyChip,
   CompareButton,
   type CompareButtonProps,
-  isBusy,
+  CopyBranchButton,
   RedoButton,
   type RedoProps,
-  replacesLine,
-  UsedLine,
+  SaveChip,
   type VariantAction,
 } from "../asks/variant-actions.js";
-import { VariantBranch } from "../asks/variant-branch.js";
 import { type Renaming, VariantName } from "../asks/variant-name.js";
-import type { UsedVariant } from "../types.js";
 import { StarButton, type StarProps } from "../ui/star-button.js";
 import { canPreview, type PreviewStatus } from "../variant-state.js";
 import { PreviewFailure } from "./preview-status.js";
@@ -36,10 +32,9 @@ interface VariantSubject {
   readonly renaming: Renaming | null;
   /** Its star; `null` while it's drafting, or when the source can't star. */
   readonly star: StarProps | null;
-  /** Any variant's name, for the one already in your code. */
-  readonly nameOf: (variantId: string) => string;
   readonly status: PreviewStatus;
-  readonly used: UsedVariant | null;
+  /** The branch it was saved as; absent until it is. */
+  readonly savedAs: string | undefined;
   readonly action: VariantAction;
   /** Where its code changes can be read; absent when the source can't say. */
   readonly diffUrl: string | undefined;
@@ -47,8 +42,6 @@ interface VariantSubject {
   readonly redo: RedoProps;
   /** Draws its preview again, once the simulator failed it every time; absent otherwise. */
   readonly onLoadAgain: (() => void) | undefined;
-  /** Puts the files it wrote back; absent when the source can't. */
-  readonly onUndo: (() => void) | undefined;
   /** Where it landed in its round, for screen readers: "Warm glow table, 2 of 3". */
   readonly place: string;
 }
@@ -104,7 +97,7 @@ function CurrentRows({ status, onLoadAgain, compare }: RowsProps<CurrentSubject>
 }
 
 function VariantRows({ compare, ...subject }: RowsProps<VariantSubject>) {
-  const { variant, used } = subject;
+  const { variant, savedAs } = subject;
   return (
     <>
       <div className={ROW}>
@@ -115,8 +108,7 @@ function VariantRows({ compare, ...subject }: RowsProps<VariantSubject>) {
         <div className={ACTIONS}>
           <CompareButton {...compare} />
           <RedoButton {...subject.redo} />
-          {used?.variant !== variant.id && <ApplyChip {...subject} />}
-          <VariantBranch key={variant.branch} branch={variant.branch} />
+          {savedAs === undefined ? <SaveChip {...subject} /> : <CopyBranchButton branch={savedAs} />}
         </div>
       </div>
       <div className={LINES}>
@@ -145,32 +137,19 @@ function VariantHeading({ variant, name, renaming }: VariantSubject) {
   );
 }
 
-/** What happened to the variant: applied, refused, not drawn; its why while nothing did. What applying it replaces shows either way. */
+/** What happened to the variant: its save refused, or not drawn; its why while nothing did. */
 function BarLines(subject: VariantSubject) {
-  const { variant, name, why, nameOf, status, used, action } = subject;
-  const isUsed = used?.variant === variant.id;
-  const replaces = used !== null && !isUsed && replacesLine(nameOf(used.variant));
-  const hasNews = isUsed || action.kind === "failed" || status.kind === "failed";
+  const { why, status, action } = subject;
+  const hasNews = action.kind === "failed" || status.kind === "failed";
   return (
     <>
-      {isUsed && (
-        <UsedLine
-          name={name ?? variant.id}
-          used={used}
-          replaced={used.replaced === undefined ? undefined : nameOf(used.replaced)}
-          onUndo={subject.onUndo}
-          isUndoing={isBusy(action, "undo")}
-        />
-      )}
       {action.kind === "failed" && (
         <p role="alert" className="wrap-anywhere text-muted-foreground">
           {action.reason}
         </p>
       )}
       <PreviewFailure status={status} diffUrl={subject.diffUrl} onLoadAgain={subject.onLoadAgain} />
-      <p className="text-pretty text-muted-foreground">
-        {[!hasNews && why, replaces].filter(Boolean).join(" · ")}
-      </p>
+      {!hasNews && <p className="text-pretty text-muted-foreground">{why}</p>}
     </>
   );
 }

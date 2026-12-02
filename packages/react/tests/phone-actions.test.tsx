@@ -1,43 +1,29 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { coverToPicture, dragFrame, MIN_AREA_PX } from "../src/stage/marquee.js";
 import { PictureFrame } from "../src/stage/picture-frame.js";
 import { acmeSnapshot, fakeSource } from "./helpers/acme.js";
 import { card, preview, renderWorkspace } from "./helpers/render.js";
 
-describe("Apply to code", () => {
-  it("says applying replaces another even when it was refused or has no preview", async () => {
-    const used = { variant: "dark", diffUrl: "#dark", files: 1, canUndo: true };
-    const snapshot = { ...acmeSnapshot(), used };
-    const { source, publish, user } = renderWorkspace(fakeSource(snapshot));
-    source.use.mockResolvedValue({ ok: false, reason: "Commit or stash them first." });
-    await user.click(card("Warm minimal"));
-    await user.click(within(preview()).getByRole("button", { name: "Apply to code" }));
-    expect(await within(preview()).findByRole("alert")).toHaveTextContent("Commit or stash them first.");
-    expect(preview()).toHaveTextContent("Replaces Dark premium, applied earlier");
+const BRANCH = "design/dark-premium";
+const saved = () => ({ ...acmeSnapshot(), saved: { dark: BRANCH } });
 
-    const failed = { phase: "failed", reason: "The simulator took too long" } as const;
-    const minimal = { ...snapshot.details.minimal!, screens: {}, preview: failed };
-    act(() => publish({ ...snapshot, details: { ...snapshot.details, minimal } }));
-    expect(preview()).toHaveTextContent("No preview");
-    expect(preview()).toHaveTextContent("Replaces Dark premium, applied earlier");
-  });
-
-  it("says applying replaces the variant already in your code, and says so after", async () => {
-    const used = { variant: "dark", diffUrl: "#dark", files: 1, canUndo: true };
-    const { publish, user } = renderWorkspace(fakeSource({ ...acmeSnapshot(), used }));
+describe("Save as branch", () => {
+  it("marks a saved variant's card, and copies its branch from the one copy button, or says it can't", async () => {
+    const { user } = renderWorkspace(fakeSource(saved()));
+    expect(card("Warm minimal").parentElement).not.toHaveTextContent("Saved as branch");
+    expect(card("Dark premium").parentElement).toHaveTextContent("Saved as branch");
+    await user.click(card("Dark premium"));
+    const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValueOnce();
+    const copy = within(preview()).getByRole("button", { name: /^Copy branch/ });
+    await user.click(copy);
+    expect(writeText).toHaveBeenCalledWith(BRANCH);
+    expect(await within(preview()).findByRole("button", { name: "Copied" })).toBe(copy);
+    writeText.mockRejectedValueOnce(new Error("denied"));
+    await user.click(copy);
+    expect(await within(preview()).findByRole("button", { name: "Can’t copy" })).toBe(copy);
     await user.click(card("Warm minimal"));
-    expect(preview()).toHaveTextContent("Replaces Dark premium, applied earlier");
-    act(() =>
-      publish({
-        ...acmeSnapshot(),
-        used: { variant: "minimal", diffUrl: "#minimal", replaced: "dark", canUndo: true },
-      }),
-    );
-    expect(within(preview()).getByRole("status")).toHaveTextContent(
-      "Warm minimal is now in your codeReplaces Dark premium, applied earlier",
-    );
-    expect(within(preview()).getByRole("button", { name: "Undo" })).toBeVisible();
+    expect(within(preview()).getByRole("button", { name: "Save as branch" })).toBeVisible();
   });
 });
 

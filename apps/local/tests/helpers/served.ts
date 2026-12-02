@@ -3,7 +3,7 @@ import path from "node:path";
 import type { Find } from "@codual/variants-core";
 import type { AppFacts, MoreFinds } from "@codual/variants-runner";
 import { afterEach, vi } from "vitest";
-import { tempDir, tempRepo, writeFiles } from "../../../../packages/runner/tests/helpers/repo.js";
+import { gitIn, tempDir, tempRepo, writeFiles } from "../../../../packages/runner/tests/helpers/repo.js";
 import { type Snapshot, snapshotSchema } from "../../src/api.js";
 import type { StartRun } from "../../src/server/ask-run.js";
 import type { FindPictures } from "../../src/server/find-pictures.js";
@@ -20,9 +20,11 @@ afterEach(async () => {
   for (const close of closing.splice(0).reverse()) await close();
 });
 
-/** A repository holding a one-screen app, with an unrelated file beside it. */
+/** A repository holding a one-screen app, with an unrelated file beside it, whose owner git knows by name. */
 export async function appRepo() {
   const { repo, baseCommit } = await tempRepo({ [SCREEN_FILE]: SCREEN_TEXT, "README.md": "Sample\n" });
+  gitIn(repo, "config", "user.name", "Sample Owner");
+  gitIn(repo, "config", "user.email", "owner@example.com");
   return { repo: await realpath(repo), baseCommit };
 }
 

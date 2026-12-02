@@ -1,6 +1,5 @@
 import type { Variant } from "@codual/variants-core/browser";
 import type { BarSubject } from "../stage/variant-bar.js";
-import type { ActionOutcome } from "../types.js";
 import type { StarProps } from "../ui/star-button.js";
 import { canPreview, previewStatus } from "../variant-state.js";
 import { waitsFor } from "./ask-again.js";
@@ -19,7 +18,7 @@ export function starOf({ stars, snapshot }: WorkspaceModel, variant: Variant): S
 /** What the bar above the phone shows and does, wired to the workspace. */
 export function barSubjectOf(model: WorkspaceModel, view: ShownView): BarSubject {
   const { source, snapshot, asks, pending, naming } = model;
-  const { details, used } = snapshot;
+  const { details, saved } = snapshot;
   const { shown, shownDetails, platform } = view;
   const status = previewStatus(shown, shownDetails, platform);
   const retryPreview = source.retryPreview?.bind(source);
@@ -30,9 +29,6 @@ export function barSubjectOf(model: WorkspaceModel, view: ShownView): BarSubject
   if (shown.parent === null) return { kind: "current", status, onLoadAgain };
   const nameOf = (id: string) => details[id]?.name ?? id;
   const round = roundmatesOf(asks, snapshot.tree, shown.id);
-  const undoUse = source.undoUse?.bind(source);
-  const act = (kind: "use" | "undo", run: (variantId: string) => Promise<ActionOutcome> | undefined) =>
-    pending.run(kind, shown.id, () => run(shown.id));
   return {
     kind: "variant",
     variant: shown,
@@ -40,18 +36,16 @@ export function barSubjectOf(model: WorkspaceModel, view: ShownView): BarSubject
     why: shownDetails?.summary ?? "",
     renaming: renamingOf(naming, snapshot, shown.id),
     star: starOf(model, shown),
-    nameOf,
     status,
-    used,
+    savedAs: saved[shown.id],
     action: pending.actionOf(shown.id),
     diffUrl: source.diffUrl?.(shown.id),
-    onUse: () => act("use", (id) => source.use(id)),
+    onUse: () => void pending.run("use", shown.id, () => source.use(shown.id)),
     redo: {
       off: canPreview(shown) ? waitsFor(model) : STILL_DRAFTING,
       onRedo: () => void pending.run("ask", shown.id, () => source.ask({ mode: "redo", from: shown.id })),
     },
     onLoadAgain,
-    onUndo: undoUse && (() => act("undo", undoUse)),
     place: round.length > 1 ? `${nameOf(shown.id)}, ${round.indexOf(shown.id) + 1} of ${round.length}` : "",
   };
 }

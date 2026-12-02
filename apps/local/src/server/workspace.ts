@@ -11,16 +11,17 @@ import {
 } from "@codual/variants-core";
 import type { AppFacts, FactsProvider, MoreFinds, ScreenSummary } from "@codual/variants-runner";
 import type { AskRequestBody, Snapshot, StartedAsk, SuggestionRecord } from "../api.js";
-import { applyVariant, undoVariant } from "./apply-variant.js";
+import { applyVariant } from "./apply-variant.js";
 import { archivedAfter, isArchivedDesign, PICK_ARCHIVED } from "./archive.js";
 import type { StartRun } from "./ask-run.js";
 import { Asking } from "./asking.js";
+import { designBranches, hasBranch } from "./design-branch.js";
 import type { PreviewTries } from "./preview-retries.js";
 import type { Previews } from "./previews.js";
 import { branchCommit, currentBranch, headCommit, patch } from "./repo.js";
 import type { SavedReferences } from "./saved-references.js";
 import { openScreen, usable } from "./screen-state.js";
-import { layoutNoteOf, snapshotOf, unscannedNote } from "./snapshot.js";
+import { givenOrOwnName, layoutNoteOf, snapshotOf, unscannedNote } from "./snapshot.js";
 import { isRendered, type ScreenState, type Store, type WorkspaceState } from "./store.js";
 import { screenSuggestions } from "./suggestions.js";
 
@@ -45,16 +46,6 @@ export interface WorkspaceOptions {
   previewTries?: PreviewTries;
 }
 
-/** The variant used last this session, with the files it wrote, so it can be undone. */
-interface LastUse {
-  screen: string;
-  variant: string;
-  commit: string;
-  files: readonly string[];
-  /** The variant used before it, whose files it replaced, to write back on Undo. */
-  replaced?: { variant: string; commit: string; files: readonly string[] };
-}
-
 /**
  * The page's data and actions over the project: the open screen, its variants tree and asks, putting a variant on
  * the phone and using it. Each change publishes a new snapshot and is saved.
@@ -73,7 +64,6 @@ export class Workspace {
   readonly #searches = new Set<Promise<void>>();
   #snapshot: Snapshot;
   #error: string | null = null;
-  #lastUse: LastUse | undefined;
 
   private constructor(
     private readonly options: WorkspaceOptions,
@@ -276,22 +266,31 @@ export class Workspace {
     }
   }
 
+  /** Saves a variant as a new branch of its own, once: one already saved keeps the branch it has. */
   use(variantId: string): Promise<void> {
-    return this.#serially(() => this.#use(variantId));
+    return this.#act(() => this.#serially(() => this.#use(variantId)));
   }
 
-  /**
-   * Puts back the files the last used variant wrote, as they are in the branch, while none of them changed since.
-   */
-  undoUse(variantId: string): Promise<void> {
-    return this.#serially(() => this.#undoUse(variantId));
+  /** Forgets the saved branches deleted from the repository since, so their variants can be saved again. */
+  forgetDeletedBranches(): Promise<void> {
+    return this.#serially(async () => {
+      const kept = new Set(await designBranches(this.options.repo));
+      const screens = Object.values(this.state.screens);
+      const isAnyGone = screens.some(({ saved }) => Object.values(saved).some((branch) => !kept.has(branch)));
+      if (!isAnyGone) return;
+      for (const screenState of screens) {
+        const still = Object.entries(screenState.saved).filter(([, branch]) => kept.has(branch));
+        screenState.saved = Object.fromEntries(still);
+      }
+      this.#changed();
+    });
   }
 
-  /** Uses and undoes one at a time, so each sees the files the one before wrote. */
+  /** Work on the saved branches, one at a time, so each sees the branches the one before made. */
   #serially(work: () => Promise<void>): Promise<void> {
     const working = this.#using.then(work);
     this.#using = working.catch(() => undefined);
-    return this.#act(() => working);
+    return working;
   }
 
   /** The patch a variant of the open screen makes to the code its tree grew from. */
@@ -320,6 +319,8 @@ export class Workspace {
   async #use(variantId: string) {
     const { repo } = this.options;
     const { screen, state: screenState } = this.#open();
+    const savedAs = screenState.saved[variantId];
+    if (savedAs !== undefined && (await hasBranch(repo, savedAs))) return;
     const tree = this.#asking.treeOf(screen.id);
     const commitOf = (id: string) => branchCommit(repo, usable(tree, id).branch);
     const grewThrough = ancestors(tree, variantId).filter((variant) => variant.parent !== null);
@@ -327,41 +328,10 @@ export class Workspace {
       screenState.rootCommit,
       ...(await Promise.all(grewThrough.map(({ id }) => commitOf(id)))),
     ] as const;
-    const earlier = screenState.used === null ? undefined : await commitOf(screenState.used);
-    const commit = await commitOf(variantId);
-    const result = await applyVariant({ repo, chain, commit, ...(earlier !== undefined && { earlier }) });
+    const name = givenOrOwnName(screenState, usable(tree, variantId));
+    const result = await applyVariant({ repo, chain, commit: await commitOf(variantId), name });
     if (!result.ok) throw new Error(result.reason);
-    const replaced =
-      screenState.used !== null && earlier !== undefined && result.replaced.length > 0
-        ? { variant: screenState.used, commit: earlier, files: result.replaced }
-        : undefined;
-    screenState.used = variantId;
-    this.#lastUse = {
-      screen: screen.id,
-      variant: variantId,
-      commit,
-      files: result.files,
-      ...(replaced && { replaced }),
-    };
-  }
-
-  async #undoUse(variantId: string) {
-    const { screen, state: screenState } = this.#open();
-    const last = this.#lastUse;
-    if (last === undefined || last.screen !== screen.id || last.variant !== variantId) {
-      throw new Error("Codual can only undo the variant you used last. Undo it in your editor.");
-    }
-    const { replaced } = last;
-    const result = await undoVariant({
-      repo: this.options.repo,
-      commit: last.commit,
-      files: last.files,
-      ...(replaced && { replaced }),
-    });
-    if (!result.ok) throw new Error(result.reason);
-    // Undoing a use that replaced another puts that one back in the code, and it can be undone in turn.
-    screenState.used = replaced?.variant ?? null;
-    this.#lastUse = replaced && { screen: screen.id, ...replaced };
+    screenState.saved = { ...screenState.saved, [variantId]: result.branch };
   }
 
   /** A screen's state, when the person can name or star this variant of it. */
@@ -452,10 +422,6 @@ export class Workspace {
       isQueueHeld: this.#asking.isHeld(screen.id),
       livePreview: (variantId) => this.#asking.previewPhase(screen, variantId),
       isOutOfTries: (variantId) => this.#asking.isOutOfTries(screen.id, variantId),
-      lastUse:
-        this.#lastUse?.screen === screen.id && this.#lastUse.variant === screenState.used
-          ? { files: this.#lastUse.files.length, replaced: this.#lastUse.replaced?.variant }
-          : undefined,
       suggestions,
       layoutNote: layoutNoteOf(this.options.facts, screen.id),
       unscanned: unscannedNote(this.options.facts.skipped),

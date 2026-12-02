@@ -22,7 +22,6 @@ export type {
   ScreenImage,
   ShownFind,
   Suggestion,
-  UsedVariant,
   VariantDetails,
   VariantsSnapshot,
   VariantsSource,

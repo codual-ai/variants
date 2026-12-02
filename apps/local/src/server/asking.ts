@@ -434,7 +434,7 @@ export class Asking {
 
   /**
    * The screen's state to grow from. An ask from the original after the screen's code changed in the branch (a
-   * used variant committed, say) starts the screen's tree again from the branch. Never while an ask runs or waits,
+   * saved variant merged, say) starts the screen's tree again from the branch. Never while an ask runs or waits,
    * as it's only called when none does.
    */
   async #current(screen: ScreenSummary, from: string): Promise<ScreenState> {
