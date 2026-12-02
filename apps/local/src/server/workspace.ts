@@ -160,7 +160,7 @@ export class Workspace {
    * opens on it again.
    */
   pick(screenId: string, variantId: string) {
-    const { current } = pickOrSayWhy(this.#asking.treeOf(screenId), variantId);
+    const { current } = setShownDesign(this.#asking.treeOf(screenId), variantId);
     const screenState = this.state.screens[screenId];
     if (screenState === undefined || screenState.tree.current === current) return;
     screenState.tree.current = current;
@@ -376,7 +376,7 @@ const NOT_PICKED =
   "Codual couldn't save what's on the phone, so your agent still asks from what was there before.";
 
 /** Puts a variant on a screen's phone, saying why in plain words when it can't, as when it's still being drafted. */
-function pickOrSayWhy(tree: Tree, variantId: string): Tree {
+function setShownDesign(tree: Tree, variantId: string): Tree {
   try {
     return pick(tree, variantId);
   } catch {
