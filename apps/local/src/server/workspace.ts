@@ -18,10 +18,11 @@ import { archivedAfter, isArchivedDesign, PICK_ARCHIVED } from "./archive.js";
 import type { StartRun } from "./ask-run.js";
 import { Asking } from "./asking.js";
 import { designBranches, hasBranch } from "./design-branch.js";
-import { type GithubStatus, githubStatus } from "./github.js";
+import type { GithubRepo } from "./github-address.js";
+import { GithubWatch } from "./github-watch.js";
 import type { PreviewTries } from "./preview-retries.js";
 import type { Previews } from "./previews.js";
-import { openPullRequest } from "./pull-request.js";
+import { openPullRequest, type PullRequestState } from "./pull-request.js";
 import { branchCommit, currentBranch, DETACHED, headCommit, patch } from "./repo.js";
 import type { SavedReferences } from "./saved-references.js";
 import { openScreen, usable } from "./screen-state.js";
@@ -67,8 +68,6 @@ interface LastSave {
 
 /** How long after a save its Undo is taken: a little longer than the toast that offers it shows. */
 export const UNDO_WINDOW_MS = 30_000;
-/** How long a check that found the project on GitHub is trusted. */
-const GITHUB_CHECK_MS = 30_000;
 const NO_BASE = "No branch is checked out for the pull request to go into. Check one out, then try again.";
 const TOO_LATE =
   "Only the branch saved last can be undone, and only right after saving. Delete it yourself if you don't want it.";
@@ -85,8 +84,7 @@ export class Workspace {
   readonly #asking: Asking;
   #using: Promise<void> = Promise.resolve();
   #lastSave: LastSave | undefined;
-  /** Whether the project is on GitHub for Codual, as last checked, and when. */
-  #github: { status: GithubStatus; at: number } | undefined;
+  readonly #github: GithubWatch;
   /** Stars and archiving change one at a time, each saved before the next, so one that fails puts back only its own change. */
   #marking: Promise<void> = Promise.resolve();
   #search: AbortController | undefined;
@@ -105,6 +103,7 @@ export class Workspace {
     const fail = (error: unknown) => this.#fail(error);
     const save = () => options.store.save(this.#saved());
     this.#asking = new Asking({ ...options, factsCommit, state, branch, changed, save, fail });
+    this.#github = new GithubWatch(options.repo, () => this.#publish());
     this.#snapshot = this.#build();
   }
 
@@ -311,9 +310,14 @@ export class Workspace {
     return this.#act(() => this.#serially(() => this.#createPullRequest(variantId)));
   }
 
-  /** Checks whether the project is on GitHub for Codual, unless it just did, and says so in the snapshot. */
-  async checkGithub(): Promise<void> {
-    await this.#githubStatus();
+  checkGithub(): Promise<void> {
+    return this.#untilClosed(async () => {
+      const status = await this.#github.readStatus();
+      if (!status.ok || !this.#github.isSweepDue()) return;
+      // Marked before asking, so two pages opening together sweep once.
+      this.#github.markSwept();
+      await this.#trackPullRequests(status.repo);
+    });
   }
 
   /** Forgets the saved branches deleted from the repository since, so their variants can be saved again. */
@@ -392,8 +396,10 @@ export class Workspace {
   async #createPullRequest(variantId: string) {
     const { repo, previews } = this.options;
     const { screen, state: screenState } = this.#open();
-    if (screenState.pullRequests[variantId] !== undefined) return;
-    const github = await this.#githubStatus();
+    const existing = screenState.pullRequests[variantId];
+    if (existing?.state === "merged") throw new Error("This design's pull request was merged.");
+    if (existing !== undefined) return;
+    const github = await this.#github.readStatus();
     if (!github.ok) throw new Error(github.reason);
     const base = await currentBranch(repo);
     if (base === DETACHED) throw new Error(NO_BASE);
@@ -421,14 +427,24 @@ export class Workspace {
     screenState.pullRequests = { ...screenState.pullRequests, [variantId]: pullRequest };
   }
 
-  async #githubStatus(): Promise<GithubStatus> {
-    const known = this.#github;
-    // Only a yes is trusted for a while: a no is asked again, so it turns right after `gh auth login`.
-    if (known?.status.ok === true && Date.now() - known.at < GITHUB_CHECK_MS) return known.status;
-    const status = await githubStatus(this.options.repo);
-    this.#github = { status, at: Date.now() };
-    this.#publish();
-    return status;
+  /** A merged pull request stays the design's, marked so; a closed one is forgotten, so the design can get another. */
+  async #trackPullRequests(github: GithubRepo) {
+    const open = Object.values(this.state.screens).flatMap((screenState) =>
+      Object.values(screenState.pullRequests).filter(({ state }) => state === "open"),
+    );
+    // GitHub is asked outside the queue of saves and pull requests, so no button waits on it.
+    const states = await this.#github.readPullRequestStates(
+      github,
+      open.map(({ number }) => number),
+    );
+    const isAnyDone = [...states.values()].some((state) => state === "merged" || state === "closed");
+    if (!isAnyDone) return;
+    await this.#serially(async () => {
+      for (const screenState of Object.values(this.state.screens)) {
+        screenState.pullRequests = updatePullRequests(screenState.pullRequests, states);
+      }
+      this.#changed();
+    });
   }
 
   async #undoUse(variantId: string) {
@@ -477,13 +493,19 @@ export class Workspace {
         throw error;
       },
     );
-    const settled = acting.then(
+    return this.#untilClosed(() => acting);
+  }
+
+  /** Runs work that closing waits for, so nothing changes or saves once the workspace has closed. */
+  #untilClosed<T>(work: () => Promise<T>): Promise<T> {
+    const working = work();
+    const settled = working.then(
       () => undefined,
       () => undefined,
     );
     this.#acting.add(settled);
     void settled.finally(() => this.#acting.delete(settled));
-    return acting;
+    return working;
   }
 
   #fail(error: unknown) {
@@ -521,7 +543,7 @@ export class Workspace {
       project: {
         ...this.options.project,
         branch: this.branch,
-        github: this.#github?.status ?? null,
+        github: this.#github.status,
         asksBeforePullRequest: this.state.asksBeforePullRequest,
         canFind: this.options.findInspiration !== undefined,
       },
@@ -540,6 +562,21 @@ export class Workspace {
       error: this.#error,
     });
   }
+}
+
+type PullRequests = ScreenState["pullRequests"];
+
+/** The pull requests as GitHub now says they are: merged ones marked, closed ones gone, the rest as they were. */
+function updatePullRequests(
+  pullRequests: PullRequests,
+  states: ReadonlyMap<number, PullRequestState | undefined>,
+): PullRequests {
+  const kept = Object.entries(pullRequests).filter(([, { number }]) => states.get(number) !== "closed");
+  const marked = kept.map(([variantId, pullRequest]) => {
+    const isMerged = states.get(pullRequest.number) === "merged";
+    return [variantId, isMerged ? { ...pullRequest, state: "merged" as const } : pullRequest];
+  });
+  return Object.fromEntries(marked);
 }
 
 const NOT_PICKED =

@@ -1,8 +1,8 @@
 import { rm } from "node:fs/promises";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { gitIn, tempDir } from "../../../packages/runner/tests/helpers/repo.js";
-import type { Snapshot } from "../src/api.js";
+import { pullRequestSchema, type Snapshot } from "../src/api.js";
 import { remoteRefusal } from "../src/server/push-design.js";
 import { explore, SCREEN_FILE, SCREEN_ID } from "./helpers/fakes.js";
 import { onGithub, PULL_URL } from "./helpers/github.js";
@@ -51,7 +51,7 @@ describe("creating a pull request", () => {
     gitIn(repo, "tag", "v1");
     expect((await post("/api/pull-request", VARIANT)).status).toBe(202);
     const done = await stream.until((snapshot) => "run1/1" in snapshot.pullRequests);
-    expect(done.pullRequests).toEqual({ "run1/1": { number: 12, url: PULL_URL } });
+    expect(done.pullRequests).toEqual({ "run1/1": { number: 12, url: PULL_URL, state: "open" } });
     expect(done.saved).toEqual({ "run1/1": BRANCH });
 
     const tip = gitIn(repo, "rev-parse", BRANCH);
@@ -89,7 +89,9 @@ describe("creating a pull request", () => {
     await workspace.close();
     const reopened = await openWorkspace(app, workDir);
     await reopened.workspace.createPullRequest("run1/1");
-    expect(reopened.workspace.snapshot().pullRequests).toEqual({ "run1/1": { number: 12, url: PULL_URL } });
+    expect(reopened.workspace.snapshot().pullRequests).toEqual({
+      "run1/1": { number: 12, url: PULL_URL, state: "open" },
+    });
     expect((await github.calls()).filter(([, verb]) => verb === "create")).toHaveLength(1);
   });
 
@@ -104,13 +106,111 @@ describe("creating a pull request", () => {
     expect(reopened.workspace.snapshot().project.asksBeforePullRequest).toBe(false);
   });
 
+  describe("once its pull request is merged or closed", () => {
+    /** A variant with an open pull request, and a way to ask GitHub about it again as it then says it is. */
+    async function withPullRequest() {
+      const made = await withVariant();
+      await made.post("/api/pull-request", VARIANT);
+      await made.stream.until((snapshot) => "run1/1" in snapshot.pullRequests);
+      const later = vi.spyOn(Date, "now");
+      onTestFinished(() => later.mockRestore());
+      let minutes = 0;
+      const checkWhenGithubSays = async (state: string) => {
+        await made.github.answer("state", state);
+        minutes += 1;
+        later.mockReturnValue(Date.now() + minutes * 60_000);
+        await made.workspace.checkGithub();
+        return made.workspace.snapshot().pullRequests["run1/1"];
+      };
+      const countCalls = async (verb: string) =>
+        (await made.github.calls()).filter(([, called]) => called === verb).length;
+      return { ...made, checkWhenGithubSays, countCalls };
+    }
+
+    it("keeps a merged one, marked merged, and refuses a second pull request for the design", async () => {
+      const { post, checkWhenGithubSays, countCalls } = await withPullRequest();
+      expect(await checkWhenGithubSays(JSON.stringify({ state: "MERGED" }))).toEqual({
+        number: 12,
+        url: PULL_URL,
+        state: "merged",
+      });
+      const refused = await post("/api/pull-request", VARIANT);
+      expect(refused.status).toBe(409);
+      expect(await refused.text()).toBe("This design's pull request was merged.");
+      expect(await countCalls("create")).toBe(1);
+      // Merged is final: GitHub isn't asked about it again.
+      const asked = await countCalls("view");
+      await checkWhenGithubSays(JSON.stringify({ state: "OPEN" }));
+      expect(await countCalls("view")).toBe(asked);
+    });
+
+    it("forgets one closed without merging, so the design can get a new one", async () => {
+      const { post, stream, checkWhenGithubSays, countCalls } = await withPullRequest();
+      expect(await checkWhenGithubSays(JSON.stringify({ state: "CLOSED" }))).toBeUndefined();
+      await post("/api/pull-request", VARIANT);
+      await stream.until((snapshot) => "run1/1" in snapshot.pullRequests);
+      expect(await countCalls("create")).toBe(2);
+    });
+
+    it.each([
+      ["GitHub gives no answer", "Not an answer"],
+      ["it is in any other state", JSON.stringify({ state: "DRAFT" })],
+      ["it is still open", JSON.stringify({ state: "OPEN" })],
+    ])("changes nothing when %s", async (_what, said) => {
+      const { checkWhenGithubSays } = await withPullRequest();
+      expect(await checkWhenGithubSays(said)).toEqual({ number: 12, url: PULL_URL, state: "open" });
+    });
+
+    it("asks GitHub once when two pages open together", async () => {
+      const { github, workspace, countCalls } = await withPullRequest();
+      await github.answer("state", JSON.stringify({ state: "OPEN" }));
+      vi.mocked(Date.now).mockReturnValue(Date.now() + 60_000);
+      await Promise.all([workspace.checkGithub(), workspace.checkGithub()]);
+      expect(await countCalls("view")).toBe(1);
+    });
+
+    it("reads a pull request saved before its state was kept as open", () => {
+      expect(pullRequestSchema.parse({ number: 12, url: PULL_URL })).toMatchObject({ state: "open" });
+    });
+  });
+
+  it("doesn't hold up Save as branch while it asks GitHub about pull requests", async () => {
+    const { post, stream, github, workspace } = await withVariant();
+    await post("/api/pull-request", VARIANT);
+    await stream.until((snapshot) => "run1/1" in snapshot.pullRequests);
+    await github.answer("slow-view");
+    const later = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 60_000);
+    const checking = workspace.checkGithub().then(() => "checked");
+    await vi.waitFor(async () => expect((await github.calls()).flat()).toContain("view"));
+    later.mockRestore();
+    const saving = post("/api/use", VARIANT).then(() => "saved");
+    expect(await Promise.race([checking, saving])).toBe("saved");
+  });
+
+  it("finishes asking GitHub before it closes, so nothing is saved after", async () => {
+    const { post, stream, github, workspace } = await withVariant();
+    await post("/api/pull-request", VARIANT);
+    await stream.until((snapshot) => "run1/1" in snapshot.pullRequests);
+    await github.answer("slow-view");
+    await github.answer("state", JSON.stringify({ state: "CLOSED" }));
+    const later = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 60_000);
+    let isChecked = false;
+    void workspace.checkGithub().then(() => {
+      isChecked = true;
+    });
+    await workspace.close();
+    later.mockRestore();
+    expect(isChecked).toBe(true);
+    expect(workspace.snapshot().pullRequests).toEqual({});
+  });
+
   it("takes the pull request its branch already has on GitHub, pushing and opening nothing", async () => {
     const { post, stream, github } = await withVariant();
     const theirs = { number: 7, url: "https://github.com/acme/app/pull/7" };
     await github.answer("listed", JSON.stringify([theirs]));
     await post("/api/pull-request", VARIANT);
     const done = await stream.until((snapshot) => "run1/1" in snapshot.pullRequests);
-    expect(done.pullRequests).toEqual({ "run1/1": theirs });
+    expect(done.pullRequests).toEqual({ "run1/1": { ...theirs, state: "open" } });
     const calls = await github.calls();
     expect(calls.map(([, verb]) => verb)).toEqual(["token", "list"]);
     // One merged or closed isn't the design's any more: only an open one is taken.

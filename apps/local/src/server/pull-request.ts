@@ -43,7 +43,7 @@ function createdFrom(output: string): PullRequest {
   const url = output.trim().split("\n").at(-1) ?? "";
   const number = PULL_NUMBER.exec(url)?.[1];
   if (number === undefined) throw new Error(NOT_UNDERSTOOD);
-  return { number: Number(number), url };
+  return { number: Number(number), url, state: "open" };
 }
 
 /** Runs `gh`, saying why it failed in a sentence: its own last line, or that GitHub is limiting requests. */
@@ -70,6 +70,26 @@ async function openPullRequestFor(
 ): Promise<PullRequest | undefined> {
   const listed = await askGithub(repo, ["pr", "list", ...headOnGithub, ...LIST_ONE_OPEN]);
   return pullRequestsIn(listed)[0];
+}
+
+const STATES_ON_GITHUB = { OPEN: "open", MERGED: "merged", CLOSED: "closed" } as const;
+const answerSchema = z.object({ state: z.enum(["OPEN", "MERGED", "CLOSED"]) });
+
+export type PullRequestState = (typeof STATES_ON_GITHUB)[keyof typeof STATES_ON_GITHUB];
+
+/** Undefined when GitHub can't be asked right now, or says anything else: nothing is known, so nothing changes. */
+export async function readPullRequestState(
+  repo: string,
+  github: GithubRepo,
+  number: number,
+): Promise<PullRequestState | undefined> {
+  const view = ["pr", "view", String(number), "--repo", `${github.host}/${github.name}`, "--json", "state"];
+  try {
+    const answer = answerSchema.parse(JSON.parse(await gh(repo, view)));
+    return STATES_ON_GITHUB[answer.state];
+  } catch {
+    return undefined;
+  }
 }
 
 /**

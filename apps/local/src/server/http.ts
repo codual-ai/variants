@@ -264,10 +264,11 @@ function streamSnapshots(request: IncomingMessage, response: ServerResponse, wor
   const push = () => response.write(`data: ${JSON.stringify(workspace.snapshot())}\n\n`);
   push();
   const stop = workspace.subscribe(push);
-  // A page that opens or reloads sees the branches as they are now; it gets a new snapshot if any is gone.
-  workspace.forgetDeletedBranches().catch((error: unknown) => {
+  // A page that opens or reloads sees the branches and pull requests as they are now; it gets a new snapshot if
+  // anything changed.
+  Promise.all([workspace.forgetDeletedBranches(), workspace.checkGithub()]).catch((error: unknown) => {
     console.error(
-      `Codual couldn't check the saved branches: ${error instanceof Error ? error.message : String(error)}`,
+      `Codual couldn't refresh this project: ${error instanceof Error ? error.message : String(error)}`,
     );
   });
   request.on("close", stop);
