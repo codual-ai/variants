@@ -3,6 +3,7 @@ import { type AppFacts, type ScreenSummary, unreadableLayoutMessage } from "@cod
 import { API, type PreviewPhase, type SavedReference, type Snapshot, type SuggestionRecord } from "../api.js";
 import { notArchivable } from "./archive.js";
 import { emptyWhy } from "./empty-why.js";
+import type { GithubStatus } from "./github.js";
 import { afterLastTry, classifyFailure } from "./preview-failure.js";
 import type { EmptyAsk, ScreenState, VariantView, WorkspaceState } from "./store.js";
 
@@ -35,7 +36,7 @@ export function unscannedNote({ truncated, unreadable }: AppFacts["skipped"]): s
 }
 
 export interface SnapshotInput {
-  project: { name: string; branch: string; agent: string; canFind: boolean };
+  project: { name: string; branch: string; agent: string; canFind: boolean; github: GithubStatus | null };
   screens: readonly ScreenSummary[];
   state: WorkspaceState;
   screen: ScreenSummary;
@@ -66,6 +67,7 @@ const isShown = ({ status }: Variant) => status.state !== "failed" && status.sta
  */
 export function snapshotOf(input: SnapshotInput): Snapshot {
   const { screen, screenState, state } = input;
+  const { github } = input.project;
   const emptyAsk = screenState.emptyAsks.at(-1);
   const platform = platformOf(screen);
   const variants = input.tree.variants.filter(isShown);
@@ -101,6 +103,7 @@ export function snapshotOf(input: SnapshotInput): Snapshot {
   return {
     project: {
       ...input.project,
+      github: github?.ok === true ? { ok: true, repo: github.repo.name } : github,
       ...(input.unscanned !== undefined && { unscanned: input.unscanned }),
       screens: input.screens.map((each) => ({
         kind: "screen",

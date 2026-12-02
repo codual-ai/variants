@@ -16,6 +16,7 @@ import { archivedAfter, isArchivedDesign, PICK_ARCHIVED } from "./archive.js";
 import type { StartRun } from "./ask-run.js";
 import { Asking } from "./asking.js";
 import { designBranches, hasBranch } from "./design-branch.js";
+import { type GithubStatus, githubStatus } from "./github.js";
 import type { PreviewTries } from "./preview-retries.js";
 import type { Previews } from "./previews.js";
 import { branchCommit, currentBranch, headCommit, patch } from "./repo.js";
@@ -58,6 +59,8 @@ interface LastSave {
 
 /** How long after a save its Undo is taken: a little longer than the toast that offers it shows. */
 export const UNDO_WINDOW_MS = 30_000;
+/** How long a check that found the project on GitHub is trusted. */
+const GITHUB_CHECK_MS = 30_000;
 const TOO_LATE =
   "Only the branch saved last can be undone, and only right after saving. Delete it yourself if you don't want it.";
 
@@ -73,6 +76,8 @@ export class Workspace {
   readonly #asking: Asking;
   #using: Promise<void> = Promise.resolve();
   #lastSave: LastSave | undefined;
+  /** Whether the project is on GitHub for Codual, as last checked, and when. */
+  #github: { status: GithubStatus; at: number } | undefined;
   /** Stars and archiving change one at a time, each saved before the next, so one that fails puts back only its own change. */
   #marking: Promise<void> = Promise.resolve();
   #search: AbortController | undefined;
@@ -287,6 +292,11 @@ export class Workspace {
     return this.#act(() => this.#serially(() => this.#use(variantId)));
   }
 
+  /** Checks whether the project is on GitHub for Codual, unless it just did, and says so in the snapshot. */
+  async checkGithub(): Promise<void> {
+    await this.#githubStatus();
+  }
+
   /** Forgets the saved branches deleted from the repository since, so their variants can be saved again. */
   forgetDeletedBranches(): Promise<void> {
     return this.#serially(async () => {
@@ -358,6 +368,16 @@ export class Workspace {
     screenState.saved = { ...screenState.saved, [variantId]: result.branch };
     const { branch, commit } = result;
     this.#lastSave = { screen: screen.id, variant: variantId, branch, commit, at: Date.now() };
+  }
+
+  async #githubStatus(): Promise<GithubStatus> {
+    const known = this.#github;
+    // Only a yes is trusted for a while: a no is asked again, so it turns right after `gh auth login`.
+    if (known?.status.ok === true && Date.now() - known.at < GITHUB_CHECK_MS) return known.status;
+    const status = await githubStatus(this.options.repo);
+    this.#github = { status, at: Date.now() };
+    this.#publish();
+    return status;
   }
 
   async #undoUse(variantId: string) {
@@ -450,6 +470,7 @@ export class Workspace {
       project: {
         ...this.options.project,
         branch: this.branch,
+        github: this.#github?.status ?? null,
         canFind: this.options.findInspiration !== undefined,
       },
       screens: this.options.facts.screens(),

@@ -196,6 +196,7 @@ const ACTIONS = new Map<
   ],
   [API.use, (workspace, body) => workspace.use(variantRequestSchema.parse(body).variant)],
   [API.undoUse, (workspace, body) => workspace.undoUse(variantRequestSchema.parse(body).variant)],
+  [API.checkGithub, (workspace) => workspace.checkGithub()],
   [
     API.dismissEmptyAsk,
     async (workspace, body) => workspace.dismissEmptyAsk(askIdRequestSchema.parse(body).ask),
