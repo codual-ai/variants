@@ -34,9 +34,10 @@ Options: `--agent claude-code|codex` (Cursor only with `--allow-unsandboxed-agen
   for another take on the variant there, kept as a version beside it. "Save as branch" puts the files the variant changed in one commit on a new branch,
   `design/<its name>`, from the commit you're on; your branch, your index and your files, uncommitted ones too, are
   never touched. Merge that branch, or switch to it, when you want the design. A variant is saved once, and "Copy
-  branch" copies its branch's name from then on; Codual never deletes the branch. Codual refuses when any of those
-  files changed in your branch in a way the variants didn't, and during a merge, rebase or cherry-pick. Merging a
-  saved variant and refining it again works.
+  branch" copies its branch's name from then on. Undo, on the toast that follows, removes the branch while it is as
+  saving left it and isn't checked out or being rebased; Codual removes no branch otherwise. Codual refuses when any of those files
+  changed in your branch in a way the variants didn't, and during a merge, rebase or cherry-pick. Merging a saved
+  variant and refining it again works.
 - **Saved.** The variants tree and asks are kept in one file beside the runs in your cache folder
   (`~/Library/Caches/codual-variants/runs` on macOS), never in your project, so reopening Codual Variants shows earlier rounds.
 

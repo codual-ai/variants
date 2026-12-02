@@ -70,6 +70,10 @@ function tipFor(status: PreviewStatus): string | undefined {
   return status.kind === "failed" ? NO_PREVIEW : WAIT_FOR_PREVIEW;
 }
 
+/** Marks Save as branch and Copy branch, where the keyboard goes back to from the toast about them. */
+const SAVE_BUTTON = { "data-variants-save": "" } as const;
+export const SAVE_BUTTON_SELECTOR = "[data-variants-save]";
+
 interface SaveChipProps {
   readonly status: PreviewStatus;
   readonly action: VariantAction;
@@ -83,6 +87,7 @@ export function SaveChip({ status, action, onUse }: SaveChipProps) {
   const tip = tipFor(status);
   const button = (
     <Button
+      {...SAVE_BUTTON}
       aria-disabled={isWaiting || isSaving || undefined}
       onClick={() => {
         if (!isWaiting && !isSaving) onUse();
@@ -100,7 +105,7 @@ export function SaveChip({ status, action, onUse }: SaveChipProps) {
 export function CopyBranchButton({ branch }: { readonly branch: string }) {
   const { state, copy } = useCopy(branch);
   return (
-    <Button variant="outline" onClick={copy} className={BAR_BUTTON}>
+    <Button {...SAVE_BUTTON} variant="outline" onClick={copy} className={BAR_BUTTON}>
       <span aria-live="polite">{COPY_RESULT[state] || "Copy branch"}</span>
     </Button>
   );

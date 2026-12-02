@@ -97,6 +97,7 @@ function sourceFrom(first: VariantsSnapshot, canFind: boolean) {
       void reportShownDesign();
     },
     use: (variant) => send(API.use, { variant }),
+    undoUse: (variant) => send(API.undoUse, { variant }),
     retryPreview: (variant) => post(API.retryPreview, { variant }),
     diffUrl: (variant) => `${API.diff}?variant=${encodeURIComponent(variant)}`,
     stop: (askId) => send(API.stop, { ask: askId }),
