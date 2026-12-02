@@ -42,16 +42,25 @@ const TIMEOUTS_MS: Readonly<Record<string, number>> = {
 /** How long `simctl <command>` may run before it is stopped. */
 export const simctlTimeout = (command: string) => TIMEOUTS_MS[command] ?? DEFAULT_TIMEOUT_MS;
 
-/** Runs `xcrun simctl`, stopping it after `timeoutMs` with an error that names the command. */
-export async function runSimctl(args: readonly string[], timeoutMs: number): Promise<string> {
+/**
+ * Runs `xcrun simctl`, stopping it after `timeoutMs` with an error that names the command, or once `signal` aborts
+ * with the abort's reason.
+ */
+export async function runSimctl(
+  args: readonly string[],
+  timeoutMs: number,
+  signal?: AbortSignal,
+): Promise<string> {
   try {
     const { stdout } = await run("xcrun", ["simctl", ...args], {
       maxBuffer: 32 * 1024 * 1024,
       timeout: timeoutMs,
       killSignal: "SIGKILL",
+      ...(signal !== undefined && { signal }),
     });
     return stdout;
   } catch (error) {
+    signal?.throwIfAborted();
     if (error instanceof Error && "killed" in error && error.killed === true) {
       throw new Error(`simctl ${args[0]} didn't finish within ${timeoutMs / 1000} s.`);
     }
@@ -133,9 +142,9 @@ const compareVersions = (a: string, b: string) => {
   return 0;
 };
 
-/** Boots the simulator if needed and waits until it has finished booting. */
-export async function boot(udid: string): Promise<void> {
-  await simctl("bootstatus", udid, "-b");
+/** Boots the simulator if needed and waits until it has finished booting, or `signal` aborts. */
+export async function boot(udid: string, signal: AbortSignal): Promise<void> {
+  await runSimctl(["bootstatus", udid, "-b"], simctlTimeout("bootstatus"), signal);
 }
 
 export async function setAppearance(udid: string, appearance: Appearance): Promise<void> {

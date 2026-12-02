@@ -110,6 +110,9 @@ async function startHost(
   await teardown.add(() => gradle.stop());
   const host: Host = { root, gradle, server: undefined, resources: new Map(), serverKey: "" };
   await teardown.add(() => host.server?.stop() ?? Promise.resolve());
+  // The warm-up compiles and renders for minutes at first; stopping ends it at once, so a stop never waits for it.
+  const endWarmUp = () => void Promise.all([gradle.stop(), host.server?.stop()]).catch(() => undefined);
+  teardown.signal.addEventListener("abort", endWarmUp, { once: true });
   // Compiles and renders a blank screen, so the daemon, the downloads and the render JVM's Android runtime
   // are all ready before the first job.
   const blank = {
@@ -118,8 +121,13 @@ async function startHost(
     sources: entrySources(""),
     qualifiers: COMPOSE_DEFAULT_DEVICE,
   };
-  const output = await compile(host, [blank], new Map(), WARM_UP_TIMEOUT_MS);
-  const result = await renderModule(host, blank, output, WARM_UP_TIMEOUT_MS);
+  let result: Awaited<ReturnType<typeof renderModule>>;
+  try {
+    const output = await compile(host, [blank], new Map(), WARM_UP_TIMEOUT_MS);
+    result = await renderModule(host, blank, output, WARM_UP_TIMEOUT_MS);
+  } finally {
+    teardown.signal.removeEventListener("abort", endWarmUp);
+  }
   if ("error" in result) throw new Error(`The Compose harness didn't start: ${result.error}`);
   return host;
 }

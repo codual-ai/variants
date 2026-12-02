@@ -63,6 +63,7 @@ export function LeftPanel({ model, view, visited, panelView, onPanelViewChange }
           onSuggest: asking.suggest,
         }}
         onPreview={model.preview}
+        onLoadAgain={model.source.retryPreview?.bind(model.source)}
       />
       <div className="shrink-0 px-3 pt-2 pb-3">
         {running !== undefined && (

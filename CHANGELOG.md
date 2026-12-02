@@ -103,3 +103,7 @@ and versions follow [Semantic Versioning](https://semver.org/).
   reports it as `emptyAsk`. A stopped ask now runs until its agent has stopped.
 - A failed preview says why, with no button to draw it again. The branch above the phone is a copy icon at every width, named in
   its tooltip.
+- A failed preview says why in plain words: the simulator, the design's code, or what previews need. Codual draws one the
+  simulator failed again by itself, at most 3 times per design each session, once another preview draws, its screen
+  opens or Codual starts, restarting its own simulator before the last try. After the last, it reads "No preview. The
+  simulator didn't respond." with Load again, which draws it once more with fresh tries.

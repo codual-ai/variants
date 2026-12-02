@@ -3,7 +3,7 @@ import path from "node:path";
 import { EXPLORE_COUNT_RULE } from "@codual/variants-core";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { gitIn } from "../../../packages/runner/tests/helpers/repo.js";
-import { Previews } from "../src/server/previews.js";
+import { type PreviewJob, Previews } from "../src/server/previews.js";
 import { entryFor } from "../src/server/variant-view.js";
 import { explore, fakeFacts, SCREEN_FILE, SCREEN_ID } from "./helpers/fakes.js";
 import { servedWorkspace } from "./helpers/served.js";
@@ -188,46 +188,91 @@ describe("the local API", () => {
     expect(await runs[0]!.options.preview?.(new Map([[SCREEN_FILE, "export {};\n"]]))).toBeUndefined();
   });
 
-  it("shows a preview that keeps failing as missing, and draws it again when asked", async () => {
-    const failing = vi
-      .spyOn(Previews.prototype, "render")
-      .mockResolvedValue({ ok: false, error: "Another Codual process holds the simulator." });
-    const { post, snapshots } = await servedWorkspace();
-    const stream = await snapshots();
-    const failed = await stream.until((snapshot) => snapshot.details.original?.preview?.phase === "failed");
-    expect(failed.details.original?.preview).toEqual({
-      phase: "failed",
-      reason: "Another Codual process holds the simulator.",
+  it("draws a preview the simulator failed again by itself, never one whose code failed", async () => {
+    const draw = Previews.prototype.render;
+    const codeOf = (job: PreviewJob) => job.files[SCREEN_FILE] ?? "";
+    let isSimulatorDown = true;
+    const render = vi.spyOn(Previews.prototype, "render").mockImplementation(async function (
+      this: Previews,
+      job,
+    ) {
+      if (codeOf(job).includes("return 1;") && isSimulatorDown) {
+        isSimulatorDown = false;
+        return { ok: false, error: "simctl io didn't finish within 30 s." };
+      }
+      if (codeOf(job).includes("return 2;"))
+        return { ok: false, error: "Paywall.tsx:1:40: Unexpected token" };
+      return draw.call(this, job);
     });
-    failing.mockRestore();
-    await post("/api/preview/retry", { variant: "original" });
-    const drawn = await stream.until(
-      (snapshot) => snapshot.details.original?.screens["react-native"]?.[0]?.image != null,
-    );
-    expect(drawn.details.original?.preview).toEqual({ phase: "ready" });
-  });
-
-  it("draws a failed variant's preview again without showing it failed meanwhile, and refuses one not ready", async () => {
-    const failing = vi
-      .spyOn(Previews.prototype, "render")
-      .mockResolvedValue({ ok: false, error: "Simulator gone." });
+    onTestFinished(() => render.mockRestore());
     const { post, snapshots, runs } = await servedWorkspace();
     const stream = await snapshots();
     await post("/api/ask", explore(2));
     await stream.until((snapshot) => snapshot.asks.length === 1);
-    const refused = await post("/api/preview/retry", { variant: "run1/2" });
-    expect(refused.status).toBe(409);
-    await runs[0]!.accept(1, { [SCREEN_FILE]: "export default function PaywallScreen() { return 9; }\n" });
-    await stream.until((snapshot) => snapshot.details["run1/1"]?.preview?.phase === "failed");
-    failing.mockRestore();
-    await post("/api/preview/retry", { variant: "run1/1" });
-    const phases: (string | undefined)[] = [];
-    await stream.until((snapshot) => {
-      const preview = snapshot.details["run1/1"]?.preview;
-      phases.push(preview?.phase);
-      return preview?.phase === "ready";
+    const variant = (number: number) => ({
+      [SCREEN_FILE]: `export default function PaywallScreen() { return ${number}; }\n`,
     });
-    expect(phases).not.toContain("failed");
+    // The last preview drawn: nothing else draws after it to say the simulator is fine again.
+    await runs[0]!.accept(2, variant(2));
+    await runs[0]!.accept(1, variant(1));
+    const settled = await stream.until(
+      (snapshot) =>
+        snapshot.details["run1/1"]?.preview?.phase === "ready" &&
+        snapshot.details["run1/2"]?.preview?.phase === "failed",
+    );
+    expect(settled.details["run1/2"]?.preview).toMatchObject({ reason: "This design's code doesn't build." });
+    const triesOf = (number: number) =>
+      render.mock.calls.filter(([job]) => codeOf(job).includes(`return ${number};`)).length;
+    expect([triesOf(1), triesOf(2)]).toEqual([2, 1]);
+  });
+
+  it("offers Load again only once the simulator failed every automatic try, restarting it before the last", async () => {
+    const draw = Previews.prototype.render;
+    let isSimulatorDown = true;
+    const render = vi.spyOn(Previews.prototype, "render").mockImplementation(async function (
+      this: Previews,
+      job,
+    ) {
+      const code = job.files[SCREEN_FILE] ?? "";
+      if (code.includes("return 1;") && isSimulatorDown)
+        return { ok: false, error: "Metro exited with code 1." };
+      if (code.includes("return 2;")) return { ok: false, error: "Paywall.tsx:1:40: Unexpected token" };
+      return draw.call(this, job);
+    });
+    onTestFinished(() => render.mockRestore());
+    const restart = vi.spyOn(Previews.prototype, "restart");
+    onTestFinished(() => restart.mockRestore());
+    const { post, snapshots, runs } = await servedWorkspace();
+    const stream = await snapshots();
+    await post("/api/ask", explore(2));
+    await stream.until((snapshot) => snapshot.asks.length === 1);
+    const variant = (number: number) => ({
+      [SCREEN_FILE]: `export default function PaywallScreen() { return ${number}; }\n`,
+    });
+    await runs[0]!.accept(2, variant(2));
+    await runs[0]!.accept(1, variant(1));
+    const givenUp = await stream.until(
+      (snapshot) =>
+        snapshot.details["run1/1"]?.preview?.phase === "failed" &&
+        "canLoadAgain" in snapshot.details["run1/1"].preview,
+    );
+    expect(givenUp.details["run1/1"]?.preview).toEqual({
+      phase: "failed",
+      reason: "The simulator didn't respond.",
+      canLoadAgain: true,
+    });
+    expect(givenUp.details["run1/2"]?.preview).toEqual({
+      phase: "failed",
+      reason: "This design's code doesn't build.",
+    });
+    const triesOf = (number: number) =>
+      render.mock.calls.filter(([job]) => job.files[SCREEN_FILE]?.includes(`return ${number};`)).length;
+    expect([triesOf(1), triesOf(2), restart.mock.calls.length]).toEqual([4, 1, 1]);
+    isSimulatorDown = false;
+    await post("/api/preview/retry", { variant: "run1/1" });
+    await stream.until((snapshot) => snapshot.details["run1/1"]?.preview?.phase === "ready");
+    expect((await post("/api/preview/retry", { variant: "run1/3" })).status).toBe(409);
+    expect((await post("/api/preview/retry", { variant: "" })).status).toBe(400);
   });
 
   it("refines with one variant, from the variant shown", async () => {

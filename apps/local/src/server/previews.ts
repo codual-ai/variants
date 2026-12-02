@@ -1,13 +1,12 @@
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { type Platform, resolveInside } from "@codual/variants-core";
 import {
   createComposeRenderer,
   createReactNativeRenderer,
   createSwiftUIRenderer,
-  HostBusyError,
   type Renderer,
   type ScreenElement,
   screenElementSchema,
@@ -18,9 +17,6 @@ import { type AssetFile, readAssets } from "./asset-catalogs.js";
 const MS_PER_SECOND = 1000;
 /** How long a warm renderer with nothing to draw keeps the simulator before letting it go. */
 export const IDLE_RELEASE_MS = 90_000;
-/** Why a preview failed when another Codual process kept the simulator the whole time it waited. */
-export const SIMULATOR_BUSY =
-  "Another Codual window is using the simulator, so this preview couldn't be drawn.";
 const NAME_LENGTH = 24;
 /** Bumped whenever the renderers draw the same code differently, so no older picture is reused. */
 export const RENDER_VERSION = 7;
@@ -40,10 +36,10 @@ export interface PreviewJob {
   device: string;
 }
 
-/** A drawn preview, or why not; a failure that trying again soon can't fix is final. */
+/** A drawn preview, or why not, in the renderer's words. */
 export type Preview =
   | { ok: true; file: string; seconds: number; elements: readonly ScreenElement[] }
-  | { ok: false; error: string; isFinal?: true };
+  | { ok: false; error: string };
 
 /** What a renderer tells the previews while it starts. */
 export interface RendererHooks {
@@ -88,7 +84,10 @@ export const STOPPED_WHILE_WAITING = "The previews stopped before this one could
 
 export class Previews {
   /** Each platform's renderer, with its start; a failed start is forgotten, so the next render tries again. */
-  readonly #running = new Map<Platform, { renderer: Renderer; started: Promise<void> }>();
+  readonly #running = new Map<
+    Platform,
+    { renderer: Renderer; started: Promise<void>; hasStarted: boolean }
+  >();
   /** The previews drawn or being drawn, by name; a failed one is forgotten, so the next render tries again. */
   readonly #drawn = new Map<string, Promise<Preview>>();
   /** How many renders each platform has under way, and the timer that stops it once it has none. */
@@ -132,16 +131,6 @@ export class Previews {
     return () => this.#listeners.delete(listener);
   }
 
-  /** Deletes a kept picture and its elements, so the next render of the same code draws it afresh. */
-  async forget(file: string): Promise<void> {
-    if (!PREVIEW_FILE.test(file)) return;
-    this.#drawn.delete(file.replace(/\.png$/, ""));
-    await Promise.all([
-      rm(resolveInside(this.dir, file), { force: true }),
-      rm(resolveInside(this.dir, elementsFile(file)), { force: true }),
-    ]);
-  }
-
   /** Forgets a job that took too long and stops its platform's renderer, so the next job starts afresh. */
   async giveUp(job: PreviewJob): Promise<void> {
     this.#drawn.delete(previewName(job));
@@ -149,6 +138,17 @@ export class Previews {
     if (running === undefined) return;
     this.#running.delete(job.platform);
     this.#setBlocked(job.platform, false);
+    await this.#stopRenderer(running.renderer);
+  }
+
+  /**
+   * Stops the platform's renderer, shutting down the simulator Codual booted for it, so the next render starts both
+   * afresh. Nothing while it renders or is still starting (waiting for another Codual window, say), or isn't running.
+   */
+  async restart(platform: Platform): Promise<void> {
+    const running = this.#running.get(platform);
+    if (running?.hasStarted !== true || (this.#busy.get(platform) ?? 0) > 0) return;
+    this.#running.delete(platform);
     await this.#stopRenderer(running.renderer);
   }
 
@@ -216,7 +216,6 @@ export class Previews {
       }
       return { ok: false, error: "The preview came back empty." };
     } catch (error) {
-      if (error instanceof HostBusyError) return { ok: false, error: SIMULATOR_BUSY, isFinal: true };
       return { ok: false, error: error instanceof Error ? error.message : String(error) };
     }
   }
@@ -250,10 +249,13 @@ export class Previews {
 
   /** Whether the platform's renderer starts, so its previews can be drawn here at all. */
   ready(platform: Platform): Promise<boolean> {
-    return this.#start(platform).then(
-      () => true,
-      () => false,
-    );
+    this.#claim(platform);
+    return this.#start(platform)
+      .then(
+        () => true,
+        () => false,
+      )
+      .finally(() => this.#letGo(platform));
   }
 
   /** The picture of a preview `render` drew. */
@@ -283,6 +285,7 @@ export class Previews {
     };
     const entry = {
       renderer,
+      hasStarted: false,
       started: Promise.all(this.#stopping)
         .then(ownsIt)
         .then(() => this.#handOver(platform))
@@ -292,6 +295,7 @@ export class Previews {
     this.#running.set(platform, entry);
     try {
       await entry.started;
+      entry.hasStarted = true;
     } catch (error) {
       if (this.#running.get(platform) === entry) this.#running.delete(platform);
       throw error;

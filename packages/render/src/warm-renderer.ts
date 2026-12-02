@@ -52,10 +52,14 @@ export function warmRenderer<Host>(warm: WarmHost<Host>): Renderer {
       });
     },
     async stop() {
-      // Also stops a host that is still starting: whatever it has started so far, and the rest as it starts.
+      // Also stops a host that is still starting. Its start ends first, stopping what it starts meanwhile, so the
+      // simulator is shut down while this host still holds the lock, which goes last, never after another took it.
       const stopping = teardown;
+      const starting = host;
       teardown = undefined;
       host = undefined;
+      stopping?.interrupt();
+      await starting?.catch(() => undefined);
       await stopping?.stopAll();
     },
   };

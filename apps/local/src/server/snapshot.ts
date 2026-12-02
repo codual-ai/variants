@@ -2,6 +2,7 @@ import type { Platform, Tree, Variant } from "@codual/variants-core";
 import { type AppFacts, type ScreenSummary, unreadableLayoutMessage } from "@codual/variants-runner";
 import { API, type PreviewPhase, type SavedReference, type Snapshot, type SuggestionRecord } from "../api.js";
 import { emptyWhy } from "./empty-why.js";
+import { afterLastTry, classifyFailure } from "./preview-failure.js";
 import type { ScreenState, VariantView, WorkspaceState } from "./store.js";
 
 /** The original screen's id in every variants tree. */
@@ -44,6 +45,8 @@ export interface SnapshotInput {
   rejected: ReadonlySet<string>;
   /** Where a variant's preview is while it waits or is drawn; undefined when nothing is drawing it. */
   livePreview: (variantId: string) => PreviewPhase | undefined;
+  /** Whether a variant's failed preview has had every automatic try. */
+  isOutOfTries: (variantId: string) => boolean;
   /**
    * While this session remembers the used variant's use, so it can be undone: how many files it wrote, and the
    * variant it replaced, if any.
@@ -91,7 +94,7 @@ export function snapshotOf(input: SnapshotInput): Snapshot {
           isFixing,
           screens: { [platform]: [shown] },
           seconds: view?.seconds ?? null,
-          ...previewOf(variant, view, input.livePreview(variant.id)),
+          ...previewOf(variant, view, input.livePreview(variant.id), input.isOutOfTries(variant.id)),
         },
       ];
     }),
@@ -135,18 +138,24 @@ export function snapshotOf(input: SnapshotInput): Snapshot {
 const givenOrOwnName = ({ names }: ScreenState, { id, label }: Variant) => names[id] ?? label ?? id;
 
 /**
- * Where a variant's preview is: live while it waits or is drawn, else drawn or failed as saved. A ready variant with
- * none of these has nothing drawing it, so it reads as failed and offers to try again, never as busy.
+ * Where a variant's preview is: live while it waits or is drawn, else drawn or failed as saved, with why in plain
+ * words. A ready variant with none of these has nothing drawing it, so it reads as failed, never as busy.
  */
 function previewOf(
   variant: Variant,
   view: VariantView | undefined,
   live: PreviewPhase | undefined,
+  isOutOfTries: boolean,
 ): { preview?: PreviewPhase } {
   if (live !== undefined) return { preview: live };
   if (view?.image != null) return { preview: { phase: "ready" } };
   if (variant.status.state === "drafting") return {};
-  return { preview: { phase: "failed", reason: view?.previewReason ?? "" } };
+  if (view?.previewFailed !== true) return { preview: { phase: "failed", reason: "" } };
+  const failure = classifyFailure(view.previewReason ?? "");
+  // Only a simulator failure past its automatic tries offers Load again; the code's or the setup's never would draw.
+  if (failure.kind === "simulator" && isOutOfTries)
+    return { preview: { phase: "failed", reason: afterLastTry(failure), canLoadAgain: true } };
+  return { preview: { phase: "failed", reason: failure.reason } };
 }
 
 /** A saved ask as the page gets it, with only the variants still shown. */

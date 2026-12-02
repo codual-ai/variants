@@ -3,7 +3,12 @@ interface Waiting {
   draw: () => Promise<void>;
   done: Promise<void>;
   settle: () => void;
+  /** Lined up "last": what is added at the back later goes ahead of it. */
+  staysLast: boolean;
 }
+
+/** Where `add` puts a preview: first, at the back, or last, behind what is added at the back later too. */
+export type LinePlace = "front" | "back" | "last";
 
 /**
  * The previews waiting to be drawn, one at a time, so each knows its place in line and when it started. While any
@@ -21,10 +26,10 @@ export class PreviewLine {
   ) {}
 
   /**
-   * Lines up `draw` under `key`, at the back or the front; a key already in line or being drawn keeps its place.
+   * Lines up `draw` under `key`, in `place`; a key already in line or being drawn keeps its place.
    * Settles once it is drawn, or dropped by `close`.
    */
-  add(key: string, draw: () => Promise<void>, place: "front" | "back" = "back"): Promise<void> {
+  add(key: string, draw: () => Promise<void>, place: LinePlace = "back"): Promise<void> {
     if (this.#drawing?.key === key) return this.#drawing.done;
     const waiting = this.#waiting.find((each) => each.key === key);
     if (waiting !== undefined) return waiting.done;
@@ -33,13 +38,24 @@ export class PreviewLine {
     const done = new Promise<void>((resolve) => {
       settle = resolve;
     });
-    const entry = { key, draw, done, settle };
+    const entry = { key, draw, done, settle, staysLast: place === "last" };
+    const firstLast = this.#waiting.findIndex((each) => each.staysLast);
     if (place === "front") this.#waiting.unshift(entry);
+    else if (place === "back" && firstLast !== -1) this.#waiting.splice(firstLast, 0, entry);
     else this.#waiting.push(entry);
     this.#release ??= this.hold();
     this.#drawNext();
     this.changed();
     return done;
+  }
+
+  /** Takes the preview under `key` out of line, settling it, if it is still waiting. */
+  drop(key: string) {
+    const index = this.#waiting.findIndex((each) => each.key === key);
+    if (index === -1) return;
+    const [dropped] = this.#waiting.splice(index, 1);
+    dropped?.settle();
+    this.changed();
   }
 
   /** Its place among the previews waiting, from 1; undefined when it isn't waiting. */

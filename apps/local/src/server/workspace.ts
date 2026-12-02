@@ -30,7 +30,7 @@ export interface WorkspaceOptions {
   /** Asks the user's coding agent to search the web for examples to borrow style from; absent when it can't. */
   findInspiration?: (query: string, signal: AbortSignal, more?: MoreFinds) => Promise<Find[]>;
   project: { name: string; agent: string };
-  /** How previews are tried; `RETRY_DELAYS_MS` and `PREVIEW_BUDGET_MS` by default. */
+  /** How previews are tried; `PREVIEW_BUDGET_MS` and `RETRY_WAIT_MS` by default. */
   previewTries?: PreviewTries;
 }
 
@@ -159,10 +159,9 @@ export class Workspace {
     this.#changed();
   }
 
-  /** Draws a variant of the open screen again: after its preview failed, or afresh. */
+  /** Load again: draws a failed preview of the open screen once more, with a fresh set of automatic tries. */
   retryPreview(variantId: string): Promise<void> {
-    const { screen } = this.#open();
-    return this.#asking.retryPreview(screen, variantId);
+    return this.#act(async () => this.#asking.retryPreview(this.#open().screen, variantId));
   }
 
   /** Fixes or frees one aspect on the open screen for the next ask. */
@@ -352,6 +351,7 @@ export class Workspace {
       tree,
       rejected: this.#asking.rejectedOn(screen.id),
       livePreview: (variantId) => this.#asking.previewPhase(screen, variantId),
+      isOutOfTries: (variantId) => this.#asking.isOutOfTries(screen.id, variantId),
       lastUse:
         this.#lastUse?.screen === screen.id && this.#lastUse.variant === screenState.used
           ? { files: this.#lastUse.files.length, replaced: this.#lastUse.replaced?.variant }

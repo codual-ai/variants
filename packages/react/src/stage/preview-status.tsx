@@ -1,3 +1,4 @@
+import { Button } from "../ui/button.js";
 import { LINK } from "../ui/link.js";
 import type { PreviewStatus } from "../variant-state.js";
 import { StatusIcon, statusLine, useIsSlowPreview } from "./preview-placeholder.js";
@@ -6,10 +7,12 @@ interface PreviewFailureProps {
   readonly status: PreviewStatus;
   /** Where the variant's code changes can be read. */
   readonly diffUrl: string | undefined;
+  /** Draws it again, once the simulator failed it every time; absent otherwise. */
+  readonly onLoadAgain: (() => void) | undefined;
 }
 
 /** Why the preview couldn't be drawn, and where its code changes are; nothing unless it failed. */
-export function PreviewFailure({ status, diffUrl }: PreviewFailureProps) {
+export function PreviewFailure({ status, diffUrl, onLoadAgain }: PreviewFailureProps) {
   if (status.kind !== "failed") return null;
   return (
     <p className="flex flex-wrap items-center gap-x-2 text-variants-meta wrap-anywhere text-muted-foreground">
@@ -17,6 +20,11 @@ export function PreviewFailure({ status, diffUrl }: PreviewFailureProps) {
         <StatusIcon status={status} className="size-3.5 shrink-0" />
         {statusLine(status, false)}
       </span>
+      {onLoadAgain !== undefined && (
+        <Button variant="outline" size="xs" onClick={onLoadAgain}>
+          Load again
+        </Button>
+      )}
       {diffUrl !== undefined && (
         <a href={diffUrl} target="_blank" rel="noreferrer" className={LINK}>
           See code changes

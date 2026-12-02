@@ -64,14 +64,28 @@ describe("the preview under the phone", () => {
   });
 
   it("says why a preview failed, with the code changes", async () => {
-    const failed = { phase: "failed", reason: "The simulator took too long" } as const;
+    const failed = { phase: "failed", reason: "The simulator took too long." } as const;
     const { user } = renderWorkspace(fakeSource(withDetails({ preview: failed })));
     await user.click(card("Warm minimal"));
     const preview = screen.getByRole("region", { name: "Preview" });
-    expect(preview).toHaveTextContent("No preview: The simulator took too long");
+    expect(preview).toHaveTextContent("No preview. The simulator took too long.");
     expect(within(preview).getByRole("link", { name: "See code changes" })).toHaveAttribute(
       "href",
       "/diff/minimal",
     );
+    expect(screen.queryByRole("button", { name: /Load again/ })).toBeNull();
+  });
+
+  it("offers Load again, on the card and above the phone, once the simulator failed every try", async () => {
+    const gaveUp = { phase: "failed", reason: "The simulator didn't respond.", canLoadAgain: true } as const;
+    const { source, user } = renderWorkspace(fakeSource(withDetails({ preview: gaveUp })));
+    card("Warm minimal");
+    await user.click(screen.getByRole("button", { name: "Load again: Warm minimal, Round 1" }));
+    expect(source.retryPreview).toHaveBeenCalledWith("minimal");
+    await user.click(card("Warm minimal"));
+    const phone = screen.getByRole("region", { name: "Preview" });
+    expect(phone).toHaveTextContent("No preview. The simulator didn't respond.");
+    await user.click(within(phone).getByRole("button", { name: "Load again" }));
+    expect(source.retryPreview).toHaveBeenCalledTimes(2);
   });
 });
