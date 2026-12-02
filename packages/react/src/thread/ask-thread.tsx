@@ -1,4 +1,5 @@
 import { LoaderCircle } from "lucide-react";
+import { roundLabel } from "../ask-rounds.js";
 import { AskEndLine } from "../asks/ask-end-line.js";
 import { CurrentSection } from "../tree/current-section.js";
 import { askTitle, roundStatus, type TreeData } from "../tree/tree-data.js";
@@ -53,9 +54,19 @@ interface TurnItemProps {
   readonly onShowRound: () => void;
 }
 
-/** One ask and its answer: its variants, how far it is while it runs, and how it ended when that needs saying. */
+/**
+ * One ask and its answer: its variants, how far it is while it runs, and how it ended when that needs saying; an
+ * archived one a kept round grew from keeps only its words, so what follows still reads right.
+ */
 function TurnItem({ data, turn, thread, onShowRound }: TurnItemProps) {
   const { ask } = turn;
+  if (ask.isArchived)
+    return (
+      <li className="ml-auto max-w-4/5 text-right text-variants-meta wrap-anywhere text-muted-foreground">
+        <span className="sr-only">You asked: </span>
+        {askTitle(data, ask)} · {roundLabel(ask)} · archived
+      </li>
+    );
   const status = roundStatus(data, ask);
   return (
     <li className="flex min-w-0 flex-col gap-2.5">

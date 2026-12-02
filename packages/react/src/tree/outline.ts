@@ -39,3 +39,10 @@ export const lineage = (outline: Outline, round: string | null) => chain(outline
 
 /** The rows a round's row is nested in, nearest first. */
 export const rowsAbove = (outline: Outline, round: string) => chain(outline, round, "under").slice(1);
+
+/** Every row nested under one, or every row, as the rows come in the tree. */
+export const inTreeOrder = (outline: Outline, under: string | null = null): readonly string[] =>
+  (outline.rowsUnder.get(under) ?? []).flatMap((round) => [round, ...inTreeOrder(outline, round)]);
+
+/** Whether a round is listed and not archived. */
+export const isKept = ({ rounds }: Outline, round: string) => rounds.get(round)?.isArchived === false;

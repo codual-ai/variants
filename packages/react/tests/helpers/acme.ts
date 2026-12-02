@@ -107,6 +107,8 @@ export function acmeSnapshot(): VariantsSnapshot {
     emptyAsk: null,
     used: null,
     starred: [],
+    archived: [],
+    notArchivable: {},
     fixed: KEEP_LOOKS,
     suggestions: SUGGESTIONS,
     error: null,
@@ -143,6 +145,11 @@ export function fakeSource(first: VariantsSnapshot = acmeSnapshot()) {
     star: vi.fn<NonNullable<VariantsSource["star"]>>(async (_screen, id, isStarred) => {
       const others = current.starred.filter((each) => each !== id);
       publish({ ...current, starred: isStarred ? [...others, id] : others });
+      return { ok: true };
+    }),
+    archive: vi.fn<NonNullable<VariantsSource["archive"]>>(async (_screen, rounds, isArchived) => {
+      const others = current.archived.filter((each) => !rounds.includes(each));
+      publish({ ...current, archived: isArchived ? [...others, ...rounds] : others });
       return { ok: true };
     }),
     diffUrl: vi.fn<NonNullable<VariantsSource["diffUrl"]>>((id) => `/diff/${id}`),

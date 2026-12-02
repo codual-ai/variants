@@ -1,3 +1,4 @@
+import { archivedVariants, nearestKept } from "@codual/variants-core/browser";
 import { useEffect, useState } from "react";
 import type { VariantsSnapshot, VariantsSource } from "../types.js";
 import { isSkipped } from "../variant-state.js";
@@ -10,13 +11,20 @@ interface OnPhone {
 
 /**
  * What the phone shows: as this window left it, while that screen is open and that variant is still here; else as the
- * screen was last left in any window, or your current screen.
+ * screen was last left in any window, or your current screen. An archived design gives way to the nearest kept one up
+ * its path.
  */
-function phoneOn({ screen, tree }: VariantsSnapshot, left: OnPhone | null): OnPhone {
+function phoneOn({ screen, tree, asks, archived }: VariantsSnapshot, left: OnPhone | null): OnPhone {
   const isHere = (id: string) =>
     tree.variants.some((variant) => variant.id === id && (variant.parent === null || !isSkipped(variant)));
-  if (left?.screen === screen && isHere(left.variant)) return left;
-  return { screen, variant: isHere(tree.current) ? tree.current : (tree.variants[0]?.id ?? tree.current) };
+  const kept = (variant: string) => ({
+    screen,
+    variant: nearestKept(tree, variant, archivedVariants(asks, archived)),
+  });
+  if (left?.screen === screen && isHere(left.variant)) return kept(left.variant);
+  return isHere(tree.current)
+    ? kept(tree.current)
+    : { screen, variant: tree.variants[0]?.id ?? tree.current };
 }
 
 /**

@@ -18,7 +18,8 @@ const rowOf = (tree: HTMLElement, round: string) =>
 
 /**
  * The rounds as an outline under your current screen, each nested under the round it grew from. Arrow keys move
- * between rows, → and ← open and close them, Enter selects one for the section below.
+ * between rows, → and ← open and close them, Enter selects one for the section below, or checks it while choosing what
+ * to archive.
  */
 export function TreeOutline({ data, view }: { readonly data: TreeData; readonly view: OutlineView }) {
   const { starred } = view;
@@ -43,7 +44,12 @@ export function TreeOutline({ data, view }: { readonly data: TreeData; readonly 
   });
 
   const activate = ({ dataset: { round, older } }: HTMLElement) => {
-    if (round !== undefined && !view.isContext(round)) view.select(round);
+    const { archive } = data;
+    archive?.clearFailure();
+    if (round !== undefined && archive?.mode === "choosing") {
+      if (round !== CURRENT_ROW && !view.isContext(round) && archive.whyNot(round) === undefined)
+        archive.press(round);
+    } else if (round !== undefined && !view.isContext(round)) view.select(round);
     else if (older !== undefined) view.showOlder(older === CURRENT_ROW ? null : older);
   };
 
