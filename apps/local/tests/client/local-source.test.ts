@@ -3,7 +3,7 @@ import { REFUSED, type Snapshot } from "../../src/api.js";
 import { connectSource } from "../../src/client/local-source.js";
 
 const SNAPSHOT: Snapshot = {
-  project: { name: "Acme", branch: "main", agent: "Coding agent", canFind: false, screens: [] },
+  project: { name: "Acme", branch: "main", agent: "Coding agent", canFind: false, screens: [], github: null },
   screen: "paywall",
   tree: {
     current: "original",

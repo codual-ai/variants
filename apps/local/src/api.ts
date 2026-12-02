@@ -23,6 +23,7 @@ export const API = {
   pick: "/api/pick",
   use: "/api/use",
   undoUse: "/api/use/undo",
+  checkGithub: "/api/github",
   diff: "/api/diff",
   find: "/api/find",
   clearFinds: "/api/find/clear",
@@ -182,6 +183,13 @@ export const snapshotSchema = z.strictObject({
     canFind: z.boolean(),
     screens: z.array(appScreenSchema),
     unscanned: z.string().min(1).exactOptional(),
+    /** Whether Codual can open pull requests on GitHub for the project, or why not; `null` until it has checked. */
+    github: z
+      .discriminatedUnion("ok", [
+        z.strictObject({ ok: z.literal(true), repo: z.string().min(1) }),
+        z.strictObject({ ok: z.literal(false), reason: z.string().min(1) }),
+      ])
+      .nullable(),
   }),
   screen: z.string().min(1),
   tree: treeSchema,

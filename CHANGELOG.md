@@ -141,3 +141,6 @@ and versions follow [Semantic Versioning](https://semver.org/).
   card "● Saved as branch", after a restart too; a variant is saved once, and again if you deleted its branch. The
   line under the name with See changes and the copy icon for the variant's working branch are gone.
   `@codual/variants-runner` adds `gitWithIndex`.
+- On GitHub, on the server: `/api/github` checks that the project's `origin` remote is on GitHub and that GitHub's
+  `gh` command is installed and signed in, reading only this computer, and the snapshot says so or why not
+  (`project.github`). Pull requests follow.
