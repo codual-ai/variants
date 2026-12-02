@@ -7,7 +7,7 @@ import type { Mode, VariantsSource } from "../types.js";
 import { useVariantsSnapshot } from "../use-variants.js";
 import { type Editing, sameKeep } from "./editing.js";
 import { usePendingAction } from "./pending-action.js";
-import { usePutBack } from "./put-back.js";
+import { useRestoreDraft } from "./restore-draft.js";
 import { shownView } from "./shown-view.js";
 import { useNaming } from "./use-naming.js";
 import { usePhone } from "./use-phone.js";
@@ -48,7 +48,7 @@ export function useWorkspaceModel(source: VariantsSource) {
   const isPartOver = isNewScreen || selector.part?.variant !== view?.from.id;
   if (selector.part !== null && isPartOver) selector.clear();
   if (selector.isSelecting && view?.isFromShown === false) selector.setSelecting(false);
-  const putBack = usePutBack({
+  const restoredDraft = useRestoreDraft({
     source,
     snapshot,
     askBox,
@@ -77,7 +77,7 @@ export function useWorkspaceModel(source: VariantsSource) {
     editing,
     setEditing,
     /** The ask that made nothing, put back in the box: its images that couldn't be loaded, and its locks. */
-    putBack,
+    restoredDraft,
     isFinding,
     setFinding,
     composerInput,

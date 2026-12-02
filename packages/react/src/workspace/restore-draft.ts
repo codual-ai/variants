@@ -8,7 +8,7 @@ import { sameKeep } from "./editing.js";
 import type { SelectionState } from "./use-selection.js";
 
 /** What was put back in the ask box, to tell it from what someone typed or attached since. */
-interface PutBack {
+interface RestoredDraft {
   readonly ask: Ask;
   readonly references: readonly Reference[];
   /** How many of the ask's images couldn't be loaded. */
@@ -17,7 +17,7 @@ interface PutBack {
   readonly isLoading: boolean;
 }
 
-interface PutBackInput {
+interface RestoreDraftInput {
   readonly source: VariantsSource;
   readonly snapshot: VariantsSnapshot;
   readonly askBox: AskBox;
@@ -38,14 +38,18 @@ const isEmpty = ({ draft, references }: AskBox, { isSelecting, part }: Selection
   part === null;
 
 /** Whether the box holds just what was put back, its section or none selected. */
-function isUnchanged({ draft, references }: AskBox, { part }: SelectionState, putBack: PutBack): boolean {
-  const { text, selection } = putBack.ask;
+function isUnchanged(
+  { draft, references }: AskBox,
+  { part }: SelectionState,
+  restored: RestoredDraft,
+): boolean {
+  const { text, selection } = restored.ask;
   return (
     draft.preset === null &&
     draft.text === text &&
-    (putBack.isLoading || references.reading === 0) &&
-    references.references.length === putBack.references.length &&
-    references.references.every((reference, index) => reference === putBack.references[index]) &&
+    (restored.isLoading || references.reading === 0) &&
+    references.references.length === restored.references.length &&
+    references.references.every((reference, index) => reference === restored.references[index]) &&
     (part === null || (selection.kind === "part" && selection.part === part.selection.part))
   );
 }
@@ -56,16 +60,26 @@ function isUnchanged({ draft, references }: AskBox, { part }: SelectionState, pu
  * again. Its locks are restored once, as it comes back to the page that sent it; until the workspace shows them, they
  * are the ones to send.
  */
-export function usePutBack({ source, snapshot, askBox, selector, isEditing, sent, from }: PutBackInput) {
+export function useRestoreDraft({
+  source,
+  snapshot,
+  askBox,
+  selector,
+  isEditing,
+  sent,
+  from,
+}: RestoreDraftInput) {
   const { screen, emptyAsk, asks } = snapshot;
-  const [putBack, setPutBack] = useState<PutBack | null>(null);
+  const [restored, setRestored] = useState<RestoredDraft | null>(null);
   const loading = useRef<AbortController | null>(null);
   const openScreen = useRef<string | null>(null);
   const [restoring, setRestoring] = useState<Keep | null>(null);
   if (restoring !== null && sameKeep(restoring, snapshot.fixed)) setRestoring(null);
   const isSentAgain =
-    putBack !== null &&
-    asks.some(({ id, from, text }) => id === sent && from === putBack.ask.from && text === putBack.ask.text);
+    restored !== null &&
+    asks.some(
+      ({ id, from, text }) => id === sent && from === restored.ask.from && text === restored.ask.text,
+    );
   // biome-ignore lint/correctness/useExhaustiveDependencies: these say when; the box and the phone as they are then
   useEffect(() => {
     const isOpening = openScreen.current !== screen;
@@ -76,15 +90,15 @@ export function usePutBack({ source, snapshot, askBox, selector, isEditing, sent
       setRestoring(null);
     }
     const ask = emptyAsk?.ask;
-    const holdsPutBack = putBack !== null && !isEditing && isUnchanged(askBox, selector, putBack);
-    const isFree = holdsPutBack || (!isEditing && isEmpty(askBox, selector));
+    const holdsRestored = restored !== null && !isEditing && isUnchanged(askBox, selector, restored);
+    const isFree = holdsRestored || (!isEditing && isEmpty(askBox, selector));
     // An ask made with one click has no words of its own.
     const belongsHere = ask !== undefined && ask.quickAsk === null && (isOpening || ask.id === sent);
     if (belongsHere && isFree) {
-      if (putBack?.ask.id !== ask.id) fill(ask, ask.id === sent);
-    } else if (putBack !== null && putBack.ask.id !== ask?.id) {
-      if (holdsPutBack && (isOpening || isSentAgain)) emptyBox();
-      setPutBack(null);
+      if (restored?.ask.id !== ask.id) fill(ask, ask.id === sent);
+    } else if (restored !== null && restored.ask.id !== ask?.id) {
+      if (holdsRestored && (isOpening || isSentAgain)) emptyBox();
+      setRestored(null);
     }
   }, [screen, emptyAsk?.ask.id, sent, isSentAgain]);
 
@@ -109,7 +123,7 @@ export function usePutBack({ source, snapshot, askBox, selector, isEditing, sent
     // A section belongs to the variant it was selected on.
     if (from === ask.from) selector.choose(ask.from, ask.selection);
     const kept = ask.references ?? [];
-    setPutBack({ ask, references: [], missing: 0, isLoading: kept.length > 0 });
+    setRestored({ ask, references: [], missing: 0, isLoading: kept.length > 0 });
     if (kept.length === 0) return;
     const controller = new AbortController();
     loading.current = controller;
@@ -118,14 +132,14 @@ export function usePutBack({ source, snapshot, askBox, selector, isEditing, sent
       const put = signal.aborted
         ? { references: [], missing: kept.length, isLoading: false }
         : { references, missing, isLoading: false };
-      setPutBack((current) => (current?.ask.id === ask.id ? { ...current, ...put } : current));
+      setRestored((current) => (current?.ask.id === ask.id ? { ...current, ...put } : current));
       return put.references;
     });
     void askBox.references.addWhileReading(kept.length, loaded);
   };
   return {
     /** How many images of the ask put back couldn't be loaded. */
-    missing: putBack !== null && putBack.ask.id === emptyAsk?.ask.id ? putBack.missing : 0,
+    missing: restored !== null && restored.ask.id === emptyAsk?.ask.id ? restored.missing : 0,
     /** The locks being restored, to send until the workspace shows them; `null` otherwise. */
     fixed: restoring,
   };

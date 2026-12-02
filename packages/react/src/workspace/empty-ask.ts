@@ -12,7 +12,7 @@ export function emptyAskLineOf(model: WorkspaceModel): EmptyAskLineProps | null 
   const start = nameOfStart(snapshot, ask.from);
   const off = waitsFor(model);
   return {
-    why: [why, ...missingNotes(model.putBack.missing)].join(" "),
+    why: [why, ...missingNotes(model.restoredDraft.missing)].join(" "),
     tip:
       ask.quickAsk === "redo"
         ? `Redoes ${start} again.`

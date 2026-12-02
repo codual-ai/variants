@@ -16,7 +16,7 @@ export function askingOf(model: WorkspaceModel, view: ShownView) {
   const { editing } = model;
   const from = view.from.id;
   const isFromVariant = view.from.parent !== null;
-  const fixed = editing?.fixed ?? model.putBack.fixed ?? snapshot.fixed;
+  const fixed = editing?.fixed ?? model.restoredDraft.fixed ?? snapshot.fixed;
   // Refine changes one variant, so there is nothing to refine on your current screen.
   const askMode = isFromVariant ? askBox.chosenMode : "explore";
   const ask = askFrom({ source, from, count, screen: view.screen, whole });
