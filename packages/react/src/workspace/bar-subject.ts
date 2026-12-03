@@ -29,7 +29,7 @@ export function barSubjectOf(model: WorkspaceModel, view: ShownView): BarSubject
       : undefined;
   if (shown.parent === null) return { kind: "current", status, onLoadAgain };
   const nameOf = (id: string) => details[id]?.name ?? id;
-  const progress = pending.progressOf(shown.id);
+  const progress = model.designActions.progressOf(shown.id);
   const main = buildMainButton(model, shown.id, status);
   const round = roundmatesOf(asks, snapshot.tree, shown.id);
   return {

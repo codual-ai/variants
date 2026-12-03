@@ -3,13 +3,7 @@ import type { ActionOutcome, Ask, VariantsSnapshot } from "../types.js";
 
 export const NO_ANSWER = "Codual didn't answer. Try again.";
 
-export type PendingKind = "ask" | "use" | "pull-request" | "stop" | "unqueue" | "start";
-
-/** How a variant's last Save as branch or Create pull request is going: nothing to say, on its way, or refused. */
-export type MainProgress =
-  | { readonly kind: "idle" }
-  | { readonly kind: "working" }
-  | { readonly kind: "failed"; readonly reason: string };
+export type PendingKind = "ask" | "stop" | "unqueue" | "start";
 
 /** An action sent from the page, until a snapshot after it shows how it went. */
 interface Pending {
@@ -50,8 +44,6 @@ export interface PendingAction {
    * false, and nothing sent, while another is waiting.
    */
   readonly run: (kind: PendingKind, target: string, action: () => SentAction) => boolean;
-  /** How the variant's Save as branch or Create pull request is going, said above the phone. */
-  readonly progressOf: (variantId: string) => MainProgress;
   /** Says why an action that already ended didn't go as it seemed, as if it had failed so. */
   readonly note: (kind: PendingKind, target: string, reason: string) => void;
   /** Why the last ask or change to the queue failed, when no snapshot says so; `null` otherwise. */
@@ -60,9 +52,6 @@ export interface PendingAction {
   readonly sentAsk: string | null;
 }
 
-/** Whether an action is the main button's above the phone, whose progress and failure show there. */
-const isMainAction = (kind: PendingKind) => kind === "use" || kind === "pull-request";
-
 /** Whether an action's failure shows above the ask box. */
 const showsAboveAskBox = (kind: PendingKind) => kind === "ask" || kind === "unqueue" || kind === "start";
 
@@ -70,8 +59,9 @@ const showsAboveAskBox = (kind: PendingKind) => kind === "ask" || kind === "unqu
 const PENDING_TIMEOUT_MS = 60_000;
 
 /**
- * The one action sent from the page and not yet seen in a snapshot: an ask, Save as branch, Create pull request, Stop,
- * Remove or Edit of a queued ask, or Start. A failed one keeps its reason until the next action.
+ * The one action sent from the page and not yet seen in a snapshot: an ask, Stop, Remove or Edit of a queued ask, or
+ * Start. A failed one keeps its reason until the next action. A design's Save as branch or Create pull request is
+ * tracked apart, in `useDesignActions`.
  */
 export function usePendingAction(snapshot: VariantsSnapshot): PendingAction {
   // One state, so an action and its failure always change together.
@@ -121,11 +111,6 @@ export function usePendingAction(snapshot: VariantsSnapshot): PendingAction {
     },
     note: (kind, target, reason) =>
       setTracked((tracked) => ({ ...tracked, failure: { kind, target, reason } })),
-    progressOf: (variantId) => {
-      if (pending?.target === variantId && isMainAction(pending.kind)) return { kind: "working" };
-      const isOwn = failure?.target === variantId && isMainAction(failure.kind);
-      return isOwn ? { kind: "failed", reason: failure.reason } : { kind: "idle" };
-    },
     askFailure:
       failure !== null && showsAboveAskBox(failure.kind) && failure.reason !== snapshot.error
         ? failure.reason
@@ -189,10 +174,6 @@ function isDone({ kind, target, since, askId }: Pending, snapshot: VariantsSnaps
       return !isInQueue(snapshot, target);
     case "start":
       return !snapshot.queue.isHeld || !isInQueue(snapshot, target);
-    case "use":
-      return target in snapshot.saved;
-    case "pull-request":
-      return target in snapshot.pullRequests;
     case "stop":
       return snapshot.asks.find((ask) => ask.id === target)?.seconds !== null;
   }
