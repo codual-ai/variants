@@ -157,3 +157,4 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - On GitHub, the button above the phone is Create pull request: it asks first, then pushes the design's branch and
   opens the pull request, and becomes View pull request.
 - A toast says when a design's pull request opens, with a link to it and no Undo.
+- A design with a pull request gets a pull request mark on its card in place of the branch mark.

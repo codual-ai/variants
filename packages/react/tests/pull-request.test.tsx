@@ -137,6 +137,7 @@ describe("Create pull request", () => {
       PULL_REQUEST.url,
     );
     expect(within(preview()).queryByRole("button", { name: "Create pull request" })).not.toBeInTheDocument();
+    expect(card("Dark premium")).toHaveAccessibleName(/, PR #12 merged$/);
   });
 
   it("reuses a saved variant's branch, and comes back when its pull request is closed without merging", async () => {
@@ -145,6 +146,12 @@ describe("Create pull request", () => {
     act(() => publish(project(ON_GITHUB, { saved: OPENED.saved })));
     await user.click(mainButton("Create pull request"));
     expect(await screen.findByRole("dialog")).toBeVisible();
+  });
+
+  it("marks a design's card with its open pull request, in place of its branch", async () => {
+    await onGithub(OPENED);
+    expect(card("Dark premium")).toHaveAccessibleName(/, PR #12 open$/);
+    expect(card("Dark premium")).not.toHaveAccessibleName(/saved as branch/i);
   });
 
   it("opens only a pull request's own address on GitHub as a link", async () => {

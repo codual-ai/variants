@@ -5,7 +5,7 @@ import type { QueueActions } from "../asks/queue-buttons.js";
 import type { RoundActions } from "../asks/round-actions.js";
 import type { StarterAsksProps } from "../asks/starter-asks.js";
 import { isRunning, type ShownAsk } from "../shown-asks.js";
-import type { VariantDetails } from "../types.js";
+import type { PullRequest, VariantDetails } from "../types.js";
 import { canPreview } from "../variant-state.js";
 import type { Stars } from "../workspace/use-stars.js";
 import type { Outline } from "./outline.js";
@@ -35,6 +35,8 @@ export interface TreeData {
   readonly stars: Pick<Stars, "starred" | "toggle"> | null;
   /** The branch each variant was saved as, by its id. */
   readonly saved: Readonly<Record<string, string>>;
+  /** Each variant's pull request, open or merged, by its id. */
+  readonly pullRequests: Readonly<Record<string, PullRequest>>;
   /** Archive; `null` when the source can't archive. */
   readonly archive: Archive | null;
   /** The design compared with the one on the phone; `null` when none is. */

@@ -1,8 +1,8 @@
 import type { Variant } from "@codual/variants-core/browser";
-import { Check, GitBranch } from "lucide-react";
+import { Check, GitBranch, GitPullRequest } from "lucide-react";
 import { Phone } from "../stage/phone.js";
 import { PreviewPlaceholder, statusLabel } from "../stage/preview-placeholder.js";
-import type { VariantDetails } from "../types.js";
+import type { PullRequest, VariantDetails } from "../types.js";
 import { Button, FOCUS_RING } from "../ui/button.js";
 import { cn } from "../ui/cn.js";
 import { StarButton } from "../ui/star-button.js";
@@ -32,10 +32,28 @@ function spokenStatus(status: PreviewStatus): string {
 
 const endSentence = (text: string) => (text.endsWith(".") ? text : `${text}.`);
 
-/** The variant's name, the why, and the branch it's saved as, for its tooltip. */
-function describe(name: string, details: VariantDetails | undefined, branch: string | undefined): string {
+/** Where the variant went: its pull request, open or merged, or the branch it's saved as; `undefined` for neither. */
+type Saved =
+  | { readonly kind: "pullRequest"; readonly pullRequest: PullRequest }
+  | { readonly kind: "branch"; readonly branch: string };
+
+function readSaved(pullRequest: PullRequest | undefined, branch: string | undefined): Saved | undefined {
+  if (pullRequest !== undefined) return { kind: "pullRequest", pullRequest };
+  if (branch !== undefined) return { kind: "branch", branch };
+  return undefined;
+}
+
+/** Where the variant went, in a few words: "PR #12 open", or "Saved as branch design/warm-glow". */
+function saySaved(saved: Saved): string {
+  if (saved.kind === "branch") return `Saved as branch ${saved.branch}`;
+  const { number, state } = saved.pullRequest;
+  return `PR #${number} ${state}`;
+}
+
+/** The variant's name, the why, and where it went, for its tooltip. */
+function describe(name: string, details: VariantDetails | undefined, saved: Saved | undefined): string {
   const about = details?.summary ? `${name}. ${details.summary}` : name;
-  return branch === undefined ? about : `${endSentence(about)} Saved as branch ${branch}.`;
+  return saved === undefined ? about : `${endSentence(about)} ${saySaved(saved)}.`;
 }
 
 /** The card's picture: short under the rounds, to leave them the height, or as wide as its card. */
@@ -57,8 +75,8 @@ export function VariantCard(props: VariantCardProps) {
   const isOnPhone = previewing === variant.id;
   const isCompared = compared === variant.id;
   const isDrafting = status.kind === "drafting";
-  const branch = data.saved[variant.id];
-  const spokenSaved = branch === undefined ? "" : ", saved as branch";
+  const saved = readSaved(data.pullRequests[variant.id], data.saved[variant.id]);
+  const spokenSaved = saved === undefined ? "" : `, ${saySaved(saved)}`;
   const canLoadAgain = status.kind === "failed" && status.canLoadAgain && onLoadAgain !== undefined;
   return (
     <div
@@ -70,7 +88,7 @@ export function VariantCard(props: VariantCardProps) {
       )}
     >
       {isOnPhone && <OnPhoneCheck />}
-      <Tooltip content={describe(name, details, branch)}>
+      <Tooltip content={describe(name, details, saved)}>
         <button
           type="button"
           aria-label={`${group}, ${label}, ${place}${isCompared ? ", compared" : ""}${spokenSaved}${spokenStatus(status)}`}
@@ -93,7 +111,7 @@ export function VariantCard(props: VariantCardProps) {
               alt=""
               placeholder={<PreviewPlaceholder status={status} size={SIZES[size].placeholder} />}
             />
-            {branch !== undefined && <SavedMark />}
+            {saved !== undefined && <SavedMark kind={saved.kind} />}
           </span>
           <span className="mt-1.5 block truncate text-variants-meta font-medium">{label}</span>
         </button>
@@ -134,11 +152,12 @@ function OnPhoneCheck() {
   );
 }
 
-/** The branch mark in a corner of the picture of a card whose variant is saved as a branch. */
-function SavedMark() {
+/** The mark in a corner of a card's picture: a pull request icon once it has one, else a branch icon once saved. */
+function SavedMark({ kind }: { readonly kind: Saved["kind"] }) {
+  const Icon = kind === "pullRequest" ? GitPullRequest : GitBranch;
   return (
     <span className="absolute right-1 bottom-1 grid size-5 place-items-center rounded-full border border-border bg-card text-muted-foreground">
-      <GitBranch aria-hidden className="size-3" />
+      <Icon aria-hidden className="size-3" />
     </span>
   );
 }
