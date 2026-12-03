@@ -40,6 +40,7 @@ interface RoundsViewProps
     | "starters"
     | "stars"
     | "saved"
+    | "pullRequests"
     | "compared"
     | "onPreview"
     | "onLoadAgain"

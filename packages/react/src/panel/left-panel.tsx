@@ -76,6 +76,7 @@ export function LeftPanel({ model, view, visited, panelView, onPanelViewChange }
         }}
         stars={stars}
         saved={snapshot.saved}
+        pullRequests={snapshot.pullRequests}
         archived={model.archived}
         notArchivable={snapshot.notArchivable}
         onArchive={archive && ((rounds, isArchived) => archive(snapshot.screen, rounds, isArchived))}
