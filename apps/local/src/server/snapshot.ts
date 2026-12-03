@@ -58,6 +58,7 @@ export interface SnapshotInput {
   livePreview: (variantId: string) => PreviewPhase | undefined;
   /** Whether a variant's failed preview has had every automatic try. */
   isOutOfTries: (variantId: string) => boolean;
+  undoableSave: string | null;
   suggestions: SuggestionRecord[];
   /** Why the open screen's parts can't be picked, when its layout can't be read. */
   layoutNote: string | undefined;
@@ -133,6 +134,7 @@ export function snapshotOf(input: SnapshotInput): Snapshot {
     notArchivable: Object.fromEntries(notArchivable(screenState)),
     fixed: screenState.fixed,
     saved: screenState.saved,
+    undoableSave: input.undoableSave,
     pullRequests: screenState.pullRequests,
     suggestions: input.suggestions,
     error: input.error,

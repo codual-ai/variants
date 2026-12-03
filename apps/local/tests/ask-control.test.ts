@@ -1,10 +1,11 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { gitIn } from "../../../packages/runner/tests/helpers/repo.js";
+import { gitIn, tempDir } from "../../../packages/runner/tests/helpers/repo.js";
+import { askRequestSchema } from "../src/api.js";
 import { UNDO_WINDOW_MS } from "../src/server/workspace.js";
 import { explore, SCREEN_FILE } from "./helpers/fakes.js";
-import { servedWorkspace } from "./helpers/served.js";
+import { appRepo, openWorkspace, servedWorkspace, snapshotWhere } from "./helpers/served.js";
 
 const VARIANT_TEXT = "export default function PaywallScreen() { return 'warm'; }\n";
 const BRANCH = "design/direction-1";
@@ -87,7 +88,7 @@ describe("undoing Save as branch", () => {
 
   it("deletes the variant's branch, and forgets it was saved", async () => {
     const { post, stream, snapshot, app } = await saved();
-    expect(snapshot.saved).toEqual({ "run1/1": BRANCH });
+    expect(snapshot).toMatchObject({ saved: { "run1/1": BRANCH }, undoableSave: "run1/1" });
     expect((await post("/api/use/undo", { variant: "run1/1" })).status).toBe(202);
     await stream.until((each) => !("run1/1" in each.saved));
     expect(gitIn(app.repo, "branch", "--list", "design/*")).toBe("");
@@ -104,6 +105,19 @@ describe("undoing Save as branch", () => {
     // Said in the answer alone, for the toast that asked: never as the workspace's error too.
     expect(workspace.snapshot()).toMatchObject({ error: null, saved: { "run1/1": BRANCH } });
     expect(await readFile(path.join(app.repo, SCREEN_FILE), "utf8")).toBe(VARIANT_TEXT);
+  });
+
+  it("says when Undo's time is up, without waiting for anything else to change", async () => {
+    const app = await appRepo();
+    const { workspace, runs } = await openWorkspace(app, await tempDir(), undefined, undefined, {
+      undoWindowMs: 50,
+    });
+    await workspace.ask(askRequestSchema.parse(explore(2)));
+    await runs[0]!.accept(1, { [SCREEN_FILE]: VARIANT_TEXT });
+    await workspace.use("run1/1");
+    expect(workspace.snapshot().undoableSave).toBe("run1/1");
+    const expired = await snapshotWhere(workspace, (snapshot) => snapshot.undoableSave === null);
+    expect(expired.saved).toEqual({ "run1/1": BRANCH });
   });
 
   it("won't undo once the time for it has passed", async () => {

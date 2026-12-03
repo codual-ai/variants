@@ -11,7 +11,7 @@ import { serveWorkspace } from "../../src/server/http.js";
 import { Previews } from "../../src/server/previews.js";
 import { SavedReferences } from "../../src/server/saved-references.js";
 import { Store } from "../../src/server/store.js";
-import { Workspace } from "../../src/server/workspace.js";
+import { Workspace, type WorkspaceOptions } from "../../src/server/workspace.js";
 import { fakeFacts, fakeRenderer, fakeRuns, SCREEN_FILE, SCREEN_ID, SCREEN_TEXT } from "./fakes.js";
 
 const closing: (() => Promise<unknown>)[] = [];
@@ -34,6 +34,7 @@ export async function openWorkspace(
   workDir: string,
   facts: AppFacts = fakeFacts(),
   startRun?: StartRun,
+  timing: Pick<WorkspaceOptions, "undoWindowMs"> = {},
 ) {
   const { renderer, jobs } = fakeRenderer();
   const runs = fakeRuns(app.repo);
@@ -53,6 +54,7 @@ export async function openWorkspace(
     project: { name: "sample", agent: "Coding agent" },
     // The wait between automatic tries is the policy's to test; here a preview that may be retried is retried at once.
     previewTries: { retryWaitMs: 0 },
+    ...timing,
   });
   closing.push(() => workspace.close());
   return { workspace, renderer, jobs, findInspiration, ...runs };
