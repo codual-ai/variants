@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { DESIGN_FOLDER } from "@codual/variants-core";
 import { git, gitWithIndex } from "@codual/variants-runner";
-import { DESIGN_REF_UPDATE, freeDesignBranch, hasBranch, MAX_SAME_NAME } from "./design-branch.js";
+import { DESIGN_REF_UPDATE, explainTooManyBranches, freeDesignBranch, hasBranch } from "./design-branch.js";
 import { changedFiles, headCommit, LITERAL } from "./repo.js";
 
 type Refused = { ok: false; reason: string };
@@ -89,9 +89,7 @@ export async function applyVariant({ repo, chain, commit, name }: ApplyRequest):
   }
   const branch = await freeDesignBranch(repo, name);
   if (branch === undefined) {
-    return refused(
-      `You have ${MAX_SAME_NAME} branches named after ${name}. Delete or rename one, then save again.`,
-    );
+    return refused(explainTooManyBranches(name));
   }
   const design = await commitOn(
     repo,

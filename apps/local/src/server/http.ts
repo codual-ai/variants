@@ -204,6 +204,10 @@ const ACTIONS = new Map<
       return workspace.createPullRequest(variant, options);
     },
   ],
+  [
+    API.planPullRequest,
+    (workspace, body) => workspace.planPullRequest(variantRequestSchema.parse(body).variant),
+  ],
   [API.checkGithub, (workspace) => workspace.checkGithub()],
   [
     API.dismissEmptyAsk,

@@ -25,6 +25,7 @@ export const API = {
   use: "/api/use",
   undoUse: "/api/use/undo",
   pullRequest: "/api/pull-request",
+  planPullRequest: "/api/pull-request/plan",
   checkGithub: "/api/github",
   diff: "/api/diff",
   find: "/api/find",
@@ -174,6 +175,16 @@ export const pullRequestSchema = z.strictObject({
   state: z.enum(["open", "merged"]).default("open"),
 });
 
+/** What a pull request for a variant would push, and where, for the page to show before it asks. */
+export const pullRequestPlanSchema = z.strictObject({
+  /** The one the variant is saved as, or the one saving would make. */
+  branch: z.string().min(1),
+  /** "owner/name" on GitHub. */
+  repo: z.string().min(1),
+  /** The branch checked out now, which the pull request would go into. */
+  base: z.string().min(1),
+});
+
 const appScreenSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("screen"), id: z.string(), name: z.string(), variants: z.int() }),
   z.strictObject({ kind: z.literal("flow"), id: z.string(), name: z.string(), screens: z.int() }),
@@ -284,6 +295,9 @@ export const pullRequestRequestSchema = z.strictObject({
   variant: z.string().min(1),
   /** When given, kept for the project: `false` once the user says not to ask again. */
   asksBeforePullRequest: z.boolean().exactOptional(),
+  /** The plan the page showed the user; refused when either part changed since. */
+  branch: z.string().min(1).exactOptional(),
+  base: z.string().min(1).exactOptional(),
 });
 /** An ask to stop, to start or take out of the queue, or one that made nothing to let go of. */
 export const askIdRequestSchema = z.strictObject({ ask: z.string().min(1) });
@@ -348,6 +362,7 @@ export type SavedReference = z.infer<typeof savedReferenceSchema>;
 export type AskRequestBody = z.infer<typeof askRequestSchema>;
 export type WordedAsk = z.infer<typeof wordedAskSchema>;
 export type StartedAsk = z.infer<typeof startedAskSchema>;
+export type PullRequestPlan = z.infer<typeof pullRequestPlanSchema>;
 export type RegionRecord = z.infer<typeof regionSchema>;
 export type PreviewPhase = z.infer<typeof previewPhaseSchema>;
 export type SuggestionRecord = z.infer<typeof suggestionSchema>;

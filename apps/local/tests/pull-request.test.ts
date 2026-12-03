@@ -204,17 +204,6 @@ describe("creating a pull request", () => {
     expect(workspace.snapshot().pullRequests).toEqual({});
   });
 
-  it.each([
-    ["a script", "javascript:alert(1)//github.com/acme/app/pull/12"],
-    ["another site", "https://example.com/acme/app/pull/12"],
-  ])("refuses %s as the address of the pull request it made", async (_what, address) => {
-    const { post, github, workspace } = await withVariant();
-    await github.answer("created", address);
-    const refused = await post("/api/pull-request", VARIANT);
-    expect(await refused.text()).toContain("couldn't be read");
-    expect(workspace.snapshot().pullRequests).toEqual({});
-  });
-
   it("takes the pull request its branch already has on GitHub, pushing and opening nothing", async () => {
     const { post, stream, github } = await withVariant();
     const theirs = { number: 7, url: "https://github.com/acme/app/pull/7" };
@@ -240,6 +229,73 @@ describe("creating a pull request", () => {
     gitIn(repo, "checkout", "--quiet", "--detach");
     expect(await (await post("/api/pull-request", VARIANT)).text()).toContain("No branch is checked out");
     expect(remoteBranches(github.remote)).not.toContain("design/");
+    // Refused before saving, so no branch is left behind.
+    expect(gitIn(repo, "branch", "--list", "design/*")).toBe("");
+  });
+
+  it("says what a pull request would push and where, as things are now", async () => {
+    const { post, stream, repo } = await withVariant();
+    const plan = async () => (await post("/api/pull-request/plan", VARIANT)).json();
+    expect(await plan()).toEqual({ branch: BRANCH, repo: "acme/app", base: "main" });
+    // A taken name gets a number, which the plan says.
+    gitIn(repo, "branch", BRANCH);
+    expect(await plan()).toMatchObject({ branch: `${BRANCH}-2` });
+    await post("/api/use", VARIANT);
+    await stream.until((snapshot) => "run1/1" in snapshot.saved);
+    gitIn(repo, "branch", `${BRANCH}-3`);
+    expect(await plan()).toMatchObject({ branch: `${BRANCH}-2` });
+    gitIn(repo, "checkout", "--quiet", "--detach");
+    const refused = await post("/api/pull-request/plan", VARIANT);
+    expect(refused.status).toBe(409);
+    expect(await refused.text()).toContain("No branch is checked out");
+  });
+
+  it("refuses when another branch is checked out than the one the page showed", async () => {
+    const { post, github, repo } = await withVariant();
+    gitIn(repo, "checkout", "--quiet", "-b", "feature");
+    gitIn(repo, "push", "--quiet", "origin", "feature");
+    const refused = await post("/api/pull-request", { ...VARIANT, base: "main" });
+    expect(await refused.text()).toBe(
+      "Your project is on feature now, not main. Create the pull request again.",
+    );
+    expect(gitIn(repo, "branch", "--list", "design/*")).toBe("");
+    expect((await github.calls()).flat()).not.toContain("create");
+  });
+
+  it("refuses when the branch would have another name than the one the page showed", async () => {
+    const { post, github, repo } = await withVariant();
+    gitIn(repo, "branch", BRANCH);
+    const mine = gitIn(repo, "rev-parse", BRANCH);
+    const refused = await post("/api/pull-request", { ...VARIANT, branch: BRANCH, base: "main" });
+    expect(await refused.text()).toBe(
+      `The branch would be ${BRANCH}-2 now, not ${BRANCH}. Create the pull request again.`,
+    );
+    expect(gitIn(repo, "branch", "--list", "design/*", "--format=%(refname:short) %(objectname)")).toBe(
+      `${BRANCH} ${mine}`,
+    );
+    expect((await github.calls()).flat()).not.toContain("create");
+  });
+
+  it("still asks GitHub about pull requests after a plan checked the project anew", async () => {
+    const { post, stream, github, workspace } = await withVariant();
+    await post("/api/pull-request", VARIANT);
+    await stream.until((snapshot) => "run1/1" in snapshot.pullRequests);
+    const later = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 60_000);
+    await workspace.planPullRequest("run1/1");
+    await workspace.checkGithub();
+    later.mockRestore();
+    expect((await github.calls()).map(([, verb]) => verb)).toContain("view");
+  });
+
+  it.each([
+    ["a script", "javascript:alert(1)//github.com/acme/app/pull/12"],
+    ["another site", "https://example.com/acme/app/pull/12"],
+  ])("refuses %s as the address of the pull request it made", async (_what, address) => {
+    const { post, github, workspace } = await withVariant();
+    await github.answer("created", address);
+    const refused = await post("/api/pull-request", VARIANT);
+    expect(await refused.text()).toContain("couldn't be read");
+    expect(workspace.snapshot().pullRequests).toEqual({});
   });
 
   it("never forces: a different branch of that name on GitHub stays, and the refusal is plain", async () => {
@@ -267,12 +323,26 @@ describe("creating a pull request", () => {
       "GitHub is limiting requests right now. Try again in a few minutes.",
     ],
   ])("says why gh failed: %s", async (_what, said, reason) => {
-    const { post, github, workspace } = await withVariant();
+    const { post, stream, github, workspace, repo } = await withVariant();
     await github.answer("fail", said);
     const refused = await post("/api/pull-request", VARIANT);
     expect(refused.status).toBe(409);
-    expect(await refused.text()).toBe(reason);
-    expect(workspace.snapshot()).toMatchObject({ pullRequests: {}, saved: { "run1/1": BRANCH } });
+    // The branch is on GitHub by then, which the refusal says, and its save has no Undo.
+    expect(await refused.text()).toBe(`${BRANCH} was pushed, but the pull request wasn't opened. ${reason}`);
+    expect(workspace.snapshot()).toMatchObject({
+      pullRequests: {},
+      saved: { "run1/1": BRANCH },
+      undoableSave: null,
+    });
+    expect((await post("/api/use/undo", VARIANT)).status).toBe(409);
+
+    // Asked again, it goes on from where it stopped: the same branch, as pushed, and one pull request.
+    const pushed = remoteBranches(github.remote);
+    await rm(path.join(github.bin, "fail"));
+    await post("/api/pull-request", VARIANT);
+    await stream.until((snapshot) => "run1/1" in snapshot.pullRequests);
+    expect(remoteBranches(github.remote)).toBe(pushed);
+    expect(gitIn(repo, "branch", "--list", "design/*", "--format=%(refname:short)")).toBe(BRANCH);
   });
 
   it("pushes no tag, whatever git is set to follow", async () => {
@@ -291,6 +361,7 @@ describe("creating a pull request", () => {
     expect(refused.status).toBe(409);
     expect(await refused.text()).toBe("Push main first: it has commits GitHub doesn't have yet.");
     expect(remoteBranches(github.remote)).not.toContain("design/");
+    expect(gitIn(repo, "branch", "--list", "design/*")).toBe("");
     expect((await github.calls()).map(([, verb]) => verb)).toEqual(["token"]);
   });
 

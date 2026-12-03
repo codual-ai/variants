@@ -12,17 +12,19 @@ import {
   type Tree,
 } from "@codual/variants-core";
 import type { AppFacts, FactsProvider, MoreFinds, ScreenSummary } from "@codual/variants-runner";
-import type { AskRequestBody, Snapshot, StartedAsk, SuggestionRecord } from "../api.js";
+import type { AskRequestBody, PullRequestPlan, Snapshot, StartedAsk, SuggestionRecord } from "../api.js";
 import { applyVariant, undoVariant } from "./apply-variant.js";
 import { archivedAfter, isArchivedDesign, PICK_ARCHIVED } from "./archive.js";
 import type { StartRun } from "./ask-run.js";
 import { Asking } from "./asking.js";
-import { designBranches, hasBranch } from "./design-branch.js";
+import { designBranches, explainTooManyBranches, freeDesignBranch, hasBranch } from "./design-branch.js";
 import type { GithubRepo } from "./github-address.js";
 import { GithubWatch } from "./github-watch.js";
+import { messageOf } from "./message-of.js";
 import type { PreviewTries } from "./preview-retries.js";
 import type { Previews } from "./previews.js";
 import { openPullRequest, type PullRequestState } from "./pull-request.js";
+import { checkHeadIsPushed, checkRemote } from "./push-design.js";
 import { branchCommit, currentBranch, DETACHED, headCommit, patch } from "./repo.js";
 import type { SavedReferences } from "./saved-references.js";
 import { openScreen, usable } from "./screen-state.js";
@@ -53,7 +55,10 @@ export interface WorkspaceOptions {
   undoWindowMs?: number;
 }
 
-interface PullRequestOptions {
+/** The plan the page showed the user, as far as it showed one. */
+type ShownPlan = Partial<Pick<PullRequestPlan, "branch" | "base">>;
+
+interface PullRequestOptions extends ShownPlan {
   /** When given, kept for the project: `false` once the user says not to ask again. */
   asksBeforePullRequest?: boolean | undefined;
 }
@@ -107,8 +112,8 @@ export class Workspace {
     const fail = (error: unknown) => this.#fail(error);
     const save = () => options.store.save(this.#saved());
     this.#asking = new Asking({ ...options, factsCommit, state, branch, changed, save, fail });
-    this.#github = new GithubWatch(options.repo, () => this.#publish());
     this.#undoWindowMs = options.undoWindowMs ?? UNDO_WINDOW_MS;
+    this.#github = new GithubWatch(options.repo, () => this.#publish());
     this.#snapshot = this.#build();
   }
 
@@ -309,10 +314,19 @@ export class Workspace {
    * Opens a pull request for a variant on GitHub, saving it as a branch first when it isn't, into the branch that is
    * checked out. Once: a variant with a pull request keeps it, and so does a branch that has one on GitHub.
    */
-  createPullRequest(variantId: string, { asksBeforePullRequest }: PullRequestOptions = {}): Promise<void> {
+  createPullRequest(
+    variantId: string,
+    { asksBeforePullRequest, ...shownPlan }: PullRequestOptions = {},
+  ): Promise<void> {
     // Kept for the project, whatever comes of this pull request.
     if (asksBeforePullRequest !== undefined) this.state.asksBeforePullRequest = asksBeforePullRequest;
-    return this.#act(() => this.#serially(() => this.#createPullRequest(variantId)));
+    return this.#act(() => this.#serially(() => this.#createPullRequest(variantId, shownPlan)));
+  }
+
+  /** Refused, in a sentence, when no pull request can be opened as things are now. */
+  async planPullRequest(variantId: string): Promise<PullRequestPlan> {
+    const { github, branch, base } = await this.#readPlan(variantId);
+    return { branch, repo: github.name, base };
   }
 
   checkGithub(): Promise<void> {
@@ -405,18 +419,40 @@ export class Workspace {
     }, this.#undoWindowMs);
   }
 
-  async #createPullRequest(variantId: string) {
+  /** What a pull request for a variant would push, and where, as things are now. */
+  async #readPlan(variantId: string) {
+    const status = await this.#github.readStatus();
+    if (!status.ok) throw new Error(status.reason);
+    const base = await currentBranch(this.options.repo);
+    if (base === DETACHED) throw new Error(NO_BASE);
+    return { github: status.repo, branch: await this.#planBranch(variantId), base };
+  }
+
+  /** The branch the variant is saved as, or the one saving would make now. */
+  async #planBranch(variantId: string): Promise<string> {
+    const { screen, state: screenState } = this.#open();
+    const saved = screenState.saved[variantId];
+    if (saved !== undefined) return saved;
+    const name = givenOrOwnName(screenState, usable(this.#asking.treeOf(screen.id), variantId));
+    const branch = await freeDesignBranch(this.options.repo, name);
+    if (branch === undefined) throw new Error(explainTooManyBranches(name));
+    return branch;
+  }
+
+  async #createPullRequest(variantId: string, shownPlan: ShownPlan) {
     const { repo, previews } = this.options;
     const { screen, state: screenState } = this.#open();
     const existing = screenState.pullRequests[variantId];
     if (existing?.state === "merged") throw new Error("This design's pull request was merged.");
     if (existing !== undefined) return;
-    const github = await this.#github.readStatus();
-    if (!github.ok) throw new Error(github.reason);
-    const base = await currentBranch(repo);
-    if (base === DETACHED) throw new Error(NO_BASE);
+    const plan = await this.#readPlan(variantId);
+    checkPlanIsCurrent(shownPlan, plan);
+    const { github, base } = plan;
+    // Everything that can refuse does so before the variant is saved, so a refusal leaves no branch behind.
+    await checkRemote(repo, base);
+    if (screenState.saved[variantId] === undefined) await checkHeadIsPushed(repo, base);
     await this.#use(variantId);
-    // A branch with a pull request is never Codual's to delete.
+    // A branch saved for a pull request is never Codual's to delete, so its save has no Undo.
     this.#lastSave = undefined;
     const branch = screenState.saved[variantId];
     if (branch === undefined) throw new Error("That variant isn't saved as a branch.");
@@ -428,7 +464,7 @@ export class Workspace {
     };
     const pullRequest = await openPullRequest({
       repo,
-      github: github.repo,
+      github,
       branch,
       base,
       name: givenOrOwnName(screenState, variant),
@@ -597,6 +633,20 @@ function updatePullRequests(
   return Object.fromEntries(marked);
 }
 
+/** Refuses when the plan the page showed the user is no longer what would happen. */
+function checkPlanIsCurrent(shownPlan: ShownPlan, plan: Required<ShownPlan>) {
+  if (shownPlan.base !== undefined && shownPlan.base !== plan.base) {
+    throw new Error(
+      `Your project is on ${plan.base} now, not ${shownPlan.base}. Create the pull request again.`,
+    );
+  }
+  if (shownPlan.branch !== undefined && shownPlan.branch !== plan.branch) {
+    throw new Error(
+      `The branch would be ${plan.branch} now, not ${shownPlan.branch}. Create the pull request again.`,
+    );
+  }
+}
+
 const NOT_PICKED =
   "Codual couldn't save what's on the phone, so your agent still asks from what was there before.";
 
@@ -608,7 +658,5 @@ function setShownDesign(tree: Tree, variantId: string): Tree {
     throw new Error(NOT_PICKED);
   }
 }
-
-const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 const screenIn = (facts: AppFacts, id: string) => facts.screens().find((screen) => screen.id === id);

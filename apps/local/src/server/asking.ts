@@ -29,6 +29,7 @@ import {
 import { FROM_ARCHIVED, isArchivedDesign } from "./archive.js";
 import type { AskRun, StartRun } from "./ask-run.js";
 import { AutoRetries } from "./auto-retries.js";
+import { messageOf } from "./message-of.js";
 import { placedRegions } from "./placed-regions.js";
 import { OUT_OF_TIME, withinBudget } from "./preview-budget.js";
 import { classifyFailure, TOOK_TOO_LONG } from "./preview-failure.js";
@@ -707,8 +708,6 @@ export class Asking {
     return screenState;
   }
 }
-
-const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /** An ask as it's saved once sent, before its run has variants. */
 function savedAsk(id: string, sent: SentAsk, references: SavedReference[]): SavedAsk {
