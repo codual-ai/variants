@@ -217,6 +217,8 @@ export const snapshotSchema = z.strictObject({
   emptyAsk: z.strictObject({ ask: askSchema, why: z.string().min(1) }).nullable(),
   /** The branch each of the open screen's variants was saved as, by its id. */
   saved: z.record(z.string(), z.string().min(1)),
+  /** The variant whose save Undo can still take back; `null` when none. */
+  undoableSave: z.string().min(1).nullable(),
   /** The pull request opened for each of the open screen's variants, by its id. */
   pullRequests: z.record(z.string(), pullRequestSchema),
   /** The open screen's starred variants that are still shown. */

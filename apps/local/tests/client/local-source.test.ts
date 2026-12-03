@@ -24,6 +24,7 @@ const SNAPSHOT: Snapshot = {
   queue: { asks: [], isHeld: false },
   emptyAsk: null,
   saved: {},
+  undoableSave: null,
   pullRequests: {},
   starred: [],
   archived: [],

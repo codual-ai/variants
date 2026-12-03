@@ -49,6 +49,8 @@ export interface WorkspaceOptions {
   project: { name: string; agent: string };
   /** How previews are tried; `PREVIEW_BUDGET_MS` and `RETRY_WAIT_MS` by default. */
   previewTries?: PreviewTries;
+  /** `UNDO_WINDOW_MS` by default. */
+  undoWindowMs?: number;
 }
 
 interface PullRequestOptions {
@@ -84,6 +86,8 @@ export class Workspace {
   readonly #asking: Asking;
   #using: Promise<void> = Promise.resolve();
   #lastSave: LastSave | undefined;
+  #undoExpiry: NodeJS.Timeout | undefined;
+  readonly #undoWindowMs: number;
   readonly #github: GithubWatch;
   /** Stars and archiving change one at a time, each saved before the next, so one that fails puts back only its own change. */
   #marking: Promise<void> = Promise.resolve();
@@ -104,6 +108,7 @@ export class Workspace {
     const save = () => options.store.save(this.#saved());
     this.#asking = new Asking({ ...options, factsCommit, state, branch, changed, save, fail });
     this.#github = new GithubWatch(options.repo, () => this.#publish());
+    this.#undoWindowMs = options.undoWindowMs ?? UNDO_WINDOW_MS;
     this.#snapshot = this.#build();
   }
 
@@ -365,6 +370,7 @@ export class Workspace {
   async close() {
     // An ask still starting adds its run first; closed runs send no more events, so no preview starts after these.
     this.#search?.abort();
+    clearTimeout(this.#undoExpiry);
     // First, so a run ending meanwhile starts no other.
     this.#asking.stopStarting();
     await Promise.all([...this.#acting, ...this.#searches, this.#marking]);
@@ -391,6 +397,9 @@ export class Workspace {
     screenState.saved = { ...screenState.saved, [variantId]: result.branch };
     const { branch, commit } = result;
     this.#lastSave = { screen: screen.id, variant: variantId, branch, commit, at: Date.now() };
+    // The snapshot says so once Undo's time is up, without waiting for something else to change.
+    clearTimeout(this.#undoExpiry);
+    this.#undoExpiry = setTimeout(() => this.#publish(), this.#undoWindowMs + 1);
   }
 
   async #createPullRequest(variantId: string) {
@@ -447,11 +456,16 @@ export class Workspace {
     });
   }
 
+  #undoableSave(screenId: string): LastSave | undefined {
+    const last = this.#lastSave;
+    const isRecent = last !== undefined && Date.now() - last.at <= this.#undoWindowMs;
+    return isRecent && last.screen === screenId ? last : undefined;
+  }
+
   async #undoUse(variantId: string) {
     const { screen, state: screenState } = this.#open();
-    const last = this.#lastSave;
-    const isLast = last !== undefined && last.screen === screen.id && last.variant === variantId;
-    if (!isLast || Date.now() - last.at > UNDO_WINDOW_MS) throw new Error(TOO_LATE);
+    const last = this.#undoableSave(screen.id);
+    if (last?.variant !== variantId) throw new Error(TOO_LATE);
     const result = await undoVariant({ repo: this.options.repo, branch: last.branch, commit: last.commit });
     if (!result.ok) throw new Error(result.reason);
     const { [variantId]: _undone, ...others } = screenState.saved;
@@ -547,6 +561,7 @@ export class Workspace {
         asksBeforePullRequest: this.state.asksBeforePullRequest,
         canFind: this.options.findInspiration !== undefined,
       },
+      undoableSave: this.#undoableSave(screen.id)?.variant ?? null,
       screens: this.options.facts.screens(),
       state: this.state,
       screen,
