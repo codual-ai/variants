@@ -1,7 +1,9 @@
-/** The main button above the phone, in each of its states: save, then copy. */
+/** The main button above the phone, in each of its states: save, copy, create, confirm or view. */
 
 import { LoaderCircle } from "lucide-react";
-import { Button } from "../ui/button.js";
+import type { PullRequestPlan } from "../types.js";
+import { Button, buttonVariants } from "../ui/button.js";
+import { cn } from "../ui/cn.js";
 import { Tooltip } from "../ui/tooltip.js";
 import { COPY_RESULT, useCopy } from "../ui/use-copy.js";
 import { BAR_BUTTON } from "./variant-actions.js";
@@ -15,11 +17,30 @@ export type Readiness =
 /** Everything the main button can be, with what each state needs and nothing else. */
 export type MainButton =
   | { readonly kind: "save"; readonly readiness: Readiness; readonly onSave: () => void }
-  | { readonly kind: "copy"; readonly branch: string };
+  | { readonly kind: "copy"; readonly branch: string }
+  | { readonly kind: "create"; readonly readiness: Readiness; readonly onCreate: () => void }
+  /** Create pull request was pressed, and what would be pushed is being worked out. */
+  | { readonly kind: "planning" }
+  | {
+      /** Create pull request was pressed, and the user is asked before anything is pushed. */
+      readonly kind: "confirm";
+      readonly plan: PullRequestPlan;
+      readonly onConfirm: (asksBeforePullRequest: boolean) => void;
+      readonly onCancel: () => void;
+    }
+  | { readonly kind: "view"; readonly url: string };
 
-/** Marks the main button, where the keyboard goes back to from the toast about it. */
+/** Marks the main button, where the keyboard goes back to from the toast and the question about it. */
 const MAIN_BUTTON = { "data-variants-main": "" } as const;
 export const MAIN_BUTTON_SELECTOR = "[data-variants-main]";
+
+interface WorkButtonProps {
+  readonly label: string;
+  readonly workingLabel: string;
+  readonly readiness: Readiness;
+  /** Absent while there is nothing to press it for, as under the question. */
+  readonly onPress?: (() => void) | undefined;
+}
 
 /** What the button's tooltip says: why it's off, or a note while it's on; `null` for nothing. */
 function readTip(readiness: Readiness): string | null {
@@ -28,17 +49,12 @@ function readTip(readiness: Readiness): string | null {
   return null;
 }
 
-interface SaveBranchButtonProps {
-  readonly readiness: Readiness;
-  readonly onPress: () => void;
-}
-
-/** Save as branch: off with a reason while it can't, one press, and it says so while it works. */
-export function SaveBranchButton({ readiness, onPress }: SaveBranchButtonProps) {
+/** A main button that does work: off with a reason while it can't, one press, and it says so while it works. */
+function WorkButton({ label, workingLabel, readiness, onPress }: WorkButtonProps) {
   const isWorking = readiness.kind === "working";
   const tip = readTip(readiness);
   const press = () => {
-    if (readiness.kind === "ready") onPress();
+    if (readiness.kind === "ready") onPress?.();
   };
   // Always inside the tooltip, with or without a tip, so the button stays the same one, and keeps the keyboard.
   return (
@@ -50,10 +66,24 @@ export function SaveBranchButton({ readiness, onPress }: SaveBranchButtonProps) 
         className={BAR_BUTTON}
       >
         {isWorking && <LoaderCircle aria-hidden className="animate-spin" />}
-        {isWorking ? "Saving…" : "Save as branch"}
+        {isWorking ? workingLabel : label}
       </Button>
     </Tooltip>
   );
+}
+
+interface PressedButtonProps {
+  readonly readiness: Readiness;
+  /** Absent while there is nothing to press it for, as under the question. */
+  readonly onPress?: (() => void) | undefined;
+}
+
+export function SaveBranchButton(props: PressedButtonProps) {
+  return <WorkButton {...props} label="Save as branch" workingLabel="Saving…" />;
+}
+
+export function CreatePullRequestButton(props: PressedButtonProps) {
+  return <WorkButton {...props} label="Create pull request" workingLabel="Creating pull request…" />;
 }
 
 /** Copy branch, for a variant saved as one: copies the branch's name, and says for a moment whether it could. */
@@ -63,5 +93,20 @@ export function CopyBranchButton({ branch }: { readonly branch: string }) {
     <Button {...MAIN_BUTTON} variant="outline" onClick={copy} className={BAR_BUTTON}>
       <span aria-live="polite">{COPY_RESULT[state] || "Copy branch"}</span>
     </Button>
+  );
+}
+
+/** View pull request ↗: opens the variant's pull request on GitHub, in a new tab that can't reach this page. */
+export function ViewPullRequestLink({ url }: { readonly url: string }) {
+  return (
+    <a
+      {...MAIN_BUTTON}
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={cn(buttonVariants({ variant: "default" }), BAR_BUTTON)}
+    >
+      View pull request ↗
+    </a>
   );
 }

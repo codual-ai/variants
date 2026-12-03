@@ -12,6 +12,7 @@ import { shownView } from "./shown-view.js";
 import { useCompare } from "./use-compare.js";
 import { useNaming } from "./use-naming.js";
 import { usePhone } from "./use-phone.js";
+import { usePullRequestFlow } from "./use-pull-request-flow.js";
 import { useSelection } from "./use-selection.js";
 import { useStars } from "./use-stars.js";
 
@@ -65,6 +66,7 @@ export function useWorkspaceModel(source: VariantsSource) {
     sent: pending.sentAsk,
     from: view?.from.id,
   });
+  const pullRequestFlow = usePullRequestFlow({ source, snapshot, pending, shownId: view?.shown.id });
   const shownAsks = withoutSkipped(snapshot.asks, snapshot.tree, snapshot.queue.asks, snapshot.archived);
   return {
     source,
@@ -84,6 +86,8 @@ export function useWorkspaceModel(source: VariantsSource) {
     compare,
     askBox,
     pending,
+    /** Create pull request's steps for the variant on the phone. */
+    pullRequestFlow,
     finds,
     /** The variants' names being changed; `null` when the source can't rename. */
     naming,

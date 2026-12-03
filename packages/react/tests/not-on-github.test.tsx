@@ -20,7 +20,7 @@ describe("a project that isn't on GitHub", () => {
     expect(await screen.findByRole("tooltip")).toHaveTextContent(
       `${reason} The design is saved as a branch on this computer instead.`,
     );
-    const saved = { saved: { dark: "design/dark-premium" } };
+    const saved = { saved: { dark: "design/dark-premium" }, undoableSave: "dark" };
     act(() => publish(project({ ok: false, reason }, saved)));
     expect(mainButton("Copy branch")).toBeVisible();
     expect(screen.getByRole("button", { name: "Undo" })).toBeVisible();
