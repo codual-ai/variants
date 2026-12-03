@@ -156,3 +156,4 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - Where the project isn't on GitHub, Save as branch's tooltip says so and that the design is saved as a branch.
 - On GitHub, the button above the phone is Create pull request: it asks first, then pushes the design's branch and
   opens the pull request, and becomes View pull request.
+- A toast says when a design's pull request opens, with a link to it and no Undo.

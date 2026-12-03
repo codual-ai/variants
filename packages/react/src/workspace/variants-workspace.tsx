@@ -9,7 +9,7 @@ import { Toast } from "../ui/toast.js";
 import { Announcer } from "./announcer.js";
 import { Canvas } from "./canvas.js";
 import { NarrowNotice } from "./narrow-notice.js";
-import { useSavedToast } from "./use-saved-toast.js";
+import { useDesignToast } from "./use-design-toast.js";
 import { useWorkspaceModel } from "./use-workspace-model.js";
 import { useWorkspaceShortcuts } from "./use-workspace-shortcuts.js";
 import { WorkspaceTopBar } from "./workspace-top-bar.js";
@@ -30,7 +30,7 @@ export function VariantsWorkspace({ source, theme, onThemeChange, className }: V
   const { snapshot, asks, view, askBox, finds } = model;
   const [isPickerOpen, setPickerOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
-  const toast = useSavedToast(snapshot, source.undoUse?.bind(source), root);
+  const toast = useDesignToast(snapshot, source.undoUse?.bind(source), root);
   useWorkspaceShortcuts(model, root, {
     onPicker: () => setPickerOpen((on) => !on),
     onDismissToast: toast.dismiss,
