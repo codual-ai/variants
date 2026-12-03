@@ -58,9 +58,15 @@ describe("Create pull request", () => {
 
     act(() => publish(project(ON_GITHUB, OPENED)));
     const view = within(preview()).getByRole("link", { name: "View pull request ↗" });
-    expect(view).toHaveAttribute("href", PULL_REQUEST.url);
-    expect(view).toHaveAttribute("target", "_blank");
-    expect(view).toHaveAttribute("rel", "noopener noreferrer");
+    const opened = screen.getByRole("link", { name: "Pull request #12 opened ↗" });
+    expect(opened.parentElement).toHaveTextContent(/^✓ Pull request #12 opened ↗$/);
+    for (const link of [view, opened]) {
+      expect(link).toHaveAttribute("href", PULL_REQUEST.url);
+      expect(link).toHaveAttribute("target", "_blank");
+      expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    }
+    expect(card("Dark premium").parentElement).toHaveTextContent("● PR #12 open");
+    expect(card("Dark premium").parentElement).not.toHaveTextContent("Saved as branch");
     expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
   });
 
@@ -133,6 +139,8 @@ describe("Create pull request", () => {
       PULL_REQUEST.url,
     );
     expect(within(preview()).queryByRole("button", { name: "Create pull request" })).not.toBeInTheDocument();
+    expect(card("Dark premium").parentElement).toHaveTextContent("● PR #12 merged");
+    expect(card("Dark premium").parentElement).not.toHaveTextContent("open");
   });
 
   it("reuses a saved variant's branch, and comes back when its pull request is closed without merging", async () => {
@@ -148,6 +156,7 @@ describe("Create pull request", () => {
     const { publish } = await onGithub();
     act(() => publish(project(ON_GITHUB, { pullRequests: { dark: script } })));
     expect(screen.queryAllByRole("link", { name: /pull request/i })).toEqual([]);
+    expect(screen.getByText("✓ Pull request #12 opened")).toBeVisible();
     expect(mainButton("Create pull request")).toBeVisible();
   });
 
