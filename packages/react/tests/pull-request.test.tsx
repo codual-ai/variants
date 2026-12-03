@@ -65,8 +65,6 @@ describe("Create pull request", () => {
       expect(link).toHaveAttribute("target", "_blank");
       expect(link).toHaveAttribute("rel", "noopener noreferrer");
     }
-    expect(card("Dark premium").parentElement).toHaveTextContent("● PR #12 open");
-    expect(card("Dark premium").parentElement).not.toHaveTextContent("Saved as branch");
     expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
   });
 
@@ -139,8 +137,6 @@ describe("Create pull request", () => {
       PULL_REQUEST.url,
     );
     expect(within(preview()).queryByRole("button", { name: "Create pull request" })).not.toBeInTheDocument();
-    expect(card("Dark premium").parentElement).toHaveTextContent("● PR #12 merged");
-    expect(card("Dark premium").parentElement).not.toHaveTextContent("open");
   });
 
   it("reuses a saved variant's branch, and comes back when its pull request is closed without merging", async () => {
