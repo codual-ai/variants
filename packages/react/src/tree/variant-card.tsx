@@ -1,5 +1,5 @@
 import type { Variant } from "@codual/variants-core/browser";
-import { Check } from "lucide-react";
+import { Check, GitBranch } from "lucide-react";
 import { Phone } from "../stage/phone.js";
 import { PreviewPlaceholder, statusLabel } from "../stage/preview-placeholder.js";
 import type { VariantDetails } from "../types.js";
@@ -30,9 +30,13 @@ function spokenStatus(status: PreviewStatus): string {
   return `, ${words.replace("…", "").toLowerCase()}`;
 }
 
-/** The variant's name and the why, for its tooltip. */
-const describe = (name: string, details: VariantDetails | undefined) =>
-  details?.summary ? `${name}. ${details.summary}` : name;
+const endSentence = (text: string) => (text.endsWith(".") ? text : `${text}.`);
+
+/** The variant's name, the why, and the branch it's saved as, for its tooltip. */
+function describe(name: string, details: VariantDetails | undefined, branch: string | undefined): string {
+  const about = details?.summary ? `${name}. ${details.summary}` : name;
+  return branch === undefined ? about : `${endSentence(about)} Saved as branch ${branch}.`;
+}
 
 /** The card's picture: short under the rounds, to leave them the height, or as wide as its card. */
 const SIZES = {
@@ -53,6 +57,8 @@ export function VariantCard(props: VariantCardProps) {
   const isOnPhone = previewing === variant.id;
   const isCompared = compared === variant.id;
   const isDrafting = status.kind === "drafting";
+  const branch = data.saved[variant.id];
+  const spokenSaved = branch === undefined ? "" : ", saved as branch";
   const canLoadAgain = status.kind === "failed" && status.canLoadAgain && onLoadAgain !== undefined;
   return (
     <div
@@ -64,10 +70,10 @@ export function VariantCard(props: VariantCardProps) {
       )}
     >
       {isOnPhone && <OnPhoneCheck />}
-      <Tooltip content={describe(name, details)}>
+      <Tooltip content={describe(name, details, branch)}>
         <button
           type="button"
-          aria-label={`${group}, ${label}, ${place}${isCompared ? ", compared" : ""}${spokenStatus(status)}`}
+          aria-label={`${group}, ${label}, ${place}${isCompared ? ", compared" : ""}${spokenSaved}${spokenStatus(status)}`}
           aria-pressed={isOnPhone}
           aria-disabled={isDrafting || undefined}
           tabIndex={isTabStop ? 0 : -1}
@@ -79,7 +85,7 @@ export function VariantCard(props: VariantCardProps) {
           }}
           className={cn("block w-full cursor-pointer rounded-lg text-left", FOCUS_RING)}
         >
-          <span className="@container grid place-items-center rounded-md bg-muted py-1">
+          <span className="@container relative grid place-items-center rounded-md bg-muted py-1">
             <Phone
               platform={platform}
               image={details?.screens[platform]?.[0]?.image ?? null}
@@ -87,13 +93,11 @@ export function VariantCard(props: VariantCardProps) {
               alt=""
               placeholder={<PreviewPlaceholder status={status} size={SIZES[size].placeholder} />}
             />
+            {branch !== undefined && <SavedMark />}
           </span>
           <span className="mt-1.5 block truncate text-variants-meta font-medium">{label}</span>
         </button>
       </Tooltip>
-      {variant.id in data.saved && (
-        <p className="mt-0.5 text-variants-caption text-muted-foreground">● Saved as branch</p>
-      )}
       {stars !== null && variant.parent !== null && canPreview(variant) && (
         <StarButton
           name={name}
@@ -126,6 +130,15 @@ function OnPhoneCheck() {
       className="pointer-events-none absolute top-2.5 left-2.5 z-10 grid size-5 place-items-center rounded-full border border-foreground bg-card text-foreground"
     >
       <Check aria-hidden className="size-3" strokeWidth={3} />
+    </span>
+  );
+}
+
+/** The branch mark in a corner of the picture of a card whose variant is saved as a branch. */
+function SavedMark() {
+  return (
+    <span className="absolute right-1 bottom-1 grid size-5 place-items-center rounded-full border border-border bg-card text-muted-foreground">
+      <GitBranch aria-hidden className="size-3" />
     </span>
   );
 }

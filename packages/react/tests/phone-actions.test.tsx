@@ -20,14 +20,14 @@ describe("Save as branch", () => {
   it("says in a toast which branch a variant was just saved as, and marks its card", async () => {
     const { publish, user } = renderWorkspace();
     expect(toast()).toBeNull();
-    expect(card("Dark premium").parentElement).not.toHaveTextContent("Saved as branch");
+    expect(card("Dark premium")).not.toHaveAccessibleName(/saved as branch/);
     act(() => publish(saved()));
     const region = screen.getByText(/^✓ Saved as branch$/);
     expect(region).toHaveTextContent(`✓ Saved as branch ${BRANCH}`);
     expect(region).toHaveAttribute("aria-live", "polite");
     expect(preview().compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(card("Dark premium").parentElement).toHaveTextContent("Saved as branch");
-    expect(card("Warm minimal").parentElement).not.toHaveTextContent("Saved as branch");
+    expect(card("Dark premium")).toHaveAccessibleName(/saved as branch/);
+    expect(card("Warm minimal")).not.toHaveAccessibleName(/saved as branch/);
     expect(document.body).toHaveFocus();
     await user.click(screen.getByRole("button", { name: "Dismiss" }));
     expect(toast()).toBeNull();
@@ -56,7 +56,7 @@ describe("Save as branch", () => {
     act(() => publish(acmeSnapshot()));
     expect(toast()).toHaveTextContent(/^Branch removed$/);
     expect(saveButton("Save as branch")).toBeVisible();
-    expect(card("Dark premium").parentElement).not.toHaveTextContent("Saved as branch");
+    expect(card("Dark premium")).not.toHaveAccessibleName(/saved as branch/);
   });
 
   it("puts the keyboard back on the button above the phone after Undo or ✕ from the toast", async () => {
