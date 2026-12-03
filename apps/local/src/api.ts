@@ -1,6 +1,7 @@
 import {
   EXPLORE_COUNT_RULE,
   findSchema,
+  isPullRequestUrl,
   keepSchema,
   MAX_EXPLORE,
   MAX_FINDS,
@@ -167,7 +168,8 @@ export const askSchema = z.strictObject({
 /** A pull request on GitHub: its number and where to read it. */
 export const pullRequestSchema = z.strictObject({
   number: z.int().positive(),
-  url: z.url(),
+  /** Opened as a link, so only ever a pull request's own address on GitHub. */
+  url: z.string().refine(isPullRequestUrl, "Not a pull request's address on GitHub."),
   /** Ones saved before the state was kept are open. */
   state: z.enum(["open", "merged"]).default("open"),
 });

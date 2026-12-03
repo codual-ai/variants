@@ -204,6 +204,17 @@ describe("creating a pull request", () => {
     expect(workspace.snapshot().pullRequests).toEqual({});
   });
 
+  it.each([
+    ["a script", "javascript:alert(1)//github.com/acme/app/pull/12"],
+    ["another site", "https://example.com/acme/app/pull/12"],
+  ])("refuses %s as the address of the pull request it made", async (_what, address) => {
+    const { post, github, workspace } = await withVariant();
+    await github.answer("created", address);
+    const refused = await post("/api/pull-request", VARIANT);
+    expect(await refused.text()).toContain("couldn't be read");
+    expect(workspace.snapshot().pullRequests).toEqual({});
+  });
+
   it("takes the pull request its branch already has on GitHub, pushing and opening nothing", async () => {
     const { post, stream, github } = await withVariant();
     const theirs = { number: 7, url: "https://github.com/acme/app/pull/7" };
