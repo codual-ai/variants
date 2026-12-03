@@ -7,7 +7,7 @@ import { acmeSnapshot, fakeSource } from "./helpers/acme.js";
 import { card, preview, renderWorkspace } from "./helpers/render.js";
 
 const BRANCH = "design/dark-premium";
-const saved = () => ({ ...acmeSnapshot(), saved: { dark: BRANCH } });
+const saved = () => ({ ...acmeSnapshot(), saved: { dark: BRANCH }, undoableSave: "dark" });
 /** The toast, while it shows. */
 const toast = () => screen.queryByRole("button", { name: "Dismiss" })?.parentElement ?? null;
 const saveButton = (name: string) => within(preview()).getByRole("button", { name });
@@ -79,6 +79,13 @@ describe("Save as branch", () => {
     await user.keyboard("{Enter}");
     expect(toast()).toBeNull();
     expect(saveButton("Copy branch")).toHaveFocus();
+  });
+
+  it("offers no Undo for a save that can't be taken back, as one made for a pull request", () => {
+    const { publish } = renderWorkspace();
+    act(() => publish({ ...saved(), undoableSave: null }));
+    expect(toast()).toHaveTextContent(`✓ Saved as branch ${BRANCH}`);
+    expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
   });
 
   it("shows a saved variant's Copy branch, and no toast, when the page opens", async () => {

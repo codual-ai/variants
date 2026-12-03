@@ -133,6 +133,37 @@ export type GithubStatus =
   | { readonly ok: true; readonly repo: string }
   | { readonly ok: false; readonly reason: string };
 
+/** What a pull request would push, and where: shown to the user before anything is pushed. */
+export interface PullRequestPlan {
+  /** The branch that would be pushed, such as "design/warm-glow-table". */
+  readonly branch: string;
+  /** The project on GitHub, as "owner/name". */
+  readonly repo: string;
+  /** The branch the pull request would go into. */
+  readonly base: string;
+}
+
+/** What goes with a request for a pull request. */
+export interface CreatePullRequestOptions {
+  /** When given, kept for the project: `false` once the user says not to ask again. */
+  readonly asksBeforePullRequest?: boolean;
+  /** The branch the user was told would be pushed, and the one it goes into; refused when either changed since. */
+  readonly branch?: string;
+  readonly base?: string;
+}
+
+/** A plan, or why there is none, in a sentence. */
+export type PlanOutcome =
+  | { readonly ok: true; readonly plan: PullRequestPlan }
+  | { readonly ok: false; readonly reason: string };
+
+export interface PullRequest {
+  readonly number: number;
+  readonly url: string;
+  /** Merged ones stay their design's: the design is in the code now. */
+  readonly state: "open" | "merged";
+}
+
 export interface Project {
   readonly name: string;
   readonly branch: string;
@@ -141,6 +172,8 @@ export interface Project {
   readonly screens: readonly AppScreen[];
   /** Whether pull requests can be opened for the project on GitHub, or why not; `null` until that is known. */
   readonly github: GithubStatus | null;
+  /** Whether to ask before pushing a design to GitHub: until the user says not to, for this project. */
+  readonly asksBeforePullRequest: boolean;
   /** That some screens weren't scanned, and why, when the scan left part of the project out. */
   readonly unscanned?: string;
 }
@@ -183,6 +216,10 @@ export interface VariantsSnapshot {
   readonly emptyAsk: EmptyAsk | null;
   /** The branch each of the open screen's variants was saved as, by its id. */
   readonly saved: Readonly<Record<string, string>>;
+  /** The variant whose save Undo can still take back, right after Save as branch; `null` when none. */
+  readonly undoableSave: string | null;
+  /** The pull request, open or merged, of each of the open screen's variants, by its id. */
+  readonly pullRequests: Readonly<Record<string, PullRequest>>;
   /** The open screen's starred variants. */
   readonly starred: readonly string[];
   /** The archived rounds, by their asks' ids; their asks still come, so no number changes. */
@@ -221,6 +258,16 @@ export interface VariantsSource {
   use(variantId: string): Promise<ActionOutcome> | undefined;
   /** Deletes the branch a variant was just saved as, while it is as saving left it; refused with why otherwise. */
   undoUse?(variantId: string): Promise<ActionOutcome> | undefined;
+  /**
+   * Opens a pull request for a variant on GitHub, saving it as a branch first when it isn't; `asksBeforePullRequest` is
+   * kept for the project. Absent when the source can't.
+   */
+  createPullRequest?(
+    variantId: string,
+    options: CreatePullRequestOptions,
+  ): Promise<ActionOutcome> | undefined;
+  /** What a pull request for a variant would push, and where, as things are now; refused with why otherwise. */
+  planPullRequest?(variantId: string): Promise<PlanOutcome> | undefined;
   /** Load again: draws a variant's preview again, after the simulator failed it every time. */
   retryPreview?(variantId: string): void;
   /** Where a variant's code changes can be read, as a patch, when the source can say. */

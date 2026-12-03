@@ -5,7 +5,14 @@ import type { ToastNote } from "../ui/toast.js";
 
 /** What the toast is about: a variant just saved as a branch, which Undo removes, or how that Undo went. */
 type Note =
-  | { readonly kind: "saved"; readonly variant: string; readonly branch: string; readonly isUndoing: boolean }
+  | {
+      readonly kind: "saved";
+      readonly variant: string;
+      readonly branch: string;
+      /** Whether the source says the save can still be taken back. */
+      readonly canUndo: boolean;
+      readonly isUndoing: boolean;
+    }
   | { readonly kind: "removed" }
   | { readonly kind: "refused"; readonly reason: string };
 
@@ -18,7 +25,10 @@ interface Seen {
 function noteAfter(note: Note | null, before: VariantsSnapshot, after: VariantsSnapshot): Note | null {
   if (before.screen !== after.screen) return null;
   const added = Object.entries(after.saved).find(([variant]) => !(variant in before.saved));
-  if (added !== undefined) return { kind: "saved", variant: added[0], branch: added[1], isUndoing: false };
+  if (added !== undefined) {
+    const [variant, branch] = added;
+    return { kind: "saved", variant, branch, canUndo: after.undoableSave === variant, isUndoing: false };
+  }
   const isRemoved = note?.kind === "saved" && !(note.variant in after.saved);
   return isRemoved ? { kind: "removed" } : note;
 }
@@ -87,6 +97,6 @@ function shown(
         ✓ Saved as branch <code className="font-mono opacity-85">{note.branch}</code>
       </>
     ),
-    action: onUndo && { label: "Undo", onClick: () => onUndo(note) },
+    action: note.canUndo && onUndo ? { label: "Undo", onClick: () => onUndo(note) } : undefined,
   };
 }

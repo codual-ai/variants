@@ -1,5 +1,5 @@
-import type { ActionOutcome, VariantsSnapshot, VariantsSource } from "@codual/variants-react";
-import { API, REFUSED, snapshotSchema, startedAskSchema } from "../api.js";
+import type { ActionOutcome, PlanOutcome, VariantsSnapshot, VariantsSource } from "@codual/variants-react";
+import { API, pullRequestPlanSchema, REFUSED, snapshotSchema, startedAskSchema } from "../api.js";
 import { findFor } from "./find-source.js";
 import { postJson } from "./http.js";
 
@@ -65,6 +65,14 @@ function sourceFrom(first: VariantsSnapshot, canFind: boolean) {
       ok: true,
       askId: startedAskSchema.parse(await response.json()).id,
     }));
+  /** Asks what a pull request for a variant would push, and where; a refusal comes back with why, said nowhere else. */
+  const planPullRequest = (variant: string): Promise<PlanOutcome> =>
+    postJson(API.planPullRequest, { variant })
+      .then(async (response): Promise<PlanOutcome> => {
+        if (!response.ok) return { ok: false, reason: await response.text() };
+        return { ok: true, plan: pullRequestPlanSchema.parse(await response.json()) };
+      })
+      .catch(() => ({ ok: false, reason: LOST }));
   let onPhone: { screen: string; variant: string } | undefined;
   let toSay: typeof onPhone;
   let isSaying = false;
@@ -98,6 +106,8 @@ function sourceFrom(first: VariantsSnapshot, canFind: boolean) {
     },
     use: (variant) => send(API.use, { variant }),
     undoUse: (variant) => send(API.undoUse, { variant }),
+    createPullRequest: (variant, options) => send(API.pullRequest, { variant, ...options }),
+    planPullRequest,
     retryPreview: (variant) => post(API.retryPreview, { variant }),
     diffUrl: (variant) => `${API.diff}?variant=${encodeURIComponent(variant)}`,
     stop: (askId) => send(API.stop, { ask: askId }),

@@ -30,6 +30,7 @@ export function barSubjectOf(model: WorkspaceModel, view: ShownView): BarSubject
   if (shown.parent === null) return { kind: "current", status, onLoadAgain };
   const nameOf = (id: string) => details[id]?.name ?? id;
   const progress = pending.progressOf(shown.id);
+  const main = buildMainButton(model, shown.id, status);
   const round = roundmatesOf(asks, snapshot.tree, shown.id);
   return {
     kind: "variant",
@@ -39,8 +40,9 @@ export function barSubjectOf(model: WorkspaceModel, view: ShownView): BarSubject
     renaming: renamingOf(naming, snapshot, shown.id),
     star: starOf(model, shown),
     status,
-    main: buildMainButton(model, shown.id, status),
-    failure: progress.kind === "failed" ? progress.reason : undefined,
+    main,
+    // A request that seemed to fail, then showed its pull request after all, has nothing left to say.
+    failure: progress.kind === "failed" && main.kind !== "view" ? progress.reason : undefined,
     diffUrl: source.diffUrl?.(shown.id),
     redo: {
       off: canPreview(shown) ? waitsFor(model) : STILL_DRAFTING,

@@ -32,9 +32,9 @@ interface VariantSubject {
   /** Its star; `null` while it's drafting, or when the source can't star. */
   readonly star: StarProps | null;
   readonly status: PreviewStatus;
-  /** Its main button: save, or copy once it is saved. */
+  /** Its main button: save, copy, create, confirm or view. */
   readonly main: MainButton;
-  /** Why its last save was refused; absent when it wasn't. */
+  /** Why its last save or pull request was refused; absent when it wasn't. */
   readonly failure: string | undefined;
   /** Where its code changes can be read; absent when the source can't say. */
   readonly diffUrl: string | undefined;
@@ -136,7 +136,7 @@ function VariantHeading({ variant, name, renaming }: VariantSubject) {
   );
 }
 
-/** What happened to the variant: its save refused, or not drawn; its why while nothing did. */
+/** What happened to the variant: its save or pull request refused, or not drawn; its why while nothing did. */
 function BarLines(subject: VariantSubject) {
   const { why, status, failure } = subject;
   const hasNews = failure !== undefined || status.kind === "failed";
