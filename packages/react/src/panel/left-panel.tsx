@@ -47,7 +47,9 @@ export function LeftPanel({ model, view, visited, panelView, onPanelViewChange }
   const isReady = (id: string) => tree.variants.some((variant) => variant.id === id && canPreview(variant));
   const emptyAsk = emptyAskLineOf(model);
   const error =
-    pending.progressOf(shown.id).kind === "failed" ? null : (pending.askFailure ?? snapshot.error);
+    model.designActions.progressOf(shown.id).kind === "failed"
+      ? null
+      : (pending.askFailure ?? snapshot.error);
   return (
     <aside
       aria-label="Variants"

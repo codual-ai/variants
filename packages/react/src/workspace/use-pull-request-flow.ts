@@ -8,7 +8,7 @@ import type {
   VariantsSnapshot,
   VariantsSource,
 } from "../types.js";
-import type { PendingAction } from "./pending-action.js";
+import type { DesignActions } from "./design-actions.js";
 
 /** Where the flow is. A step past idle belongs to the variant it was started for, and to no other. */
 export type PullRequestStep =
@@ -29,7 +29,7 @@ export interface PullRequestFlow {
 interface FlowInput {
   readonly source: VariantsSource;
   readonly snapshot: VariantsSnapshot;
-  readonly pending: PendingAction;
+  readonly designActions: DesignActions;
   /** The variant on the phone; a flow started for another one is over. */
   readonly shownId: string | undefined;
 }
@@ -52,7 +52,7 @@ function readPlan(source: VariantsSource, variant: string): Promise<PlanOutcome>
   return Promise.race([asked, late]).finally(() => clearTimeout(deadline));
 }
 
-export function usePullRequestFlow({ source, snapshot, pending, shownId }: FlowInput): PullRequestFlow {
+export function usePullRequestFlow({ source, snapshot, designActions, shownId }: FlowInput): PullRequestFlow {
   const [step, setStep] = useState<PullRequestStep>({ kind: "idle" });
   const reset = () => setStep({ kind: "idle" });
   if (step.kind !== "idle") {
@@ -63,7 +63,7 @@ export function usePullRequestFlow({ source, snapshot, pending, shownId }: FlowI
     if (isElsewhere || isOpened) reset();
   }
   const create = (variant: string, options: CreatePullRequestOptions) =>
-    pending.run("pull-request", variant, () => source.createPullRequest?.(variant, options));
+    designActions.run("pull-request", variant, () => source.createPullRequest?.(variant, options));
   const plan = async (variant: string) => {
     const planned = await readPlan(source, variant);
     setStep((now) => {
@@ -71,7 +71,7 @@ export function usePullRequestFlow({ source, snapshot, pending, shownId }: FlowI
       if (!isStillPlanning) return now;
       return planned.ok ? { kind: "asking", variant, plan: planned.plan } : { kind: "idle" };
     });
-    if (!planned.ok) pending.note("pull-request", variant, planned.reason);
+    if (!planned.ok) designActions.note(variant, planned.reason);
   };
   return {
     stepFor: (variantId) => (step.kind !== "idle" && step.variant === variantId ? step : { kind: "idle" }),

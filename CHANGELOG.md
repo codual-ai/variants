@@ -158,3 +158,5 @@ and versions follow [Semantic Versioning](https://semver.org/).
   opens the pull request, and becomes View pull request.
 - A toast says when a design's pull request opens, with a link to it and no Undo.
 - A design with a pull request gets a pull request mark on its card in place of the branch mark.
+- Each design's Save as branch or Create pull request goes on its own: another design can be saved while one is
+  still working, and an ask is no longer held up by a save.

@@ -4,7 +4,7 @@ import { isPullRequestUrl } from "@codual/variants-core/browser";
 import type { MainButton, Readiness } from "../asks/main-buttons.js";
 import type { GithubStatus } from "../types.js";
 import type { PreviewStatus } from "../variant-state.js";
-import type { MainProgress } from "./pending-action.js";
+import type { MainProgress } from "./design-actions.js";
 import type { WorkspaceModel } from "./use-workspace-model.js";
 
 /** What a button says while it waits for the preview, and when there is none. */
@@ -38,7 +38,7 @@ export const CREATE_TIPS: PreviewTips = {
 
 /** Create pull request, at the step its flow is at: not started, working out what would be pushed, or asking. */
 function buildCreateButton(model: WorkspaceModel, id: string, preview: PreviewStatus): MainButton {
-  const { pending, pullRequestFlow: flow } = model;
+  const { designActions, pullRequestFlow: flow } = model;
   const step = flow.stepFor(id);
   if (step.kind === "planning") return { kind: "planning" };
   if (step.kind === "asking") {
@@ -47,7 +47,7 @@ function buildCreateButton(model: WorkspaceModel, id: string, preview: PreviewSt
   const readiness = readReadiness({
     tips: CREATE_TIPS,
     preview,
-    progress: pending.progressOf(id),
+    progress: designActions.progressOf(id),
     noPullRequest: undefined,
   });
   return { kind: "create", readiness, onCreate: () => flow.start(id) };
@@ -60,16 +60,16 @@ export const SAVE_TIPS: PreviewTips = {
 
 /** Save as branch, or Copy branch once the variant is saved. */
 function buildSaveButton(model: WorkspaceModel, id: string, preview: PreviewStatus): MainButton {
-  const { source, snapshot, pending } = model;
+  const { source, snapshot, designActions } = model;
   const savedAs = snapshot.saved[id];
   if (savedAs !== undefined) return { kind: "copy", branch: savedAs };
   const readiness = readReadiness({
     tips: SAVE_TIPS,
     preview,
-    progress: pending.progressOf(id),
+    progress: designActions.progressOf(id),
     noPullRequest: explainNoPullRequest(snapshot.project.github),
   });
-  return { kind: "save", readiness, onSave: () => void pending.run("use", id, () => source.use(id)) };
+  return { kind: "save", readiness, onSave: () => void designActions.run("use", id, () => source.use(id)) };
 }
 
 /**
