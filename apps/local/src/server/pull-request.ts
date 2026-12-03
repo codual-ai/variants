@@ -6,8 +6,9 @@ import { pullRequestSchema } from "../api.js";
 import { commitPictures, type PictureFiles } from "./design-pictures.js";
 import { GhError, gh } from "./gh.js";
 import type { GithubRepo } from "./github-address.js";
+import { messageOf } from "./message-of.js";
 import { bodyOf, type DesignStory, titleOf } from "./pull-request-body.js";
-import { checkPushable, pushDesign } from "./push-design.js";
+import { checkOnlyDesignIsNew, pushDesign } from "./push-design.js";
 
 export type PullRequest = z.infer<typeof pullRequestSchema>;
 
@@ -99,12 +100,15 @@ export async function readPullRequestState(
 export async function openPullRequest(draft: PullRequestDraft): Promise<PullRequest> {
   const { repo, github, branch, base } = draft;
   const headOnGithub = ["--repo", `${github.host}/${github.name}`, "--head", branch];
-  await checkPushable(repo, branch, base);
+  await checkOnlyDesignIsNew(repo, branch, base);
   const existing = await openPullRequestFor(repo, headOnGithub);
   if (existing !== undefined) return existing;
   const pictures = await commitPictures(draft);
   await pushDesign(repo, branch);
   const titled = ["--base", base, "--title", titleOf(draft.name), "--body-file", "-"];
   const create = ["pr", "create", ...headOnGithub, ...titled];
-  return createdFrom(await askGithub(repo, create, bodyOf(draft, github, pictures)));
+  const created = await askGithub(repo, create, bodyOf(draft, github, pictures)).catch((error: unknown) => {
+    throw new Error(`${branch} was pushed, but the pull request wasn't opened. ${messageOf(error)}`);
+  });
+  return createdFrom(created);
 }

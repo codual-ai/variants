@@ -7,6 +7,10 @@ export const DESIGN_REF_UPDATE = ["update-ref", "--no-deref"] as const;
 /** How many branches may share a design's name: `design/warm-glow`, then `-2` up to this. */
 export const MAX_SAME_NAME = 20;
 
+/** Why a design can't be saved once that many branches have its name. */
+export const explainTooManyBranches = (name: string) =>
+  `You have ${MAX_SAME_NAME} branches named after ${name}. Delete or rename one, then save again.`;
+
 export function hasBranch(repo: string, branch: string): Promise<boolean> {
   return git(repo, ["show-ref", "--verify", "--quiet", `refs/heads/${branch}`]).then(
     () => true,

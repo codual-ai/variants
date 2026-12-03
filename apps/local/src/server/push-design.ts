@@ -72,28 +72,14 @@ async function isOnRemote(repo: string, branch: string): Promise<boolean> {
   return heads.trim() !== "";
 }
 
-/** How many commits `branch` has that the remote, as last fetched or pushed, doesn't, leaving out `alsoNot`. */
-async function unpushedCount(repo: string, branch: string, alsoNot: readonly string[] = []): Promise<number> {
-  const counted = ["rev-list", "--count", branch, "--not", `--remotes=${REMOTE}`, ...alsoNot];
+/** How many commits `ref`, a branch or `HEAD`, has that the remote, as last fetched or pushed, doesn't, leaving out `alsoNot`. */
+async function unpushedCount(repo: string, ref: string, alsoNot: readonly string[] = []): Promise<number> {
+  const counted = ["rev-list", "--count", ref, "--not", `--remotes=${REMOTE}`, ...alsoNot];
   return Number((await git(repo, counted)).trim());
 }
 
-/**
- * Whether pushing the design's branch would publish commits that aren't its own: unpushed ones that another local
- * branch has too.
- */
-async function hasUnpushedWork(repo: string, branch: string): Promise<boolean> {
-  // Every other local branch; to `--branches`, the excluded name is given without `refs/heads/`.
-  const otherBranches = [`--exclude=${branch}`, "--branches"];
-  const own = await unpushedCount(repo, branch, otherBranches);
-  return (await unpushedCount(repo, branch)) > own;
-}
-
-/**
- * Refuses, with why in a sentence, when a pull request from `branch` into `base` shouldn't be pushed for: the
- * project pushes to another address, `base` isn't on GitHub, or commits that aren't the design's would go along.
- */
-export async function checkPushable(repo: string, branch: string, base: string): Promise<void> {
+/** Refuses, with why in a sentence, when Codual shouldn't push for the project, or `base` isn't on GitHub yet. */
+export async function checkRemote(repo: string, base: string): Promise<void> {
   if (await pushesElsewhere(repo)) {
     throw new Error(
       "This project pushes to another address than it fetches from, so Codual won't push for you.",
@@ -102,9 +88,28 @@ export async function checkPushable(repo: string, branch: string, base: string):
   if (!(await isOnRemote(repo, base))) {
     throw new Error(`${base} isn't on GitHub yet. Push it, then create the pull request again.`);
   }
-  if (await hasUnpushedWork(repo, branch)) {
-    throw new Error(`Push ${base} first: it has commits GitHub doesn't have yet.`);
-  }
+}
+
+/** Why a design can't be pushed while commits that aren't its own would go along. */
+const explainUnpushedWork = (base: string) => `Push ${base} first: it has commits GitHub doesn't have yet.`;
+
+/**
+ * Refuses when the commit that is checked out isn't on GitHub yet: a design saved from it now would take those
+ * commits along. Asked before saving, so a refusal leaves no branch behind.
+ */
+export async function checkHeadIsPushed(repo: string, base: string): Promise<void> {
+  if ((await unpushedCount(repo, "HEAD")) > 0) throw new Error(explainUnpushedWork(base));
+}
+
+/**
+ * Refuses when pushing the design's branch would publish commits that aren't its own: unpushed ones that another
+ * local branch has too.
+ */
+export async function checkOnlyDesignIsNew(repo: string, branch: string, base: string): Promise<void> {
+  // Every other local branch; to `--branches`, the excluded name is given without `refs/heads/`.
+  const otherBranches = [`--exclude=${branch}`, "--branches"];
+  const own = await unpushedCount(repo, branch, otherBranches);
+  if ((await unpushedCount(repo, branch)) > own) throw new Error(explainUnpushedWork(base));
 }
 
 /** Pushes the design's branch, and nothing else, to a branch of the same name: no tag, whatever git is set to, never forced. */

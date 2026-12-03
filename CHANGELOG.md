@@ -152,3 +152,4 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - Variants notices when a design's pull request is merged or closed.
 - Variants only keeps a pull request's own https address on GitHub.
 - The page is told when a save can still be undone.
+- The page can ask which branch and base a pull request would use.
