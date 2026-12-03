@@ -153,3 +153,4 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - Variants only keeps a pull request's own https address on GitHub.
 - The page is told when a save can still be undone.
 - The page can ask which branch and base a pull request would use.
+- Where the project isn't on GitHub, Save as branch's tooltip says so and that the design is saved as a branch.

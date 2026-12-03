@@ -88,6 +88,7 @@ export function acmeSnapshot(): VariantsSnapshot {
       name: "Acme Habits",
       branch: "main",
       agent: "Coding agent",
+      github: null,
       screens: [
         { kind: "screen", id: "home", name: "Home", variants: 0 },
         { kind: "screen", id: "paywall", name: "Paywall", variants: 3 },

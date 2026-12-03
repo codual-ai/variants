@@ -128,12 +128,19 @@ export type AppScreen =
   | { readonly kind: "screen"; readonly id: string; readonly name: string; readonly variants: number }
   | { readonly kind: "flow"; readonly id: string; readonly name: string; readonly screens: number };
 
+/** Whether pull requests can be opened for the project on GitHub (`repo` is "owner/name"), or why not, in a sentence. */
+export type GithubStatus =
+  | { readonly ok: true; readonly repo: string }
+  | { readonly ok: false; readonly reason: string };
+
 export interface Project {
   readonly name: string;
   readonly branch: string;
   /** The coding agent that makes the variants, such as "Coding agent". */
   readonly agent: string;
   readonly screens: readonly AppScreen[];
+  /** Whether pull requests can be opened for the project on GitHub, or why not; `null` until that is known. */
+  readonly github: GithubStatus | null;
   /** That some screens weren't scanned, and why, when the scan left part of the project out. */
   readonly unscanned?: string;
 }

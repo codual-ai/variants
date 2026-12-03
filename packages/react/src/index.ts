@@ -11,6 +11,7 @@ export type {
   AskRequest,
   EmptyAsk,
   FindInspiration,
+  GithubStatus,
   Mode,
   MoreFinds,
   PlatformScreens,
