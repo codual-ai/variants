@@ -1,7 +1,7 @@
 import { act, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { acmeSnapshot, fakeSource } from "./helpers/acme.js";
-import { card, renderWorkspace } from "./helpers/render.js";
+import { card, preview, renderWorkspace } from "./helpers/render.js";
 
 const askBox = () => screen.getByRole("textbox", { name: "Your ask" });
 
@@ -20,6 +20,31 @@ describe("VariantsWorkspace focus", () => {
     await user.click(card("Dark premium"));
     await user.click(screen.getByRole("button", { name: "Save as branch" }));
     expect(screen.getByRole("button", { name: "Saving…" })).toHaveFocus();
+  });
+
+  it("keeps focus on the main button as the phone steps to the next design", async () => {
+    const { user } = renderWorkspace();
+    await user.click(card("Dark premium"));
+    const save = within(preview()).getByRole("button", { name: "Save as branch" });
+    act(() => save.focus());
+    await user.keyboard("]");
+    expect(within(preview()).getByRole("heading", { name: "Warm minimal" })).toBeInTheDocument();
+    expect(save).toHaveFocus();
+  });
+
+  it("keeps focus on the main button when its tip goes away", async () => {
+    const { publish, user } = renderWorkspace();
+    await user.click(card("Warm minimal"));
+    await user.click(screen.getByRole("button", { name: "Platform: iOS, Ready" }));
+    await user.click(screen.getByRole("menuitemradio", { name: /Android/ }));
+    const save = within(preview()).getByRole("button", { name: "Save as branch" });
+    expect(save).toHaveAttribute("aria-disabled", "true");
+    act(() => save.focus());
+    const drawn = acmeSnapshot();
+    const minimal = { ...drawn.details.minimal!, screens: drawn.details.dark!.screens };
+    act(() => publish({ ...drawn, details: { ...drawn.details, minimal } }));
+    expect(save).not.toHaveAttribute("aria-disabled");
+    expect(save).toHaveFocus();
   });
 
   it("moves focus to the ask box after starting from a suggestion", async () => {

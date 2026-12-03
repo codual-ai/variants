@@ -1,16 +1,15 @@
 import type { Variant } from "@codual/variants-core/browser";
+import type { MainButton } from "../asks/main-buttons.js";
 import {
   CompareButton,
   type CompareButtonProps,
-  CopyBranchButton,
   RedoButton,
   type RedoProps,
-  SaveChip,
-  type VariantAction,
 } from "../asks/variant-actions.js";
 import { type Renaming, VariantName } from "../asks/variant-name.js";
 import { StarButton, type StarProps } from "../ui/star-button.js";
 import { canPreview, type PreviewStatus } from "../variant-state.js";
+import { MainActionButton } from "./main-action-button.js";
 import { PreviewFailure } from "./preview-status.js";
 
 /** What the bar is about: your current screen, or a variant. */
@@ -33,12 +32,12 @@ interface VariantSubject {
   /** Its star; `null` while it's drafting, or when the source can't star. */
   readonly star: StarProps | null;
   readonly status: PreviewStatus;
-  /** The branch it was saved as; absent until it is. */
-  readonly savedAs: string | undefined;
-  readonly action: VariantAction;
+  /** Its main button: save, or copy once it is saved. */
+  readonly main: MainButton;
+  /** Why its last save was refused; absent when it wasn't. */
+  readonly failure: string | undefined;
   /** Where its code changes can be read; absent when the source can't say. */
   readonly diffUrl: string | undefined;
-  readonly onUse: () => void;
   readonly redo: RedoProps;
   /** Draws its preview again, once the simulator failed it every time; absent otherwise. */
   readonly onLoadAgain: (() => void) | undefined;
@@ -97,7 +96,7 @@ function CurrentRows({ status, onLoadAgain, compare }: RowsProps<CurrentSubject>
 }
 
 function VariantRows({ compare, ...subject }: RowsProps<VariantSubject>) {
-  const { variant, savedAs } = subject;
+  const { variant } = subject;
   return (
     <>
       <div className={ROW}>
@@ -108,7 +107,7 @@ function VariantRows({ compare, ...subject }: RowsProps<VariantSubject>) {
         <div className={ACTIONS}>
           <CompareButton {...compare} />
           <RedoButton {...subject.redo} />
-          {savedAs === undefined ? <SaveChip {...subject} /> : <CopyBranchButton branch={savedAs} />}
+          <MainActionButton button={subject.main} />
         </div>
       </div>
       <div className={LINES}>
@@ -139,13 +138,13 @@ function VariantHeading({ variant, name, renaming }: VariantSubject) {
 
 /** What happened to the variant: its save refused, or not drawn; its why while nothing did. */
 function BarLines(subject: VariantSubject) {
-  const { why, status, action } = subject;
-  const hasNews = action.kind === "failed" || status.kind === "failed";
+  const { why, status, failure } = subject;
+  const hasNews = failure !== undefined || status.kind === "failed";
   return (
     <>
-      {action.kind === "failed" && (
+      {failure !== undefined && (
         <p role="alert" className="wrap-anywhere text-muted-foreground">
-          {action.reason}
+          {failure}
         </p>
       )}
       <PreviewFailure status={status} diffUrl={subject.diffUrl} onLoadAgain={subject.onLoadAgain} />

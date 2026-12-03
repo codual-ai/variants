@@ -3,6 +3,7 @@ import type { BarSubject } from "../stage/variant-bar.js";
 import type { StarProps } from "../ui/star-button.js";
 import { canPreview, previewStatus } from "../variant-state.js";
 import { waitsFor } from "./ask-again.js";
+import { buildMainButton } from "./main-button.js";
 import { type ShownView, STILL_DRAFTING } from "./shown-view.js";
 import { roundmatesOf } from "./siblings.js";
 import { renamingOf } from "./use-naming.js";
@@ -18,7 +19,7 @@ export function starOf({ stars, snapshot }: WorkspaceModel, variant: Variant): S
 /** What the bar above the phone shows and does, wired to the workspace. */
 export function barSubjectOf(model: WorkspaceModel, view: ShownView): BarSubject {
   const { source, snapshot, asks, pending, naming } = model;
-  const { details, saved } = snapshot;
+  const { details } = snapshot;
   const { shown, shownDetails, platform } = view;
   const status = previewStatus(shown, shownDetails, platform);
   const retryPreview = source.retryPreview?.bind(source);
@@ -28,6 +29,7 @@ export function barSubjectOf(model: WorkspaceModel, view: ShownView): BarSubject
       : undefined;
   if (shown.parent === null) return { kind: "current", status, onLoadAgain };
   const nameOf = (id: string) => details[id]?.name ?? id;
+  const progress = pending.progressOf(shown.id);
   const round = roundmatesOf(asks, snapshot.tree, shown.id);
   return {
     kind: "variant",
@@ -37,10 +39,9 @@ export function barSubjectOf(model: WorkspaceModel, view: ShownView): BarSubject
     renaming: renamingOf(naming, snapshot, shown.id),
     star: starOf(model, shown),
     status,
-    savedAs: saved[shown.id],
-    action: pending.actionOf(shown.id),
+    main: buildMainButton(model, shown.id, status),
+    failure: progress.kind === "failed" ? progress.reason : undefined,
     diffUrl: source.diffUrl?.(shown.id),
-    onUse: () => void pending.run("use", shown.id, () => source.use(shown.id)),
     redo: {
       off: canPreview(shown) ? waitsFor(model) : STILL_DRAFTING,
       onRedo: () => void pending.run("ask", shown.id, () => source.ask({ mode: "redo", from: shown.id })),

@@ -1,5 +1,5 @@
 import { type RefObject, useEffect, useRef, useState } from "react";
-import { SAVE_BUTTON_SELECTOR } from "../asks/variant-actions.js";
+import { MAIN_BUTTON_SELECTOR } from "../asks/main-buttons.js";
 import type { VariantsSnapshot, VariantsSource } from "../types.js";
 import type { ToastNote } from "../ui/toast.js";
 
@@ -45,7 +45,7 @@ export function useSavedToast(
   }
   const { note } = seen;
   const isReturningFocus = useRef(false);
-  const focusSaveButton = () => root.current?.querySelector<HTMLElement>(SAVE_BUTTON_SELECTOR)?.focus();
+  const focusSaveButton = () => root.current?.querySelector<HTMLElement>(MAIN_BUTTON_SELECTOR)?.focus();
   useEffect(() => {
     // Still waiting for Undo's answer, which may swap the button the keyboard was put on.
     if (!isReturningFocus.current || note?.kind === "saved") return;
