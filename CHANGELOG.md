@@ -138,7 +138,7 @@ and versions follow [Semantic Versioning](https://semver.org/).
   files, uncommitted and untracked ones too, are never touched, so nothing is refused over uncommitted changes and no
   variant replaces another. A toast says "✓ Saved as branch design/plans-first", with Undo while it shows, which
   removes the branch only if it is as saving left it and isn't checked out or being rebased. The button then reads Copy branch and the
-  card "● Saved as branch", after a restart too; a variant is saved once, and again if you deleted its branch. The
+  card gets a branch mark, after a restart too; a variant is saved once, and again if you deleted its branch. The
   line under the name with See changes and the copy icon for the variant's working branch are gone.
   `@codual/variants-runner` adds `gitWithIndex`.
 - Pull requests, on the server: `/api/pull-request` saves a variant as its branch if it isn't, pushes that branch alone,
