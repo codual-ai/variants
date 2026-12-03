@@ -439,6 +439,18 @@ describe("creating a pull request", () => {
     );
   });
 
+  it("says git's own failure, not a line printed after it", () => {
+    const pushed = [
+      "git push failed: error: RPC failed; HTTP 400 curl 22 The requested URL returned error: 400",
+      "send-pack: unexpected disconnect while reading sideband packet",
+      "fatal: the remote end hung up unexpectedly",
+      "Everything up-to-date",
+    ].join("\n");
+    expect(remoteRefusal(new Error(pushed)).message).toBe(
+      "GitHub said: fatal: the remote end hung up unexpectedly",
+    );
+  });
+
   it("says in words when there is no picture, and commits none", async () => {
     const { post, stream, github, workDir, repo } = await withVariant();
     await rm(path.join(workDir, "previews"), { recursive: true });

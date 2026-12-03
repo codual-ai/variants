@@ -4,7 +4,12 @@ import { git, gitOverNetwork } from "@codual/variants-runner";
 import { REMOTE } from "./github.js";
 import { withoutSecrets } from "./secrets.js";
 
-const lastLine = (text: string) => text.trim().split("\n").at(-1) ?? "";
+/** The line that says why git failed: its last `fatal:` or `error:` line, as a line after it can mislead. */
+function readFailureLine(text: string): string {
+  const lines = text.trim().split("\n");
+  const failure = lines.findLast((line) => line.startsWith("fatal:") || line.startsWith("error:"));
+  return failure ?? lines.at(-1) ?? "";
+}
 
 // What git says, in lower case, when the remote turns it down, and what that means: the first that fits.
 const REMOTE_REFUSALS: readonly { said: readonly string[]; means: string }[] = [
@@ -49,7 +54,7 @@ export function remoteRefusal(error: unknown): Error {
   const original = error instanceof Error ? error.message : String(error);
   const said = original.toLowerCase();
   const known = REMOTE_REFUSALS.find((refusal) => refusal.said.some((words) => said.includes(words)));
-  return new Error(known?.means ?? `GitHub said: ${withoutSecrets(lastLine(original))}`);
+  return new Error(known?.means ?? `GitHub said: ${withoutSecrets(readFailureLine(original))}`);
 }
 
 /** Runs git against the remote, failing with why in a sentence. */
