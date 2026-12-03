@@ -20,6 +20,7 @@ if [ -f "$dir/slow" ]; then sleep 3; fi
 case "$1 $2" in
   "auth token") if [ -f "$dir/signed-out" ]; then echo "no oauth token found" >&2; exit 1; fi; echo gho_stubtoken ;;
   "pr list") cat "$dir/listed" 2>/dev/null || echo "[]" ;;
+  "pr view") if [ -f "$dir/slow-view" ]; then sleep 2; fi; cat "$dir/state" 2>/dev/null || echo '{"state":"OPEN"}' ;;
   "pr create") cat > "$dir/body"; if [ -f "$dir/fail" ]; then cat "$dir/fail" >&2; exit 1; fi; echo "${PULL_URL}" ;;
 esac
 `;
@@ -53,8 +54,8 @@ export async function onGithub(repo: string) {
     env: () => read("env"),
     /** The description the last `gh pr create` was given. */
     body: () => read("body"),
-    /** Changes how the stub answers: `signed-out`, `slow` (it waits first), `listed` (the pull requests it lists) or `fail` (what it says). */
-    answer: (file: "signed-out" | "slow" | "listed" | "fail", text = "") =>
+    /** Changes how the stub answers: `signed-out`, `slow` (it waits first), `slow-view` (only `pr view` waits), `listed` (the pull requests it lists) or `fail` (what it says). */
+    answer: (file: "signed-out" | "slow" | "slow-view" | "listed" | "state" | "fail", text = "") =>
       writeFile(path.join(bin, file), text),
   };
 }

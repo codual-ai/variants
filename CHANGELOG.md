@@ -149,3 +149,4 @@ and versions follow [Semantic Versioning](https://semver.org/).
   signed in, and the snapshot says so or why not. Codual never closes a pull request or deletes its branch. The
   workspace's button follows. `@codual/variants-runner` adds `gitOverNetwork`.
 - Whether to ask before pushing a design to GitHub is saved per project.
+- Variants notices when a design's pull request is merged or closed.

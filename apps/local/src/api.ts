@@ -165,7 +165,12 @@ export const askSchema = z.strictObject({
 });
 
 /** A pull request on GitHub: its number and where to read it. */
-export const pullRequestSchema = z.strictObject({ number: z.int().positive(), url: z.url() });
+export const pullRequestSchema = z.strictObject({
+  number: z.int().positive(),
+  url: z.url(),
+  /** Ones saved before the state was kept are open. */
+  state: z.enum(["open", "merged"]).default("open"),
+});
 
 const appScreenSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("screen"), id: z.string(), name: z.string(), variants: z.int() }),
