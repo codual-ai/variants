@@ -1,5 +1,7 @@
 /** Reads a git remote's address as a place on GitHub: its host, owner and name. */
 
+import { isGithubHost } from "@codual/variants-core";
+
 /** The project's place on GitHub. */
 export interface GithubRepo {
   host: string;
@@ -7,9 +9,6 @@ export interface GithubRepo {
   name: string;
 }
 
-const GITHUB = "github.com";
-// GitHub Enterprise Cloud gives each company its own host under this name.
-const ENTERPRISE_CLOUD = ".ghe.com";
 // The short form git accepts for ssh: `git@host:owner/name`.
 const SHORT_SSH = /^git@([^/:]+):(.+)$/;
 const GIT_SUFFIX = ".git";
@@ -18,8 +17,6 @@ const NAME = /^[\w.-]+$/;
 
 /** The short ssh form written out in full, `ssh://git@host/owner/name`; any other address as it is. */
 const inFull = (address: string) => address.replace(SHORT_SSH, "ssh://git@$1/$2");
-
-const isGithubHost = (host: string) => host === GITHUB || host.endsWith(ENTERPRISE_CLOUD);
 
 /** Whether the address signs in as GitHub's own do: nobody over https, `git` over ssh, never with a password. */
 function hasGithubSignIn({ protocol, username, password }: URL): boolean {

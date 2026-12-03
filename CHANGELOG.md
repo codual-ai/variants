@@ -150,3 +150,4 @@ and versions follow [Semantic Versioning](https://semver.org/).
   workspace's button follows. `@codual/variants-runner` adds `gitOverNetwork`.
 - Whether to ask before pushing a design to GitHub is saved per project.
 - Variants notices when a design's pull request is merged or closed.
+- Variants only keeps a pull request's own https address on GitHub.

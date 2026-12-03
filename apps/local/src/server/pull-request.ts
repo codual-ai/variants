@@ -1,5 +1,6 @@
 /** Opens a pull request on GitHub for a design, or finds the open one its branch already has. */
 
+import { readPullRequestNumber } from "@codual/variants-core";
 import { z } from "zod";
 import { pullRequestSchema } from "../api.js";
 import { commitPictures, type PictureFiles } from "./design-pictures.js";
@@ -22,8 +23,6 @@ export interface PullRequestDraft extends DesignStory {
 }
 
 const NOT_UNDERSTOOD = "GitHub's answer about the pull request couldn't be read. Look for it on GitHub.";
-// The number at the end of a pull request's address: `…/pull/12`.
-const PULL_NUMBER = /\/pull\/(\d+)$/;
 
 /** The pull requests in the JSON `gh pr list` printed; refused, in a sentence, when it isn't that. */
 function pullRequestsIn(json: string): PullRequest[] {
@@ -41,9 +40,9 @@ function pullRequestsIn(json: string): PullRequest[] {
 /** The pull request `gh pr create` made, read from its address, which `gh` prints last. */
 function createdFrom(output: string): PullRequest {
   const url = output.trim().split("\n").at(-1) ?? "";
-  const number = PULL_NUMBER.exec(url)?.[1];
+  const number = readPullRequestNumber(url);
   if (number === undefined) throw new Error(NOT_UNDERSTOOD);
-  return { number: Number(number), url, state: "open" };
+  return { number, url, state: "open" };
 }
 
 /** Runs `gh`, saying why it failed in a sentence: its own last line, or that GitHub is limiting requests. */
