@@ -397,9 +397,12 @@ export class Workspace {
     screenState.saved = { ...screenState.saved, [variantId]: result.branch };
     const { branch, commit } = result;
     this.#lastSave = { screen: screen.id, variant: variantId, branch, commit, at: Date.now() };
-    // The snapshot says so once Undo's time is up, without waiting for something else to change.
     clearTimeout(this.#undoExpiry);
-    this.#undoExpiry = setTimeout(() => this.#publish(), this.#undoWindowMs + 1);
+    // Forgetting the save when its time is up doesn't depend on two clocks agreeing to the millisecond.
+    this.#undoExpiry = setTimeout(() => {
+      this.#lastSave = undefined;
+      this.#publish();
+    }, this.#undoWindowMs);
   }
 
   async #createPullRequest(variantId: string) {
