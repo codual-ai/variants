@@ -25,6 +25,7 @@ export type {
   Rect,
   Region,
   ScreenImage,
+  SelfFix,
   ShownFind,
   Suggestion,
   VariantDetails,

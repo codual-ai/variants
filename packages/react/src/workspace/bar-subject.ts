@@ -1,9 +1,10 @@
 import type { Variant } from "@codual/variants-core/browser";
+import { sayFixed } from "../stage/preview-placeholder.js";
 import type { BarSubject } from "../stage/variant-bar.js";
 import type { StarProps } from "../ui/star-button.js";
 import { canPreview, previewStatus } from "../variant-state.js";
 import { waitsFor } from "./ask-again.js";
-import { buildMainButton } from "./main-button.js";
+import { buildFixButton, buildMainButton } from "./main-button.js";
 import { type ShownView, STILL_DRAFTING } from "./shown-view.js";
 import { roundmatesOf } from "./siblings.js";
 import { renamingOf } from "./use-naming.js";
@@ -32,11 +33,13 @@ export function barSubjectOf(model: WorkspaceModel, view: ShownView): BarSubject
   const progress = model.designActions.progressOf(shown.id);
   const main = buildMainButton(model, shown.id, status);
   const round = roundmatesOf(asks, snapshot.tree, shown.id);
+  const selfFix = shownDetails?.selfFix;
   return {
     kind: "variant",
     variant: shown,
     name: shownDetails?.name,
     why: shownDetails?.summary ?? "",
+    fixedNote: selfFix?.kind === "fixed" ? sayFixed(selfFix) : undefined,
     renaming: renamingOf(naming, snapshot, shown.id),
     star: starOf(model, shown),
     status,
@@ -49,6 +52,7 @@ export function barSubjectOf(model: WorkspaceModel, view: ShownView): BarSubject
       onRedo: () => void pending.run("ask", shown.id, () => source.ask({ mode: "redo", from: shown.id })),
     },
     onLoadAgain,
+    fix: buildFixButton(model, shown.id, status),
     place: round.length > 1 ? `${nameOf(shown.id)}, ${round.indexOf(shown.id) + 1} of ${round.length}` : "",
   };
 }

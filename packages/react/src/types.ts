@@ -64,6 +64,21 @@ export type PreviewPhase =
       readonly canLoadAgain?: true | undefined;
     };
 
+/** Where the agent is with a design that crashed when it opened; the source's `selfFix`. */
+export type SelfFix =
+  | { readonly kind: "fixing"; readonly crash: string }
+  | {
+      readonly kind: "fixed";
+      readonly tries: number;
+      /** Where the crash is still kept: the pull request or the saved branch made before the fix. */
+      readonly stillCrashes?:
+        | { readonly kind: "pullRequest" }
+        | { readonly kind: "branch"; readonly branch: string }
+        | undefined;
+    }
+  | { readonly kind: "gaveUp" }
+  | { readonly kind: "stoppedWorking" };
+
 export interface VariantDetails {
   readonly name: string;
   /** What the variant bets on, in the agent's one sentence; empty when it gave none. */
@@ -75,6 +90,8 @@ export interface VariantDetails {
   readonly seconds: number | null;
   /** Where its preview is; absent while it is drafting, or when the source doesn't say. */
   readonly preview?: PreviewPhase;
+  /** Absent unless it crashed when it opened. */
+  readonly selfFix?: SelfFix;
 }
 
 /** Explore asks for several different variants; Refine makes one change to the variant being viewed. */
@@ -276,6 +293,8 @@ export interface VariantsSource {
   planPullRequest?(variantId: string): Promise<PlanOutcome> | undefined;
   /** Load again: draws a variant's preview again, after the simulator failed it every time. */
   retryPreview?(variantId: string): void;
+  /** Fix it: starts one run of the agent to fix a design that crashes when it opens. */
+  fixCrash?(variantId: string): Promise<ActionOutcome> | undefined;
   /** Where a variant's code changes can be read, as a patch, when the source can say. */
   diffUrl?(variantId: string): string;
   /** Stops an ask still running, keeping the variants that are ready. */

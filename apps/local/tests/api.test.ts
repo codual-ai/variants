@@ -243,7 +243,6 @@ describe("the local API", () => {
       phase: "failed",
       reason: "This design crashed when it opened.",
       crash,
-      canLoadAgain: true,
     });
     const tries = render.mock.calls.filter(([job]) => job.files[SCREEN_FILE]?.includes("return 1;"));
     expect(tries).toHaveLength(1);

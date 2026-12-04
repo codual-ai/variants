@@ -1,5 +1,6 @@
 import type { Variant } from "@codual/variants-core/browser";
 import type { MainButton } from "../asks/main-buttons.js";
+import { FixButton, type PressedButtonProps } from "../asks/main-buttons.js";
 import {
   CompareButton,
   type CompareButtonProps,
@@ -27,12 +28,14 @@ interface VariantSubject {
   /** Its name; absent until the agent has named it. */
   readonly name: string | undefined;
   readonly why: string;
+  /** Says the agent fixed it after it crashed; absent otherwise. */
+  readonly fixedNote: string | undefined;
   /** It, to rename; `null` while its name can't be changed. */
   readonly renaming: Renaming | null;
   /** Its star; `null` while it's drafting, or when the source can't star. */
   readonly star: StarProps | null;
   readonly status: PreviewStatus;
-  /** Its main button: save, copy, create, confirm or view. */
+  /** Its main button: save, copy, create, confirm, view, fix or load again. */
   readonly main: MainButton;
   /** Why its last save or pull request was refused; absent when it wasn't. */
   readonly failure: string | undefined;
@@ -41,6 +44,8 @@ interface VariantSubject {
   readonly redo: RedoProps;
   /** Draws its preview again, once the simulator failed it every time; absent otherwise. */
   readonly onLoadAgain: (() => void) | undefined;
+  /** Fix it, the main button for a design that crashes when it opens; absent otherwise. */
+  readonly fix: PressedButtonProps | undefined;
   /** Where it landed in its round, for screen readers: "Warm glow table, 2 of 3". */
   readonly place: string;
 }
@@ -107,7 +112,11 @@ function VariantRows({ compare, ...subject }: RowsProps<VariantSubject>) {
         <div className={ACTIONS}>
           <CompareButton {...compare} />
           <RedoButton {...subject.redo} />
-          <MainActionButton button={subject.main} />
+          <MainActionButton
+            button={subject.main}
+            emphasis={subject.fix === undefined ? "default" : "outline"}
+          />
+          {subject.fix !== undefined && <FixButton {...subject.fix} />}
         </div>
       </div>
       <div className={LINES}>
@@ -138,8 +147,8 @@ function VariantHeading({ variant, name, renaming }: VariantSubject) {
 
 /** What happened to the variant: its save or pull request refused, or not drawn; its why while nothing did. */
 function BarLines(subject: VariantSubject) {
-  const { why, status, failure } = subject;
-  const hasNews = failure !== undefined || status.kind === "failed";
+  const { why, fixedNote, status, failure } = subject;
+  const hasNews = failure !== undefined || status.kind === "failed" || status.kind === "fixing";
   return (
     <>
       {failure !== undefined && (
@@ -149,6 +158,7 @@ function BarLines(subject: VariantSubject) {
       )}
       <PreviewFailure status={status} diffUrl={subject.diffUrl} onLoadAgain={subject.onLoadAgain} />
       {!hasNews && <p className="text-pretty text-muted-foreground">{why}</p>}
+      {!hasNews && fixedNote !== undefined && <p className="text-muted-foreground">{fixedNote}</p>}
     </>
   );
 }

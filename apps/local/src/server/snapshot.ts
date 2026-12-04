@@ -5,6 +5,7 @@ import { notArchivable } from "./archive.js";
 import { emptyWhy } from "./empty-why.js";
 import type { GithubStatus } from "./github.js";
 import { afterLastTry, classifyFailure } from "./preview-failure.js";
+import { selfFixOf } from "./self-fix.js";
 import type { EmptyAsk, ScreenState, VariantView, WorkspaceState } from "./store.js";
 
 /** The original screen's id in every variants tree. */
@@ -58,6 +59,10 @@ export interface SnapshotInput {
   livePreview: (variantId: string) => PreviewPhase | undefined;
   /** Whether a variant's failed preview has had every automatic try. */
   isOutOfTries: (variantId: string) => boolean;
+  /** Whether a variant's saved branch was made before its fix landed, so still has the crash. */
+  isSavedBeforeFix: (variantId: string) => boolean;
+  /** The crash a run is fixing in a variant, while one is. */
+  fixingCrash: (variantId: string) => string | undefined;
   undoableSave: string | null;
   suggestions: SuggestionRecord[];
   /** Why the open screen's parts can't be picked, when its layout can't be read. */
@@ -83,7 +88,12 @@ export function snapshotOf(input: SnapshotInput): Snapshot {
   const details = Object.fromEntries(
     variants.map((variant) => {
       const view = screenState.views[variant.id];
-      const image = view?.image ?? null;
+      const selfFix =
+        view === undefined
+          ? undefined
+          : selfFixOf(view, input.fixingCrash(variant.id), stillCrashesOf(screenState, variant.id, input));
+      // A picture from before a crash isn't the design as it is now.
+      const image = selfFix === undefined || selfFix.kind === "fixed" ? (view?.image ?? null) : null;
       const shown = {
         id: screen.id,
         image:
@@ -103,7 +113,14 @@ export function snapshotOf(input: SnapshotInput): Snapshot {
           isFixing,
           screens: { [platform]: [shown] },
           seconds: view?.seconds ?? null,
-          ...previewOf(variant, view, input.livePreview(variant.id), input.isOutOfTries(variant.id)),
+          ...previewOf(
+            variant,
+            image !== null,
+            view,
+            input.livePreview(variant.id),
+            input.isOutOfTries(variant.id),
+          ),
+          ...(selfFix !== undefined && { selfFix }),
         },
       ];
     }),
@@ -150,6 +167,13 @@ function keptVariants(screenState: ScreenState | undefined): number {
   ).length;
 }
 
+/** Where a fixed design's crash is still kept: its pull request, or else its saved branch, when made before the fix. */
+function stillCrashesOf({ saved, pullRequests }: ScreenState, id: string, input: SnapshotInput) {
+  const branch = saved[id];
+  if (branch === undefined || !input.isSavedBeforeFix(id)) return undefined;
+  return id in pullRequests ? ({ kind: "pullRequest" } as const) : ({ kind: "branch", branch } as const);
+}
+
 /** The name the person gave a variant, or the agent's, or its id until it has one. */
 export const givenOrOwnName = ({ names }: ScreenState, { id, label }: Variant) => names[id] ?? label ?? id;
 
@@ -159,22 +183,22 @@ export const givenOrOwnName = ({ names }: ScreenState, { id, label }: Variant) =
  */
 function previewOf(
   variant: Variant,
+  hasPicture: boolean,
   view: VariantView | undefined,
   live: PreviewPhase | undefined,
   isOutOfTries: boolean,
 ): { preview?: PreviewPhase } {
   if (live !== undefined) return { preview: live };
-  if (view?.image != null) return { preview: { phase: "ready" } };
+  if (hasPicture) return { preview: { phase: "ready" } };
   if (variant.status.state === "drafting") return {};
   if (view?.previewFailed !== true) return { preview: { phase: "failed", reason: "" } };
   const said = view.previewReason ?? "";
   const failure = classifyFailure(said);
-  // A simulator failure past its automatic tries offers Load again, and so does a crash, which is never tried again
-  // by itself; the code's or the setup's never would draw.
+  // Only a simulator failure past its automatic tries offers Load again; a crash would only crash again, and the
+  // code's or the setup's never would draw.
   if (failure.kind === "simulator" && isOutOfTries)
     return { preview: { phase: "failed", reason: afterLastTry(failure), canLoadAgain: true } };
-  if (failure.kind === "crash")
-    return { preview: { phase: "failed", reason: failure.reason, crash: said, canLoadAgain: true } };
+  if (failure.kind === "crash") return { preview: { phase: "failed", reason: failure.reason, crash: said } };
   return { preview: { phase: "failed", reason: failure.reason } };
 }
 

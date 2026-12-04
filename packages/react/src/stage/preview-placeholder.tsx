@@ -1,5 +1,6 @@
 import { Clock, ImageOff, LoaderCircle } from "lucide-react";
 import { useEffect, useState } from "react";
+import type { SelfFix } from "../types.js";
 import { cn } from "../ui/cn.js";
 import { isBusy, type PreviewStatus, SLOW_PREVIEW_SECONDS } from "../variant-state.js";
 
@@ -18,15 +19,40 @@ export function statusLabel(status: PreviewStatus): string {
       return "Preview on the way";
     case "blocked":
       return "Simulator busy";
+    case "fixing":
+      return "Fixing";
     case "failed":
+      if (status.fix !== undefined) return FIX_LABELS[status.fix];
       return status.crash === undefined ? "No preview" : "Crashed";
     case "ready":
       return "";
   }
 }
 
-/** The line above or below the phone, which says a little more than the card: why it waits, or why it failed. */
+const FIX_LABELS = { gaveUp: "Couldn't fix it", stoppedWorking: "Stopped working" } as const;
+const FIXING_LINE =
+  "Fixing this design… It crashed when it opened. The agent has the crash and is fixing its own code.";
+const FIX_LINES = {
+  gaveUp: "Couldn't fix this design. The agent tried, and it still crashes when it opens.",
+  stoppedWorking:
+    "This design stopped working. It crashes when it opens now. Fix it starts a new agent run to repair it.",
+} as const;
+
+/** The quiet line under the why of a design the agent fixed, saying where the crash is still kept, if anywhere. */
+export function sayFixed(selfFix: Extract<SelfFix, { kind: "fixed" }>): string {
+  const kept = selfFix.stillCrashes;
+  if (kept === undefined) return "Fixed by the agent after it crashed.";
+  if (kept.kind === "pullRequest") return "Fixed here. Its pull request still has the crash.";
+  return `Fixed here. Its saved branch ${kept.branch} still has the crash.`;
+}
+
+/**
+ * The line above or below the phone, which says a little more than the card: why it waits, why it failed, or what
+ * the agent is doing about its crash.
+ */
 export function statusLine(status: PreviewStatus, isSlow: boolean): string {
+  if (status.kind === "fixing") return FIXING_LINE;
+  if (status.kind === "failed" && status.fix !== undefined) return FIX_LINES[status.fix];
   if (status.kind === "drawing" && isSlow) return "Taking longer than usual";
   if (status.kind === "blocked") return `Waiting for the simulator: ${status.reason}`;
   if (status.kind === "failed" && status.reason !== "") return `No preview. ${status.reason}`;

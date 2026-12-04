@@ -142,7 +142,8 @@ export class Run {
     });
     if (this.request.mode === "redo")
       problems.push(...plan.directions.flatMap((each) => redoProblems(each, this.parent.hierarchy)));
-    if (problems.length > 0) return { ok: false, problems };
+    // A fix keeps the design it fixes, so its plan only names that design again and is never turned down.
+    if (problems.length > 0 && this.request.mode !== "fix") return { ok: false, problems };
     open.forEach((draft, index) => {
       const direction = plan.directions[index];
       if (direction === undefined) return;

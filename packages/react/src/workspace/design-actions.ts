@@ -3,7 +3,7 @@ import type { ActionOutcome, VariantsSnapshot } from "../types.js";
 import { NO_ANSWER } from "./pending-action.js";
 
 /** What the main button above the phone sends for a design. */
-export type DesignActionKind = "use" | "pull-request";
+export type DesignActionKind = "use" | "pull-request" | "fix";
 
 /** How a design's last Save as branch or Create pull request is going: nothing to say, on its way, or refused. */
 export type MainProgress =
@@ -46,8 +46,10 @@ export interface DesignActions {
 /** What an action returns: how it went once the source can say, or nothing when it says only in snapshots. */
 type SentAction = Promise<ActionOutcome | undefined> | undefined;
 
-const isShown = (action: DesignActionKind, variantId: string, snapshot: VariantsSnapshot) =>
-  action === "use" ? variantId in snapshot.saved : variantId in snapshot.pullRequests;
+function isShown(action: DesignActionKind, variantId: string, snapshot: VariantsSnapshot): boolean {
+  if (action === "fix") return snapshot.details[variantId]?.selfFix?.kind === "fixing";
+  return action === "use" ? variantId in snapshot.saved : variantId in snapshot.pullRequests;
+}
 
 /**
  * Each design's Save as branch or Create pull request, tracked on its own: one design's action on its way never holds

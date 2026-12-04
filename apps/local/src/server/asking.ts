@@ -14,6 +14,7 @@ import type {
   FactsProvider,
   FileChanges,
   RunEvent,
+  RunRequest,
   ScreenSummary,
   VariantPreview,
 } from "@codual/variants-runner";
@@ -41,6 +42,8 @@ import { NOTHING_TO_REDO, redoOf } from "./redo.js";
 import { branchCommit, changedFiles, headCommit } from "./repo.js";
 import type { SavedReferences } from "./saved-references.js";
 import { emptyView, freshScreen, usable } from "./screen-state.js";
+import { canFixIt } from "./self-fix.js";
+import { SelfFixes } from "./self-fixes.js";
 import { platformOf, ROOT_ID } from "./snapshot.js";
 import {
   dropEmptyAsks,
@@ -65,6 +68,9 @@ export const PICTURES_GONE = "Codual can't find this ask's pictures any more, so
 export const QUEUE_NOT_SAVED = "Codual couldn't save to disk, so the queue waits. Press Start to try again.";
 const SIMULATOR_HELD = "another Codual window is using it";
 const STOPPED_BY_YOU = "You stopped this ask.";
+const CANT_FIX = "This design isn't one Fix it can repair now.";
+/** A fix keeps the whole design as it is. */
+const FIX_KEEP = { concept: true, layout: true, look: true, text: true, journey: true };
 
 export interface AskingOptions {
   repo: string;
@@ -145,6 +151,7 @@ export class Asking {
   readonly #autoRetries: AutoRetries<FailedDesign>;
   /** The retry lined up now, and how to take it back out of line while it waits. */
   #retrying: { screen: string; leave: () => void } | undefined;
+  readonly #selfFixes: SelfFixes;
 
   constructor(private readonly options: AskingOptions) {
     this.#line = new PreviewLine(
@@ -160,6 +167,17 @@ export class Asking {
       },
       options.previewTries?.retryWaitMs,
     );
+    this.#selfFixes = new SelfFixes({
+      repo: options.repo,
+      branchOf: async ({ screen, variantId }) => ({
+        branch: usable(this.treeOf(screen.id), variantId).branch,
+        commit: await this.#commitOf(screen.id, variantId)(),
+      }),
+      startRun: ({ screen, variantId }, crash, commit) => this.#startFix(screen, variantId, crash, commit),
+      redraw: ({ screen, variantId }) => this.#showVariant(screen, variantId),
+      changed: options.changed,
+      fail: options.fail,
+    });
     for (const [id, screenState] of Object.entries(options.state.screens))
       if (screenState.queue.length > 0) this.#held.add(id);
   }
@@ -249,7 +267,8 @@ export class Asking {
     const screenState = await this.#current(screen, sent.from);
     const baseCommit = await this.#baseOf(screen.id, sent.from);
     const saved = await this.options.references.save(sent.references ?? []);
-    const run = await this.#run(screen, baseCommit, { ...sent, count: countOf(sent) }, sent.references ?? []);
+    const asked = { ...sent, mode: askKind(sent), count: countOf(sent) };
+    const run = await this.#run(screen, baseCommit, asked, sent.references ?? []);
     const ask = savedAsk(run.id, sent, saved);
     takeSent(screenState, sent);
     screenState.asks.push(ask);
@@ -316,7 +335,12 @@ export class Asking {
       this.#answer(
         screen,
         ask,
-        await this.#run(screen, baseCommit, { ...ask, count: ask.count ?? 1 }, references),
+        await this.#run(
+          screen,
+          baseCommit,
+          { ...ask, mode: askKind(ask), count: ask.count ?? 1 },
+          references,
+        ),
       );
     } catch (error) {
       screenState.asks = screenState.asks.filter((each) => each !== ask);
@@ -329,7 +353,7 @@ export class Asking {
   #run(
     screen: ScreenSummary,
     baseCommit: string,
-    ask: Pick<SavedAsk, "text" | "mode" | "quickAsk" | "from" | "selection" | "keep"> & { count: number },
+    ask: Pick<SavedAsk, "text" | "from" | "selection" | "keep"> & { mode: RunRequest["mode"]; count: number },
     references: readonly Reference[],
   ): Promise<AskRun> {
     const { repo, workDir, factsProvider } = this.options;
@@ -342,7 +366,7 @@ export class Asking {
       selection: ask.selection,
       ask: ask.text,
       keep: ask.keep,
-      mode: askKind(ask),
+      mode: ask.mode,
       count: ask.count,
       references: [...references],
     };
@@ -427,6 +451,7 @@ export class Asking {
     this.#autoRetries.close();
     this.#stopWatching();
     await this.#line.close();
+    await this.#selfFixes.close();
     await this.#ahead.close();
     await Promise.all(this.#starting.values());
     await Promise.all(this.#live.map(({ run }) => run.close()));
@@ -564,6 +589,28 @@ export class Asking {
     void this.#show(screen, variantId, this.#commitOf(screen.id, variantId));
   }
 
+  /** The crash a run is fixing in the design, while one is. */
+  fixingCrash(screenId: string, variantId: string): string | undefined {
+    return this.#selfFixes.crashOf(this.#keyOf(screenId, variantId));
+  }
+
+  /** Fix it: starts one run of the agent to fix a design that crashes when it opens. */
+  fixCrash(screen: ScreenSummary, variantId: string) {
+    usable(this.treeOf(screen.id), variantId);
+    const view = this.#screenState(screen.id).views[variantId];
+    const key = this.#keyOf(screen.id, variantId);
+    if (view === undefined || !canFixIt(view, this.#selfFixes.crashOf(key) !== undefined))
+      throw new Error(CANT_FIX);
+    this.#selfFixes.start({ key, screen, variantId, view }, "you");
+  }
+
+  /** Starts the agent on a fix of the design's crash, from the design's own commit. */
+  #startFix(screen: ScreenSummary, variantId: string, crash: string, commit: string): Promise<AskRun> {
+    const selection = { kind: "screen", screen: screen.id } as const;
+    const fix = { text: crash, mode: "fix", from: variantId, selection, keep: FIX_KEEP, count: 1 } as const;
+    return this.#run(screen, commit, fix, []);
+  }
+
   /** The open screen's failed previews, newest first: its ready variants', then its current code's. */
   #failedDesigns(): FailedDesign[] {
     const { facts, state } = this.options;
@@ -654,6 +701,9 @@ export class Asking {
       this.options.previewTries?.budgetMs,
     ).catch((error: unknown) => failPreview(view, messageOf(error)));
     if (drawn === OUT_OF_TIME) failPreview(view, TOOK_TOO_LONG);
+    // Before the line moves on, so no snapshot shows a crash that is about to be fixed as stopped working.
+    if (view.previewFailed && variantId !== ROOT_ID)
+      this.#selfFixes.afterCrash({ key: this.#keyOf(screen.id, variantId), screen, variantId, view });
   }
 
   /** Renders the variant's code into its view, writing nothing once time ran out, and letting its renderer go then. */

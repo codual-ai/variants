@@ -21,6 +21,24 @@ export async function branchCommit(repo: string, branch: string): Promise<string
   return (await git(repo, ["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`])).trim();
 }
 
+/** Moves a branch from commit `from` to `to`; refused when it has moved since. */
+export async function moveBranch(repo: string, branch: string, from: string, to: string) {
+  await git(repo, ["update-ref", `refs/heads/${branch}`, to, from]);
+}
+
+/** Deletes a branch at `commit`; refused when it has moved since. */
+export async function deleteBranchAt(repo: string, branch: string, commit: string) {
+  await git(repo, ["update-ref", "-d", `refs/heads/${branch}`, commit]);
+}
+
+/** Whether `branch` holds `commit`; false too when it's gone. */
+export async function branchHas(repo: string, branch: string, commit: string): Promise<boolean> {
+  return git(repo, ["merge-base", "--is-ancestor", commit, `refs/heads/${branch}`]).then(
+    () => true,
+    () => false,
+  );
+}
+
 /** The files that differ between two commits, or, with `paths`, which of those do. */
 export async function changedFiles(
   repo: string,

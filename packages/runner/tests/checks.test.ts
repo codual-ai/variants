@@ -1,6 +1,8 @@
 import type { ScreenFacts } from "@codual/variants-fingerprint";
 import { describe, expect, it } from "vitest";
 import { variantProblems } from "../src/checks.js";
+import { agentInstruction } from "../src/index.js";
+import { SKILL } from "./helpers/agent.js";
 import { BASE, factsOf, type Section } from "./helpers/screen.js";
 
 const LABELS = ["Header", "Plans section", "Footer"];
@@ -20,7 +22,7 @@ const problemsOf = (sections: readonly Section[], keep = NEW_LAYOUTS) =>
     base: labelled(BASE),
     candidate: labelled(sections),
     earlier: [],
-    isRefine: false,
+    mode: "explore",
   });
 
 describe("rejection reasons", () => {
@@ -57,7 +59,7 @@ describe("rejection reasons", () => {
       candidate: labelled(relaid),
       earlier: [],
       part,
-      isRefine: false,
+      mode: "explore",
     });
     expect(problem).toBe(
       'Too close to the variant it started from: only the layout of "Plans section" changed. Change one more thing: how ' +
@@ -73,5 +75,43 @@ describe("rejection reasons", () => {
       "Colors & type is fixed, but this variant changes it: the colors #111111 → #ff0000 (written in place). Change " +
         "it back.",
     );
+  });
+
+  it("asks a fix only to keep what's fixed: it may leave every aspect as it was", () => {
+    const keepAll = { concept: true, layout: true, look: true, text: true, journey: true };
+    const fix = (sections: readonly Section[]) =>
+      variantProblems({
+        keep: keepAll,
+        base: labelled(BASE),
+        candidate: labelled(sections),
+        earlier: [],
+        mode: "fix",
+      });
+    expect(fix(BASE)).toEqual([]);
+    const recolored = BASE.map((section, index) =>
+      index === 0 ? { ...section, color: "#ff0000" } : section,
+    );
+    expect(fix(recolored)).toEqual([expect.stringMatching(/^Colors & type is fixed/)]);
+  });
+});
+
+describe("a fix's instruction", () => {
+  it("tells the agent the ask is the crash, and to keep the design as it is", () => {
+    const request = {
+      repo: "/app",
+      baseCommit: "abc",
+      platform: "ios",
+      selection: { kind: "screen", screen: "home" },
+      ask: "The app crashed: SIGABRT.",
+      keep: { concept: true, layout: true, look: true, text: true, journey: true },
+      mode: "fix",
+      count: 1,
+    } as const;
+    const told = agentInstruction(request, SKILL);
+    expect(told).toContain("the ask is the crash as the app reported it");
+    expect(told).toContain("keep everything anyone would see exactly as it is");
+    expect(told).not.toMatch(/\bchange|new (?:bet|concept|design)|differ/i);
+    expect(told).not.toContain("list_tree");
+    expect(agentInstruction({ ...request, mode: "refine" }, SKILL)).not.toContain("You are fixing a design");
   });
 });

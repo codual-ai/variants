@@ -217,6 +217,7 @@ const ACTIONS = new Map<
   [API.startQueue, (workspace, body) => workspace.startQueue(askIdRequestSchema.parse(body).ask)],
   [API.unqueue, (workspace, body) => workspace.unqueue(askIdRequestSchema.parse(body).ask)],
   [API.retryPreview, (workspace, body) => workspace.retryPreview(variantRequestSchema.parse(body).variant)],
+  [API.fixCrash, (workspace, body) => workspace.fixCrash(variantRequestSchema.parse(body).variant)],
   [
     API.fixed,
     (workspace, body) => {

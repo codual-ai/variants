@@ -30,6 +30,13 @@ Made with Codual Variants.`);
     expect(body).not.toContain("**Why**");
   });
 
+  it("says in one line when the design crashed as its preview opened", () => {
+    const crash = "The app crashed: SIGABRT in Plans.total (Plans.swift:4).";
+    expect(bodyOf({ ...STORY, crash }, GITHUB, BOTH)).toContain(
+      `Bets on one clear price.\n\nThis design crashed when it opened in the preview: ${crash}\n\n| Before | After |`,
+    );
+  });
+
   it("says in words where a picture is missing, and why when they were left out", () => {
     const skipped = "The pictures were left out, because design/plans-first was checked out.";
     expect(bodyOf(STORY, GITHUB, { commit: "abc123", after: BOTH.after })).toContain("| No picture. | <img");

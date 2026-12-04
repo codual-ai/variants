@@ -45,9 +45,8 @@ export async function reviewDraft({
   try {
     const variant = await app.withChanges(changes.files);
     const candidate = variant.screenFacts(selection);
-    const isRefine = request.mode === "refine";
     const reasons = [
-      ...variantProblems({ keep, base, candidate, earlier, part, isRefine }),
+      ...variantProblems({ keep, base, candidate, earlier, part, mode: request.mode }),
       ...variantDrift(app, variant, selection, changes.files, keep),
       ...addedAccessibility(candidate.tokens.framework, parents, changes.files),
     ];
