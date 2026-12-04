@@ -5,6 +5,7 @@ import { cleanIos } from "../src/clean.js";
 import {
   deleteSimulator,
   isInstalled,
+  launch,
   ownSimulator,
   runSimctl,
   shutdown,
@@ -46,6 +47,11 @@ describe("Codual's own simulator", () => {
     await fakeXcrun([{ ...SOMEONE_ELSES, udid: "MINE-1" }]);
     const cacheDir = await tempDir({ "devices.json": JSON.stringify({ "iPhone 16": "MINE-1" }) });
     expect(await ownSimulator(cacheDir, "iPhone 16")).not.toBe("MINE-1");
+  });
+
+  it("launches the app and keeps its process id", async () => {
+    await fakeXcrun([]);
+    expect(await launch("MINE-1", "dev.variants.host", [])).toBe(4242);
   });
 
   it("explains when no runtime supports the device type", async () => {

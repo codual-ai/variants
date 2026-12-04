@@ -3,6 +3,7 @@ import path from "node:path";
 import { defaultCacheDir } from "../cache.js";
 import type { RenderJob, VariantInput } from "../job.js";
 import type { VariantHost } from "../render-loop.js";
+import { type RunningApp, renderedUnlessCrashed } from "../rendered-unless-crashed.js";
 import type { Renderer } from "../renderer.js";
 import { type SignalServer, startSignalServer } from "../signal-server.js";
 import * as simulator from "../simulator.js";
@@ -39,7 +40,7 @@ interface Host extends SimulatorHost {
   builds: AbortSignal;
   stubs: Stubs;
   /** The build running on which simulator, so a new build or device installs and launches again. */
-  running: { udid: string; build: number } | undefined;
+  running: (RunningApp & { build: number }) | undefined;
 }
 
 /**
@@ -95,10 +96,10 @@ function variantHost(host: Host, job: RenderJob, timeoutMs: number): VariantHost
       failures ??= buildJob(host.root, job, host.stubs, host.builds);
       const failure = (await failures).get(variant.id);
       if (failure !== undefined) throw new Error(failure);
-      await openApp(host);
+      const app = await openApp(host);
       const expectation = host.signals.expect(renderId, timeoutMs);
       host.signals.publish({ variant: variant.id, renderId });
-      return expectation.rendered.catch((error: unknown) => {
+      return renderedUnlessCrashed(expectation, app).catch((error: unknown) => {
         // The screen may have crashed the app, so the next variant launches it afresh.
         host.running = undefined;
         throw error;
@@ -109,19 +110,21 @@ function variantHost(host: Host, job: RenderJob, timeoutMs: number): VariantHost
 }
 
 /** Installs and launches the latest build on the current simulator, unless it is already running there. */
-async function openApp(host: Host) {
+async function openApp(host: Host): Promise<RunningApp> {
   const app = appPath(host.root);
   const build = await buildStamp(app);
   const { udid } = host.device;
-  if (host.running?.udid === udid && host.running.build === build) return;
+  if (host.running?.udid === udid && host.running.build === build) return host.running;
   // A fresh launch must not pick up the last request, which may be the one that crashed the app.
   host.signals.publish(undefined);
   await simulator.install(udid, app);
-  await simulator.launch(udid, BUNDLE_ID, [
+  const launchedAt = Date.now();
+  const pid = await simulator.launch(udid, BUNDLE_ID, [
     ...["-VariantsRequestURL", host.signals.requestUrl],
     ...["-VariantsSignalURL", host.signals.url],
   ]);
-  host.running = { udid, build };
+  host.running = { udid, bundleId: BUNDLE_ID, pid, appPath: app, launchedAt, build };
+  return host.running;
 }
 
 /**

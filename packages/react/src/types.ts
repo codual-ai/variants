@@ -49,14 +49,20 @@ export type PlatformScreens = Readonly<Partial<Record<Platform, readonly Preview
 
 /**
  * Where a variant's preview is: waiting its turn (1 is next), being drawn since `startedAt` (ms since the epoch),
- * held up while another Codual window uses the simulator, drawn, or failed with a short reason.
+ * held up while another Codual window uses the simulator, drawn, or failed with a short reason, and with the app's
+ * own words when the design crashed it.
  */
 export type PreviewPhase =
   | { readonly phase: "waiting"; readonly position: number }
   | { readonly phase: "drawing"; readonly startedAt: number }
   | { readonly phase: "blocked"; readonly reason: string }
   | { readonly phase: "ready" }
-  | { readonly phase: "failed"; readonly reason: string; readonly canLoadAgain?: true | undefined };
+  | {
+      readonly phase: "failed";
+      readonly reason: string;
+      readonly crash?: string | undefined;
+      readonly canLoadAgain?: true | undefined;
+    };
 
 export interface VariantDetails {
   readonly name: string;

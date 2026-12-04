@@ -160,3 +160,5 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - A design with a pull request gets a pull request mark on its card in place of the branch mark.
 - Each design's Save as branch or Create pull request goes on its own: another design can be saved while one is
   still working, and an ask is no longer held up by a save.
+- A mobile design that crashes the app says so at once, with the line where it crashed, instead of being tried again
+  as a slow simulator.

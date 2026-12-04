@@ -1,10 +1,11 @@
 /**
- * Why a preview failed, as people read it: the simulator (it may pass, so Codual tries again), the design's code, or
- * something previews need that Codual can't provide.
+ * Why a preview failed, as people read it: the simulator (it may pass, so Codual tries again), the design's code, the
+ * design crashing the app as it opened, or something previews need that Codual can't provide.
  */
 export type PreviewFailure =
   | { kind: "simulator"; reason: string }
   | { kind: "code"; reason: string }
+  | { kind: "crash"; reason: string }
   | { kind: "setup"; reason: string };
 
 export type FailureKind = PreviewFailure["kind"];
@@ -33,11 +34,12 @@ const NOT_RESPONDING =
 const DOESNT_BUILD =
   /^(?:[^\s:]+:\d+:\d+[: ]|The SwiftUI harness didn't build|The build failed|Calling the composable|\S+ has no function named|(?:The entry )?\S+ isn't a Kotlin)/;
 
-// What the app reported as it drew the screen: the screen's own error, or a JavaScript one.
-const CRASH = /^(?:The screen didn't render: |[A-Z][A-Za-z]*Error\b)/;
+// What the app reported as it drew the screen (the screen's own error, or a JavaScript one), or its crash report.
+const CRASH = /^(?:The screen didn't render: |[A-Z][A-Za-z]*Error\b|The app crashed: )/;
 
 const simulator = (reason: string): PreviewFailure => ({ kind: "simulator", reason });
 const code = (reason: string): PreviewFailure => ({ kind: "code", reason });
+const crash = (reason: string): PreviewFailure => ({ kind: "crash", reason });
 const setup = (reason: string): PreviewFailure => ({ kind: "setup", reason });
 
 /** Each pattern matches the start of what a renderer says; the first that matches wins. */
@@ -53,7 +55,7 @@ const RULES: readonly (readonly [RegExp, PreviewFailure])[] = [
   [OFFLINE, simulator("Codual couldn't download what previews need. Check your internet connection.")],
   [NOT_RESPONDING, simulator(NO_RESPONSE)],
   [DOESNT_BUILD, code("This design's code doesn't build.")],
-  [CRASH, code("This design crashed when it opened.")],
+  [CRASH, crash("This design crashed when it opened.")],
 ];
 
 /** What any other failure is: the design's, never retried, so an unknown failure can't loop. */

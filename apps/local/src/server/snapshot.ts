@@ -167,10 +167,14 @@ function previewOf(
   if (view?.image != null) return { preview: { phase: "ready" } };
   if (variant.status.state === "drafting") return {};
   if (view?.previewFailed !== true) return { preview: { phase: "failed", reason: "" } };
-  const failure = classifyFailure(view.previewReason ?? "");
-  // Only a simulator failure past its automatic tries offers Load again; the code's or the setup's never would draw.
+  const said = view.previewReason ?? "";
+  const failure = classifyFailure(said);
+  // A simulator failure past its automatic tries offers Load again, and so does a crash, which is never tried again
+  // by itself; the code's or the setup's never would draw.
   if (failure.kind === "simulator" && isOutOfTries)
     return { preview: { phase: "failed", reason: afterLastTry(failure), canLoadAgain: true } };
+  if (failure.kind === "crash")
+    return { preview: { phase: "failed", reason: failure.reason, crash: said, canLoadAgain: true } };
   return { preview: { phase: "failed", reason: failure.reason } };
 }
 

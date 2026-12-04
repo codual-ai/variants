@@ -229,6 +229,26 @@ describe("the local API", () => {
     expect([triesOf(1), triesOf(2)]).toEqual([2, 1]);
   });
 
+  it("says a design crashed, in the app's words, without drawing it again by itself", async () => {
+    const crash = "The app crashed: EXC_BREAKPOINT in StickerDeck.card(at:) (StickerDeck.swift:42).";
+    const render = vi.spyOn(Previews.prototype, "render").mockResolvedValue({ ok: false, error: crash });
+    onTestFinished(() => render.mockRestore());
+    const { post, snapshots, runs } = await servedWorkspace();
+    const stream = await snapshots();
+    await post("/api/ask", explore(2));
+    await stream.until((snapshot) => snapshot.asks.length === 1);
+    await runs[0]!.accept(1, { [SCREEN_FILE]: "export default function PaywallScreen() { return 1; }\n" });
+    const crashed = await stream.until((snapshot) => snapshot.details["run1/1"]?.preview?.phase === "failed");
+    expect(crashed.details["run1/1"]?.preview).toEqual({
+      phase: "failed",
+      reason: "This design crashed when it opened.",
+      crash,
+      canLoadAgain: true,
+    });
+    const tries = render.mock.calls.filter(([job]) => job.files[SCREEN_FILE]?.includes("return 1;"));
+    expect(tries).toHaveLength(1);
+  });
+
   it("offers Load again only once the simulator failed every automatic try, restarting it before the last", async () => {
     const draw = Previews.prototype.render;
     let isSimulatorDown = true;
