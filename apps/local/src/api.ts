@@ -92,6 +92,7 @@ export const previewPhaseSchema = z.discriminatedUnion("phase", [
   z.strictObject({
     phase: z.literal("failed"),
     reason: z.string(),
+    crash: z.string().optional(),
     canLoadAgain: z.literal(true).optional(),
   }),
 ]);

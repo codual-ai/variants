@@ -19,7 +19,7 @@ export function statusLabel(status: PreviewStatus): string {
     case "blocked":
       return "Simulator busy";
     case "failed":
-      return "No preview";
+      return status.crash === undefined ? "No preview" : "Crashed";
     case "ready":
       return "";
   }

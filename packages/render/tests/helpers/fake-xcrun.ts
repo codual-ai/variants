@@ -47,6 +47,8 @@ if (command === "list" && rest[0] === "devices") {
     process.stderr.write(outcome.stderr);
     process.exit(outcome.code);
   }
+} else if (command === "launch") {
+  process.stdout.write(rest[2] + ": 4242\\n");
 } else if (command === "shutdown") {
   for (const device of all()) if (device.udid === rest[0]) device.state = "Shutdown";
   save();

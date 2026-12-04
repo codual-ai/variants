@@ -198,8 +198,15 @@ export async function writeDefaults(udid: string, bundleId: string, defaults: Re
   }
 }
 
-export async function launch(udid: string, bundleId: string, args: readonly string[]): Promise<void> {
-  await simctl("launch", "--terminate-running-process", udid, bundleId, ...args);
+// simctl prints `<bundle id>: <pid>` for the process it launched.
+const LAUNCHED_PID = /: (\d+)$/;
+
+/** Launches the app afresh and returns its process id. */
+export async function launch(udid: string, bundleId: string, args: readonly string[]): Promise<number> {
+  const said = (await simctl("launch", "--terminate-running-process", udid, bundleId, ...args)).trim();
+  const pid = Number(LAUNCHED_PID.exec(said)?.[1]);
+  if (!Number.isSafeInteger(pid) || pid <= 0) throw new Error(`simctl launch named no process: ${said}`);
+  return pid;
 }
 
 export async function terminate(udid: string, bundleId: string): Promise<void> {

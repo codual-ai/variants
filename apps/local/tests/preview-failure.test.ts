@@ -25,9 +25,13 @@ const SAID = {
     "The SwiftUI harness didn't build: error: unable to resolve module dependency",
     "Calling the composable: No value passed for parameter 'plans'",
     "Paywall.kt has no function named PaywallScreen.",
+    "",
+  ],
+  crash: [
     "The screen didn't render: TypeError: plans is undefined.",
     "TypeError: undefined is not an object (evaluating 'plans.map')",
-    "",
+    "The app crashed: EXC_BREAKPOINT in StickerDeck.card(at:) (StickerDeck.swift:42).",
+    "The app crashed: SIGABRT.",
   ],
   setup: [
     'No installed iOS simulator runtime supports "iPhone 16". Install one in Xcode\'s settings.',
@@ -46,6 +50,10 @@ describe("why a preview failed", () => {
 
   it.each(SAID.code)("puts the design's code first for %j", (error) => {
     expect(classifyFailure(error).kind).toBe("code");
+  });
+
+  it.each(SAID.crash)("says the design crashed for %j", (error) => {
+    expect(classifyFailure(error)).toEqual({ kind: "crash", reason: "This design crashed when it opened." });
   });
 
   it.each(SAID.setup)("says what previews need for %j", (error) => {
