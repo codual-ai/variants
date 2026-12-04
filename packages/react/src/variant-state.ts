@@ -1,22 +1,30 @@
 import type { Platform, Variant } from "@codual/variants-core/browser";
-import type { VariantDetails } from "./types.js";
+import type { SelfFix, VariantDetails } from "./types.js";
 
 /**
  * Where a variant's preview is on one platform, as the card and the phone both say it: still being written, waiting
- * its turn, being drawn, held up by another Codual window, failed, or ready.
+ * its turn, being drawn, held up by another Codual window, being fixed by the agent after it crashed, failed, or
+ * ready. A crash the agent gave up on, or that stopped working, says which in `fix`.
  */
 export type PreviewStatus =
   | { readonly kind: "drafting" }
   | { readonly kind: "waiting"; readonly position: number }
   | { readonly kind: "drawing"; readonly startedAt: number }
   | { readonly kind: "blocked"; readonly reason: string }
+  | { readonly kind: "fixing"; readonly crash: string }
   | {
       readonly kind: "failed";
       readonly reason: string;
       readonly crash?: string | undefined;
       readonly canLoadAgain: boolean;
+      readonly fix?: BrokenKind | undefined;
     }
   | { readonly kind: "ready" };
+
+type BrokenKind = Extract<SelfFix, { kind: "gaveUp" | "stoppedWorking" }>["kind"];
+
+const brokenKind = (selfFix: SelfFix | undefined): BrokenKind | undefined =>
+  selfFix?.kind === "gaveUp" || selfFix?.kind === "stoppedWorking" ? selfFix.kind : undefined;
 
 export type PlatformState = "ready" | "rendering";
 
@@ -45,6 +53,7 @@ export function previewStatus(
   platform: Platform,
 ): PreviewStatus {
   if (variant.status.state === "drafting") return { kind: "drafting" };
+  if (details?.selfFix?.kind === "fixing") return { kind: "fixing", crash: details.selfFix.crash };
   if (platformState(details, platform) === "ready") return { kind: "ready" };
   const preview = details?.preview;
   switch (preview?.phase) {
@@ -60,6 +69,7 @@ export function previewStatus(
         reason: preview.reason,
         crash: preview.crash,
         canLoadAgain: preview.canLoadAgain === true,
+        fix: brokenKind(details?.selfFix),
       };
     default:
       return { kind: "waiting", position: 1 };
@@ -67,7 +77,8 @@ export function previewStatus(
 }
 
 /** Whether a status means something is still happening, so a spinner shows. */
-export const isBusy = (status: PreviewStatus) => status.kind === "drafting" || status.kind === "drawing";
+export const isBusy = (status: PreviewStatus) =>
+  status.kind === "drafting" || status.kind === "drawing" || status.kind === "fixing";
 
 export function platformState(details: VariantDetails | undefined, platform: Platform): PlatformState {
   const screens = details?.screens[platform] ?? [];

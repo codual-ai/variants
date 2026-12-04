@@ -9,6 +9,8 @@ export interface DesignStory {
   asked: string;
   /** Why the design is as it is; empty when its agent didn't say. */
   why: string;
+  /** The crash in the app's words, when the design crashed as its preview opened. */
+  crash?: string | undefined;
 }
 
 const PICTURE_WIDTH = 300;
@@ -57,6 +59,9 @@ export function bodyOf(story: DesignStory, github: GithubRepo, pictures: Committ
   const sections = [
     `**Asked**\n\n${quoted(unlinked(story.asked))}`,
     story.why === "" ? undefined : `**Why**\n\n${unlinked(story.why)}`,
+    story.crash === undefined
+      ? undefined
+      : `This design crashed when it opened in the preview: ${unlinked(story.crash)}`,
     `| Before | After |\n| --- | --- |\n| ${before} | ${after} |`,
     pictures.skipped,
     CLOSING,

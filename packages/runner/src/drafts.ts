@@ -58,6 +58,7 @@ export function replacementOf(
 /** The direction a replacement takes; with Concept fixed it keeps the concept, and a redo stays one. */
 function replacementDirection({ mode, keep }: Pick<RunRequest, "mode" | "keep">): string {
   if (mode === "redo") return "one direction that redoes the same design another way";
+  if (mode === "fix") return "one direction that fixes the same crash";
   if (keep.concept) return "one direction that keeps the concept in a new design";
   return "one direction unlike every direction so far";
 }

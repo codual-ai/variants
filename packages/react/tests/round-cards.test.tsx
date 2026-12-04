@@ -76,17 +76,17 @@ describe("the preview under the phone", () => {
     expect(screen.queryByRole("button", { name: /Load again/ })).toBeNull();
   });
 
-  it("says a design crashed, with the crash in the app's words, and offers Load again", async () => {
+  it("says a design crashed, with the crash in the app's words, and no Load again", async () => {
     const crash = "The app crashed: EXC_BREAKPOINT in StickerDeck.card(at:) (StickerDeck.swift:42).";
     const reason = "This design crashed when it opened.";
-    const crashed = { phase: "failed", reason, crash, canLoadAgain: true } as const;
+    const crashed = { phase: "failed", reason, crash } as const;
     const { user } = renderWorkspace(fakeSource(withDetails({ preview: crashed })));
     expect(card("Warm minimal")).toHaveTextContent("Crashed");
     await user.click(card("Warm minimal"));
     const phone = screen.getByRole("region", { name: "Preview" });
     expect(phone).toHaveTextContent(`No preview. ${reason}`);
     expect(within(phone).getByText(crash).tagName).toBe("PRE");
-    expect(within(phone).getByRole("button", { name: "Load again" })).toBeVisible();
+    expect(within(phone).queryByRole("button", { name: "Load again" })).toBeNull();
   });
 
   it("offers Load again, on the card and above the phone, once the simulator failed every try", async () => {

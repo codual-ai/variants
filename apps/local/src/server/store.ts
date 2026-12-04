@@ -9,6 +9,12 @@ const STATE_FILE = "workspace.json";
 const STOPPED = "Codual stopped before this variant was finished.";
 const STOPPED_BEFORE_START = "Codual stopped before this ask started.";
 
+/** The agent's runs to fix a design that crashed when it opened, and whether its crash or Fix it started them. */
+const fixRunsSchema = z.strictObject({
+  startedBy: z.enum(["crash", "you"]),
+  count: z.int().min(1),
+});
+
 const viewSchema = z.strictObject({
   /** The preview's file name in the previews folder, once rendered, and the renderers' version that drew it. */
   image: z
@@ -26,6 +32,8 @@ const viewSchema = z.strictObject({
   previewFailed: z.boolean().default(false),
   /** Why, as the renderer said it in its first line, sorted only when shown; `null` on states saved before it was kept. */
   previewReason: z.string().nullable().default(null),
+  /** `null` until its agent first runs to fix it, and on states saved before fixing. */
+  fixRuns: fixRunsSchema.nullable().default(null),
 });
 
 /** An ask waiting its turn, with the commit its start design was at when it was sent, which it runs from. */
@@ -90,6 +98,7 @@ const stateSchema = z.strictObject({
 });
 
 export type VariantView = z.infer<typeof viewSchema>;
+export type FixRuns = z.infer<typeof fixRunsSchema>;
 export type ScreenState = z.infer<typeof savedScreenSchema>;
 export type QueuedAsk = z.infer<typeof queuedAskSchema>;
 export type EmptyAsk = z.infer<typeof emptyAskSchema>;

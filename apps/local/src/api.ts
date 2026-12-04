@@ -41,6 +41,7 @@ export const API = {
   startQueue: "/api/queue/start",
   unqueue: "/api/queue/remove",
   retryPreview: "/api/preview/retry",
+  fixCrash: "/api/preview/fix",
   previews: "/api/previews/",
 } as const;
 
@@ -97,6 +98,14 @@ export const previewPhaseSchema = z.discriminatedUnion("phase", [
   }),
 ]);
 
+/** Where the agent is with a design that crashed when it opened: fixing, fixed, given up, or stopped working. */
+const selfFixSchema = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("fixing"), crash: z.string().min(1) }),
+  z.strictObject({ kind: z.literal("fixed"), tries: z.int().min(1) }),
+  z.strictObject({ kind: z.literal("gaveUp") }),
+  z.strictObject({ kind: z.literal("stoppedWorking") }),
+]);
+
 const variantDetailsSchema = z.strictObject({
   name: z.string(),
   summary: z.string(),
@@ -105,6 +114,8 @@ const variantDetailsSchema = z.strictObject({
   seconds: z.number().nonnegative().nullable(),
   /** Where its preview is; absent while it is drafting, or when nothing is drawing it. */
   preview: previewPhaseSchema.exactOptional(),
+  /** Absent unless it crashed when it opened. */
+  selfFix: selfFixSchema.exactOptional(),
 });
 
 const SAVED_IMAGE_NAME = "[0-9a-f]{64}\\.(png|jpeg|webp)";
@@ -366,4 +377,5 @@ export type StartedAsk = z.infer<typeof startedAskSchema>;
 export type PullRequestPlan = z.infer<typeof pullRequestPlanSchema>;
 export type RegionRecord = z.infer<typeof regionSchema>;
 export type PreviewPhase = z.infer<typeof previewPhaseSchema>;
+export type SelfFix = z.infer<typeof selfFixSchema>;
 export type SuggestionRecord = z.infer<typeof suggestionSchema>;

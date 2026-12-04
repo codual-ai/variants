@@ -11,9 +11,12 @@ interface PreviewFailureProps {
   readonly onLoadAgain: (() => void) | undefined;
 }
 
-/** Why the preview couldn't be drawn, the crash in the app's words if it crashed, and where its code changes are. */
+/**
+ * Why the preview couldn't be drawn, or that the agent is fixing its crash; the crash in the app's words if it crashed;
+ * and where its code changes are.
+ */
 export function PreviewFailure({ status, diffUrl, onLoadAgain }: PreviewFailureProps) {
-  if (status.kind !== "failed") return null;
+  if (status.kind !== "failed" && status.kind !== "fixing") return null;
   return (
     <>
       <p className="flex flex-wrap items-center gap-x-2 text-variants-meta wrap-anywhere text-muted-foreground">
@@ -41,10 +44,10 @@ export function PreviewFailure({ status, diffUrl, onLoadAgain }: PreviewFailureP
   );
 }
 
-/** The line under the phone while its preview is on the way: none once it is ready, or failed, which is said above. */
+/** The line under the phone while its preview is on the way: none once it is ready, failed or being fixed, said above. */
 export function PreviewProgress({ status }: { readonly status: PreviewStatus }) {
   const isSlow = useIsSlowPreview(status);
-  if (status.kind === "ready" || status.kind === "failed") return null;
+  if (status.kind === "ready" || status.kind === "failed" || status.kind === "fixing") return null;
   return (
     <p className="flex items-center justify-center gap-1.5 text-center text-variants-meta text-muted-foreground">
       <StatusIcon status={status} className="size-3.5 shrink-0" />

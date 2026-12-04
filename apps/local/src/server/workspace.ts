@@ -28,6 +28,7 @@ import { checkHeadIsPushed, checkRemote } from "./push-design.js";
 import { branchCommit, currentBranch, DETACHED, headCommit, patch } from "./repo.js";
 import type { SavedReferences } from "./saved-references.js";
 import { openScreen, usable } from "./screen-state.js";
+import { crashOf } from "./self-fix.js";
 import { givenOrOwnName, layoutNoteOf, ROOT_ID, snapshotOf, unscannedNote } from "./snapshot.js";
 import { isRendered, type ScreenState, type Store, type WorkspaceState } from "./store.js";
 import { screenSuggestions } from "./suggestions.js";
@@ -218,6 +219,11 @@ export class Workspace {
   /** Load again: draws a failed preview of the open screen once more, with a fresh set of automatic tries. */
   retryPreview(variantId: string): Promise<void> {
     return this.#act(async () => this.#asking.retryPreview(this.#open().screen, variantId));
+  }
+
+  /** Fix it: starts one run of the agent to fix a design of the open screen that crashes when it opens. */
+  fixCrash(variantId: string): Promise<void> {
+    return this.#act(async () => this.#asking.fixCrash(this.#open().screen, variantId));
   }
 
   /** Fixes or frees one aspect on the open screen for the next ask. */
@@ -470,6 +476,7 @@ export class Workspace {
       name: givenOrOwnName(screenState, variant),
       asked: screenState.asks.find((ask) => ask.variants.includes(variantId))?.text ?? "",
       why: variant.summary ?? "",
+      crash: crashOf(screenState.views[variantId]),
       pictures: { before: pictureOf(ROOT_ID), after: pictureOf(variantId) },
     });
     screenState.pullRequests = { ...screenState.pullRequests, [variantId]: pullRequest };
@@ -610,6 +617,7 @@ export class Workspace {
       isQueueHeld: this.#asking.isHeld(screen.id),
       livePreview: (variantId) => this.#asking.previewPhase(screen, variantId),
       isOutOfTries: (variantId) => this.#asking.isOutOfTries(screen.id, variantId),
+      fixingCrash: (variantId) => this.#asking.fixingCrash(screen.id, variantId),
       suggestions,
       layoutNote: layoutNoteOf(this.options.facts, screen.id),
       unscanned: unscannedNote(this.options.facts.skipped),

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import {
+  type BarEmphasis,
   CopyBranchButton,
   CreatePullRequestButton,
   MAIN_BUTTON_SELECTOR,
@@ -15,9 +16,10 @@ import { useKeyboardInside } from "./use-keyboard-inside.js";
 
 interface MainActionButtonProps {
   readonly button: MainButton;
+  readonly emphasis: BarEmphasis;
 }
 
-export function MainActionButton({ button }: MainActionButtonProps) {
+export function MainActionButton({ button, emphasis }: MainActionButtonProps) {
   const place = useRef<HTMLSpanElement>(null);
   const hadKeyboard = useKeyboardInside(place);
   const lastKind = useRef(button.kind);
@@ -31,7 +33,7 @@ export function MainActionButton({ button }: MainActionButtonProps) {
   });
   return (
     <span ref={place} className="contents">
-      <ShownButton button={button} onReturnFocus={focusButton} />
+      <ShownButton button={button} emphasis={emphasis} onReturnFocus={focusButton} />
     </span>
   );
 }
@@ -41,23 +43,26 @@ const UNDER_QUESTION: Readiness = { kind: "blocked", why: "Answer the question f
 
 interface ShownButtonProps {
   readonly button: MainButton;
+  readonly emphasis: BarEmphasis;
   /** Puts the keyboard on the button, as the question over it closes. */
   readonly onReturnFocus: () => void;
 }
 
-function ShownButton({ button, onReturnFocus }: ShownButtonProps) {
-  if (button.kind === "view") return <ViewPullRequestLink url={button.url} />;
+function ShownButton({ button, emphasis, onReturnFocus }: ShownButtonProps) {
+  if (button.kind === "view") return <ViewPullRequestLink url={button.url} emphasis={emphasis} />;
   if (button.kind === "copy") return <CopyBranchButton branch={button.branch} />;
   if (button.kind === "save") {
-    return <SaveBranchButton readiness={button.readiness} onPress={button.onSave} />;
+    return <SaveBranchButton readiness={button.readiness} onPress={button.onSave} emphasis={emphasis} />;
   }
   if (button.kind === "create") {
-    return <CreatePullRequestButton readiness={button.readiness} onPress={button.onCreate} />;
+    return (
+      <CreatePullRequestButton readiness={button.readiness} onPress={button.onCreate} emphasis={emphasis} />
+    );
   }
-  if (button.kind === "planning") return <CreatePullRequestButton readiness={PLANNING} />;
+  if (button.kind === "planning") return <CreatePullRequestButton readiness={PLANNING} emphasis={emphasis} />;
   return (
     <>
-      <CreatePullRequestButton readiness={UNDER_QUESTION} />
+      <CreatePullRequestButton readiness={UNDER_QUESTION} emphasis={emphasis} />
       <PullRequestConfirm
         plan={button.plan}
         onCancel={button.onCancel}

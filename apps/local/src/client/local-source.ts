@@ -109,6 +109,7 @@ function sourceFrom(first: VariantsSnapshot, canFind: boolean) {
     createPullRequest: (variant, options) => send(API.pullRequest, { variant, ...options }),
     planPullRequest,
     retryPreview: (variant) => post(API.retryPreview, { variant }),
+    fixCrash: (variant) => send(API.fixCrash, { variant }),
     diffUrl: (variant) => `${API.diff}?variant=${encodeURIComponent(variant)}`,
     stop: (askId) => send(API.stop, { ask: askId }),
     startQueue: (askId) => send(API.startQueue, { ask: askId }),

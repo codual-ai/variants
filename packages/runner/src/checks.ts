@@ -12,6 +12,7 @@ import {
   sectionsOf,
 } from "@codual/variants-fingerprint";
 import { ASPECT_NAMES } from "./aspect-names.js";
+import type { RunRequest } from "./run-schema.js";
 
 export interface VariantCheck {
   keep: Keep;
@@ -21,8 +22,11 @@ export interface VariantCheck {
   earlier: readonly { label: string; facts: ScreenFacts }[];
   /** For a part selection, the part's span in the base: everything outside it must stay as it is. */
   part?: CodeSpan | undefined;
-  /** A refine makes one change the ask describes, so it only has to change something, not differ in 2 choices. */
-  isRefine: boolean;
+  /**
+   * A refine makes one change the ask describes, so it only has to change something, not differ in 2 choices; a fix
+   * keeps the design, so it only has to keep what's fixed.
+   */
+  mode: RunRequest["mode"];
 }
 
 const UNCHANGED = "It is the same as the variant it refines; make the change the ask describes.";
@@ -48,7 +52,8 @@ export function variantProblems(check: VariantCheck): string[] {
       problems.push(`Only the selected part may change, but ${outside.reasons.join("; ")}.`);
     }
   }
-  if (check.isRefine) {
+  if (check.mode === "fix") return problems;
+  if (check.mode === "refine") {
     if (changedAspects(base, candidate).size === 0) problems.push(UNCHANGED);
     return problems;
   }

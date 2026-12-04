@@ -162,3 +162,5 @@ and versions follow [Semantic Versioning](https://semver.org/).
   still working, and an ask is no longer held up by a save.
 - A mobile design that crashes the app says so at once, with the line where it crashed, instead of being tried again
   as a slow simulator.
+- A design that crashes when it first opens is fixed by the agent that made it, up to two tries, in a run that keeps
+  the design as it is; one that opened before and crashes now gets Fix it.
