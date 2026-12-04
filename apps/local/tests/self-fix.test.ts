@@ -161,9 +161,9 @@ describe("a design that crashes when it opens", () => {
     };
     const screen = { id: "home", name: "Home", file: "Home.swift", framework: "swiftui" } as const;
     fixes.start({ key: "home/run1/1", screen, variantId: VARIANT, view }, "you");
-    await fixes.close();
+    const closing = fixes.close();
     foundBranch({ branch: "variants/run1/1", commit: "abc" });
-    await new Promise((resolve) => setImmediate(resolve));
+    await closing;
     expect(startRun).not.toHaveBeenCalled();
   });
 
@@ -211,13 +211,17 @@ describe("a design that crashes when it opens", () => {
     expect(changed).toHaveBeenCalledTimes(1);
   });
 
-  it("tries twice by itself, then says it couldn't fix it, and only Fix it starts another run", async () => {
-    const { workspace, runs } = await acceptedWith(CRASHING_TEXT);
+  it("tries twice by itself, undoing each fix that still crashes, then only Fix it starts another run", async () => {
+    const { app, workspace, runs } = await acceptedWith(CRASHING_TEXT);
+    const original = branchAt(app.repo, "variants/run1/1");
+    const stillCrashing = { [SCREEN_FILE]: CRASHING_TEXT.replace("crashes", "crashes again") };
     await vi.waitFor(() => expect(runs).toHaveLength(2));
-    await runAt(runs, 1).accept(1, { [SCREEN_FILE]: CRASHING_TEXT.replace("crashes", "crashes again") });
+    await runAt(runs, 1).accept(1, stillCrashing);
     runAt(runs, 1).finish();
     await vi.waitFor(() => expect(runs).toHaveLength(3));
     expect(selfFixOf(workspace.snapshot())?.kind).toBe("fixing");
+    expect(runAt(runs, 2).request.baseCommit).toBe(original);
+    await runAt(runs, 2).accept(1, stillCrashing);
     runAt(runs, 2).finish();
     const gaveUp = await settledWhere(workspace, (snapshot) => selfFixOf(snapshot)?.kind === "gaveUp");
     expect(selfFixOf(gaveUp)).toEqual({ kind: "gaveUp" });
@@ -226,9 +230,16 @@ describe("a design that crashes when it opens", () => {
       reason: "This design crashed when it opened.",
       crash: CRASH,
     });
+    expect(branchAt(app.repo, "variants/run1/1")).toBe(original);
     expect(runs).toHaveLength(3);
+
     await workspace.fixCrash(VARIANT);
     await vi.waitFor(() => expect(runs).toHaveLength(4));
+    expect(runAt(runs, 3).request.baseCommit).toBe(original);
+    await runAt(runs, 3).accept(1, stillCrashing);
+    runAt(runs, 3).finish();
+    await settledWhere(workspace, (snapshot) => selfFixOf(snapshot)?.kind === "gaveUp");
+    expect(branchAt(app.repo, "variants/run1/1")).toBe(original);
     await workspace.close();
   });
 
