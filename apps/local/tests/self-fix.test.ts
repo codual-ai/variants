@@ -18,6 +18,13 @@ const FIXED_TEXT = "export default function PaywallScreen() { return 'fixed'; }\
 const NO_RUNTIME =
   'No installed iOS simulator runtime supports "iPhone 16". Install one in Xcode\'s settings.';
 
+/** The agent run at `index`, failing the test plainly when it never started. */
+function runAt<Run>(runs: readonly Run[], index: number): Run {
+  const run = runs[index];
+  if (run === undefined) throw new Error(`Agent run ${index + 1} never started.`);
+  return run;
+}
+
 /** A renderer that fails every screen whose code says `crashes` with `error`, and draws the rest. */
 function crashingRenderer(error = CRASH): Renderer {
   const { renderer } = fakeRenderer();
@@ -61,7 +68,7 @@ async function acceptedWith(text: string, renderer = crashingRenderer()) {
   const workDir = await tempDir();
   const opened = await openWith(app, workDir, renderer);
   await opened.workspace.ask(askRequestSchema.parse(explore(2)));
-  await opened.runs[0]!.accept(1, { [SCREEN_FILE]: text });
+  await runAt(opened.runs, 0).accept(1, { [SCREEN_FILE]: text });
   return { app, workDir, ...opened };
 }
 
@@ -74,7 +81,7 @@ describe("a design that crashes when it opens", () => {
     expect(selfFixOf(fixing)).toEqual({ kind: "fixing", crash: CRASH });
     expect(fixing.details[VARIANT]?.screens["react-native"]?.[0]?.image).toBeNull();
     await vi.waitFor(() => expect(runs).toHaveLength(2));
-    const fix = runs[1]!;
+    const fix = runAt(runs, 1);
     expect(fix.request).toMatchObject({
       mode: "fix",
       count: 1,
@@ -91,9 +98,9 @@ describe("a design that crashes when it opens", () => {
   it("puts the fix on the design's own branch and shows it as fixed once it draws", async () => {
     const { app, workspace, runs } = await acceptedWith(CRASHING_TEXT);
     await vi.waitFor(() => expect(runs).toHaveLength(2));
-    await runs[1]!.accept(1, { [SCREEN_FILE]: FIXED_TEXT });
+    await runAt(runs, 1).accept(1, { [SCREEN_FILE]: FIXED_TEXT });
     const fixedCommit = branchAt(app.repo, "variants/run2/1");
-    runs[1]!.finish();
+    runAt(runs, 1).finish();
     const fixed = await settledWhere(workspace, (snapshot) => selfFixOf(snapshot)?.kind === "fixed");
     expect(selfFixOf(fixed)).toEqual({ kind: "fixed", tries: 1 });
     expect(fixed.details[VARIANT]?.preview).toEqual({ phase: "ready" });
@@ -106,11 +113,11 @@ describe("a design that crashes when it opens", () => {
   it("tries twice by itself, then says it couldn't fix it, and only Fix it starts another run", async () => {
     const { workspace, runs } = await acceptedWith(CRASHING_TEXT);
     await vi.waitFor(() => expect(runs).toHaveLength(2));
-    await runs[1]!.accept(1, { [SCREEN_FILE]: CRASHING_TEXT.replace("crashes", "crashes again") });
-    runs[1]!.finish();
+    await runAt(runs, 1).accept(1, { [SCREEN_FILE]: CRASHING_TEXT.replace("crashes", "crashes again") });
+    runAt(runs, 1).finish();
     await vi.waitFor(() => expect(runs).toHaveLength(3));
     expect(selfFixOf(workspace.snapshot())?.kind).toBe("fixing");
-    runs[2]!.finish();
+    runAt(runs, 2).finish();
     const gaveUp = await settledWhere(workspace, (snapshot) => selfFixOf(snapshot)?.kind === "gaveUp");
     expect(selfFixOf(gaveUp)).toEqual({ kind: "gaveUp" });
     expect(gaveUp.details[VARIANT]?.preview).toEqual({
@@ -150,7 +157,7 @@ describe("a design that crashes when it opens", () => {
     expect(selfFixOf(reopened.workspace.snapshot())?.kind).toBe("fixing");
     await expect(reopened.workspace.fixCrash(VARIANT)).rejects.toThrow("isn't one Fix it can repair");
     await vi.waitFor(() => expect(reopened.runs).toHaveLength(1));
-    reopened.runs[0]!.finish();
+    runAt(reopened.runs, 0).finish();
     await settledWhere(reopened.workspace, (snapshot) => selfFixOf(snapshot)?.kind === "stoppedWorking");
     expect(reopened.runs).toHaveLength(1);
     await reopened.workspace.close();
