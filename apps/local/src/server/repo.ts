@@ -31,6 +31,14 @@ export async function deleteBranchAt(repo: string, branch: string, commit: strin
   await git(repo, ["update-ref", "-d", `refs/heads/${branch}`, commit]);
 }
 
+/** Whether `branch` holds `commit`; false too when it's gone. */
+export async function branchHas(repo: string, branch: string, commit: string): Promise<boolean> {
+  return git(repo, ["merge-base", "--is-ancestor", commit, `refs/heads/${branch}`]).then(
+    () => true,
+    () => false,
+  );
+}
+
 /** The files that differ between two commits, or, with `paths`, which of those do. */
 export async function changedFiles(
   repo: string,

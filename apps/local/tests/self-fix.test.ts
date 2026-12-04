@@ -6,6 +6,8 @@ import { gitIn, tempDir } from "../../../packages/runner/tests/helpers/repo.js";
 import { askRequestSchema, type Snapshot } from "../src/api.js";
 import { Previews } from "../src/server/previews.js";
 import { SavedReferences } from "../src/server/saved-references.js";
+import { SavesBeforeFix } from "../src/server/saves-before-fix.js";
+import { SelfFixes } from "../src/server/self-fixes.js";
 import { Store } from "../src/server/store.js";
 import { Workspace } from "../src/server/workspace.js";
 import { explore, fakeFacts, fakeRenderer, fakeRuns, SCREEN_FILE } from "./helpers/fakes.js";
@@ -25,13 +27,16 @@ function runAt<Run>(runs: readonly Run[], index: number): Run {
   return run;
 }
 
-/** A renderer that fails every screen whose code says `crashes` with `error`, and draws the rest. */
-function crashingRenderer(error = CRASH): Renderer {
+/** A renderer that fails every screen `crashes` picks, by default those whose code says `crashes`, with `error`. */
+function crashingRenderer(
+  error = CRASH,
+  crashes = (job: unknown) => JSON.stringify(job).includes("crashes"),
+): Renderer {
   const { renderer } = fakeRenderer();
   return {
     ...renderer,
     async *render(job) {
-      if (!JSON.stringify(job).includes("crashes")) return yield* renderer.render(job);
+      if (!crashes(job)) return yield* renderer.render(job);
       for (const variant of job.variants) yield { variantId: variant.id, error };
     },
   };
@@ -108,6 +113,102 @@ describe("a design that crashes when it opens", () => {
     expect(gitIn(app.repo, "branch", "--list", "variants/run2/*").trim()).toBe("");
     expect(runs).toHaveLength(2);
     await workspace.close();
+  });
+
+  it("only says a fixed design stopped working when it crashes again later, and starts no run", async () => {
+    let isAllCrashing = false;
+    const switching = crashingRenderer(
+      CRASH,
+      (job) => isAllCrashing || JSON.stringify(job).includes("crashes"),
+    );
+    const { app, workDir, workspace, runs } = await acceptedWith(CRASHING_TEXT, switching);
+    await vi.waitFor(() => expect(runs).toHaveLength(2));
+    await runAt(runs, 1).accept(1, { [SCREEN_FILE]: FIXED_TEXT });
+    runAt(runs, 1).finish();
+    await settledWhere(workspace, (snapshot) => selfFixOf(snapshot)?.kind === "fixed");
+    await workspace.close();
+    await rm(path.join(workDir, "previews"), { recursive: true });
+    isAllCrashing = true;
+    const reopened = await openWith(app, workDir, switching, "again");
+    const stopped = await settledWhere(
+      reopened.workspace,
+      (snapshot) => selfFixOf(snapshot)?.kind === "stoppedWorking",
+    );
+    expect(stopped.details[VARIANT]?.preview).toMatchObject({ crash: CRASH });
+    expect(reopened.runs).toHaveLength(0);
+    await reopened.workspace.close();
+  });
+
+  it("starts no agent once closed while it was still finding the design's branch", async () => {
+    let foundBranch = (_found: { branch: string; commit: string }) => {};
+    const startRun = vi.fn();
+    const fixes = new SelfFixes({
+      repo: "/app",
+      branchOf: () => new Promise((resolve) => (foundBranch = resolve)),
+      startRun,
+      redraw: async () => undefined,
+      changed: () => undefined,
+      fail: () => undefined,
+    });
+    const view = {
+      image: null,
+      regions: [],
+      seconds: null,
+      previewFailed: true,
+      previewReason: CRASH,
+      fixRuns: null,
+      fixCommit: null,
+    };
+    const screen = { id: "home", name: "Home", file: "Home.swift", framework: "swiftui" } as const;
+    fixes.start({ key: "home/run1/1", screen, variantId: VARIANT, view }, "you");
+    await fixes.close();
+    foundBranch({ branch: "variants/run1/1", commit: "abc" });
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(startRun).not.toHaveBeenCalled();
+  });
+
+  it("says the branch saved without the fix still has the crash, until it's saved again with it", async () => {
+    const { workspace, runs } = await acceptedWith(CRASHING_TEXT);
+    await vi.waitFor(() => expect(runs).toHaveLength(2));
+    await workspace.use(VARIANT);
+    const branch = workspace.snapshot().saved[VARIANT];
+    await runAt(runs, 1).accept(1, { [SCREEN_FILE]: FIXED_TEXT });
+    runAt(runs, 1).finish();
+    const stale = await settledWhere(workspace, (snapshot) => {
+      const selfFix = selfFixOf(snapshot);
+      return selfFix?.kind === "fixed" && selfFix.stillCrashes !== undefined;
+    });
+    expect(selfFixOf(stale)).toEqual({ kind: "fixed", tries: 1, stillCrashes: { kind: "branch", branch } });
+    await workspace.undoUse(VARIANT);
+    await workspace.use(VARIANT);
+    expect(workspace.snapshot().saved[VARIANT]).toBe(branch);
+    const current = await settledWhere(workspace, (snapshot) => {
+      const selfFix = selfFixOf(snapshot);
+      return selfFix?.kind === "fixed" && selfFix.stillCrashes === undefined;
+    });
+    expect(selfFixOf(current)).toEqual({ kind: "fixed", tries: 1 });
+    await workspace.close();
+  });
+
+  it("goes by what each saved branch holds, however late its save finished", async () => {
+    const { repo, baseCommit } = await appRepo();
+    const tree = gitIn(repo, "rev-parse", `${baseCommit}^{tree}`).trim();
+    const fixCommit = gitIn(repo, "commit-tree", tree, "-p", baseCommit, "-m", "Fix").trim();
+    gitIn(repo, "branch", "design/without-fix", baseCommit);
+    gitIn(repo, "branch", "design/with-fix", fixCommit);
+    const state = {
+      screens: {
+        home: {
+          views: { late: { fixCommit }, current: { fixCommit } },
+          saved: { late: "design/without-fix", current: "design/with-fix" },
+        },
+      },
+    } as never;
+    const changed = vi.fn();
+    const saves = new SavesBeforeFix(repo, changed);
+    await saves.readAgain(state);
+    expect([saves.has("home", "late"), saves.has("home", "current")]).toEqual([true, false]);
+    expect(changed).toHaveBeenCalledTimes(1);
   });
 
   it("tries twice by itself, then says it couldn't fix it, and only Fix it starts another run", async () => {

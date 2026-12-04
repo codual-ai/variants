@@ -77,6 +77,7 @@ export class SelfFixes {
 
   async #fix(design: CrashedDesign, fixing: Fixing) {
     const { branch, commit } = await this.options.branchOf(design);
+    if (this.#isClosed) return;
     const run = await this.options.startRun(design, fixing.crash, commit);
     if (this.#isClosed) return run.close();
     fixing.run = run;
@@ -90,12 +91,14 @@ export class SelfFixes {
   }
 
   /** Puts the fix on the design's own branch, if it is still where the run started, and drops the run's branch. */
-  async #land({ view }: CrashedDesign, design: { branch: string; commit: string }, fixBranch: string) {
+  async #land(crashed: CrashedDesign, design: { branch: string; commit: string }, fixBranch: string) {
+    const { view } = crashed;
     const { repo } = this.options;
     const fixedCommit = await branchCommit(repo, fixBranch);
     await moveBranch(repo, design.branch, design.commit, fixedCommit);
     await deleteBranchAt(repo, fixBranch, fixedCommit);
     // It shows the design from before the fix.
     view.image = null;
+    view.fixCommit = fixedCommit;
   }
 }

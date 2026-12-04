@@ -34,6 +34,8 @@ const viewSchema = z.strictObject({
   previewReason: z.string().nullable().default(null),
   /** `null` until its agent first runs to fix it, and on states saved before fixing. */
   fixRuns: fixRunsSchema.nullable().default(null),
+  /** The commit its last fix landed as; `null` before any fix landed. */
+  fixCommit: z.string().min(1).nullable().default(null),
 });
 
 /** An ask waiting its turn, with the commit its start design was at when it was sent, which it runs from. */

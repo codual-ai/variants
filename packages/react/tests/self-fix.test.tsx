@@ -78,6 +78,16 @@ describe("a design that crashed when it opened", () => {
     expect(barButton("Create pull request")).not.toHaveClass("border");
   });
 
+  it("says when the pull request or saved branch made before the fix still has the crash", async () => {
+    const { publish } = await showing(
+      withDark({ kind: "fixed", tries: 1, stillCrashes: { kind: "pullRequest" } }),
+    );
+    expect(inPreview("Fixed here. Its pull request still has the crash.")).toBeVisible();
+    const branch = { kind: "branch", branch: "design/dark-premium" } as const;
+    act(() => publish(withDark({ kind: "fixed", tries: 1, stillCrashes: branch })));
+    expect(inPreview("Fixed here. Its saved branch design/dark-premium still has the crash.")).toBeVisible();
+  });
+
   it("says it couldn't fix it, and offers Fix it again beside Create pull request", async () => {
     const { source, user } = await showing(withDark({ kind: "gaveUp" }));
     expect(card("Dark premium")).toHaveAccessibleName(/, couldn't fix it$/);

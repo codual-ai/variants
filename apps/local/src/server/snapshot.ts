@@ -59,6 +59,8 @@ export interface SnapshotInput {
   livePreview: (variantId: string) => PreviewPhase | undefined;
   /** Whether a variant's failed preview has had every automatic try. */
   isOutOfTries: (variantId: string) => boolean;
+  /** Whether a variant's saved branch was made before its fix landed, so still has the crash. */
+  isSavedBeforeFix: (variantId: string) => boolean;
   /** The crash a run is fixing in a variant, while one is. */
   fixingCrash: (variantId: string) => string | undefined;
   undoableSave: string | null;
@@ -86,7 +88,10 @@ export function snapshotOf(input: SnapshotInput): Snapshot {
   const details = Object.fromEntries(
     variants.map((variant) => {
       const view = screenState.views[variant.id];
-      const selfFix = view === undefined ? undefined : selfFixOf(view, input.fixingCrash(variant.id));
+      const selfFix =
+        view === undefined
+          ? undefined
+          : selfFixOf(view, input.fixingCrash(variant.id), stillCrashesOf(screenState, variant.id, input));
       // A picture from before a crash isn't the design as it is now.
       const image = selfFix === undefined || selfFix.kind === "fixed" ? (view?.image ?? null) : null;
       const shown = {
@@ -160,6 +165,13 @@ function keptVariants(screenState: ScreenState | undefined): number {
   return screenState.tree.variants.filter(
     (each) => each.parent !== null && isShown(each) && !archived.has(each.id),
   ).length;
+}
+
+/** Where a fixed design's crash is still kept: its pull request, or else its saved branch, when made before the fix. */
+function stillCrashesOf({ saved, pullRequests }: ScreenState, id: string, input: SnapshotInput) {
+  const branch = saved[id];
+  if (branch === undefined || !input.isSavedBeforeFix(id)) return undefined;
+  return id in pullRequests ? ({ kind: "pullRequest" } as const) : ({ kind: "branch", branch } as const);
 }
 
 /** The name the person gave a variant, or the agent's, or its id until it has one. */

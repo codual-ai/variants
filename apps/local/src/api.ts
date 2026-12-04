@@ -101,7 +101,17 @@ export const previewPhaseSchema = z.discriminatedUnion("phase", [
 /** Where the agent is with a design that crashed when it opened: fixing, fixed, given up, or stopped working. */
 const selfFixSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("fixing"), crash: z.string().min(1) }),
-  z.strictObject({ kind: z.literal("fixed"), tries: z.int().min(1) }),
+  z.strictObject({
+    kind: z.literal("fixed"),
+    tries: z.int().min(1),
+    /** Where the crash is still kept: the pull request or the saved branch made from the design before the fix. */
+    stillCrashes: z
+      .discriminatedUnion("kind", [
+        z.strictObject({ kind: z.literal("pullRequest") }),
+        z.strictObject({ kind: z.literal("branch"), branch: z.string().min(1) }),
+      ])
+      .exactOptional(),
+  }),
   z.strictObject({ kind: z.literal("gaveUp") }),
   z.strictObject({ kind: z.literal("stoppedWorking") }),
 ]);

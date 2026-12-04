@@ -109,7 +109,9 @@ describe("a fix's instruction", () => {
     } as const;
     const told = agentInstruction(request, SKILL);
     expect(told).toContain("the ask is the crash as the app reported it");
-    expect(told).toContain("Fix the crash in that code and keep the design exactly as it is");
-    expect(agentInstruction({ ...request, mode: "refine" }, SKILL)).not.toContain("This ask is a fix");
+    expect(told).toContain("keep everything anyone would see exactly as it is");
+    expect(told).not.toMatch(/\bchange|new (?:bet|concept|design)|differ/i);
+    expect(told).not.toContain("list_tree");
+    expect(agentInstruction({ ...request, mode: "refine" }, SKILL)).not.toContain("You are fixing a design");
   });
 });

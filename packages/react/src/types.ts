@@ -67,7 +67,15 @@ export type PreviewPhase =
 /** Where the agent is with a design that crashed when it opened; the source's `selfFix`. */
 export type SelfFix =
   | { readonly kind: "fixing"; readonly crash: string }
-  | { readonly kind: "fixed"; readonly tries: number }
+  | {
+      readonly kind: "fixed";
+      readonly tries: number;
+      /** Where the crash is still kept: the pull request or the saved branch made before the fix. */
+      readonly stillCrashes?:
+        | { readonly kind: "pullRequest" }
+        | { readonly kind: "branch"; readonly branch: string }
+        | undefined;
+    }
   | { readonly kind: "gaveUp" }
   | { readonly kind: "stoppedWorking" };
 

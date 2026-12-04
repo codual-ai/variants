@@ -1,5 +1,6 @@
 import { Clock, ImageOff, LoaderCircle } from "lucide-react";
 import { useEffect, useState } from "react";
+import type { SelfFix } from "../types.js";
 import { cn } from "../ui/cn.js";
 import { isBusy, type PreviewStatus, SLOW_PREVIEW_SECONDS } from "../variant-state.js";
 
@@ -37,8 +38,13 @@ const FIX_LINES = {
     "This design stopped working. It crashes when it opens now. Fix it starts a new agent run to repair it.",
 } as const;
 
-/** The quiet line under the why of a design the agent fixed. */
-export const FIXED_NOTE = "Fixed by the agent after it crashed.";
+/** The quiet line under the why of a design the agent fixed, saying where the crash is still kept, if anywhere. */
+export function sayFixed(selfFix: Extract<SelfFix, { kind: "fixed" }>): string {
+  const kept = selfFix.stillCrashes;
+  if (kept === undefined) return "Fixed by the agent after it crashed.";
+  if (kept.kind === "pullRequest") return "Fixed here. Its pull request still has the crash.";
+  return `Fixed here. Its saved branch ${kept.branch} still has the crash.`;
+}
 
 /**
  * The line above or below the phone, which says a little more than the card: why it waits, why it failed, or what

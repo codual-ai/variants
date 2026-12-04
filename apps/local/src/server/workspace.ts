@@ -27,6 +27,7 @@ import { openPullRequest, type PullRequestState } from "./pull-request.js";
 import { checkHeadIsPushed, checkRemote } from "./push-design.js";
 import { branchCommit, currentBranch, DETACHED, headCommit, patch } from "./repo.js";
 import type { SavedReferences } from "./saved-references.js";
+import { SavesBeforeFix } from "./saves-before-fix.js";
 import { openScreen, usable } from "./screen-state.js";
 import { crashOf } from "./self-fix.js";
 import { givenOrOwnName, layoutNoteOf, ROOT_ID, snapshotOf, unscannedNote } from "./snapshot.js";
@@ -102,6 +103,7 @@ export class Workspace {
   readonly #searches = new Set<Promise<void>>();
   #snapshot: Snapshot;
   #error: string | null = null;
+  readonly #savesBeforeFix: SavesBeforeFix;
 
   private constructor(
     private readonly options: WorkspaceOptions,
@@ -115,6 +117,8 @@ export class Workspace {
     this.#asking = new Asking({ ...options, factsCommit, state, branch, changed, save, fail });
     this.#undoWindowMs = options.undoWindowMs ?? UNDO_WINDOW_MS;
     this.#github = new GithubWatch(options.repo, () => this.#publish());
+    this.#savesBeforeFix = new SavesBeforeFix(options.repo, () => this.#publish());
+    void this.#savesBeforeFix.readAgain(state);
     this.#snapshot = this.#build();
   }
 
@@ -574,6 +578,7 @@ export class Workspace {
   }
 
   #changed() {
+    void this.#savesBeforeFix.readAgain(this.state);
     void this.options.store.save(this.#saved()).catch((error: unknown) => {
       console.error(`Codual couldn't save the variants tree: ${messageOf(error)}`);
     });
@@ -618,6 +623,7 @@ export class Workspace {
       livePreview: (variantId) => this.#asking.previewPhase(screen, variantId),
       isOutOfTries: (variantId) => this.#asking.isOutOfTries(screen.id, variantId),
       fixingCrash: (variantId) => this.#asking.fixingCrash(screen.id, variantId),
+      isSavedBeforeFix: (variantId) => this.#savesBeforeFix.has(screen.id, variantId),
       suggestions,
       layoutNote: layoutNoteOf(this.options.facts, screen.id),
       unscanned: unscannedNote(this.options.facts.skipped),

@@ -1,5 +1,5 @@
 import type { Variant } from "@codual/variants-core/browser";
-import { FIXED_NOTE } from "../stage/preview-placeholder.js";
+import { sayFixed } from "../stage/preview-placeholder.js";
 import type { BarSubject } from "../stage/variant-bar.js";
 import type { StarProps } from "../ui/star-button.js";
 import { canPreview, previewStatus } from "../variant-state.js";
@@ -39,7 +39,7 @@ export function barSubjectOf(model: WorkspaceModel, view: ShownView): BarSubject
     variant: shown,
     name: shownDetails?.name,
     why: shownDetails?.summary ?? "",
-    fixedNote: selfFix?.kind === "fixed" ? FIXED_NOTE : undefined,
+    fixedNote: selfFix?.kind === "fixed" ? sayFixed(selfFix) : undefined,
     renaming: renamingOf(naming, snapshot, shown.id),
     star: starOf(model, shown),
     status,
