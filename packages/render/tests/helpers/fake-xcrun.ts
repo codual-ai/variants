@@ -48,7 +48,9 @@ if (command === "list" && rest[0] === "devices") {
     process.exit(outcome.code);
   }
 } else if (command === "launch") {
-  process.stdout.write(rest[2] + ": 4242\\n");
+  const [, bundleId] = rest.filter((arg) => !arg.startsWith("--"));
+  process.stdout.write(bundleId + ": 4242\\n");
+  if (process.env.SIMCTL_CHILD_NSUnbufferedIO) fs.appendFileSync(path.join(dir, "calls.log"), JSON.stringify(["env", "SIMCTL_CHILD_NSUnbufferedIO", process.env.SIMCTL_CHILD_NSUnbufferedIO]) + "\\n");
 } else if (command === "shutdown") {
   for (const device of all()) if (device.udid === rest[0]) device.state = "Shutdown";
   save();

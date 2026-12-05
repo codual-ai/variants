@@ -1,4 +1,4 @@
-import { stat } from "node:fs/promises";
+import { rm, stat } from "node:fs/promises";
 import path from "node:path";
 import { defaultCacheDir } from "../cache.js";
 import type { RenderJob, VariantInput } from "../job.js";
@@ -20,6 +20,8 @@ import { prepareHarness } from "./harness-project.js";
 import { appPath } from "./xcodebuild.js";
 
 const BUNDLE_ID = "dev.variants.host";
+/** What the host app prints, which a crash takes its last lines from; each launch starts it afresh. */
+const APP_OUTPUT = "app-output.log";
 const DEFAULT_VARIANT_TIMEOUT_MS = 20_000;
 
 export interface SwiftUIRendererOptions {
@@ -119,11 +121,12 @@ async function openApp(host: Host): Promise<RunningApp> {
   host.signals.publish(undefined);
   await simulator.install(udid, app);
   const launchedAt = Date.now();
-  const pid = await simulator.launch(udid, BUNDLE_ID, [
-    ...["-VariantsRequestURL", host.signals.requestUrl],
-    ...["-VariantsSignalURL", host.signals.url],
-  ]);
-  host.running = { udid, bundleId: BUNDLE_ID, pid, appPath: app, launchedAt, build };
+  const output = path.join(host.root, APP_OUTPUT);
+  // simctl adds to the file, so a crash would otherwise get lines from an earlier launch.
+  await rm(output, { force: true });
+  const args = ["-VariantsRequestURL", host.signals.requestUrl, "-VariantsSignalURL", host.signals.url];
+  const pid = await simulator.launch(udid, BUNDLE_ID, args, output);
+  host.running = { udid, bundleId: BUNDLE_ID, pid, appPath: app, launchedAt, output, build };
   return host.running;
 }
 

@@ -54,6 +54,22 @@ describe("Codual's own simulator", () => {
     expect(await launch("MINE-1", "dev.variants.host", [])).toBe(4242);
   });
 
+  it("launches the app with what it prints going, unbuffered, to a file, when asked", async () => {
+    const xcrun = await fakeXcrun([]);
+    expect(await launch("MINE-1", "dev.variants.host", ["-Flag"], "/tmp/out.log")).toBe(4242);
+    const calls = await xcrun.calls();
+    expect(calls).toContainEqual([
+      "simctl",
+      "launch",
+      "--terminate-running-process",
+      "--stdout=/tmp/out.log",
+      "MINE-1",
+      "dev.variants.host",
+      "-Flag",
+    ]);
+    expect(calls).toContainEqual(["env", "SIMCTL_CHILD_NSUnbufferedIO", "YES"]);
+  });
+
   it("explains when no runtime supports the device type", async () => {
     await fakeXcrun([]);
     await expect(ownSimulator(await tempDir(), "iPhone 99")).rejects.toThrow(
