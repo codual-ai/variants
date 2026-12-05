@@ -39,7 +39,7 @@ export interface PreviewJob {
 /** A drawn preview, or why not, in the renderer's words. */
 export type Preview =
   | { ok: true; file: string; seconds: number; elements: readonly ScreenElement[] }
-  | { ok: false; error: string };
+  | { ok: false; error: string; crashDetail?: string };
 
 /** What a renderer tells the previews while it starts. */
 export interface RendererHooks {
@@ -207,7 +207,10 @@ export class Previews {
         appearance: "light",
       });
       for await (const result of results) {
-        if (!("png" in result)) return { ok: false, error: result.error };
+        if (!("png" in result)) {
+          const { error, crashDetail } = result;
+          return { ok: false, error, ...(crashDetail !== undefined && { crashDetail }) };
+        }
         await mkdir(this.dir, { recursive: true });
         await this.#keep(elementsFile(file), JSON.stringify(result.elements));
         await this.#keep(file, result.png);

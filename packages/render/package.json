@@ -36,7 +36,7 @@
     "prepack": "pnpm build && node -e \"for (const f of ['LICENSE','NOTICE']) fs.copyFileSync('../../' + f, f)\""
   },
   "dependencies": {
-    "@codual/replay": "0.1.0",
+    "@codual/replay": "0.1.1",
     "@codual/variants-core": "workspace:*",
     "zod": "4.6.7"
   }

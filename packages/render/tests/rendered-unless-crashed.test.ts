@@ -1,7 +1,8 @@
 import { homedir } from "node:os";
 import type { AppLaunch, LaunchOutcome } from "@codual/replay/crash";
 import { describe, expect, it, vi } from "vitest";
-import { crashError } from "../src/app-crash.js";
+import { AppCrash, crashError } from "../src/app-crash.js";
+import { renderEach } from "../src/render-loop.js";
 import { type CrashWatch, type RunningApp, renderedUnlessCrashed } from "../src/rendered-unless-crashed.js";
 import type { ReportedElement } from "../src/screen-elements.js";
 import type { Expectation } from "../src/signal-server.js";
@@ -24,7 +25,7 @@ function expectation(rendered: Promise<ReportedElement[]>): Expectation {
 const never = <T>() => new Promise<T>(() => {});
 
 /** A watch whose app exits at `exitedAt` (or never), and whose log says `crash`. */
-function watch(exitedAt: number | undefined, crash: Error | undefined): CrashWatch {
+function watch(exitedAt: number | undefined, crash: AppCrash | undefined): CrashWatch {
   return {
     waitForExit: () => (exitedAt === undefined ? never() : Promise.resolve(exitedAt)),
     crashError: vi.fn(async () => crash),
@@ -34,7 +35,7 @@ function watch(exitedAt: number | undefined, crash: Error | undefined): CrashWat
 describe("a render whose app may crash", () => {
   it("ends at once with the crash when the app's process dies of one", async () => {
     const waiting = expectation(never());
-    const crashed = watch(2_000, new Error(CRASH_LINE));
+    const crashed = watch(2_000, new AppCrash(CRASH_LINE, CRASH_LINE));
     await expect(renderedUnlessCrashed(waiting, APP, crashed)).rejects.toThrow(CRASH_LINE);
     expect(crashed.crashError).toHaveBeenCalledWith({ ...APP, exitedAt: 2_000 });
     expect(waiting.cancel).toHaveBeenCalled();
@@ -78,10 +79,32 @@ describe("the crash a preview fails with", () => {
       time: "",
     };
     const error = await crashError(launch, crashed({ kind: "found", summary, text: "" }));
-    expect(error?.message).toBe(CRASH_LINE);
+    expect(error?.message).toBe(
+      "The app crashed: EXC_BREAKPOINT at StickerDeck.card(at:) (StickerDeck.swift:42).",
+    );
     const inHome = { exception: `EXC_BAD_ACCESS at ${homedir()}/Shop`, frames: [], time: "" };
     const hidden = await crashError(launch, crashed({ kind: "found", summary: inHome, text: "" }));
     expect(hidden?.message).toBe("The app crashed: EXC_BAD_ACCESS at ~/Shop.");
+  });
+
+  it("keeps the whole picture for the agent: the line, the app's frames and why it died, with no home folder", async () => {
+    const summary = {
+      exception: "EXC_BREAKPOINT",
+      failure: "Index out of range",
+      frames: [
+        "StickerDeck.card(at:) (StickerDeck.swift:42)",
+        `GameScreen.body.getter (${homedir()}/Shop/GameScreen.swift:18)`,
+      ],
+      time: "2026-12-04 10:00:00 -0800",
+    };
+    const error = await crashError(launch, crashed({ kind: "found", summary, text: "" }));
+    expect(error?.message).toBe(
+      "The app crashed: Index out of range at StickerDeck.card(at:) (StickerDeck.swift:42).",
+    );
+    expect(error?.detail).toContain(error?.message);
+    expect(error?.detail).toContain("GameScreen.body.getter (~/Shop/GameScreen.swift:18)");
+    expect(error?.detail).toContain("SIGTRAP");
+    expect(error?.detail).not.toContain(homedir());
   });
 
   it("is the signal alone when no report came in time", async () => {
@@ -95,5 +118,21 @@ describe("the crash a preview fails with", () => {
     { kind: "unknown", reason: "No log." },
   ])("is none when the log names no crash: %j", async (outcome) => {
     expect(await crashError(launch, async () => outcome)).toBeUndefined();
+  });
+});
+
+describe("a variant whose app crashed", () => {
+  it("fails with the crash's line, and carries the whole picture beside it", async () => {
+    const host = {
+      show: async () => {
+        throw new AppCrash(CRASH_LINE, `${CRASH_LINE}\nSignal: SIGTRAP.`);
+      },
+      capture: never<Uint8Array>,
+    };
+    const results = [];
+    for await (const result of renderEach([{ id: "a", files: {} }], host)) results.push(result);
+    expect(results).toEqual([
+      { variantId: "a", error: CRASH_LINE, crashDetail: `${CRASH_LINE}\nSignal: SIGTRAP.` },
+    ]);
   });
 });

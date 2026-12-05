@@ -21,6 +21,7 @@ export const emptyView = (): VariantView => ({
   previewFailed: false,
   previewReason: null,
   fixRuns: null,
+  crashDetail: null,
   fixCommit: null,
 });
 
