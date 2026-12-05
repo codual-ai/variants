@@ -2,6 +2,7 @@ import type { ScreenFacts } from "@codual/variants-fingerprint";
 import { describe, expect, it } from "vitest";
 import { variantProblems } from "../src/checks.js";
 import { agentInstruction } from "../src/index.js";
+import { runRequestSchema } from "../src/run-schema.js";
 import { SKILL } from "./helpers/agent.js";
 import { BASE, factsOf, type Section } from "./helpers/screen.js";
 
@@ -108,10 +109,28 @@ describe("a fix's instruction", () => {
       count: 1,
     } as const;
     const told = agentInstruction(request, SKILL);
-    expect(told).toContain("the ask is the crash as the app reported it");
+    expect(told).toContain("the ask is what was read of the crash: where it crashed, the app's own frames");
     expect(told).toContain("keep everything anyone would see exactly as it is");
     expect(told).not.toMatch(/\bchange|new (?:bet|concept|design)|differ/i);
     expect(told).not.toContain("list_tree");
     expect(agentInstruction({ ...request, mode: "refine" }, SKILL)).not.toContain("You are fixing a design");
+  });
+});
+
+describe("how long an ask may be", () => {
+  const request = {
+    repo: "/app",
+    baseCommit: "abc",
+    platform: "ios",
+    selection: { kind: "screen", screen: "home" },
+    keep: { concept: true, layout: true, look: true, text: true, journey: true },
+    count: 1,
+  } as const;
+  const isValid = (mode: "fix" | "refine", length: number) =>
+    runRequestSchema.safeParse({ ...request, mode, ask: "x".repeat(length) }).success;
+
+  it("lets a fix carry a whole crash summary, and keeps any other ask short", () => {
+    expect([isValid("fix", 4_000), isValid("fix", 4_001)]).toEqual([true, false]);
+    expect([isValid("refine", 2_000), isValid("refine", 2_001)]).toEqual([true, false]);
   });
 });

@@ -15,16 +15,20 @@ export interface CrashedDesign {
 export interface SelfFixesOptions {
   repo: string;
   branchOf: (design: CrashedDesign) => Promise<{ branch: string; commit: string }>;
-  /** Starts the agent on a fix run of the design's code at `commit`, given its crash. */
+  /** Starts the agent on a fix run of the design's code at `commit`, given all the renderer said of its crash. */
   startRun: (design: CrashedDesign, crash: string, commit: string) => Promise<AskRun>;
   redraw: (design: CrashedDesign) => Promise<void>;
   changed: () => void;
   fail: (error: unknown) => void;
 }
 
-/** A fix under way: the crash it fixes, its run once started, which closing stops, and when it is over. */
+/**
+ * A fix under way: the crash it fixes in one line, as the page shows it, and in full, as the agent gets it; its run
+ * once started, which closing stops; and when it is over.
+ */
 interface Fixing {
   crash: string;
+  crashDetail: string | null;
   run: AskRun | undefined;
   done: Promise<void>;
 }
@@ -57,7 +61,12 @@ export class SelfFixes {
     if (this.#isClosed) return;
     const { view } = design;
     view.fixRuns = { startedBy, count: (view.fixRuns?.count ?? 0) + 1 };
-    const fixing: Fixing = { crash: view.previewReason ?? "", run: undefined, done: Promise.resolve() };
+    const fixing: Fixing = {
+      crash: view.previewReason ?? "",
+      crashDetail: view.crashDetail,
+      run: undefined,
+      done: Promise.resolve(),
+    };
     this.#fixing.set(design.key, fixing);
     fixing.done = this.#fix(design, fixing)
       .catch(this.options.fail)
@@ -80,7 +89,7 @@ export class SelfFixes {
   async #fix(design: CrashedDesign, fixing: Fixing) {
     const { branch, commit } = await this.options.branchOf(design);
     if (this.#isClosed) return;
-    const run = await this.options.startRun(design, fixing.crash, commit);
+    const run = await this.options.startRun(design, fixing.crashDetail ?? fixing.crash, commit);
     if (this.#isClosed) return run.close();
     fixing.run = run;
     // Closing ends the wait too, so it never waits for an agent slow to exit.
@@ -100,6 +109,7 @@ export class SelfFixes {
       fixCommit: fixCommitBefore,
       previewFailed: true,
       previewReason: fixing.crash,
+      crashDetail: fixing.crashDetail,
     });
   }
 

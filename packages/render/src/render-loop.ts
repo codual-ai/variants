@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { AppCrash } from "./app-crash.js";
 import type { RenderResult, VariantInput } from "./job.js";
 import { pngSize } from "./png-pixels.js";
 import { placeElements, type ReportedElement } from "./screen-elements.js";
@@ -35,6 +36,11 @@ async function renderOne(variant: VariantInput, host: VariantHost): Promise<Rend
     const elements = placeElements(reported, width, height);
     return { variantId: variant.id, png, durationMs: Math.round(performance.now() - started), elements };
   } catch (error) {
-    return { variantId: variant.id, error: error instanceof Error ? error.message : String(error) };
+    const message = error instanceof Error ? error.message : String(error);
+    return {
+      variantId: variant.id,
+      error: message,
+      ...(error instanceof AppCrash && { crashDetail: error.detail }),
+    };
   }
 }

@@ -121,7 +121,8 @@ export type VariantInput = z.infer<typeof variantInputSchema>;
 
 export type RenderResult =
   | { variantId: string; png: Uint8Array; durationMs: number; elements: readonly ScreenElement[] }
-  | { variantId: string; error: string };
+  /** `crashDetail`, when the app crashed: the crash report's summary, for the agent that fixes the code. */
+  | { variantId: string; error: string; crashDetail?: string };
 
 /** Parses a job, or throws one error that lists every problem. */
 export function parseJob(input: unknown): RenderJob {

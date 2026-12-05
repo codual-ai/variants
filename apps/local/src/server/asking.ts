@@ -679,6 +679,7 @@ export class Asking {
     screenState.views[variantId] = view;
     view.previewFailed = false;
     view.previewReason = null;
+    view.crashDetail = null;
     const key = this.#keyOf(screen.id, variantId);
     const showing = this.#line.add(key, () => this.#draw(screen, view, variantId, commitOf), place);
     this.#showing.add(showing);
@@ -727,6 +728,7 @@ export class Asking {
     view.regions = placedRegions(code.parts, preview.ok ? preview.elements : [], variantId);
     if (!preview.ok) {
       failPreview(view, preview.error);
+      view.crashDetail = preview.crashDetail ?? null;
       return;
     }
     // The same picture again keeps the time it first took to draw.

@@ -1,5 +1,5 @@
 import type { AppLaunch } from "@codual/replay/crash";
-import { crashError } from "./app-crash.js";
+import { type AppCrash, crashError } from "./app-crash.js";
 import { waitForExit } from "./process-exit.js";
 import type { ReportedElement } from "./screen-elements.js";
 import type { Expectation } from "./signal-server.js";
@@ -10,7 +10,7 @@ export type RunningApp = Omit<AppLaunch, "exitedAt">;
 /** How the app's end is noticed and read. */
 export interface CrashWatch {
   waitForExit(pid: number, signal: AbortSignal): Promise<number>;
-  crashError(launch: AppLaunch): Promise<Error | undefined>;
+  crashError(launch: AppLaunch): Promise<AppCrash | undefined>;
 }
 
 const WATCH: CrashWatch = { waitForExit, crashError: (launch) => crashError(launch) };

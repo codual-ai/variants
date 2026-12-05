@@ -34,6 +34,11 @@ const viewSchema = z.strictObject({
   previewReason: z.string().nullable().default(null),
   /** `null` until its agent first runs to fix it, and on states saved before fixing. */
   fixRuns: fixRunsSchema.nullable().default(null),
+  /**
+   * When its last preview crashed, the crash report's summary for the agent that fixes it, which the page never shows;
+   * `null` otherwise.
+   */
+  crashDetail: z.string().nullable().default(null),
   /** The commit its last fix landed as; `null` before any fix landed. */
   fixCommit: z.string().min(1).nullable().default(null),
 });

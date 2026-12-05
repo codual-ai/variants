@@ -170,8 +170,8 @@ importers:
   packages/render:
     dependencies:
       '@codual/replay':
-        specifier: 0.1.0
-        version: 0.1.0
+        specifier: 0.1.1
+        version: 0.1.1
       '@codual/variants-core':
         specifier: workspace:*
         version: link:../core
@@ -297,12 +297,12 @@ packages:
     resolution: {integrity: sha512-0GEz8qJWokkUVYQYRukmkSHIFNoBH8QTreeHrAFbvz1XFYc3Y+puhMs8PQ5x8GNugiC2l5jvDBXKLbBIByeSBw==}
     hasBin: true
 
-  '@codual/replay@0.1.0':
-    resolution: {integrity: sha512-y3lltwFrDYqP5srax1klEGwgGVR68p2dE213gFhPKM6pg2EBxwNdsO/HCw73Cx+tjHBKrPWtEBZB3J3duO3Hwg==}
+  '@codual/replay@0.1.1':
+    resolution: {integrity: sha512-khqNNEos/Shy2sWARIa9PWK5HeCzJh9F31U7IGcytKKRtAH7lHZHyEDgy2sI4658b4xm12MyJYSXl7hdhVuIgA==}
     engines: {node: '>=22.12'}
 
-  '@codual/runner@0.2.0':
-    resolution: {integrity: sha512-jjiU9tjgLl6mD8fWPxS9O4P2XOvuWPFhfa1EpIUdQ2OuldF3g/H7KgIY0UswuiqN3sl2XaZvxW7PZcPHJu9rTQ==}
+  '@codual/runner@0.3.0':
+    resolution: {integrity: sha512-Sh3bhB4vUxVfxgA8nzcieDTvh38HsVov9+lOpEgXLVrc0Zs/Y5n74fEvRE6uYMhcajJvHRa8hhOeKBQusJFi8g==}
     engines: {node: '>=22.12'}
 
   '@csstools/color-helpers@6.1.3':
@@ -2370,16 +2370,16 @@ snapshots:
     dependencies:
       css-tree: 3.2.1
 
-  '@codual/replay@0.1.0':
+  '@codual/replay@0.1.1':
     dependencies:
-      '@codual/runner': 0.2.0
+      '@codual/runner': 0.3.0
       '@modelcontextprotocol/sdk': 1.32.2(zod@4.6.7)
       zod: 4.6.7
     transitivePeerDependencies:
       - '@cfworker/json-schema'
       - supports-color
 
-  '@codual/runner@0.2.0':
+  '@codual/runner@0.3.0':
     dependencies:
       zod: 4.6.7
 

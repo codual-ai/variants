@@ -7,6 +7,7 @@ import { askRequestSchema, type Snapshot } from "../src/api.js";
 import { Previews } from "../src/server/previews.js";
 import { SavedReferences } from "../src/server/saved-references.js";
 import { SavesBeforeFix } from "../src/server/saves-before-fix.js";
+import { crashOf } from "../src/server/self-fix.js";
 import { SelfFixes } from "../src/server/self-fixes.js";
 import { Store } from "../src/server/store.js";
 import { Workspace } from "../src/server/workspace.js";
@@ -15,6 +16,13 @@ import { appRepo, snapshotWhere } from "./helpers/served.js";
 
 const VARIANT = "run1/1";
 const CRASH = "The app crashed: EXC_BREAKPOINT in StickerDeck.card(at:) (StickerDeck.swift:42).";
+/** All the renderer read of the crash, as the agent gets it. */
+const CRASH_DETAIL = [
+  CRASH,
+  "Signal: SIGTRAP, at 2026-12-04 10:00:00 -0800.",
+  "StickerDeck.card(at:) (StickerDeck.swift:42)",
+  "GameScreen.body.getter (GameScreen.swift:18)",
+].join("\n");
 const CRASHING_TEXT = "export default function PaywallScreen() { return 'crashes'; }\n";
 const FIXED_TEXT = "export default function PaywallScreen() { return 'fixed'; }\n";
 const NO_RUNTIME =
@@ -37,7 +45,9 @@ function crashingRenderer(
     ...renderer,
     async *render(job) {
       if (!crashes(job)) return yield* renderer.render(job);
-      for (const variant of job.variants) yield { variantId: variant.id, error };
+      // Only a crash comes with what was read of it.
+      const detail = error === CRASH ? { crashDetail: CRASH_DETAIL } : {};
+      for (const variant of job.variants) yield { variantId: variant.id, error, ...detail };
     },
   };
 }
@@ -80,7 +90,7 @@ async function acceptedWith(text: string, renderer = crashingRenderer()) {
 const branchAt = (repo: string, branch: string) => gitIn(repo, "rev-parse", `refs/heads/${branch}`).trim();
 
 describe("a design that crashes when it opens", () => {
-  it("starts a fix run of the agent on the design's own code, with the crash, as soon as it first crashes", async () => {
+  it("starts a fix run on the design's own code with the whole crash, and shows only its line, as soon as it first crashes", async () => {
     const { app, workspace, runs } = await acceptedWith(CRASHING_TEXT);
     const fixing = await settledWhere(workspace, (snapshot) => selfFixOf(snapshot)?.kind === "fixing");
     expect(selfFixOf(fixing)).toEqual({ kind: "fixing", crash: CRASH });
@@ -90,11 +100,13 @@ describe("a design that crashes when it opens", () => {
     expect(fix.request).toMatchObject({
       mode: "fix",
       count: 1,
-      ask: CRASH,
+      ask: CRASH_DETAIL,
       keep: { concept: true, layout: true, look: true, text: true, journey: true },
       baseCommit: branchAt(app.repo, "variants/run1/1"),
     });
     expect(fix.options.parent).toBe(VARIANT);
+    expect(fixing.details[VARIANT]?.preview).toMatchObject({ crash: CRASH });
+    expect(JSON.stringify(fixing)).not.toContain("GameScreen.body.getter");
     expect(fixing.tree.variants.map(({ id }) => id)).not.toContain("run2/1");
     await workspace.close();
     expect(fix.closed).toBe(true);
@@ -139,6 +151,20 @@ describe("a design that crashes when it opens", () => {
     await reopened.workspace.close();
   });
 
+  it("puts only the crash's line in what a pull request says, never what was read of it", () => {
+    const view = {
+      image: null,
+      regions: [],
+      seconds: null,
+      previewFailed: true,
+      previewReason: CRASH,
+      fixRuns: null,
+      crashDetail: CRASH_DETAIL,
+      fixCommit: null,
+    };
+    expect(crashOf(view)).toBe(CRASH);
+  });
+
   it("starts no agent once closed while it was still finding the design's branch", async () => {
     let foundBranch = (_found: { branch: string; commit: string }) => {};
     const startRun = vi.fn();
@@ -157,6 +183,7 @@ describe("a design that crashes when it opens", () => {
       previewFailed: true,
       previewReason: CRASH,
       fixRuns: null,
+      crashDetail: null,
       fixCommit: null,
     };
     const screen = { id: "home", name: "Home", file: "Home.swift", framework: "swiftui" } as const;
@@ -220,7 +247,7 @@ describe("a design that crashes when it opens", () => {
     runAt(runs, 1).finish();
     await vi.waitFor(() => expect(runs).toHaveLength(3));
     expect(selfFixOf(workspace.snapshot())?.kind).toBe("fixing");
-    expect(runAt(runs, 2).request.baseCommit).toBe(original);
+    expect(runAt(runs, 2).request).toMatchObject({ baseCommit: original, ask: CRASH_DETAIL });
     await runAt(runs, 2).accept(1, stillCrashing);
     runAt(runs, 2).finish();
     const gaveUp = await settledWhere(workspace, (snapshot) => selfFixOf(snapshot)?.kind === "gaveUp");

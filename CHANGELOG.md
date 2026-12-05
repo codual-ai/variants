@@ -164,3 +164,5 @@ and versions follow [Semantic Versioning](https://semver.org/).
   as a slow simulator.
 - A design that crashes when it first opens is fixed by the agent that made it, up to two tries, in a run that keeps
   the design as it is; one that opened before and crashes now gets Fix it.
+- A fix run gets all Codual read of the crash (the app's own frames and why it died), not only its line; the page and
+  pull requests still show the one line.
