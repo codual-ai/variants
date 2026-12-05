@@ -28,13 +28,18 @@ export class AppCrash extends Error {
 
 /**
  * The error a preview fails with when the app ended because it crashed: where the user's code crashed, from the crash
- * report, or else the signal it died of. Undefined when the simulator's log names no crash.
+ * report, or else the signal it died of, with `lastLines`, what it printed last, in its detail. Undefined when the
+ * simulator's log names no crash.
  */
-export async function crashError(launch: AppLaunch, check = launchOutcome): Promise<AppCrash | undefined> {
+export async function crashError(
+  launch: AppLaunch,
+  lastLines: readonly string[] = [],
+  check = launchOutcome,
+): Promise<AppCrash | undefined> {
   const outcome = await check(launch, { reportWaitMs: REPORT_WAIT_MS });
   if (outcome.kind !== "crashed") return undefined;
   const line = redacted(sayCrash(outcome));
-  return new AppCrash(line, crashSummary(outcome) ?? line);
+  return new AppCrash(line, crashSummary(outcome, { lastLines }) ?? line);
 }
 
 const sayCrash = ({ signal, report }: Crashed) =>

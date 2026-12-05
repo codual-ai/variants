@@ -166,3 +166,4 @@ and versions follow [Semantic Versioning](https://semver.org/).
   the design as it is; one that opened before and crashes now gets Fix it.
 - A fix run gets all Codual read of the crash (the app's own frames and why it died), not only its line; the page and
   pull requests still show the one line.
+- A fix run also gets the last lines the app printed before it crashed.
