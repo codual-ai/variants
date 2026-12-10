@@ -96,10 +96,7 @@ export function snapshotOf(input: SnapshotInput): Snapshot {
       const image = selfFix === undefined || selfFix.kind === "fixed" ? (view?.image ?? null) : null;
       const shown = {
         id: screen.id,
-        image:
-          image === null
-            ? null
-            : { kind: "real" as const, src: `${API.previews}${image.file}`, seconds: image.seconds },
+        image: image === null ? null : { src: `${API.previews}${image.file}`, seconds: image.seconds },
         regions: view?.regions ?? [],
         ...(variant.parent === null && input.layoutNote !== undefined && { layoutNote: input.layoutNote }),
       };

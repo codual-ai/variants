@@ -69,10 +69,7 @@ export const regionSchema = z.strictObject({
   inCode: z.boolean().default(true),
 });
 
-const screenImageSchema = z.discriminatedUnion("kind", [
-  z.strictObject({ kind: z.literal("sketch"), src: z.string() }),
-  z.strictObject({ kind: z.literal("real"), src: z.string(), seconds: z.number().nonnegative() }),
-]);
+const screenImageSchema = z.strictObject({ src: z.string(), seconds: z.number().nonnegative() });
 
 const previewScreenSchema = z.strictObject({
   id: z.string().min(1),

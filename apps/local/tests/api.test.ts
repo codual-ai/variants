@@ -136,7 +136,6 @@ describe("the local API", () => {
     );
     const image = shown.details["run1/1"]?.screens["react-native"]?.[0]?.image;
     expect(image).toMatchObject({
-      kind: "real",
       src: expect.stringMatching(/^\/api\/previews\/[0-9a-f]{24}\.png$/),
       seconds: 1.2,
     });

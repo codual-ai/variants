@@ -18,6 +18,9 @@ interface ScreenPickerProps {
   readonly onOpenChange: (isOpen: boolean) => void;
 }
 
+/** What the picker lists, by name: flows are named only when the app has some. */
+const listNameOf = (hasFlows: boolean) => (hasFlows ? "Screens and flows" : "Screens");
+
 /** The open screen; ⌘K or a click lists every screen and flow to search and open. */
 export function ScreenPicker({
   screens,
@@ -28,6 +31,7 @@ export function ScreenPicker({
   onOpenChange,
 }: ScreenPickerProps) {
   const open = screens.find((screen) => screen.id === current);
+  const hasFlows = screens.some((screen) => screen.kind === "flow");
   const Icon = open?.kind === "flow" ? Route : Smartphone;
   return (
     <span className="inline-flex min-w-0 items-center gap-2">
@@ -44,9 +48,10 @@ export function ScreenPicker({
           <span className="max-w-48 truncate @max-[1279px]/workspace:max-w-24">{open?.name ?? current}</span>
           <ChevronDown aria-hidden className="size-4 shrink-0 text-muted-foreground" />
         </PopoverTrigger>
-        <PopoverContent sideOffset={12} aria-label="Screens and flows" className="w-80 overflow-hidden">
+        <PopoverContent sideOffset={12} aria-label={listNameOf(hasFlows)} className="w-80 overflow-hidden">
           <ScreenList
             screens={screens}
+            hasFlows={hasFlows}
             unscanned={unscanned}
             current={current}
             onOpen={(screen) => {
@@ -63,15 +68,18 @@ export function ScreenPicker({
 
 interface ScreenListProps {
   readonly screens: readonly AppScreen[];
+  readonly hasFlows: boolean;
   readonly unscanned: string | undefined;
   readonly current: string;
   readonly onOpen: (screen: AppScreen) => void;
 }
 
-function ScreenList({ screens, unscanned, current, onOpen }: ScreenListProps) {
+function ScreenList({ screens, hasFlows, unscanned, current, onOpen }: ScreenListProps) {
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(() => Math.max(0, startIndex(screens, current)));
   const listId = useId();
+  const listName = listNameOf(hasFlows);
+  const searchLabel = `Search ${listName.toLowerCase()}`;
   const matches = screens.filter((screen) => screen.name.toLowerCase().includes(query.trim().toLowerCase()));
   const groups: readonly { readonly label: string; readonly items: readonly AppScreen[] }[] = [
     { label: "Screens", items: matches.filter((screen) => screen.kind === "screen") },
@@ -106,8 +114,8 @@ function ScreenList({ screens, unscanned, current, onOpen }: ScreenListProps) {
           aria-expanded
           aria-controls={listId}
           aria-activedescendant={activeId}
-          aria-label="Search screens and flows"
-          placeholder="Search screens and flows…"
+          aria-label={searchLabel}
+          placeholder={`${searchLabel}…`}
           value={query}
           onChange={(event) => {
             setQuery(event.target.value);
@@ -122,7 +130,7 @@ function ScreenList({ screens, unscanned, current, onOpen }: ScreenListProps) {
         ref={list}
         id={listId}
         role="listbox"
-        aria-label="Screens and flows"
+        aria-label={listName}
         className="max-h-104 overflow-auto p-1"
       >
         {ordered.length === 0 && (
@@ -165,7 +173,7 @@ function ScreenList({ screens, unscanned, current, onOpen }: ScreenListProps) {
           <Kbd keys="↵" />
           open
         </span>
-        <span className="ml-auto">Flows open in Flow mode</span>
+        {hasFlows && <span className="ml-auto">Flows open in Flow mode</span>}
       </div>
     </>
   );

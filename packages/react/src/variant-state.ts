@@ -82,7 +82,7 @@ export const isBusy = (status: PreviewStatus) =>
 
 export function platformState(details: VariantDetails | undefined, platform: Platform): PlatformState {
   const screens = details?.screens[platform] ?? [];
-  const isReal = screens.length > 0 && screens.every((screen) => screen.image?.kind === "real");
+  const isReal = screens.length > 0 && screens.every((screen) => screen.image !== null);
   return isReal ? "ready" : "rendering";
 }
 

@@ -66,7 +66,7 @@ uses the same words, so what the agent says in chat matches what the user sees.
 | **on GitHub** | Whether Codual can open pull requests for the project: its `origin` remote is on GitHub, and GitHub's `gh` command is installed and signed in. Where it isn't, the main button above the phone is **Save as branch**, and its tooltip says which is missing: "This project has no origin remote." and "The design is saved as a branch on this computer instead." | connected, linked |
 | **toast** | A short note in the bottom right corner about something that just happened, read out by screen readers. It leaves after 8 seconds, on ✕, or on Escape once nothing else is left for Escape to leave, and waits while pointed at or focused. It never takes the keyboard, comes last in Tab order, and after its Undo or ✕ the keyboard goes back to Save as branch or Copy branch. | snackbar, banner, alert |
 | **See code changes** | Under a failed preview: opens the variant's code changes. | diff, patch |
-| **preview** | The variant on the phone. A **real preview** is drawn from the real code on a simulator; a **sketch** is a quick stand-in until it's ready. | render (user-facing), snapshot, screenshot, mock, real render |
+| **preview** | The variant on the phone. It's drawn from the variant's real code. | render (user-facing), snapshot, screenshot, mock, real render |
 | **Drafting** | Your coding agent is still writing the variant. | generating, thinking, on the way (for this) |
 | **Preview in line** | The variant is written; its preview waits for the one before it ("Preview in line · 2nd"). | queued, pending |
 | **Preview on the way** | Its preview is being drawn now; after 2 minutes "Taking longer than usual". Never a timer. | rendering, building, on the way… (alone) |
