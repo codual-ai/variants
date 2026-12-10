@@ -94,19 +94,7 @@ pnpm install
 pnpm check   # lint, typecheck, test and build
 ```
 
-Inside, the code is split into packages. They're bundled into `@codual/variants` and aren't published on their own:
-
-- [`apps/local`](apps/local): the `variants` command, which runs the workspace on your machine.
-- [`packages/core`](packages/core): the variants tree, the check on what's locked and the check that keeps every
-  path Codual writes inside the project.
-- [`packages/fingerprint`](packages/fingerprint): compares a screen before and after a change, to tell what a
-  variant changed: its layout, colors and type, text or user journey.
-- [`packages/render`](packages/render): previews each variant from its real code: SwiftUI and React Native on
-  Codual's own iOS simulator, Jetpack Compose without an emulator.
-- [`packages/runner`](packages/runner): starts your coding agent in the background, with one git worktree per
-  variant, and checks each variant it submits.
-- [`packages/mcp`](packages/mcp): the tools your coding agent calls to read the ask and submit variants.
-- [`packages/react`](packages/react): the workspace page: asks, the phone and the variants tree.
+The code is split into packages under `apps/` and `packages/`, bundled into `@codual/variants`.
 
 The [Codual Variants skill](skills/variants/SKILL.md) teaches agents the workflow. User-facing words follow
 [docs/terms.md](docs/terms.md).
