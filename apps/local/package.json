@@ -1,6 +1,6 @@
 {
   "name": "@codual/variants",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Codual Variants on your machine: run it in your app's project to explore real-code variants in your browser.",
   "repository": {
     "type": "git",
