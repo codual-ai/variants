@@ -22,9 +22,24 @@ export interface AgentCommand {
   files: readonly { path: string; text: string }[];
 }
 
+/**
+ * A quick command that shows whether the agent is installed and, where it can tell, signed in; and the command
+ * that signs it in.
+ */
+export interface ReadyCheck {
+  readonly file: string;
+  readonly args: readonly string[];
+  readonly signIn: string;
+  /** What the check prints when the agent isn't signed in; absent when it can't tell. */
+  readonly signedOut?: RegExp;
+  /** Variables that sign the agent in by themselves, which its check doesn't count: when one is set, it's signed in. */
+  readonly keyVariables?: readonly string[];
+}
+
 /** One coding agent's command line. Every adapter starts the agent non-interactively in `job.runDir`. */
 export interface AgentAdapter {
   readonly name: string;
+  readonly readyCheck: ReadyCheck;
   /** Whether the agent's own sandbox or permissions keep it to the run folder. Unsandboxed agents are opt-in. */
   readonly sandboxed: boolean;
   /**
@@ -78,6 +93,12 @@ function claudeSettings(worktrees: readonly string[]): string {
  */
 export const claudeCode: AgentAdapter = {
   name: "claude-code",
+  readyCheck: {
+    file: "claude",
+    args: ["auth", "status"],
+    signIn: "claude auth login",
+    signedOut: /"loggedIn":\s*false/,
+  },
   sandboxed: true,
   passEnv: ["ANTHROPIC_", "CLAUDE_", "XDG_CONFIG_HOME"],
   command: ({ instruction, worktrees, server }) => ({
@@ -136,6 +157,13 @@ export const claudeCode: AgentAdapter = {
  */
 export const codex: AgentAdapter = {
   name: "codex",
+  readyCheck: {
+    file: "codex",
+    args: ["login", "status"],
+    signIn: "codex login",
+    signedOut: /^Not logged in/m,
+    keyVariables: ["CODEX_API_KEY", "OPENAI_API_KEY"],
+  },
   sandboxed: true,
   passEnv: ["OPENAI_", "CODEX_"],
   command: ({ instruction, runDir, server }) => ({
@@ -189,6 +217,7 @@ export const codex: AgentAdapter = {
  */
 export const cursor: AgentAdapter = {
   name: "cursor",
+  readyCheck: { file: "cursor-agent", args: ["--version"], signIn: "cursor-agent login" },
   sandboxed: false,
   passEnv: ["CURSOR_"],
   command: ({ instruction, server }) => ({

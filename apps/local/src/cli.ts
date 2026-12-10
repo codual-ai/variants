@@ -6,12 +6,14 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import {
   type AgentAdapter,
+  checkAgent,
   claudeCode,
   codex,
   cursor,
   designlaneFacts,
   findInspiration,
   type MoreFinds,
+  notReadyMessage,
   pruneRuns,
   runsFolderFor,
 } from "@codual/variants-runner";
@@ -153,6 +155,8 @@ interface Serving {
 /** Starts the workspace and its server on the project, until Ctrl+C or SIGTERM stops them. */
 async function serve({ repo, sessionFile, flags, skill, release }: Serving) {
   const agent = AGENTS[flags.agent];
+  const agentProblem = notReadyMessage(agent.label, agent.adapter, await checkAgent(agent.adapter));
+  if (agentProblem !== undefined) throw new Error(agentProblem);
   await pruneRuns();
   console.log("Reading your app…");
   const facts = await designlaneFacts.readApp(repo);

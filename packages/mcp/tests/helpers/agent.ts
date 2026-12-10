@@ -10,6 +10,7 @@ export type FakeStep =
 /** An adapter that runs `fake-agent.mjs` through these steps instead of a real, paid agent. */
 export const fakeAgent = (steps: readonly FakeStep[]): AgentAdapter => ({
   name: "fake-agent",
+  readyCheck: { file: process.execPath, args: ["-e", ""], signIn: "fake-agent login" },
   sandboxed: true,
   passEnv: [],
   command: ({ server }) => ({

@@ -172,6 +172,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - A fix run also gets the SwiftUI preview app's last requests and what servers sent back, so a crash on an unexpected
   reply can be fixed to match it. Secret headers and fields (`Authorization`, `password`, tokens) and personal data
   are hidden, as in Replay's network log.
+- `variants` checks your coding agent as it starts and says plainly when it isn't installed or isn't signed in,
+  instead of the first ask stopping early.
 
 ### Changed
 
