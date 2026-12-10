@@ -11,7 +11,7 @@ const NEW_LAYOUTS = { concept: false, layout: false, look: true, text: true, jou
 const NEW_LOOKS = { concept: false, layout: true, look: false, text: true, journey: true };
 
 /** The screen with its sections named as the Selector names its parts. */
-function labelled(sections: readonly Section[]): ScreenFacts {
+function labeled(sections: readonly Section[]): ScreenFacts {
   const facts = factsOf(sections);
   const children = facts.layout.children.map((node, index) => ({ ...node, label: LABELS[index] }));
   return { ...facts, layout: { ...facts.layout, children } };
@@ -20,8 +20,8 @@ function labelled(sections: readonly Section[]): ScreenFacts {
 const problemsOf = (sections: readonly Section[], keep = NEW_LAYOUTS) =>
   variantProblems({
     keep,
-    base: labelled(BASE),
-    candidate: labelled(sections),
+    base: labeled(BASE),
+    candidate: labeled(sections),
     earlier: [],
     mode: "explore",
   });
@@ -56,8 +56,8 @@ describe("rejection reasons", () => {
     const part = { file: "src/screen.tsx", line: 1, start: 0, end: 1000 };
     const [problem] = variantProblems({
       keep: NEW_LAYOUTS,
-      base: labelled(BASE),
-      candidate: labelled(relaid),
+      base: labeled(BASE),
+      candidate: labeled(relaid),
       earlier: [],
       part,
       mode: "explore",
@@ -83,8 +83,8 @@ describe("rejection reasons", () => {
     const fix = (sections: readonly Section[]) =>
       variantProblems({
         keep: keepAll,
-        base: labelled(BASE),
-        candidate: labelled(sections),
+        base: labeled(BASE),
+        candidate: labeled(sections),
         earlier: [],
         mode: "fix",
       });

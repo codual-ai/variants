@@ -83,7 +83,7 @@ describe("finding inspiration", () => {
     ).resolves.toEqual([other]);
   });
 
-  it("stops the agent when the search is cancelled", async () => {
+  it("stops the agent when the search is canceled", async () => {
     const cancel = new AbortController();
     const search = findInspiration("cards", {
       adapter: searching("setTimeout(() => {}, 10_000)"),

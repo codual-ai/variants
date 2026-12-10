@@ -36,6 +36,5 @@ the asks so far, the suggestions to start from and why the last action failed, p
 
 ## Known limits
 
-- In Flow mode the phone shows a flow's first screen; stepping through the rest comes with the Flow milestone.
 - Below 1024px wide (which includes 200% zoom on a small screen) the workspace shows a note asking for a wider
   window instead of its layout.

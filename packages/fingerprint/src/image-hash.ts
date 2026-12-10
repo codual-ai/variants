@@ -11,7 +11,7 @@ const BYTES_PER_PIXEL = 4;
 const HEX_DIGIT_BITS = 4;
 
 /**
- * A 64-bit difference hash: the image shrunk to 9 × 8 grey cells by averaging, then one bit per cell saying
+ * A 64-bit difference hash: the image shrunk to 9 × 8 gray cells by averaging, then one bit per cell saying
  * whether it is darker than its right neighbor. Close renders give hashes a few bits apart.
  */
 export function differenceHash(image: DecodedImage): string {
@@ -26,7 +26,7 @@ export function differenceHash(image: DecodedImage): string {
       `Can't hash the image: ${width} × ${height} RGBA needs ${width * height * BYTES_PER_PIXEL} bytes.`,
     );
   }
-  const cells = greyCells(image);
+  const cells = grayCells(image);
   let bits = "";
   for (let row = 0; row < HASH_ROWS; row++) {
     for (let column = 0; column < HASH_COLUMNS - 1; column++) {
@@ -49,7 +49,7 @@ export function hashDistance(first: string, second: string): number {
 }
 
 /** The mean brightness of each cell, reading every pixel once. */
-function greyCells({ width, height, data }: DecodedImage): Float64Array {
+function grayCells({ width, height, data }: DecodedImage): Float64Array {
   const sums = new Float64Array(HASH_COLUMNS * HASH_ROWS);
   const counts = new Float64Array(HASH_COLUMNS * HASH_ROWS);
   for (let y = 0; y < height; y++) {

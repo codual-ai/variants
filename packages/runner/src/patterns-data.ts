@@ -232,8 +232,8 @@ export const SCREEN_KINDS: readonly ScreenKind[] = [
         "are repeats finished in one tap, and typing shows answers at once. iOS: the field can sit at the bottom " +
         "near the keyboard; a scope bar when categories are clear. Android: full-screen search from a top-bar " +
         "icon, closed by back; debounce live results 200 to 300 ms; save to recents only on submit; the keyboard " +
-        'action is Search. Accessibility: the clear button is labelled; recents read "Recent search, [term]" with ' +
-        "a labelled remove; announce the suggestion count politely. Pitfalls: no way to remove a recent or clear " +
+        'action is Search. Accessibility: the clear button is labeled; recents read "Recent search, [term]" with ' +
+        "a labeled remove; announce the suggestion count politely. Pitfalls: no way to remove a recent or clear " +
         "all; saving every keystroke; long suggestion lists; the keyboard covering the last suggestions.",
       "Search landing. When: search is a main tab and people come to explore (media, stores, communities). Not " +
         "when: people almost always know what they want, or there's too little to browse. Structure: a large " +
@@ -278,7 +278,7 @@ export const SCREEN_KINDS: readonly ScreenKind[] = [
         "name, often centered, with an optional completion ring; 2 or 3 headline counts (friends, streak); cards " +
         'for stats or a streak chart, achievements, and collections as a short shelf with "See all"; an optional ' +
         'dismissible invite card. Works because: each card is a reason to come back, and "See all" keeps the page ' +
-        "short. Android: settings and edit as labelled icons in the top bar. Accessibility: charts and rings have " +
+        "short. Android: settings and edit as labeled icons in the top bar. Accessibility: charts and rings have " +
         'text values ("12-day streak"); badges have names; cards are headed. Pitfalls: empty cards for new people ' +
         "with no guidance; upsells above the person's own progress; settings reachable only by an unlabeled gear.",
       'Account hub. When: the "Me" or "Account" tab of a service app (shopping, delivery, travel, banking). Not ' +
@@ -289,7 +289,7 @@ export const SCREEN_KINDS: readonly ScreenKind[] = [
         "version and a delete-account link at the bottom. Works because: everything about the account is in one " +
         "predictable place, and the tiles shortcut what people open most. Android: pad the last row above the " +
         'navigation bar; confirm log out in a dialog. Accessibility: rows read their full label and badges ("1 ' +
-        'pending"); the identity row is one element; sign out is a labelled button, not only red text. Pitfalls: ' +
+        'pending"); the identity row is one element; sign out is a labeled button, not only red text. Pitfalls: ' +
         "referral and promo cards between the person and their orders; deletion missing or buried; a menu order " +
         "different from settings for the same items; long flat menus with no groups.",
     ],
@@ -323,7 +323,7 @@ export const SCREEN_KINDS: readonly ScreenKind[] = [
         "main button, plus a second way out (Go back, Skip) when the failure blocks a flow; an optional small error " +
         "code. Works because: the person knows it isn't their fault and has one obvious next step. Android: pull " +
         "to refresh as a second retry; transient failures as a snackbar over stale content. Accessibility: " +
-        "announce the error; Retry is a labelled button; not color or animation alone; focus stays near the " +
+        "announce the error; Retry is a labeled button; not color or animation alone; focus stays near the " +
         'failed area. Pitfalls: "Something went wrong" with no cause or remedy; a failure shown blank or as ' +
         '"No results"; throwing away what the person typed; jargon.',
     ],
@@ -339,9 +339,9 @@ export const SCREEN_KINDS: readonly ScreenKind[] = [
         '"Calculated at checkout" rather than leaving a cost out; a sticky bar with the total and a filled Checkout. ' +
         "Works because: the total is always a glance away (extra costs are the top reason carts are abandoned), " +
         "and the next step never needs hunting. iOS: physical goods are paid by card or the platform wallet, not " +
-        "in-app purchase. Android: swipe to remove with a labelled background and Undo in a snackbar; a badge on " +
+        "in-app purchase. Android: swipe to remove with a labeled background and Undo in a snackbar; a badge on " +
         'the cart tab. Accessibility: each row reads as one item ("Linen shirt, size M, black, $49, quantity 2"); ' +
-        "stepper buttons are labelled and the new count announced; remove is a button, never only a swipe. " +
+        "stepper buttons are labeled and the new count announced; remove is a button, never only a swipe. " +
         "Pitfalls: shipping or tax hidden until the end; a minus that deletes at 1 with no undo; recommendations " +
         "above the items; a last-chance upsell screen before checkout.",
       "Marketplace cart. When: items come from different sellers, each with its own shipping, minimum or " +
@@ -357,7 +357,7 @@ export const SCREEN_KINDS: readonly ScreenKind[] = [
       "One-page review checkout. When: almost always on mobile, especially for returning buyers with saved " +
         "details. Not when: a first purchase needs many new fields; collect them as short steps, then land here. " +
         'Structure: back and "Checkout"; delivery as a summary row with Change, and options as cards with a ' +
-        'date ("Arrives Tue, Jun 4"); payment as a summary row or short radio list, wallets as labelled buttons ' +
+        'date ("Arrives Tue, Jun 4"); payment as a summary row or short radio list, wallets as labeled buttons ' +
         'above the card form; promo as a collapsed row; items collapsed ("3 items"); every fee itemized and a bold ' +
         'total; a short legal line; a sticky final button with the action and amount ("Place order · $42.61"); ' +
         "then a confirmation with order number, delivery date and View order. Works because: a saved default in " +
@@ -396,7 +396,7 @@ export const SCREEN_KINDS: readonly ScreenKind[] = [
         "every message is attributed in a crowd, long messages use the full width, and threads keep side talks " +
         "out. Android: list and room side by side on wide screens. Accessibility: each row reads name, time, " +
         "message, replies and reactions, the name even when visually hidden; thread and reaction controls are " +
-        "labelled buttons. Pitfalls: avatar and name on every line; quotes instead of threads in busy rooms; no " +
+        "labeled buttons. Pitfalls: avatar and name on every line; quotes instead of threads in busy rooms; no " +
         '"New messages" line on return.',
       "Conversation list. When: more than one conversation per person. Not when: there's only one thread; open " +
         'straight into it with a "Past conversations" link. Structure: a title ("Messages"), search and a new-' +
@@ -407,7 +407,7 @@ export const SCREEN_KINDS: readonly ScreenKind[] = [
         "what, and what's unread at a glance. iOS: swipe for mute, pin, delete and read; Edit for bulk. Android: " +
         "long-press for a row menu or multi-select; two panes on tablets. Accessibility: each row is one element " +
         "(\"Jane Doe, 2 unread, muted, 'Are you coming Friday?', 1:27 PM\"); muted and pinned icons have labels; " +
-        'swipe actions are also screen-reader actions; compose is labelled "New message". Pitfalls: sponsored ' +
+        'swipe actions are also screen-reader actions; compose is labeled "New message". Pitfalls: sponsored ' +
         "rows among conversations; unread by color alone; swipe-only actions; hiding the open support thread " +
         "among closed ones.",
     ],
@@ -474,7 +474,7 @@ export const SCREEN_KINDS: readonly ScreenKind[] = [
         "Not when: it is bought, not consumed. Structure: full-bleed hero art under a transparent bar with back " +
         'and share; title and one metadata line ("2011 · Comedy · 7 seasons"); one full-width primary button ' +
         'naming the next step ("Resume S1 E3 · 18 min left", "Start lesson 1") with optional progress; 2 to 4 ' +
-        'labelled icon actions (Add to list, Share, Download); description with "More"; tags; Episodes / Related ' +
+        'labeled icon actions (Add to list, Share, Download); description with "More"; tags; Episodes / Related ' +
         "/ Details; the child list with per-item progress. Works because: the next step is one tap that says " +
         "exactly what it will do. iOS: the button inline under the title. Android: the primary action may be an " +
         "extended floating button; the top bar turns solid on scroll; long lists get swipe and multi-select; two " +

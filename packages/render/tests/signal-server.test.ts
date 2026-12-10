@@ -122,7 +122,7 @@ describe("the signal server", () => {
     expect((await post(signals, { renderId: "a", status: "rendered" })).status).toBe(204);
   });
 
-  it("waits for one render at a time, and a cancelled wait frees the slot", async () => {
+  it("waits for one render at a time, and a canceled wait frees the slot", async () => {
     const signals = await server();
     const first = signals.expect("compact-1", 2_000);
     expect(() => signals.expect("midnight-2", 2_000)).toThrow(/already waiting/);

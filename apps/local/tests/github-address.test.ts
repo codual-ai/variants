@@ -40,7 +40,7 @@ describe("a remote's address on GitHub", () => {
     ["a query", "https://github.com/acme/app.git?ref=main"],
     ["a folder on this computer", "/Users/someone/app.git"],
     ["nothing", ""],
-  ])("doesn't recognise %s", (_what, address) => {
+  ])("doesn't recognize %s", (_what, address) => {
     expect(githubAddress(address)).toBeUndefined();
   });
 });
