@@ -4,10 +4,11 @@ import type { ChipAsk, QuickAsk } from "./fixed.js";
 /** Whether asks change one screen or a whole flow. */
 export type Mode = "screen" | "flow";
 
-/** A screen's picture: a quick sketch first, then the real render from the variant's code. */
-export type ScreenImage =
-  | { readonly kind: "sketch"; readonly src: string }
-  | { readonly kind: "real"; readonly src: string; readonly seconds: number };
+/** A screen's picture, drawn from the variant's real code, and how many seconds drawing it took. */
+export interface ScreenImage {
+  readonly src: string;
+  readonly seconds: number;
+}
 
 /** A point, in pixels or in a layout's own units. */
 export interface Point {
@@ -37,7 +38,7 @@ export interface Region {
 export interface PreviewScreen {
   /** The screen's name, as used in a `Selection`. */
   readonly id: string;
-  /** `null` until a sketch or real render exists. */
+  /** `null` until the picture is drawn. */
   readonly image: ScreenImage | null;
   readonly regions: readonly Region[];
   /** Why the Selector has no parts here, when Codual can't read the screen's layout. */

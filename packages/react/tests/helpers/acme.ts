@@ -20,25 +20,26 @@ export function variant(
   return { id, parent, branch: `variants/${id}`, platforms: [...PLATFORMS], status };
 }
 
-function screen(name: string, kind: "sketch" | "real"): PreviewScreen {
+/** The variant's paywall screen, with its picture, or with none while it isn't drawn yet. */
+function screen(name: string, { isDrawn }: { readonly isDrawn: boolean }): PreviewScreen {
   return {
     id: "paywall",
-    image: kind === "real" ? { kind, src: `/${name}.jpg`, seconds: 3.6 } : { kind, src: `/${name}.jpg` },
+    image: isDrawn ? { src: `/${name}.jpg`, seconds: 3.6 } : null,
     regions: [{ id: "plans", label: "Plans", rect: { x: 0, y: 0.6, width: 1, height: 0.2 }, inCode: true }],
   };
 }
 
-function details(name: string, summary: string, androidKind: "sketch" | "real" = "real"): VariantDetails {
+function details(name: string, summary: string, { isAndroidDrawn = true } = {}): VariantDetails {
   return {
     name,
     summary,
     isFixing: false,
     screens: {
-      ios: [screen(name, "real")],
-      android: [screen(name, androidKind)],
-      "react-native": [screen(name, "real")],
+      ios: [screen(name, { isDrawn: true })],
+      android: [screen(name, { isDrawn: isAndroidDrawn })],
+      "react-native": [screen(name, { isDrawn: true })],
     },
-    seconds: androidKind === "real" ? 12 : null,
+    seconds: isAndroidDrawn ? 12 : null,
   };
 }
 
@@ -101,8 +102,8 @@ export function acmeSnapshot(): VariantsSnapshot {
     details: {
       original: details("Current", "main"),
       dark: details("Dark premium", "near-black with gold accents"),
-      minimal: details("Warm minimal", "soft cream, muted brown type", "sketch"),
-      sage: details("Fresh sage", "pale green, calm and light", "sketch"),
+      minimal: details("Warm minimal", "soft cream, muted brown type", { isAndroidDrawn: false }),
+      sage: details("Fresh sage", "pale green, calm and light", { isAndroidDrawn: false }),
     },
     asks: [ask],
     queue: { asks: [], isHeld: false },

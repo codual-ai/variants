@@ -1,8 +1,8 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { VariantsWorkspace } from "../src/workspace/variants-workspace.js";
-import { fakeSource } from "./helpers/acme.js";
+import { acmeSnapshot, fakeSource } from "./helpers/acme.js";
 import { card, renderWorkspace } from "./helpers/render.js";
 
 const selector = () => screen.getByRole("button", { name: /^Selector/ });
@@ -40,6 +40,25 @@ describe("VariantsWorkspace keyboard", () => {
     expect(document.activeElement).toBe(document.body);
     await user.keyboard("{Meta>}k{/Meta}");
     expect(await screen.findByRole("dialog", { name: "Screens and flows" })).toBeVisible();
+  });
+
+  it("names only screens in the picker when the app has no flows", async () => {
+    const user = userEvent.setup();
+    const snapshot = acmeSnapshot();
+    const screensOnly = {
+      ...snapshot,
+      project: {
+        ...snapshot.project,
+        screens: snapshot.project.screens.filter((each) => each.kind === "screen"),
+      },
+    };
+    render(
+      <VariantsWorkspace source={fakeSource(screensOnly).source} theme="light" onThemeChange={vi.fn()} />,
+    );
+    await user.keyboard("{Meta>}k{/Meta}");
+    const picker = await screen.findByRole("dialog", { name: "Screens" });
+    expect(within(picker).getByRole("combobox", { name: "Search screens" })).toBeVisible();
+    expect(within(picker).queryByText("Flows open in Flow mode")).not.toBeInTheDocument();
   });
 
   it("leaves ⌘K to another part of the page, and to a key press something else already handled", async () => {

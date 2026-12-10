@@ -16,12 +16,11 @@ export interface PhoneProps {
 }
 
 /**
- * A screen in a phone: an Android frame for Android, an iOS frame otherwise. A sketch gets a dashed outline and muted
- * colors, and a screen with nothing rendered yet shows its placeholder.
+ * A screen in a phone: an Android frame for Android, an iOS frame otherwise. A screen with nothing drawn yet shows its
+ * placeholder.
  */
 export function Phone({ platform, image, height, alt, placeholder, className, children }: PhoneProps) {
   const isAndroid = platform === "android";
-  const isSketch = image?.kind === "sketch";
   return (
     <div
       style={{ "--phone-h": height } as CSSProperties}
@@ -30,8 +29,6 @@ export function Phone({ platform, image, height, alt, placeholder, className, ch
         isAndroid
           ? "rounded-[calc(var(--phone-h)*42/844)] p-[calc(var(--phone-h)*10/844)]"
           : "rounded-[calc(var(--phone-h)*60/844)] p-[calc(var(--phone-h)*11/844)]",
-        isSketch &&
-          "border-[max(1.5px,calc(var(--phone-h)*5/844))] border-dashed border-input bg-transparent p-[calc(var(--phone-h)*6/844)] shadow-none inset-ring-0",
         className,
       )}
     >
@@ -44,14 +41,7 @@ export function Phone({ platform, image, height, alt, placeholder, className, ch
         {image === null ? (
           (placeholder ?? <div aria-hidden className="size-full bg-muted" />)
         ) : (
-          <img
-            src={image.src}
-            alt={alt}
-            className={cn(
-              "block size-full object-cover",
-              isSketch && "opacity-80 saturate-[.35] contrast-[.92]",
-            )}
-          />
+          <img src={image.src} alt={alt} className="block size-full object-cover" />
         )}
         {children}
       </div>
