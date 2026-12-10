@@ -10,6 +10,7 @@ export { HostBusyError } from "./host-lock.js";
 export {
   type Appearance,
   appearanceSchema,
+  isAliasPrefix,
   isRelativePath,
   parseJob,
   type RenderJob,
@@ -20,7 +21,9 @@ export {
   variantInputSchema,
 } from "./job.js";
 export type { Renderer } from "./renderer.js";
+export { importedNames } from "./rn/imports.js";
 export { createReactNativeRenderer, type ReactNativeRendererOptions } from "./rn/renderer.js";
+export { localTarget, resolveFile } from "./rn/stubs.js";
 export { type ElementRole, type Rect, type ScreenElement, screenElementSchema } from "./screen-elements.js";
 export { DEFAULT_DEVICE } from "./simulator-host.js";
 export { createSwiftUIRenderer, type SwiftUIRendererOptions } from "./swiftui/renderer.js";

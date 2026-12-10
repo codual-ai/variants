@@ -31,6 +31,7 @@
     "@modelcontextprotocol/sdk": "1.32.2",
     "designlane": "0.6.0",
     "smol-toml": "1.9.1",
+    "typescript": "5.9.3",
     "zod": "4.6.7"
   },
   "devDependencies": {
