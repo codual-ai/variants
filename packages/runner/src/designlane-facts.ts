@@ -180,7 +180,7 @@ function layoutOf(
   }
   const labeledLayout = (view: string) => {
     const layout = app.layoutOf(view);
-    return layout === undefined ? undefined : labelled(layout, labelsByView.get(view) ?? new Map());
+    return layout === undefined ? undefined : labeled(layout, labelsByView.get(view) ?? new Map());
   };
   const view = selection.kind === "part" ? (parts[0]?.view ?? screen) : screen;
   const layout = labeledLayout(view);
@@ -234,9 +234,9 @@ const fileStart = (files: readonly string[]): CodeSpan => ({
 });
 
 /** `node` and everything in it, each of the screen's main parts with its label, so reasons can name it. */
-const labelled = (node: LayoutNode, labels: ReadonlyMap<string, string>): LayoutNode => {
+const labeled = (node: LayoutNode, labels: ReadonlyMap<string, string>): LayoutNode => {
   const label = labels.get(node.id);
-  const children = node.children.map((child) => labelled(child, labels));
+  const children = node.children.map((child) => labeled(child, labels));
   return label === undefined ? { ...node, children } : { ...node, label, children };
 };
 

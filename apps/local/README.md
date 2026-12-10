@@ -64,7 +64,7 @@ Options: `--agent claude-code|codex` (Cursor only with `--allow-unsandboxed-agen
 - `variants setup codex` refuses, rather than guesses at, a `.codex/config.toml` whose `variants` table has a quoted
   name or a comment after its header; set the server by hand there.
 - On GitHub means a `github.com` or GitHub Enterprise Cloud (`*.ghe.com`) address written in full as the `origin`
-  remote. GitHub Enterprise Server hosts, SSH host aliases and addresses holding a password aren't recognised, and
+  remote. GitHub Enterprise Server hosts, SSH host aliases and addresses holding a password aren't recognized, and
   `gh` must be able to read its sign-in without asking (a locked keyring on Linux stops it).
 - SwiftUI and React Native previews need macOS with Xcode. Elsewhere those variants still appear, without pictures,
   and the workspace says why.

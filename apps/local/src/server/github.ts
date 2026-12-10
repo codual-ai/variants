@@ -31,7 +31,7 @@ export async function githubStatus(repo: string, timeoutMs?: number): Promise<Gi
   if (address.trim() === "") return notOnGithub("This project has no origin remote.");
   const found = githubAddress(address.trim());
   if (found === undefined)
-    return notOnGithub("This project's origin remote isn't recognised as a GitHub address.");
+    return notOnGithub("This project's origin remote isn't recognized as a GitHub address.");
   try {
     // Prints the token when signed in, which is thrown away; fails when not.
     await gh(repo, ["auth", "token", "--hostname", found.host], { timeoutMs });

@@ -156,7 +156,7 @@ describe.each(PLATFORM_NAMES)("near copies on %s", (platform) => {
 });
 
 describe("naming sections", () => {
-  const labelled = (facts: ScreenFacts, labels: readonly string[]): ScreenFacts => ({
+  const labeled = (facts: ScreenFacts, labels: readonly string[]): ScreenFacts => ({
     ...facts,
     layout: {
       ...facts.layout,
@@ -166,14 +166,14 @@ describe("naming sections", () => {
   const labels = ["Header", "Plans section", "Benefits", "Actions", "Footer"];
 
   it("names a changed or removed section by its part's label", () => {
-    const base = labelled(factsFor("react-native", paywall()), labels);
-    const relaid = labelled(factsFor("react-native", withKind(paywall(), [REGION.plans], "grid")), labels);
+    const base = labeled(factsFor("react-native", paywall()), labels);
+    const relaid = labeled(factsFor("react-native", withKind(paywall(), [REGION.plans], "grid")), labels);
     expect(differingChoices(base, relaid, NEW_LAYOUTS)).toEqual(['the layout of "Plans section"']);
     const fewer = editPart(paywall(), [], (root) => ({
       ...root,
       children: (root.children ?? []).slice(0, -1),
     }));
-    const shorter = labelled(factsFor("react-native", fewer), labels);
+    const shorter = labeled(factsFor("react-native", fewer), labels);
     expect(differingChoices(base, shorter, NEW_LAYOUTS)).toEqual(['"Footer" removed']);
   });
 });

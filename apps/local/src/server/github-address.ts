@@ -40,7 +40,7 @@ function ownerAndName(pathname: string): string | undefined {
 }
 
 /**
- * The place on GitHub a remote's address names, or undefined when it isn't recognised as one: another host, a port,
+ * The place on GitHub a remote's address names, or undefined when it isn't recognized as one: another host, a port,
  * an SSH alias for the host, or a name or password written into it.
  */
 export function githubAddress(address: string): GithubRepo | undefined {

@@ -4,7 +4,7 @@ import { type DecodedImage, differenceHash, hashDistance, SAME_RENDER_DISTANCE }
 const WIDTH = 90;
 const HEIGHT = 160;
 
-/** An opaque image whose grey level at each pixel is `shade(x, y)`. */
+/** An opaque image whose gray level at each pixel is `shade(x, y)`. */
 function image(shade: (x: number, y: number) => number, width = WIDTH, height = HEIGHT): DecodedImage {
   const data = new Uint8Array(width * height * 4);
   for (let y = 0; y < height; y++) {

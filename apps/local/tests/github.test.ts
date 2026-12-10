@@ -67,13 +67,13 @@ describe("whether the project is on GitHub", () => {
     ["holds a name and password", "https://someone:gho_secret@github.com/acme/app.git"],
     ["names the host by an SSH alias", "work:acme/app.git"],
     ["is somewhere else", "https://example.com/acme/app.git"],
-  ])("says the address isn't recognised, and never shows it, when origin %s", async (_what, url) => {
+  ])("says the address isn't recognized, and never shows it, when origin %s", async (_what, url) => {
     const { workspace, app } = await servedWorkspace();
     gitIn(app.repo, "remote", "add", "origin", url);
     await workspace.checkGithub();
     expect(workspace.snapshot().project.github).toEqual({
       ok: false,
-      reason: "This project's origin remote isn't recognised as a GitHub address.",
+      reason: "This project's origin remote isn't recognized as a GitHub address.",
     });
   });
 

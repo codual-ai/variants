@@ -21,7 +21,7 @@ export interface AskDraft {
   /** Empties the box once an ask is sent. */
   readonly clear: () => void;
   readonly contents: DraftContents;
-  /** Puts back what the box held, as when an edit is cancelled. */
+  /** Puts back what the box held, as when an edit is canceled. */
   readonly restore: (contents: DraftContents) => void;
 }
 

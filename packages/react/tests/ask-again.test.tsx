@@ -313,7 +313,7 @@ describe("Edit", () => {
     );
   });
 
-  it("drops images that finish loading after the edit was cancelled", async () => {
+  it("drops images that finish loading after the edit was canceled", async () => {
     const release = serveImagesLater();
     const { user } = renderWorkspace(fakeSource(twoRounds()));
     await user.click(screen.getByRole("button", { name: "Add image" }));

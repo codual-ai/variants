@@ -66,7 +66,7 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - References: add up to 4 images (png, jpg or webp) or links to an ask; your agent sees them in `get_context` and
   borrows their pattern or feel, never a brand.
 - Find inspiration, the engine: `POST /api/find` has your coding agent search the web, with only its web tools,
-  for 16 to 24 real-world examples to borrow style from; cancelling or closing Codual stops it.
+  for 16 to 24 real-world examples to borrow style from; canceling or closing Codual stops it.
 - Find inspiration, in the workspace: ✨ in the ask box opens a board of finds over the phone. Codual
   saves each find's picture in memory for the board, never on disk, and only from public addresses; ♥ adds the
   picture to your ask, credited to its page; "Find more" keeps what you liked and finds more like it.

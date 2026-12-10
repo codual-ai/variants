@@ -4,13 +4,13 @@ import { carriedSwift } from "../src/server/swift-sources.js";
 
 const SCREEN = "App/Views/AccountScreen.swift";
 const ACCOUNT = `import SwiftUI
-import FirebaseAuth
+import CloudAuth
 
 struct AccountScreen: View {
     var session: Session
     // Ledger is only named in a comment.
     var body: some View {
-        Button("Google") { session.signIn(with: .google); Haptics.select(); _ = Auth.auth() }
+        Button("Passkey") { session.signIn(with: .passkey); Haptics.select(); _ = Auth.current() }
     }
 }
 `;
@@ -26,7 +26,7 @@ describe("the Swift files a preview carries", () => {
       "App/Model/Session.swift": "@Observable final class Session {\n    var account: Account?\n}\n",
       "App/Model/Session+SignIn.swift":
         "extension Session {\n    func signIn(with method: SignInMethod) {}\n}\n",
-      "App/Model/Account.swift": "struct Account {}\nenum SignInMethod { case google }\n",
+      "App/Model/Account.swift": "struct Account {}\nenum SignInMethod { case passkey }\n",
       "App/Views/Haptics.swift": "@MainActor\nenum Haptics {\n    static func select() {}\n}\n",
       "App/Ledger.swift": "struct Ledger {}\n",
       "App/RummyApp.swift": "@main\nstruct RummyApp: App {}\nextension Session {}\n",
