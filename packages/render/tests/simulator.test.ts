@@ -56,7 +56,7 @@ describe("Codual's own simulator", () => {
 
   it("launches the app with what it prints going, unbuffered, to a file, when asked", async () => {
     const xcrun = await fakeXcrun([]);
-    expect(await launch("MINE-1", "dev.variants.host", ["-Flag"], "/tmp/out.log")).toBe(4242);
+    expect(await launch("MINE-1", "dev.variants.host", ["-Flag"], { output: "/tmp/out.log" })).toBe(4242);
     const calls = await xcrun.calls();
     expect(calls).toContainEqual([
       "simctl",
@@ -68,6 +68,16 @@ describe("Codual's own simulator", () => {
       "-Flag",
     ]);
     expect(calls).toContainEqual(["env", "SIMCTL_CHILD_NSUnbufferedIO", "YES"]);
+  });
+
+  it("launches the app with the variables it's given, and none of its own when given none", async () => {
+    const xcrun = await fakeXcrun([]);
+    await launch("MINE-1", "dev.variants.host", [], {
+      environment: { CODUAL_REPLAY_NETLOG: "/tmp/network.jsonl" },
+    });
+    await launch("MINE-1", "dev.variants.host", []);
+    const variables = (await xcrun.calls()).filter((call) => call[0] === "env");
+    expect(variables).toEqual([["env", "SIMCTL_CHILD_CODUAL_REPLAY_NETLOG", "/tmp/network.jsonl"]]);
   });
 
   it("explains when no runtime supports the device type", async () => {

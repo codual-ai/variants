@@ -1,7 +1,7 @@
 import { writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
-import type { AppLaunch, LaunchOutcome } from "@codual/replay/crash";
+import type { AppLaunch, LaunchOutcome, NetworkEntry } from "@codual/replay/crash";
 import { describe, expect, it, vi } from "vitest";
 import { AppCrash, crashError } from "../src/app-crash.js";
 import { lastPrintedLines } from "../src/app-output.js";
@@ -11,6 +11,20 @@ import type { ReportedElement } from "../src/screen-elements.js";
 import type { Expectation } from "../src/signal-server.js";
 import { tempDir } from "./helpers/temp.js";
 
+const CART_REQUEST: NetworkEntry = {
+  startedAt: 1_500,
+  durationMs: 80,
+  method: "GET",
+  url: "https://api.example.com/cart",
+  request: { headers: {} },
+  outcome: {
+    kind: "response",
+    status: 200,
+    headers: {},
+    body: { kind: "text", text: '{"amount": {"value": 12.5}}', bytes: 27, truncated: false },
+  },
+};
+
 const APP: RunningApp = {
   udid: "MINE-1",
   bundleId: "dev.variants.host",
@@ -18,6 +32,7 @@ const APP: RunningApp = {
   appPath: "/tmp/VariantsHost.app",
   launchedAt: 1_000,
   output: "/tmp/app-output.log",
+  network: { environment: {}, stop: async () => [CART_REQUEST] },
 };
 const CRASH_LINE = "The app crashed: EXC_BREAKPOINT in StickerDeck.card(at:) (StickerDeck.swift:42).";
 const SLOW = new Error('The screen didn\'t render: no "rendered" signal within 20 s.');
@@ -43,12 +58,12 @@ describe("a render whose app may crash", () => {
     const waiting = expectation(never());
     const crashed = watch(2_000, new AppCrash(CRASH_LINE, CRASH_LINE));
     await expect(renderedUnlessCrashed(waiting, APP, crashed)).rejects.toThrow(CRASH_LINE);
-    const { output: _output, ...launched } = APP;
+    const { output: _output, network: _network, ...launched } = APP;
     expect(crashed.lastPrintedLines).toHaveBeenCalledWith(APP.output);
-    expect(crashed.crashError).toHaveBeenCalledWith({ ...launched, exitedAt: 2_000 }, [
-      "Dealing 52 cards",
-      "Showing card 52",
-    ]);
+    expect(crashed.crashError).toHaveBeenCalledWith(
+      { ...launched, exitedAt: 2_000 },
+      { lastLines: ["Dealing 52 cards", "Showing card 52"], requests: [CART_REQUEST] },
+    );
     expect(waiting.cancel).toHaveBeenCalled();
   });
 
@@ -58,9 +73,10 @@ describe("a render whose app may crash", () => {
       lastPrintedLines: async () => Promise.reject(new Error("EACCES")),
     };
     await expect(renderedUnlessCrashed(expectation(never()), APP, crashed)).rejects.toThrow(CRASH_LINE);
-    expect(crashed.crashError).toHaveBeenCalledWith(expect.anything(), [
-      "Codual couldn't read what the app printed: EACCES",
-    ]);
+    expect(crashed.crashError).toHaveBeenCalledWith(expect.anything(), {
+      lastLines: ["Codual couldn't read what the app printed: EACCES"],
+      requests: [CART_REQUEST],
+    });
   });
 
   it("keeps waiting, so a slow simulator is still tried again, when the app ended without crashing", async () => {
@@ -92,7 +108,7 @@ describe("a render whose app may crash", () => {
 });
 
 describe("the crash a preview fails with", () => {
-  const { output: _output, ...launched } = APP;
+  const { output: _output, network: _network, ...launched } = APP;
   const launch: AppLaunch = { ...launched, exitedAt: 2_000 };
   const crashed = (
     report: Extract<LaunchOutcome, { kind: "crashed" }>["report"],
@@ -108,12 +124,12 @@ describe("the crash a preview fails with", () => {
       frames: ["StickerDeck.card(at:) (StickerDeck.swift:42)"],
       time: "",
     };
-    const error = await crashError(launch, [], crashed({ kind: "found", summary, text: "" }));
+    const error = await crashError(launch, {}, crashed({ kind: "found", summary, text: "" }));
     expect(error?.message).toBe(
       "The app crashed: EXC_BREAKPOINT at StickerDeck.card(at:) (StickerDeck.swift:42).",
     );
     const inHome = { exception: `EXC_BAD_ACCESS at ${homedir()}/Shop`, frames: [], time: "" };
-    const hidden = await crashError(launch, [], crashed({ kind: "found", summary: inHome, text: "" }));
+    const hidden = await crashError(launch, {}, crashed({ kind: "found", summary: inHome, text: "" }));
     expect(hidden?.message).toBe("The app crashed: EXC_BAD_ACCESS at ~/Shop.");
   });
 
@@ -127,7 +143,7 @@ describe("the crash a preview fails with", () => {
       ],
       time: "2026-12-04 10:00:00 -0800",
     };
-    const error = await crashError(launch, [], crashed({ kind: "found", summary, text: "" }));
+    const error = await crashError(launch, {}, crashed({ kind: "found", summary, text: "" }));
     expect(error?.message).toBe(
       "The app crashed: Index out of range at StickerDeck.card(at:) (StickerDeck.swift:42).",
     );
@@ -136,7 +152,7 @@ describe("the crash a preview fails with", () => {
     expect(error?.detail).toContain("SIGTRAP");
     const printed = await crashError(
       launch,
-      ["Dealing 52 cards", `Saved to ${homedir()}/deck.json`],
+      { lastLines: ["Dealing 52 cards", `Saved to ${homedir()}/deck.json`] },
       crashed({ kind: "found", summary, text: "" }),
     );
     expect(printed?.detail).toContain("The app's last printed lines");
@@ -149,7 +165,7 @@ describe("the crash a preview fails with", () => {
     const summary = { exception: "EXC_BREAKPOINT", frames: [], time: "" };
     const error = await crashError(
       launch,
-      ["Dealing 52 cards", `Saved to ${homedir()}/deck.json`],
+      { lastLines: ["Dealing 52 cards", `Saved to ${homedir()}/deck.json`] },
       crashed({ kind: "found", summary, text: "" }, [
         "Fatal error: Index out of range",
         "Saved to ~/deck.json",
@@ -162,7 +178,7 @@ describe("the crash a preview fails with", () => {
     const long = "d".repeat(1_200);
     const cut = await crashError(
       launch,
-      [long],
+      { lastLines: [long] },
       crashed({ kind: "found", summary, text: "" }, [`${long.slice(0, 1_000)}…`]),
     );
     expect(cut?.detail).not.toContain("…");
@@ -173,14 +189,27 @@ describe("the crash a preview fails with", () => {
     const long = Array.from({ length: 4 }, (_, index) => `${index}`.repeat(1_000));
     const error = await crashError(
       launch,
-      ["Deck ready"],
+      { lastLines: ["Deck ready"] },
       crashed({ kind: "found", summary, text: "" }, long),
     );
     expect(error?.detail.endsWith("Deck ready")).toBe(true);
   });
 
+  it("adds the app's last requests and what came back, above what it logged and printed", async () => {
+    const summary = { exception: "EXC_BREAKPOINT", frames: [], time: "" };
+    const error = await crashError(
+      launch,
+      { lastLines: ["Pay tapped"], requests: [CART_REQUEST] },
+      crashed({ kind: "found", summary, text: "" }),
+    );
+    expect(error?.detail).toContain(
+      'GET 200 https://api.example.com/cart\n  response: {"amount": {"value": 12.5}}\nThe app\'s last printed lines',
+    );
+    expect(error?.detail.endsWith("Pay tapped")).toBe(true);
+  });
+
   it("is the signal alone when no report came in time", async () => {
-    const error = await crashError(launch, [], crashed({ kind: "not-found", reason: "No report." }));
+    const error = await crashError(launch, {}, crashed({ kind: "not-found", reason: "No report." }));
     expect(error?.message).toBe("The app crashed: SIGTRAP.");
   });
 
@@ -190,7 +219,7 @@ describe("the crash a preview fails with", () => {
     { kind: "unknown", reason: "No log." },
   ])("is none when the log names no crash: %j", async (outcome) => {
     const systemLines = vi.fn(async () => ["never read"]);
-    expect(await crashError(launch, [], { outcome: async () => outcome, systemLines })).toBeUndefined();
+    expect(await crashError(launch, {}, { outcome: async () => outcome, systemLines })).toBeUndefined();
     expect(systemLines).not.toHaveBeenCalled();
   });
 });

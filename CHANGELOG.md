@@ -169,6 +169,9 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - A fix run also gets the last lines the app printed before it crashed.
 - A fix run also gets what the app wrote to the system log (`Logger`, `os_log`, `NSLog`) before it crashed, and a crash
   from an exception nothing caught names its reason, such as `index 5 beyond bounds`, not only `EXC_CRASH`.
+- A fix run also gets the SwiftUI preview app's last requests and what servers sent back, so a crash on an unexpected
+  reply can be fixed to match it. Secret headers and fields (`Authorization`, `password`, tokens) and personal data
+  are hidden, as in Replay's network log.
 
 ### Fixed
 
