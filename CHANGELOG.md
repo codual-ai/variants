@@ -169,3 +169,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - A fix run also gets the last lines the app printed before it crashed.
 - A fix run also gets what the app wrote to the system log (`Logger`, `os_log`, `NSLog`) before it crashed, and a crash
   from an exception nothing caught names its reason, such as `index 5 beyond bounds`, not only `EXC_CRASH`.
+
+### Fixed
+
+- On macOS 27, a SwiftUI preview carries the app's own types again instead of stubbing them all: newer git
+  found no declarations with the search Codual used.
