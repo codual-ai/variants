@@ -94,8 +94,13 @@ describe("a render whose app may crash", () => {
 describe("the crash a preview fails with", () => {
   const { output: _output, ...launched } = APP;
   const launch: AppLaunch = { ...launched, exitedAt: 2_000 };
-  const crashed = (report: Extract<LaunchOutcome, { kind: "crashed" }>["report"]) => async () =>
-    ({ kind: "crashed", signal: "SIGTRAP", report }) as const;
+  const crashed = (
+    report: Extract<LaunchOutcome, { kind: "crashed" }>["report"],
+    systemLines: string[] = [],
+  ) => ({
+    outcome: async () => ({ kind: "crashed", signal: "SIGTRAP", report }) as const,
+    systemLines: async () => systemLines,
+  });
 
   it("is the line where the user's code crashed, from the crash report, with no home folder", async () => {
     const summary = {
@@ -140,6 +145,40 @@ describe("the crash a preview fails with", () => {
     expect(error?.detail).not.toContain(homedir());
   });
 
+  it("adds what the app wrote to the system log before what it printed, once each", async () => {
+    const summary = { exception: "EXC_BREAKPOINT", frames: [], time: "" };
+    const error = await crashError(
+      launch,
+      ["Dealing 52 cards", `Saved to ${homedir()}/deck.json`],
+      crashed({ kind: "found", summary, text: "" }, [
+        "Fatal error: Index out of range",
+        "Saved to ~/deck.json",
+      ]),
+    );
+    expect(error?.detail).toContain(
+      "Fatal error: Index out of range\nDealing 52 cards\nSaved to ~/deck.json",
+    );
+    expect(error?.detail.match(/Saved to/g)).toHaveLength(1);
+    const long = "d".repeat(1_200);
+    const cut = await crashError(
+      launch,
+      [long],
+      crashed({ kind: "found", summary, text: "" }, [`${long.slice(0, 1_000)}…`]),
+    );
+    expect(cut?.detail).not.toContain("…");
+  });
+
+  it("keeps what the app printed when long system log lines would crowd it out", async () => {
+    const summary = { exception: "EXC_BREAKPOINT", frames: [], time: "" };
+    const long = Array.from({ length: 4 }, (_, index) => `${index}`.repeat(1_000));
+    const error = await crashError(
+      launch,
+      ["Deck ready"],
+      crashed({ kind: "found", summary, text: "" }, long),
+    );
+    expect(error?.detail.endsWith("Deck ready")).toBe(true);
+  });
+
   it("is the signal alone when no report came in time", async () => {
     const error = await crashError(launch, [], crashed({ kind: "not-found", reason: "No report." }));
     expect(error?.message).toBe("The app crashed: SIGTRAP.");
@@ -150,7 +189,9 @@ describe("the crash a preview fails with", () => {
     { kind: "unclear", reason: "SIGKILL" },
     { kind: "unknown", reason: "No log." },
   ])("is none when the log names no crash: %j", async (outcome) => {
-    expect(await crashError(launch, [], async () => outcome)).toBeUndefined();
+    const systemLines = vi.fn(async () => ["never read"]);
+    expect(await crashError(launch, [], { outcome: async () => outcome, systemLines })).toBeUndefined();
+    expect(systemLines).not.toHaveBeenCalled();
   });
 });
 
