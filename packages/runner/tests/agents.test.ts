@@ -12,7 +12,7 @@ import {
   DEFAULT_AGENTS,
 } from "../src/index.js";
 import { directionSchema } from "../src/plan.js";
-import { nodeAgent, SERVER, SKILL } from "./helpers/agent.js";
+import { nodeAgent, PASSING_CHECK, SERVER, SKILL } from "./helpers/agent.js";
 import { NEW_LAYOUTS, startRun, statusOf } from "./helpers/runs.js";
 
 const EXPLORE = { mode: "explore", count: 3, keep: NEW_LAYOUTS } as const;
@@ -217,6 +217,7 @@ describe("running the agent in the background", () => {
     const { run } = await startRun();
     const missing: AgentAdapter = {
       name: "missing-agent",
+      readyCheck: PASSING_CHECK,
       sandboxed: true,
       passEnv: [],
       command: () => ({ file: "variants-no-such-agent", args: [], env: {}, files: [] }),
@@ -234,6 +235,7 @@ describe("running the agent in the background", () => {
     const { run } = await startRun();
     const escaping: AgentAdapter = {
       name: "escaping-agent",
+      readyCheck: PASSING_CHECK,
       sandboxed: true,
       passEnv: [],
       command: () => ({

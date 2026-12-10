@@ -6,10 +6,12 @@ export {
   codex,
   cursor,
   DEFAULT_AGENTS,
+  type ReadyCheck,
   TOOL_NAMES,
   type ToolServer,
 } from "./adapters.js";
 export type { AgentExit, AgentProcess } from "./agent-process.js";
+export { type AgentReadiness, checkAgent, notReadyMessage } from "./agent-ready.js";
 export { designlaneFacts } from "./designlane-facts.js";
 export {
   type AppFacts,

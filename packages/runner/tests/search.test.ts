@@ -2,6 +2,7 @@ import { readdir } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 import { type AgentAdapter, claudeCode, codex, findInspiration } from "../src/index.js";
 import { findsIn, searchInstruction } from "../src/search.js";
+import { PASSING_CHECK } from "./helpers/agent.js";
 import { tempDir } from "./helpers/repo.js";
 
 const FIND = {
@@ -13,6 +14,7 @@ const instruction = searchInstruction("cards");
 
 const searching = (script: string): AgentAdapter => ({
   name: "fake-agent",
+  readyCheck: PASSING_CHECK,
   sandboxed: true,
   passEnv: [],
   command: () => {

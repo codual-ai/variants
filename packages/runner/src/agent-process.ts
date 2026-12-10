@@ -11,7 +11,8 @@ const STOP_GRACE_MS = 5_000;
 // What any agent needs to find its tools, its login and a temporary folder.
 const BASE_ENV = ["PATH", "HOME", "USER", "LOGNAME", "LANG", "LC_ALL", "TMPDIR", "TERM", "SYSTEMROOT"];
 
-function allowedEnv(passEnv: readonly string[]): Record<string, string> {
+/** The environment an agent runs with: the basics, plus the variables `passEnv` names. */
+export function agentEnv(passEnv: readonly string[]): Record<string, string> {
   const prefixes = passEnv.filter((name) => name.endsWith("_"));
   const names = Object.keys(process.env).filter((name) => prefixes.some((prefix) => name.startsWith(prefix)));
   return pickEnv([...BASE_ENV, ...passEnv.filter((name) => !name.endsWith("_")), ...names]);
@@ -50,7 +51,7 @@ export function startAgentProcess(command: AgentCommand, options: AgentProcessOp
   const out = options.stdoutFile === undefined ? log : createWriteStream(options.stdoutFile, { mode: 0o600 });
   const child = spawn(command.file, [...command.args], {
     cwd: options.cwd,
-    env: { ...allowedEnv(options.passEnv), ...command.env },
+    env: { ...agentEnv(options.passEnv), ...command.env },
     stdio: ["ignore", "pipe", "pipe"],
     detached: true,
     shell: false,
