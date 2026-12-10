@@ -1,3 +1,4 @@
+import { request } from "node:http";
 import { afterEach, describe, expect, it } from "vitest";
 import { type SignalServer, startSignalServer } from "../src/signal-server.js";
 
@@ -29,14 +30,40 @@ describe("the signal server", () => {
     await waiting.rendered;
   });
 
-  it("serves the published request to a host that polls for it, and nothing before one is published", async () => {
+  it("gives a host that asks the published request at once, when it shows another or none", async () => {
     const signals = await server();
-    expect((await fetch(signals.requestUrl)).status).toBe(204);
     signals.publish({ variant: "compact", renderId: "compact-1" });
     expect(await (await fetch(signals.requestUrl)).json()).toEqual({
       variant: "compact",
       renderId: "compact-1",
     });
+    expect(await (await fetch(`${signals.requestUrl}?after=warm-up`)).json()).toMatchObject({
+      renderId: "compact-1",
+    });
+  });
+
+  it("answers a held ask with nothing new after a while, and holds one while nothing is published", async () => {
+    const signals = await startSignalServer({ holdMs: 50 });
+    try {
+      expect((await fetch(signals.requestUrl)).status).toBe(204);
+      signals.publish({ variant: "compact", renderId: "compact-1" });
+      expect((await fetch(`${signals.requestUrl}?after=compact-1`)).status).toBe(204);
+    } finally {
+      await signals.close();
+    }
+  });
+
+  it("refuses an ask whose address can't be read, or that isn't for the next render", async () => {
+    const signals = await server();
+    const { port } = new URL(signals.requestUrl);
+    const statusOf = (path: string) =>
+      new Promise<number | undefined>((resolve, reject) => {
+        request({ host: "127.0.0.1", port, path }, (response) => resolve(response.statusCode))
+          .on("error", reject)
+          .end();
+      });
+    expect(await statusOf("//[")).toBe(400);
+    expect(await statusOf("/signal")).toBe(404);
   });
 
   it("rejects with the app's error for this render", async () => {

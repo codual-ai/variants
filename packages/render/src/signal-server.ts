@@ -1,8 +1,11 @@
 import { createServer, type IncomingMessage } from "node:http";
 import { z } from "zod";
+import { createNextRender, type RenderRequest } from "./next-render.js";
 import { type ReportedElement, readElements } from "./screen-elements.js";
 
 const MAX_BODY_BYTES = 256 * 1024;
+/** Where a host app asks for its next render. */
+const REQUEST_PATH = "/request";
 const MAX_MESSAGE_CHARS = 2_000;
 // biome-ignore lint/suspicious/noControlCharactersInRegex: Metro's messages carry terminal color codes.
 const TERMINAL_COLORS = /\u001b\[[0-9;]*m/g;
@@ -30,10 +33,13 @@ type Signal = z.infer<typeof signalSchema>;
 export interface SignalServer {
   /** Where the harness app posts its signals. */
   readonly url: string;
-  /** Where a host app that polls for its work reads the request `publish` set, as JSON. */
+  /**
+   * Where a host app that asks for its work reads the request `publish` set, as JSON. It asks with the render it
+   * shows, as `?after=<renderId>`, and the answer waits until there's a different one (see `NextRender`).
+   */
   readonly requestUrl: string;
-  /** Sets what a GET of `requestUrl` returns, for host apps that poll for the render to show; undefined clears it. */
-  publish(request: Readonly<Record<string, string>> | undefined): void;
+  /** Sets what a GET of `requestUrl` returns, for host apps that ask for the render to show; undefined clears it. */
+  publish(request: RenderRequest | undefined): void;
   /**
    * Starts waiting for `renderId`, before its files are written so no signal is missed. `rendered` resolves
    * with the elements on screen when the app reports it rendered, and rejects when it reports it failed or Metro couldn't compile it. If
@@ -58,12 +64,17 @@ interface Pending {
   lastError: string | undefined;
 }
 
-export async function startSignalServer(): Promise<SignalServer> {
+export interface SignalServerOptions {
+  /** How long a host app's ask for its next render is held before it's answered with nothing new. */
+  holdMs?: number;
+}
+
+export async function startSignalServer({ holdMs }: SignalServerOptions = {}): Promise<SignalServer> {
   let pending: Pending | undefined;
   // The render the app shows now, as far as the host knows: moved on only by a render's own outcome, so a
   // late signal from an old render can never change it.
   let shown: string | undefined;
-  let published: string | undefined;
+  const nextRender = createNextRender(holdMs);
 
   const receive = (signal: Signal) => {
     if (pending === undefined) return;
@@ -82,8 +93,10 @@ export async function startSignalServer(): Promise<SignalServer> {
 
   const server = createServer((request, response) => {
     if (request.method === "GET") {
-      if (published === undefined) response.writeHead(204).end();
-      else response.writeHead(200, { "content-type": "application/json" }).end(published);
+      const asked = URL.parse(request.url ?? "/", "http://127.0.0.1");
+      if (asked === null) response.writeHead(400).end();
+      else if (asked.pathname !== REQUEST_PATH) response.writeHead(404).end();
+      else nextRender.ask(asked.searchParams.get("after") ?? "", response);
       return;
     }
     readBody(request)
@@ -134,10 +147,8 @@ export async function startSignalServer(): Promise<SignalServer> {
 
   return {
     url: `http://127.0.0.1:${address.port}/signal`,
-    requestUrl: `http://127.0.0.1:${address.port}/request`,
-    publish: (request) => {
-      published = request === undefined ? undefined : JSON.stringify(request);
-    },
+    requestUrl: `http://127.0.0.1:${address.port}${REQUEST_PATH}`,
+    publish: (request) => nextRender.set(request),
     expect,
     close: () =>
       new Promise<void>((resolve) => {

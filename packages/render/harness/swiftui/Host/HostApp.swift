@@ -2,11 +2,11 @@ import SwiftUI
 import UIKit
 import VariantsScreens
 
-// Codual's render host, launched with `-VariantsRequestURL <url> -VariantsSignalURL <url>`. It polls the first
+// Codual's render host, launched with `-VariantsRequestURL <url> -VariantsSignalURL <url>`. It asks the first
 // for the variant to show, shows it, and posts "rendered" to the second once that render has been drawn.
 @main
 struct VariantsHostApp: App {
-    @StateObject private var requests = RequestPoller(source: launchURL("VariantsRequestURL"))
+    @StateObject private var requests = RequestWaiter(source: launchURL("VariantsRequestURL"))
     private let signal = launchURL("VariantsSignalURL")
 
     init() {
@@ -33,30 +33,68 @@ struct RenderRequest: Decodable, Equatable {
     let renderId: String
 }
 
-/// Asks for the current request every 50 ms, with one ask in flight at a time.
+/// Asks for the next request, saying which render it shows: Codual answers once there's a different one, or with
+/// nothing after a while, and it asks again. One ask is in flight at a time.
 @MainActor
-final class RequestPoller: ObservableObject {
+final class RequestWaiter: ObservableObject {
     @Published private(set) var current: RenderRequest?
-    private let source: URL?
-    private var polling = false
 
     init(source: URL?) {
-        self.source = source
-        Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.poll() }
+        guard let source else { return }
+        // Runs for the app's life, and ends if the waiter is ever gone.
+        Task { [weak self] in
+            while !Task.isCancelled, let shown = self?.shownRenderId {
+                let answer = await nextAnswer(from: source, shown: shown)
+                await self?.handle(answer)
+            }
         }
     }
 
-    private func poll() {
-        guard let source, !polling else { return }
-        polling = true
-        URLSession.shared.dataTask(with: source) { data, _, _ in
-            let request = data.flatMap { try? JSONDecoder().decode(RenderRequest.self, from: $0) }
-            Task { @MainActor in
-                self.polling = false
-                if let request, request != self.current { self.current = request }
-            }
-        }.resume()
+    /// The render the app shows now, or empty before the first.
+    private var shownRenderId: String { current?.renderId ?? "" }
+
+    private func handle(_ answer: Answer) async {
+        switch answer {
+        case .render(let request):
+            if request != current { current = request }
+        case .nothingNew:
+            break
+        case .failed:
+            // So a server that isn't there yet isn't asked in a tight loop.
+            try? await Task.sleep(for: retryDelay)
+        }
+    }
+}
+
+/// Codual's answer to one ask for the next render.
+enum Answer {
+    case render(RenderRequest)
+    case nothingNew
+    /// No answer, or one that can't be read.
+    case failed
+}
+
+/// After a failed ask, before the next.
+private let retryDelay = Duration.milliseconds(500)
+/// Longer than Codual holds an ask, so an ask is never given up while it waits for a render.
+private let askTimeout: TimeInterval = 60
+
+/// Asks `source` for the render to show after `shown` (empty for none), and waits for the answer.
+private func nextAnswer(from source: URL, shown: String) async -> Answer {
+    guard var parts = URLComponents(url: source, resolvingAgainstBaseURL: false) else { return .failed }
+    parts.queryItems = [URLQueryItem(name: "after", value: shown)]
+    guard let url = parts.url else { return .failed }
+    var request = URLRequest(url: url)
+    request.timeoutInterval = askTimeout
+    guard let (data, response) = try? await URLSession.shared.data(for: request) else { return .failed }
+    switch (response as? HTTPURLResponse)?.statusCode {
+    case 200:
+        guard let render = try? JSONDecoder().decode(RenderRequest.self, from: data) else { return .failed }
+        return .render(render)
+    case 204:
+        return .nothingNew
+    default:
+        return .failed
     }
 }
 
