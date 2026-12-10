@@ -167,3 +167,5 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - A fix run gets all Codual read of the crash (the app's own frames and why it died), not only its line; the page and
   pull requests still show the one line.
 - A fix run also gets the last lines the app printed before it crashed.
+- A fix run also gets what the app wrote to the system log (`Logger`, `os_log`, `NSLog`) before it crashed, and a crash
+  from an exception nothing caught names its reason, such as `index 5 beyond bounds`, not only `EXC_CRASH`.
