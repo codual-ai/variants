@@ -170,8 +170,8 @@ importers:
   packages/render:
     dependencies:
       '@codual/replay':
-        specifier: 0.1.2
-        version: 0.1.2
+        specifier: 0.1.3
+        version: 0.1.3
       '@codual/variants-core':
         specifier: workspace:*
         version: link:../core
@@ -297,8 +297,8 @@ packages:
     resolution: {integrity: sha512-0GEz8qJWokkUVYQYRukmkSHIFNoBH8QTreeHrAFbvz1XFYc3Y+puhMs8PQ5x8GNugiC2l5jvDBXKLbBIByeSBw==}
     hasBin: true
 
-  '@codual/replay@0.1.2':
-    resolution: {integrity: sha512-ATq9sT8OQuI9llF2ihghEWEOja+bwm5dMCn70bCzJGTyAUCeaHC7gcevaDB1m8yATNgqUUFuXUFFiTlmXdFOVg==}
+  '@codual/replay@0.1.3':
+    resolution: {integrity: sha512-TpDifAQr9uuoKTmbBZW6G7G3Agl8q9ZRgAR8m7y1h/i7/aQQAG42k37Gv5LUMRWRkIT86pxj0yAQ9heSnfHi8Q==}
     engines: {node: '>=22.12'}
 
   '@codual/runner@0.6.0':
@@ -2370,7 +2370,7 @@ snapshots:
     dependencies:
       css-tree: 3.2.1
 
-  '@codual/replay@0.1.2':
+  '@codual/replay@0.1.3':
     dependencies:
       '@codual/runner': 0.6.0
       '@modelcontextprotocol/sdk': 1.32.2(zod@4.6.7)

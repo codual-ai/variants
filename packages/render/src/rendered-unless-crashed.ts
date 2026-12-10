@@ -1,26 +1,28 @@
 import type { AppLaunch } from "@codual/replay/crash";
-import { type AppCrash, crashError } from "./app-crash.js";
+import { type AppActivity, type AppCrash, crashError } from "./app-crash.js";
+import type { AppNetwork } from "./app-network.js";
 import { lastPrintedLines } from "./app-output.js";
 import { waitForExit } from "./process-exit.js";
 import type { ReportedElement } from "./screen-elements.js";
 import type { Expectation } from "./signal-server.js";
 
-/** The launch of the app drawing the screen, until its process ends, and the file it prints to. */
+/** The launch of the app drawing the screen, until its process ends, the file it prints to, and its requests. */
 export interface RunningApp extends Omit<AppLaunch, "exitedAt"> {
   output: string;
+  network: AppNetwork;
 }
 
 /** How the app's end is noticed and read. */
 export interface CrashWatch {
   waitForExit(pid: number, signal: AbortSignal): Promise<number>;
   lastPrintedLines(file: string): Promise<string[]>;
-  crashError(launch: AppLaunch, lastLines: readonly string[]): Promise<AppCrash | undefined>;
+  crashError(launch: AppLaunch, activity: AppActivity): Promise<AppCrash | undefined>;
 }
 
 const WATCH: CrashWatch = {
   waitForExit,
   lastPrintedLines,
-  crashError: (launch, lines) => crashError(launch, lines),
+  crashError: (launch, activity) => crashError(launch, activity),
 };
 
 /** What goes with a crash in place of the app's last lines when they couldn't be read, so the crash is still told. */
@@ -47,10 +49,13 @@ export async function renderedUnlessCrashed(
       watch.waitForExit(app.pid, stopWatching.signal).then((at) => ({ kind: "exited", at })),
     ]);
     if (first.kind === "rendered") return first.elements;
-    // Read only once the app has ended, so a preview that draws never waits on its output.
-    const { output, ...launched } = app;
-    const lines = await watch.lastPrintedLines(output).catch(unreadOutput);
-    const crash = await watch.crashError({ ...launched, exitedAt: first.at }, lines);
+    // Read only once the app has ended, so a preview that draws never waits on them.
+    const { output, network, ...launched } = app;
+    const [lastLines, requests] = await Promise.all([
+      watch.lastPrintedLines(output).catch(unreadOutput),
+      network.stop(),
+    ]);
+    const crash = await watch.crashError({ ...launched, exitedAt: first.at }, { lastLines, requests });
     if (crash === undefined) return await expectation.rendered;
     expectation.cancel();
     throw crash;

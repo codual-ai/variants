@@ -203,24 +203,43 @@ export async function writeDefaults(udid: string, bundleId: string, defaults: Re
 // simctl prints `<bundle id>: <pid>` for the process it launched.
 const LAUNCHED_PID = /: (\d+)$/;
 
-/**
- * Launches the app afresh and returns its process id. With `output`, what the app prints goes to that file, not held
- * back in a buffer, so the lines just before a crash are in it.
- */
+export interface LaunchOptions {
+  /** Where what the app prints goes, not held back in a buffer, so the lines just before a crash are in it. */
+  output?: string;
+  /** Variables the app is launched with. */
+  environment?: Readonly<Record<string, string>>;
+}
+
+// simctl hands a variable named SIMCTL_CHILD_<NAME> to the app as <NAME>.
+const CHILD_PREFIX = "SIMCTL_CHILD_";
+
+/** Launches the app afresh and returns its process id. */
 export async function launch(
   udid: string,
   bundleId: string,
   args: readonly string[],
-  output?: string,
+  { output, environment = {} }: LaunchOptions = {},
 ): Promise<number> {
   const printing = output === undefined ? [] : [`--stdout=${output}`];
   const launching = ["launch", "--terminate-running-process", ...printing, udid, bundleId, ...args];
-  // simctl hands SIMCTL_CHILD_ variables to the app; this one makes Foundation write its output at once.
-  const env = output === undefined ? undefined : { ...process.env, SIMCTL_CHILD_NSUnbufferedIO: "YES" };
-  const said = (await runSimctl(launching, simctlTimeout("launch"), undefined, env)).trim();
+  // NSUnbufferedIO makes Foundation write the app's output at once.
+  const appEnvironment = { ...environment, ...(output !== undefined && { NSUnbufferedIO: "YES" }) };
+  const said = (
+    await runSimctl(launching, simctlTimeout("launch"), undefined, simctlEnvironment(appEnvironment))
+  ).trim();
   const pid = Number(LAUNCHED_PID.exec(said)?.[1]);
   if (!Number.isSafeInteger(pid) || pid <= 0) throw new Error(`simctl launch named no process: ${said}`);
   return pid;
+}
+
+/** simctl's environment, handing it `appEnvironment` for the app; simctl's own when there's nothing to hand. */
+function simctlEnvironment(appEnvironment: Readonly<Record<string, string>>): NodeJS.ProcessEnv | undefined {
+  const entries = Object.entries(appEnvironment);
+  if (entries.length === 0) return undefined;
+  return {
+    ...process.env,
+    ...Object.fromEntries(entries.map(([name, value]) => [`${CHILD_PREFIX}${name}`, value])),
+  };
 }
 
 export async function terminate(udid: string, bundleId: string): Promise<void> {

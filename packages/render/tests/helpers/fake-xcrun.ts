@@ -50,7 +50,8 @@ if (command === "list" && rest[0] === "devices") {
 } else if (command === "launch") {
   const [, bundleId] = rest.filter((arg) => !arg.startsWith("--"));
   process.stdout.write(bundleId + ": 4242\\n");
-  if (process.env.SIMCTL_CHILD_NSUnbufferedIO) fs.appendFileSync(path.join(dir, "calls.log"), JSON.stringify(["env", "SIMCTL_CHILD_NSUnbufferedIO", process.env.SIMCTL_CHILD_NSUnbufferedIO]) + "\\n");
+  for (const [name, value] of Object.entries(process.env))
+    if (name.startsWith("SIMCTL_CHILD_")) fs.appendFileSync(path.join(dir, "calls.log"), JSON.stringify(["env", name, value]) + "\\n");
 } else if (command === "shutdown") {
   for (const device of all()) if (device.udid === rest[0]) device.state = "Shutdown";
   save();

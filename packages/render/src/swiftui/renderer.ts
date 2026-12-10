@@ -1,5 +1,6 @@
 import { rm, stat } from "node:fs/promises";
 import path from "node:path";
+import { type AppRecordings, createAppRecordings } from "../app-network.js";
 import { defaultCacheDir } from "../cache.js";
 import type { RenderJob, VariantInput } from "../job.js";
 import type { VariantHost } from "../render-loop.js";
@@ -43,6 +44,8 @@ interface Host extends SimulatorHost {
   stubs: Stubs;
   /** The build running on which simulator, so a new build or device installs and launches again. */
   running: (RunningApp & { build: number }) | undefined;
+  /** The recording of the app's requests, from just before its launch until it's launched again or stopped. */
+  recordings: AppRecordings;
 }
 
 /**
@@ -85,7 +88,17 @@ async function startHost(cacheDir: string, deviceType: string, teardown: Teardow
   const device = { type: deviceType, udid: booted.value };
   const stubs = { types: new Set<string>(), modules: new Set<string>() };
   // Builds stop as soon as the renderer starts stopping, so a stop never waits for one, first build included.
-  const host: Host = { root, signals, builds: teardown.signal, stubs, teardown, device, running: undefined };
+  const host: Host = {
+    root,
+    signals,
+    builds: teardown.signal,
+    stubs,
+    teardown,
+    device,
+    running: undefined,
+    recordings: createAppRecordings({ codualOrigin: new URL(signals.url).origin, signal: teardown.signal }),
+  };
+  await teardown.add(() => host.recordings.stop());
   await openApp(host);
   return host;
 }
@@ -101,9 +114,10 @@ function variantHost(host: Host, job: RenderJob, timeoutMs: number): VariantHost
       const app = await openApp(host);
       const expectation = host.signals.expect(renderId, timeoutMs);
       host.signals.publish({ variant: variant.id, renderId });
-      return renderedUnlessCrashed(expectation, app).catch((error: unknown) => {
-        // The screen may have crashed the app, so the next variant launches it afresh.
+      return renderedUnlessCrashed(expectation, app).catch(async (error: unknown) => {
+        // The screen may have crashed the app, so the next variant launches it afresh, recording anew.
         host.running = undefined;
+        await host.recordings.stop();
         throw error;
       });
     },
@@ -119,14 +133,23 @@ async function openApp(host: Host): Promise<RunningApp> {
   if (host.running?.udid === udid && host.running.build === build) return host.running;
   // A fresh launch must not pick up the last request, which may be the one that crashed the app.
   host.signals.publish(undefined);
+  // The launch below ends the app running now, so its recording ends too; each launch records its own requests.
+  host.running = undefined;
+  await host.recordings.stop();
   await simulator.install(udid, app);
-  const launchedAt = Date.now();
   const output = path.join(host.root, APP_OUTPUT);
   // simctl adds to the file, so a crash would otherwise get lines from an earlier launch.
   await rm(output, { force: true });
+  const network = await host.recordings.start();
   const args = ["-VariantsRequestURL", host.signals.requestUrl, "-VariantsSignalURL", host.signals.url];
-  const pid = await simulator.launch(udid, BUNDLE_ID, args, output);
-  host.running = { udid, bundleId: BUNDLE_ID, pid, appPath: app, launchedAt, output, build };
+  const launchedAt = Date.now();
+  const pid = await simulator
+    .launch(udid, BUNDLE_ID, args, { output, environment: network.environment })
+    .catch(async (error: unknown) => {
+      await host.recordings.stop();
+      throw error;
+    });
+  host.running = { udid, bundleId: BUNDLE_ID, pid, appPath: app, launchedAt, output, network, build };
   return host.running;
 }
 

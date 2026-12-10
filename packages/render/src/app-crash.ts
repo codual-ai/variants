@@ -5,6 +5,7 @@ import {
   type LaunchOutcome,
   lastSystemLogLines,
   launchOutcome,
+  type NetworkEntry,
   redacted,
 } from "@codual/replay/crash";
 
@@ -35,22 +36,30 @@ interface CrashReads {
 
 const READS: CrashReads = { outcome: launchOutcome, systemLines: lastSystemLogLines };
 
+/** What Codual saw of the app before it ended. */
+export interface AppActivity {
+  /** What the app printed last, oldest first. */
+  lastLines?: readonly string[];
+  /** The requests the app made, oldest first. */
+  requests?: readonly NetworkEntry[];
+}
+
 /**
  * The error a preview fails with when the app ended because it crashed: where the user's code crashed, from the crash
- * report, or else the signal it died of. Its detail adds what the app wrote to the system log (`Logger`, `os_log`,
- * `NSLog`) and didn't also print, then `lastLines`, what it printed last. Undefined when the simulator's log names no
- * crash; the system log is read only for a crash.
+ * report, or else the signal it died of. Its detail adds the app's last requests and what servers sent back, then
+ * what it wrote to the system log (`Logger`, `os_log`, `NSLog`) and didn't also print, then what it printed last.
+ * Undefined when the simulator's log names no crash; the system log is read only for a crash.
  */
 export async function crashError(
   launch: AppLaunch,
-  lastLines: readonly string[] = [],
+  { lastLines = [], requests = [] }: AppActivity = {},
   reads = READS,
 ): Promise<AppCrash | undefined> {
   const outcome = await reads.outcome(launch, { reportWaitMs: REPORT_WAIT_MS });
   if (outcome.kind !== "crashed") return undefined;
   const line = redacted(sayCrash(outcome));
   const allLines = withSystemLines(lastLines, await reads.systemLines(launch));
-  return new AppCrash(line, crashSummary(outcome, { lastLines: allLines }) ?? line);
+  return new AppCrash(line, crashSummary(outcome, { lastLines: allLines, networkCalls: requests }) ?? line);
 }
 
 /**
