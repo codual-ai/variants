@@ -4,8 +4,9 @@ import { type FileChanges, git } from "@codual/variants-runner";
 import { fileAt } from "./repo.js";
 
 const KINDS = "class|struct|enum|actor|protocol|typealias|extension";
-// The same declaration, in git grep's POSIX syntax.
-const DECLARATION_GREP = `\\b(${KINDS})[[:space:]]+[A-Za-z_][A-Za-z0-9_]*`;
+// The same declaration, in git grep's POSIX syntax. POSIX has no `\b`, and newer git (2.54, on macOS 27) matches
+// nothing with it, so the start of a word is the line's start or a character that can't be in a name.
+const DECLARATION_GREP = `(^|[^A-Za-z0-9_])(${KINDS})[[:space:]]+[A-Za-z_][A-Za-z0-9_]*`;
 const DECLARATION = new RegExp(`\\b(${KINDS})\\s+([A-Za-z_][A-Za-z0-9_]*)`, "g");
 // `class func`, `class var`: a modifier, not a declaration.
 const NOT_A_NAME: ReadonlySet<string> = new Set(["func", "var", "let", "case", "subscript", "init"]);
