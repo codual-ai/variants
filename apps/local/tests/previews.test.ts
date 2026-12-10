@@ -96,6 +96,47 @@ describe("previews by framework", () => {
     expect(Object.keys(job.files)).toEqual(["src/Home.tsx", "variants-screen.tsx"]);
   });
 
+  it("carries real files found through a TypeScript path alias into React Native renders", async () => {
+    const button = 'export { Button } from "./native-button";';
+    const implementation = "export const Button = () => null;";
+    const job = await jobOf(SCREENS["react-native"], 'import { Button } from "@/components/Button";', {
+      "tsconfig.json":
+        '{ // A React Native TypeScript config\n "compilerOptions": { "baseUrl": "app", "paths": { "@/*": ["src/*"], "#/*": ["../../outside/*"], }, }, }',
+      "app/src/components/Button.tsx": button,
+      "app/src/components/native-button.ios.tsx": implementation,
+      "app/src/components/Unused.tsx": "export const Unused = true;",
+    });
+
+    const { previews, made } = await fakePreviews();
+    try {
+      expect(await previews.render(job)).toMatchObject({ ok: true });
+      const rendered = made.get("react-native")?.jobs[0];
+      expect(rendered?.aliases).toEqual({ "@/": "app/src/" });
+      expect(rendered?.files).toMatchObject({
+        "app/src/components/Button.tsx": button,
+        "app/src/components/native-button.ios.tsx": implementation,
+      });
+      expect(rendered?.files).not.toHaveProperty(["app/src/components/Unused.tsx"]);
+      const changed = await previews.render({ ...job, aliases: { "@/": "src/" } });
+      expect(changed).toMatchObject({ ok: true });
+      expect(made.get("react-native")?.jobs).toHaveLength(2);
+    } finally {
+      await previews.stop();
+    }
+  });
+
+  it("reads a static Babel module-resolver alias without executing the config", async () => {
+    const button = "export const Button = () => null;";
+    const job = await jobOf(SCREENS["react-native"], 'import { Button } from "@/Button";', {
+      "babel.config.js": `throw new Error("the preview must not execute this");
+        module.exports = { plugins: [["module-resolver", { alias: { "@": "./ui" } }]] };`,
+      "tsconfig.json": '{ "compilerOptions": { "paths": { "@/*": ["src/*"] } } }',
+      "ui/Button.jsx": button,
+    });
+    expect(job.aliases).toEqual({ "@/": "ui/" });
+    expect(job.files["ui/Button.jsx"]).toBe(button);
+  });
+
   it("starts a platform's renderer on its first preview only, and stops every one it started", async () => {
     const { previews, made } = await fakePreviews();
     expect(made.size).toBe(0);
