@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
@@ -7,16 +8,37 @@ import { z } from "zod";
 
 const run = promisify(execFile);
 const APP = fileURLToPath(new URL("../", import.meta.url));
+const PACKAGES = new URL("../../../packages/", import.meta.url);
+// The packages bundled into the CLI. `react` isn't one: the page's own build bundles it into the page.
+const BUNDLED = ["core", "fingerprint", "mcp", "render", "runner"];
+const RENDER_HARNESS = new URL("render/harness/", PACKAGES);
+// What the bundled CLI reads from beside it, besides the render harness: the page and both skills.
+const SHIPPED = ["dist/cli.js", "dist/client/index.html", "dist/open-skill.md", "dist/variants-skill.md"];
 const packedSchema = z.array(z.object({ files: z.array(z.object({ path: z.string() })) })).length(1);
+const dependenciesSchema = z.object({ dependencies: z.record(z.string(), z.string()).default({}) });
+
+/** Every file of the render harness, as the package ships it. */
+async function harnessFiles(): Promise<string[]> {
+  const entries = await readdir(RENDER_HARNESS, { recursive: true, withFileTypes: true });
+  const harness = fileURLToPath(RENDER_HARNESS);
+  return entries
+    .filter((entry) => entry.isFile())
+    .map((entry) =>
+      path.posix.join("harness", path.relative(harness, path.join(entry.parentPath, entry.name))),
+    );
+}
+
+const readDependencies = async (folder: URL) =>
+  dependenciesSchema.parse(JSON.parse(await readFile(new URL("package.json", folder), "utf8"))).dependencies;
 
 describe("the published package", () => {
-  it("ships the Codual Variants skill beside the CLI, which reads it from there", {
+  it("ships the bundled CLI with the skill and the render harness beside it, which it reads from there", {
     timeout: 180_000,
   }, async () => {
-    await run("pnpm", ["--filter", "@codual/variants...", "run", "build"], { cwd: APP });
+    await run("pnpm", ["run", "build"], { cwd: APP });
     const { stdout } = await run("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], { cwd: APP });
     const files = packedSchema.parse(JSON.parse(stdout))[0]?.files.map((file) => file.path);
-    expect(files).toEqual(expect.arrayContaining(["dist/cli.js", "dist/variants-skill.md"]));
+    expect(files).toEqual(expect.arrayContaining([...SHIPPED, ...(await harnessFiles())]));
     const shipped = await readFile(new URL("../dist/variants-skill.md", import.meta.url), "utf8");
     expect(shipped).toBe(
       await readFile(new URL("../../../skills/variants/SKILL.md", import.meta.url), "utf8"),
@@ -24,5 +46,14 @@ describe("the published package", () => {
     expect(await readFile(new URL("../dist/cli.js", import.meta.url), "utf8")).toContain(
       '"./variants-skill.md"',
     );
+  });
+
+  it("installs each package the bundle leaves out at the version Codual's own packages use", async () => {
+    const installed = await readDependencies(new URL("../", import.meta.url));
+    for (const folder of BUNDLED) {
+      const dependencies = await readDependencies(new URL(`${folder}/`, PACKAGES));
+      const outside = Object.entries(dependencies).filter(([, version]) => !version.startsWith("workspace:"));
+      for (const [name, version] of outside) expect({ [name]: installed[name] }).toEqual({ [name]: version });
+    }
   });
 });

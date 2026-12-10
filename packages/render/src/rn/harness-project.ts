@@ -2,17 +2,17 @@ import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { copyFile, mkdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { resolveInside } from "@codual/variants-core";
 import { z } from "zod";
+import { harnessTemplate } from "../harness-folder.js";
 import { isMissingFile } from "../missing-file.js";
 
 const run = promisify(execFile);
 const HARNESS_FOLDER = path.join("harness", "rn");
 
 export const harnessRoot = (cacheDir: string) => path.join(cacheDir, HARNESS_FOLDER);
-const TEMPLATE = fileURLToPath(new URL("../../harness/rn/", import.meta.url));
+const TEMPLATE = harnessTemplate("rn");
 const TEMPLATE_FILES = ["package.json", "app.json", "index.js", "App.js", "metro.config.js", "fake.js"];
 const INSTALLED_MARKER = ".installed";
 const packageSchema = z.object({ dependencies: z.record(z.string(), z.string()) });

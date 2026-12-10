@@ -1,6 +1,7 @@
 {
   "name": "@codual/variants-runner",
   "version": "0.0.0",
+  "private": true,
   "description": "Starts your coding agent in the background on an ask, gives each variant its own git worktree, and checks every variant it submits.",
   "repository": {
     "type": "git",
@@ -18,18 +19,12 @@
       "default": "./dist/index.js"
     }
   },
-  "files": [
-    "dist",
-    "LICENSE",
-    "NOTICE"
-  ],
   "engines": {
     "node": ">=22.12"
   },
   "scripts": {
     "build": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
-    "prepack": "pnpm build && node -e \"for (const f of ['LICENSE','NOTICE']) fs.copyFileSync('../../' + f, f)\""
+    "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
     "@codual/variants-core": "workspace:*",

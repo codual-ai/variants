@@ -31,15 +31,17 @@ export interface AgentChoice {
   allowUnsandboxedAgent: boolean;
   /** The Codual Variants skill's text, which the agent starts with. */
   skill: string;
+  /** The `variants` command's version, which the run's tools server reports to the agent. */
+  version: string;
 }
 
 /** Starts runs the real way: a runner `Run` with Codual's pattern library, its MCP tools on a local port, and the chosen agent in the background. */
-export function agentRuns({ adapter, allowUnsandboxedAgent, skill }: AgentChoice): StartRun {
+export function agentRuns({ adapter, allowUnsandboxedAgent, skill, version }: AgentChoice): StartRun {
   return async (request, options) => {
     const run = await Run.create(request, { concepts: patternLibrary, ...options });
     let tools: ServedRun | undefined;
     try {
-      tools = await serveRun(run);
+      tools = await serveRun(run, version);
       const served = tools;
       const agent = run.startAgent(adapter, served.server, { allowUnsandboxedAgent, skill });
       return {

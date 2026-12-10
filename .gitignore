@@ -3,5 +3,6 @@ dist/
 .DS_Store
 coverage/
 *.log
-packages/*/LICENSE
-packages/*/NOTICE
+apps/local/LICENSE
+apps/local/NOTICE
+apps/local/harness/

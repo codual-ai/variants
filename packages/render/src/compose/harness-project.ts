@@ -1,10 +1,9 @@
 import { readFile, rm } from "node:fs/promises";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { syncFolder, writeInside } from "../harness-folder.js";
+import { harnessTemplate, syncFolder, writeInside } from "../harness-folder.js";
 import { type ResourceNeeds, resourceFiles } from "./stubs.js";
 
-const TEMPLATE = fileURLToPath(new URL("../../harness/compose/", import.meta.url));
+const TEMPLATE = harnessTemplate("compose");
 const ROOT_FILES = ["settings.gradle.kts", "build.gradle.kts", "gradle.properties"];
 const ROBOLECTRIC_SDK = 35;
 export const SERVER_FOLDER = "server";

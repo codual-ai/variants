@@ -23,21 +23,15 @@ importers:
 
   apps/local:
     dependencies:
-      '@codual/variants-core':
-        specifier: workspace:*
-        version: link:../../packages/core
-      '@codual/variants-mcp':
-        specifier: workspace:*
-        version: link:../../packages/mcp
-      '@codual/variants-render':
-        specifier: workspace:*
-        version: link:../../packages/render
-      '@codual/variants-runner':
-        specifier: workspace:*
-        version: link:../../packages/runner
+      '@codual/replay':
+        specifier: 0.1.3
+        version: 0.1.3
       '@modelcontextprotocol/sdk':
         specifier: 1.32.2
         version: 1.32.2(zod@4.6.7)
+      designlane:
+        specifier: 0.6.0
+        version: 0.6.0
       smol-toml:
         specifier: 1.9.1
         version: 1.9.1
@@ -45,12 +39,24 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
     devDependencies:
+      '@codual/variants-core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@codual/variants-fingerprint':
         specifier: workspace:*
         version: link:../../packages/fingerprint
+      '@codual/variants-mcp':
+        specifier: workspace:*
+        version: link:../../packages/mcp
       '@codual/variants-react':
         specifier: workspace:*
         version: link:../../packages/react
+      '@codual/variants-render':
+        specifier: workspace:*
+        version: link:../../packages/render
+      '@codual/variants-runner':
+        specifier: workspace:*
+        version: link:../../packages/runner
       '@fontsource-variable/geist':
         specifier: 5.3.0
         version: 5.3.0
@@ -72,6 +78,9 @@ importers:
       react-dom:
         specifier: 19.3.1
         version: 19.3.1(react@19.3.1)
+      rolldown:
+        specifier: 1.2.19
+        version: 1.2.19
       tailwindcss:
         specifier: 4.3.4
         version: 4.3.4

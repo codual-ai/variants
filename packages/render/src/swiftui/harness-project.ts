@@ -1,10 +1,9 @@
 import { mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { writeInside } from "../harness-folder.js";
+import { harnessTemplate, writeInside } from "../harness-folder.js";
 import { PROJECT } from "./xcodebuild.js";
 
-const TEMPLATE = fileURLToPath(new URL("../../harness/swiftui/", import.meta.url));
+const TEMPLATE = harnessTemplate("swiftui");
 const TEMPLATE_FILES = [path.join(PROJECT, "project.pbxproj"), "Host/HostApp.swift", "Host/Info.plist"];
 
 export const harnessRoot = (cacheDir: string) => path.join(cacheDir, "harness", "swiftui");
