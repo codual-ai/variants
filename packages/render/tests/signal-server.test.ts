@@ -53,15 +53,17 @@ describe("the signal server", () => {
     }
   });
 
-  it("refuses an ask whose address can't be read", async () => {
+  it("refuses an ask whose address can't be read, or that isn't for the next render", async () => {
     const signals = await server();
     const { port } = new URL(signals.requestUrl);
-    const status = await new Promise<number | undefined>((resolve, reject) => {
-      request({ host: "127.0.0.1", port, path: "//[" }, (response) => resolve(response.statusCode))
-        .on("error", reject)
-        .end();
-    });
-    expect(status).toBe(400);
+    const statusOf = (path: string) =>
+      new Promise<number | undefined>((resolve, reject) => {
+        request({ host: "127.0.0.1", port, path }, (response) => resolve(response.statusCode))
+          .on("error", reject)
+          .end();
+      });
+    expect(await statusOf("//[")).toBe(400);
+    expect(await statusOf("/signal")).toBe(404);
   });
 
   it("rejects with the app's error for this render", async () => {

@@ -38,33 +38,63 @@ struct RenderRequest: Decodable, Equatable {
 @MainActor
 final class RequestWaiter: ObservableObject {
     @Published private(set) var current: RenderRequest?
-    private let source: URL?
-    /// After a failed ask, so a server that isn't there yet isn't asked in a tight loop.
-    private static let retryDelay = 0.5
-    /// Longer than Codual holds an ask, so an ask is never given up while it waits for a render.
-    private static let askTimeout: TimeInterval = 60
 
     init(source: URL?) {
-        self.source = source
-        ask()
+        guard let source else { return }
+        // Runs for the app's life, and ends if the waiter is ever gone.
+        Task { [weak self] in
+            while !Task.isCancelled, let shown = self?.shownRenderId {
+                let answer = await nextAnswer(from: source, shown: shown)
+                await self?.handle(answer)
+            }
+        }
     }
 
-    private func ask() {
-        guard let source, var parts = URLComponents(url: source, resolvingAgainstBaseURL: false) else { return }
-        parts.queryItems = [URLQueryItem(name: "after", value: current?.renderId ?? "")]
-        guard let url = parts.url else { return }
-        var asking = URLRequest(url: url)
-        asking.timeoutInterval = Self.askTimeout
-        URLSession.shared.dataTask(with: asking) { data, response, _ in
-            let status = (response as? HTTPURLResponse)?.statusCode
-            let request = status == 200 ? data.flatMap { try? JSONDecoder().decode(RenderRequest.self, from: $0) } : nil
-            // Anything else, an answer it can't read included, waits before asking again.
-            let isAnswered = status == 204 || request != nil
-            Task { @MainActor in
-                if let request, request != self.current { self.current = request }
-                DispatchQueue.main.asyncAfter(deadline: .now() + (isAnswered ? 0 : Self.retryDelay)) { self.ask() }
-            }
-        }.resume()
+    /// The render the app shows now, or empty before the first.
+    private var shownRenderId: String { current?.renderId ?? "" }
+
+    private func handle(_ answer: Answer) async {
+        switch answer {
+        case .render(let request):
+            if request != current { current = request }
+        case .nothingNew:
+            break
+        case .failed:
+            // So a server that isn't there yet isn't asked in a tight loop.
+            try? await Task.sleep(for: retryDelay)
+        }
+    }
+}
+
+/// Codual's answer to one ask for the next render.
+enum Answer {
+    case render(RenderRequest)
+    case nothingNew
+    /// No answer, or one that can't be read.
+    case failed
+}
+
+/// After a failed ask, before the next.
+private let retryDelay = Duration.milliseconds(500)
+/// Longer than Codual holds an ask, so an ask is never given up while it waits for a render.
+private let askTimeout: TimeInterval = 60
+
+/// Asks `source` for the render to show after `shown` (empty for none), and waits for the answer.
+private func nextAnswer(from source: URL, shown: String) async -> Answer {
+    guard var parts = URLComponents(url: source, resolvingAgainstBaseURL: false) else { return .failed }
+    parts.queryItems = [URLQueryItem(name: "after", value: shown)]
+    guard let url = parts.url else { return .failed }
+    var request = URLRequest(url: url)
+    request.timeoutInterval = askTimeout
+    guard let (data, response) = try? await URLSession.shared.data(for: request) else { return .failed }
+    switch (response as? HTTPURLResponse)?.statusCode {
+    case 200:
+        guard let render = try? JSONDecoder().decode(RenderRequest.self, from: data) else { return .failed }
+        return .render(render)
+    case 204:
+        return .nothingNew
+    default:
+        return .failed
     }
 }
 
