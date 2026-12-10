@@ -30,3 +30,9 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+      - name: Install the packed package and run it, as a user would
+        run: |
+          pnpm --filter @codual/variants pack --pack-destination "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP" && npm init -y > /dev/null && npm install ./codual-variants-*.tgz
+          ./node_modules/.bin/variants --help
+          git init --quiet && ./node_modules/.bin/variants setup codex --dry-run

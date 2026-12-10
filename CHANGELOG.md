@@ -173,6 +173,11 @@ and versions follow [Semantic Versioning](https://semver.org/).
   reply can be fixed to match it. Secret headers and fields (`Authorization`, `password`, tokens) and personal data
   are hidden, as in Replay's network log.
 
+### Changed
+
+- `@codual/variants` is the one package to install. Codual's other packages are bundled into its `variants` command
+  and aren't published on their own.
+
 ### Fixed
 
 - On macOS 27, a SwiftUI preview carries the app's own types again instead of stubbing them all: newer git

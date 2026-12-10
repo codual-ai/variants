@@ -1,6 +1,7 @@
 {
   "name": "@codual/variants-mcp",
   "version": "0.0.0",
+  "private": true,
   "description": "The tools your coding agent calls to read an ask, plan variants and submit each one for checking.",
   "repository": {
     "type": "git",
@@ -18,18 +19,12 @@
       "default": "./dist/index.js"
     }
   },
-  "files": [
-    "dist",
-    "LICENSE",
-    "NOTICE"
-  ],
   "engines": {
     "node": ">=22.12"
   },
   "scripts": {
     "build": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
-    "prepack": "pnpm build && node -e \"for (const f of ['LICENSE','NOTICE']) fs.copyFileSync('../../' + f, f)\""
+    "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",

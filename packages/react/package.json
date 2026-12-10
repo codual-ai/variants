@@ -1,6 +1,7 @@
 {
   "name": "@codual/variants-react",
   "version": "0.0.0",
+  "private": true,
   "description": "The Codual Variants workspace as a React component: asks, the phone preview and the variants tree.",
   "repository": {
     "type": "git",
@@ -22,11 +23,6 @@
       "default": "./dist/styles.css"
     }
   },
-  "files": [
-    "dist",
-    "LICENSE",
-    "NOTICE"
-  ],
   "sideEffects": [
     "*.css"
   ],
@@ -35,8 +31,7 @@
   },
   "scripts": {
     "build": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json && node -e \"fs.copyFileSync('src/styles.css','dist/styles.css')\"",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
-    "prepack": "pnpm build && node -e \"for (const f of ['LICENSE','NOTICE']) fs.copyFileSync('../../' + f, f)\""
+    "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "peerDependencies": {
     "react": "^19.2.0",

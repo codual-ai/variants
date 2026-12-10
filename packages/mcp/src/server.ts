@@ -1,20 +1,15 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { createRequire } from "node:module";
 import type { AddressInfo } from "node:net";
 import type { Run, ToolServer } from "@codual/variants-runner";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import { z } from "zod";
 import { registerTools } from "./tools.js";
 
 const HOST = "127.0.0.1";
 const MCP_PATH = "/mcp";
 const TOKEN_BYTES = 32;
-const SERVER_INFO = {
-  name: "variants-run",
-  version: z.object({ version: z.string() }).parse(createRequire(import.meta.url)("../package.json")).version,
-};
+const SERVER_NAME = "variants-run";
 
 export interface ServedRun {
   server: ToolServer;
@@ -23,9 +18,10 @@ export interface ServedRun {
 
 /**
  * Serves the run's tools over MCP on a local port, to the holder of a fresh bearer token only. Requests from a
- * browser (an Origin header) or for another host name are refused, so a web page can't reach the tools.
+ * browser (an Origin header) or for another host name are refused, so a web page can't reach the tools. `version` is
+ * the `variants` command's, which the server reports to the agent.
  */
-export async function serveRun(run: Run): Promise<ServedRun> {
+export async function serveRun(run: Run, version: string): Promise<ServedRun> {
   const token = randomBytes(TOKEN_BYTES).toString("base64url");
   const http = createServer((request, response) => {
     const refusal = refusalOf(request, token, http.address());
@@ -33,7 +29,7 @@ export async function serveRun(run: Run): Promise<ServedRun> {
       response.writeHead(refusal.status).end(refusal.message);
       return;
     }
-    void handle(run, request, response);
+    void handle(run, version, request, response);
   });
   await new Promise<void>((resolve, reject) => {
     http.once("error", reject);
@@ -76,8 +72,8 @@ function sameSecret(given: string, expected: string): boolean {
 }
 
 // Each request gets its own server and transport, so no session state can leak between calls.
-async function handle(run: Run, request: IncomingMessage, response: ServerResponse) {
-  const server = new McpServer(SERVER_INFO);
+async function handle(run: Run, version: string, request: IncomingMessage, response: ServerResponse) {
+  const server = new McpServer({ name: SERVER_NAME, version });
   registerTools(server, run);
   const transport = new StreamableHTTPServerTransport({ enableJsonResponse: true });
   response.on("close", () => void Promise.all([transport.close(), server.close()]));

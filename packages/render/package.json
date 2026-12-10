@@ -1,6 +1,7 @@
 {
   "name": "@codual/variants-render",
   "version": "0.0.0",
+  "private": true,
   "description": "Renders variants of a screen from their real code, in Codual's own harness on its own simulator.",
   "repository": {
     "type": "git",
@@ -21,19 +22,12 @@
       "default": "./dist/index.js"
     }
   },
-  "files": [
-    "dist",
-    "harness",
-    "LICENSE",
-    "NOTICE"
-  ],
   "engines": {
     "node": ">=22.12"
   },
   "scripts": {
     "build": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
-    "prepack": "pnpm build && node -e \"for (const f of ['LICENSE','NOTICE']) fs.copyFileSync('../../' + f, f)\""
+    "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
     "@codual/replay": "0.1.3",

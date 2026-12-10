@@ -18,6 +18,7 @@ import { SCREEN_FILE, screenSource } from "../../runner/tests/helpers/screen.js"
 import { type ServedRun, serveRun } from "../src/index.js";
 import { fakeAgent } from "./helpers/agent.js";
 
+const TEST_VERSION = "9.8.7-test";
 const served: ServedRun[] = [];
 afterEach(async () => {
   await Promise.all(served.splice(0).map((server) => server.close()));
@@ -25,7 +26,7 @@ afterEach(async () => {
 
 async function servedRun(options: Parameters<typeof startRun>[3] = {}) {
   const started = await startRun({}, undefined, undefined, options);
-  const tools = await serveRun(started.run);
+  const tools = await serveRun(started.run, TEST_VERSION);
   served.push(tools);
   return { ...started, tools };
 }
@@ -44,9 +45,10 @@ const textOf = (result: Awaited<ReturnType<Client["callTool"]>>) =>
   (result.content as { type: string; text: string }[])[0]?.text ?? "";
 
 describe("Codual's MCP tools", () => {
-  it("offers exactly the four tools, each with a strict input schema", async () => {
+  it("offers exactly the four tools, each with a strict input schema, under the version it was given", async () => {
     const { tools } = await servedRun();
     const client = await connect(tools.server);
+    expect(client.getServerVersion()?.version).toBe(TEST_VERSION);
     const { tools: listed } = await client.listTools();
     expect(listed.map((tool) => tool.name)).toEqual([...TOOL_NAMES]);
     for (const tool of listed) expect(tool.inputSchema).toMatchObject({ additionalProperties: false });
@@ -239,7 +241,7 @@ describe("references in get_context", () => {
       { kind: "link", url: "https://example.com/pricing" },
     ] as const;
     const { run } = await startRun({ references: [...references] });
-    const tools = await serveRun(run);
+    const tools = await serveRun(run, TEST_VERSION);
     served.push(tools);
     const client = await connect(tools.server);
     const result = await client.callTool({ name: "get_context", arguments: {} });

@@ -93,6 +93,7 @@ const OPENERS: Partial<Record<NodeJS.Platform, readonly [string, ...string[]]>> 
 
 // Reads a file this package ships, by its path from this one; the build copies the skills in beside it.
 const readOwn = (file: string) => readFile(new URL(file, import.meta.url), "utf8");
+const readOwnVersion = async () => packageSchema.parse(JSON.parse(await readOwn("../package.json"))).version;
 
 async function main() {
   const { values, positionals } = parseArgs({
@@ -113,7 +114,7 @@ async function main() {
     return;
   }
   const [command, ...extra] = positionals;
-  if (command === "mcp" && extra.length === 0) return serveChatTools();
+  if (command === "mcp" && extra.length === 0) return serveChatTools(await readOwnVersion());
   if (command === "setup" && extra.length <= 1) return setup(extra[0], values["dry-run"]);
   if (values["dry-run"]) throw new Error("--dry-run only works with variants setup.");
   if (command !== undefined)
@@ -170,6 +171,7 @@ async function serve({ repo, sessionFile, flags, skill, release }: Serving) {
       adapter: agent.adapter,
       allowUnsandboxedAgent: flags["allow-unsandboxed-agent"],
       skill,
+      version: await readOwnVersion(),
     }),
     ...(agent.adapter.search !== undefined && {
       findInspiration: (query: string, signal: AbortSignal, more?: MoreFinds) =>
@@ -210,8 +212,7 @@ async function serve({ repo, sessionFile, flags, skill, release }: Serving) {
 async function setup(tool: string | undefined, dryRun: boolean) {
   const parsedTool = setupToolSchema.safeParse(tool);
   if (!parsedTool.success) throw new Error(parsedTool.error.issues.map((issue) => issue.message).join(" "));
-  const cli = packageSchema.parse(JSON.parse(await readOwn("../package.json")));
-  const spec = process.env.VARIANTS_CLI || `${PACKAGE}@${cli.version}`;
+  const spec = process.env.VARIANTS_CLI || `${PACKAGE}@${await readOwnVersion()}`;
   const root = await gitRoot(process.cwd());
   console.log(
     await runSetup({

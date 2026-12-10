@@ -1,9 +1,22 @@
 import { mkdir, readdir, readFile, rm, rmdir, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { resolveInside } from "@codual/variants-core";
 import { isMissingFile } from "./missing-file.js";
 
 export type HarnessFiles = ReadonlyMap<string, string | Uint8Array>;
+
+/** The platforms that have a harness template. */
+export type HarnessPlatform = "swiftui" | "rn" | "compose";
+
+/**
+ * The folder of a platform's harness template. This file is always one folder below its package's root, as source
+ * (`src/`), built (`dist/`) or bundled into the `variants` command (whose build copies the templates in), so the
+ * templates are always at `../harness/`.
+ */
+export function harnessTemplate(platform: HarnessPlatform): string {
+  return fileURLToPath(new URL(`../harness/${platform}/`, import.meta.url));
+}
 
 /**
  * Makes `folder` hold exactly `files`: writes what changed and removes what a previous job or variant left
