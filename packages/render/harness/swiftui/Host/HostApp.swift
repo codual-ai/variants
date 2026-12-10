@@ -2,11 +2,11 @@ import SwiftUI
 import UIKit
 import VariantsScreens
 
-// Codual's render host, launched with `-VariantsRequestURL <url> -VariantsSignalURL <url>`. It polls the first
+// Codual's render host, launched with `-VariantsRequestURL <url> -VariantsSignalURL <url>`. It asks the first
 // for the variant to show, shows it, and posts "rendered" to the second once that render has been drawn.
 @main
 struct VariantsHostApp: App {
-    @StateObject private var requests = RequestPoller(source: launchURL("VariantsRequestURL"))
+    @StateObject private var requests = RequestWaiter(source: launchURL("VariantsRequestURL"))
     private let signal = launchURL("VariantsSignalURL")
 
     init() {
@@ -33,28 +33,36 @@ struct RenderRequest: Decodable, Equatable {
     let renderId: String
 }
 
-/// Asks for the current request every 50 ms, with one ask in flight at a time.
+/// Asks for the next request, saying which render it shows: Codual answers once there's a different one, or with
+/// nothing after a while, and it asks again. One ask is in flight at a time.
 @MainActor
-final class RequestPoller: ObservableObject {
+final class RequestWaiter: ObservableObject {
     @Published private(set) var current: RenderRequest?
     private let source: URL?
-    private var polling = false
+    /// After a failed ask, so a server that isn't there yet isn't asked in a tight loop.
+    private static let retryDelay = 0.5
+    /// Longer than Codual holds an ask, so an ask is never given up while it waits for a render.
+    private static let askTimeout: TimeInterval = 60
 
     init(source: URL?) {
         self.source = source
-        Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.poll() }
-        }
+        ask()
     }
 
-    private func poll() {
-        guard let source, !polling else { return }
-        polling = true
-        URLSession.shared.dataTask(with: source) { data, _, _ in
-            let request = data.flatMap { try? JSONDecoder().decode(RenderRequest.self, from: $0) }
+    private func ask() {
+        guard let source, var parts = URLComponents(url: source, resolvingAgainstBaseURL: false) else { return }
+        parts.queryItems = [URLQueryItem(name: "after", value: current?.renderId ?? "")]
+        guard let url = parts.url else { return }
+        var asking = URLRequest(url: url)
+        asking.timeoutInterval = Self.askTimeout
+        URLSession.shared.dataTask(with: asking) { data, response, _ in
+            let status = (response as? HTTPURLResponse)?.statusCode
+            let request = status == 200 ? data.flatMap { try? JSONDecoder().decode(RenderRequest.self, from: $0) } : nil
+            // Anything else, an answer it can't read included, waits before asking again.
+            let isAnswered = status == 204 || request != nil
             Task { @MainActor in
-                self.polling = false
                 if let request, request != self.current { self.current = request }
+                DispatchQueue.main.asyncAfter(deadline: .now() + (isAnswered ? 0 : Self.retryDelay)) { self.ask() }
             }
         }.resume()
     }
