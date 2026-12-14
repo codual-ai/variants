@@ -3,6 +3,19 @@
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.2.0 - 2026-12-13
+
+### Added
+
+- `@codual/variants/connect`, for programs that work with a running workspace, such as the Codual desktop app:
+  `connectToProject(folder, timeoutMs)` signs in to the workspace `variants --no-open` started on that project; the
+  connection follows its snapshots, posts the page's actions and reads the files it serves, and the API's paths and
+  shapes are exported beside it.
+
+### Changed
+
+- The workspace's event stream sends a keep-alive comment every minute, so a quiet page or client isn't cut off.
+
 ## 0.1.0 - 2026-12-10
 
 ### Added
