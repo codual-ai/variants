@@ -3,17 +3,9 @@
 // panel uses.
 
 export type {
-  ActionOutcome,
-  AskRequest,
-  CreatePullRequestOptions,
-  PlanOutcome,
-  PreviewPhase,
   PreviewStatus,
-  ScreenImage,
   ShownDesign,
-  VariantDetails,
   VariantsModel,
-  VariantsPanelProps,
   VariantsSnapshot,
   VariantsSource,
 } from "@codual/variants-react";
