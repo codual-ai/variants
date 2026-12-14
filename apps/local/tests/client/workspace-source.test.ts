@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { API, REFUSED } from "../../src/api.js";
-import { type Answer, sourceOver, type WorkspaceTransport } from "../../src/client/workspace-source.js";
+import { type Answer, variantsActions, type WorkspaceTransport } from "../../src/client/workspace-source.js";
 import { SNAPSHOT } from "./snapshot.js";
 
 const LOST = "Lost the workspace.";
@@ -12,7 +12,7 @@ function over(answers: (Answer | Error)[], isInUse = () => true) {
     if (next instanceof Error) throw next;
     return next;
   });
-  return { ...sourceOver(SNAPSHOT, { post, isInUse }, LOST), post };
+  return { ...variantsActions(SNAPSHOT, { post, isInUse }, LOST), post };
 }
 
 describe("a source over another program's transport", () => {
@@ -52,7 +52,7 @@ describe("a source over another program's transport", () => {
         throw new Error("thrown");
       })
       .mockResolvedValue({ status: 202, body: "null" });
-    const { source } = sourceOver(SNAPSHOT, { post, isInUse: () => true }, LOST);
+    const { source } = variantsActions(SNAPSHOT, { post, isInUse: () => true }, LOST);
     source.pick("paywall", "dark");
     await vi.waitFor(() => expect(source.snapshot().error).toBe(LOST));
     source.pick("paywall", "minimal");

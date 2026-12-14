@@ -25,7 +25,7 @@ Codual desktop app: `useVariantsModel(source)` over a `VariantsSource`, `<Varian
 rounds, their variants and the ask box, and `shownDesign(model)` for the design on the phone. Import
 `@codual/variants/react/styles.css` from a Tailwind CSS v4 stylesheet; it lists the theme variables the panel uses.
 A host that reaches the workspace its own way, such as through `@codual/variants/connect` in another process, builds
-the `VariantsSource` with `sourceOver(snapshot, transport, lost)`: its `transport.post` sends each action to the
+the `VariantsSource` with `variantsActions(snapshot, transport, lost)`: its `transport.post` sends each action to the
 workspace's API, and the snapshots it receives, checked with `snapshotSchema`, go to `publish`.
 
 Options: `--agent claude-code|codex` (Cursor only with `--allow-unsandboxed-agent`, since it has no sandbox),

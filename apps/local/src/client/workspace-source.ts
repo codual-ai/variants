@@ -41,7 +41,7 @@ function readAnswer<T>(answer: Answer, read: (body: unknown) => T): T | { readon
  * The workspace's source over its local API, from its first snapshot: the snapshots come from the caller, and each
  * action is posted through `transport`. A connection that fails says `lost` above the ask box.
  */
-export function sourceOver(
+export function variantsActions(
   first: VariantsSnapshot,
   transport: WorkspaceTransport,
   lost: string,

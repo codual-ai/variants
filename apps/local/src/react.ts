@@ -15,6 +15,6 @@ export { snapshotSchema } from "./api.js";
 export {
   type Answer,
   type ConnectedSource,
-  sourceOver,
+  variantsActions,
   type WorkspaceTransport,
 } from "./client/workspace-source.js";

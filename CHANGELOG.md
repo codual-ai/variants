@@ -8,7 +8,7 @@ and versions follow [Semantic Versioning](https://semver.org/).
 ### Added
 
 - `@codual/variants/react` shares the page's source for hosts that reach the workspace their own way:
-  `sourceOver(snapshot, transport, lost)` turns the panel's actions into posts to the workspace's API through any
+  `variantsActions(snapshot, transport, lost)` turns the panel's actions into posts to the workspace's API through any
   `WorkspaceTransport`, and `snapshotSchema` checks the snapshots a host receives.
 
 ## 0.4.0 - 2026-12-14

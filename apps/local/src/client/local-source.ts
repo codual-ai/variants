@@ -2,7 +2,7 @@ import type { VariantsSource } from "@codual/variants-react";
 import { API, snapshotSchema } from "../api.js";
 import { findFor } from "./find-source.js";
 import { postJson } from "./http.js";
-import { type ConnectedSource, sourceOver, type WorkspaceTransport } from "./workspace-source.js";
+import { type ConnectedSource, variantsActions, type WorkspaceTransport } from "./workspace-source.js";
 
 const LOST = "Lost the connection to Codual. Start it again in your terminal, then reload this page.";
 const NOT_SIGNED_IN = "Open the link Codual printed in your terminal to see your app here.";
@@ -29,7 +29,7 @@ export function connectSource(): Promise<VariantsSource> {
     events.onmessage = (message: MessageEvent<string>) => {
       const snapshot = snapshotSchema.parse(JSON.parse(message.data));
       if (connected !== undefined) return connected.publish(snapshot);
-      connected = sourceOver(snapshot, HTTP, LOST);
+      connected = variantsActions(snapshot, HTTP, LOST);
       resolve({
         ...connected.source,
         diffUrl: (variant) => `${API.diff}?variant=${encodeURIComponent(variant)}`,
