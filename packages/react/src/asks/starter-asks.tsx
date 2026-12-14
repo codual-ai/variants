@@ -1,6 +1,5 @@
 import type { Aspect } from "@codual/variants-core/browser";
 import { LayoutTemplate, type LucideIcon, Palette, Route, Type } from "lucide-react";
-import { variantCount } from "../ask-summary.js";
 import type { Suggestion } from "../types.js";
 import { Button } from "../ui/button.js";
 
@@ -20,24 +19,32 @@ export interface StarterAsksProps {
   readonly screenName: string;
   /** How many variants an Explore ask makes. */
   readonly count: number;
+  /** Whether the ask box lets the person pick that count, so it's worth saying; a host may pick it itself. */
+  readonly showsCount: boolean;
   readonly suggestions: readonly Suggestion[];
   readonly onSuggest: (suggestion: Suggestion) => void;
 }
 
-/** Asks to start from on your current screen. */
-export function StarterAsks({ screenName, count, suggestions, onSuggest }: StarterAsksProps) {
+/** Asks to start from on your current screen, two to a row. */
+export function StarterAsks({ screenName, count, showsCount, suggestions, onSuggest }: StarterAsksProps) {
   return (
     <div className="flex flex-col gap-3">
       <p className="text-variants-body text-muted-foreground">
-        What should we try on {screenName}? Your coding agent makes {variantCount(count)}, each on its own
-        branch.
+        What should we try on {screenName}? Your coding agent makes {showsCount ? count : "a few"} different
+        takes, and you pick the one you like.
       </p>
-      <div className="flex flex-wrap gap-2">
+      <div className="grid grid-cols-2 gap-2">
         {suggestions.map((suggestion) => {
           const Icon = iconFor(suggestion);
           return (
-            <Button key={suggestion.text} variant="outline" size="sm" onClick={() => onSuggest(suggestion)}>
-              <Icon aria-hidden className="text-muted-foreground" />
+            <Button
+              key={suggestion.text}
+              variant="outline"
+              size="sm"
+              className="h-auto items-start justify-start py-2 text-left whitespace-normal"
+              onClick={() => onSuggest(suggestion)}
+            >
+              <Icon aria-hidden className="mt-0.5 text-muted-foreground" />
               {suggestion.text}
             </Button>
           );

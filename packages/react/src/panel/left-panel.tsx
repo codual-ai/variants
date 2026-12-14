@@ -30,6 +30,10 @@ interface LeftPanelProps {
   readonly canFind: boolean;
   /** Whether the ask's line starts with the screen picker: only where the top bar's isn't. */
   readonly canPickScreen: boolean;
+  /** Whether the ask box offers how many variants to make: only where the host doesn't pick it. */
+  readonly canPickCount: boolean;
+  /** Whether the rounds start with your current screen: only where the phone doesn't show it live already. */
+  readonly showsCurrentScreen: boolean;
   readonly className?: string | undefined;
 }
 
@@ -46,6 +50,8 @@ export function LeftPanel({
   accessory,
   canFind,
   canPickScreen,
+  canPickCount,
+  showsCurrentScreen,
   className,
 }: LeftPanelProps) {
   const [isPickerOpen, setPickerOpen] = useState(false);
@@ -92,6 +98,7 @@ export function LeftPanel({
         starters={{
           screenName: view.screenName,
           count: model.askBox.count,
+          showsCount: canPickCount,
           // A starter ask would send from the edited round's start, not your current screen.
           suggestions: model.editing === null ? snapshot.suggestions : [],
           onSuggest: asking.suggest,
@@ -106,6 +113,7 @@ export function LeftPanel({
         compared={compare.state.kind === "comparing" ? compare.state.second.id : null}
         onPreview={compare.isOn ? compare.choose : model.preview}
         onLoadAgain={source.retryPreview?.bind(source)}
+        showsCurrentScreen={showsCurrentScreen}
       />
       <div className="shrink-0 px-3 pt-2 pb-3">
         {running !== undefined && (
@@ -141,6 +149,7 @@ export function LeftPanel({
                 }
               : null,
           }}
+          mode={canPickCount ? asking.composer.mode : { ...asking.composer.mode, onCountChange: undefined }}
           accessory={accessory}
           find={canFind ? asking.composer.find : { ...asking.composer.find, onOpen: undefined }}
         >

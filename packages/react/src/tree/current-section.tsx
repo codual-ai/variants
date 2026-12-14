@@ -18,14 +18,24 @@ interface CurrentSectionProps {
   readonly end?: ReactNode;
 }
 
-/** Your current screen: its branch, then its card beside the asks to start from. */
+/**
+ * Your current screen: its card beside the asks to start from; just the asks where a host's live phone shows the
+ * screen itself.
+ */
 export function CurrentSection({ data, size, end }: CurrentSectionProps) {
+  if (!data.showsCurrentScreen)
+    return (
+      <section aria-label={LABEL} className={SECTION}>
+        {end !== undefined && <div className="flex justify-end empty:hidden">{end}</div>}
+        <div className={SECTION_LIST}>
+          <StarterAsks {...data.starters} />
+        </div>
+      </section>
+    );
   return (
     <section aria-label={LABEL} className={SECTION}>
       <TitleRow end={end}>
-        <h3 title={data.root.branch} className="min-w-0 truncate">
-          <span className="font-semibold">{LABEL}:</span> {data.root.branch}
-        </h3>
+        <h3 className="min-w-0 truncate font-semibold">{LABEL}</h3>
       </TitleRow>
       <div className={SECTION_LIST}>
         <div className="flex flex-wrap items-start gap-4">

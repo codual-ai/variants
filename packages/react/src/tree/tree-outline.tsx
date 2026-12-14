@@ -121,7 +121,7 @@ export function TreeOutline({ data, view }: { readonly data: TreeData; readonly 
         onKeyDown={browse}
         onClick={click}
       >
-        {starred?.isOnly !== true && <CurrentRow data={data} view={view} tabStop={tabStop} />}
+        {view.showsCurrentRow && <CurrentRow data={data} view={view} tabStop={tabStop} />}
         <RoundGroup under={null} data={data} view={view} tabStop={tabStop} />
       </div>
       {data.archive !== null && starred?.isOnly !== true && <ArchivedButton archive={data.archive} />}

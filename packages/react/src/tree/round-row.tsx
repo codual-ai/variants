@@ -76,12 +76,11 @@ export function CurrentRow({ data, view, tabStop }: RowProps) {
           </RoundBadge>
           <span className="min-w-0">
             <span className="block font-medium">Your current screen</span>
-            <span
-              title={data.root.branch}
-              className="block truncate font-mono text-variants-meta text-muted-foreground"
-            >
-              {isChoosing ? CANT_ARCHIVE_CURRENT : data.root.branch}
-            </span>
+            {isChoosing && (
+              <span className="block truncate text-variants-meta text-muted-foreground">
+                {CANT_ARCHIVE_CURRENT}
+              </span>
+            )}
           </span>
         </>
       }
@@ -97,7 +96,7 @@ export function RoundGroup({ under, ...props }: RowProps & { readonly under: str
   const { rounds, older } = props.view.groupUnder(under);
   const [firstOlder] = older;
   // The top rows come after your current screen, which counts as one of them while it shows.
-  const before = under === null && props.view.starred?.isOnly !== true ? 1 : 0;
+  const before = under === null && props.view.showsCurrentRow ? 1 : 0;
   return rounds.map((round, index) => {
     const setPlace = { "aria-posinset": before + index + 1, "aria-setsize": before + rounds.length };
     if (!older.has(round)) return <RoundRow key={round} round={round} setPlace={setPlace} {...props} />;

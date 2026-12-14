@@ -3,6 +3,20 @@
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+
+- `VariantsPanel` takes `canPickCount` and `showsCurrentScreen` (both on by default), for a host that picks how many
+  variants an ask makes and whose phone already shows your current screen live.
+
+### Changed
+
+- Screens read by name: "WMFSurveyView" shows as "Survey".
+- The ideas to start from sit two to a row, and the words say "different takes" rather than branches.
+- The rounds list is only as tall as its rows, so the cards get the rest of the column, at the larger size.
+- Your current screen's row no longer shows its branch.
+
 ## 0.5.0 - 2026-12-14
 
 ### Added

@@ -6,7 +6,7 @@ import type { ShownAsk } from "../shown-asks.js";
 import { Button } from "../ui/button.js";
 import { Tooltip } from "../ui/tooltip.js";
 import { hasPicture } from "../variant-state.js";
-import { CardGroup, type CardSize, revealPhoneCard } from "./card-group.js";
+import { CardGroup, revealPhoneCard } from "./card-group.js";
 import { CurrentSection, SECTION, SECTION_LIST } from "./current-section.js";
 import { RoundTitle } from "./round-title.js";
 import { nameOf, type TreeData, variantsIn } from "./tree-data.js";
@@ -17,17 +17,13 @@ interface RoundSectionProps {
   readonly view: OutlineView;
 }
 
-/** The selected round under the list of rounds, or your current screen. Expanded, it takes the rounds' place, with larger cards. */
+/** The selected round under the list of rounds, or your current screen. Expanded, it takes the rounds' place. */
 export function RoundSection(props: RoundSectionProps) {
   const { data, view } = props;
   const ask = data.outline.rounds.get(view.selected);
   if (ask !== undefined) return <AskedSection ask={ask} {...props} />;
   return (
-    <CurrentSection
-      data={data}
-      size={sizeOf(view)}
-      end={<ExpandButton data={data} view={view} variants={[]} />}
-    />
+    <CurrentSection data={data} size="large" end={<ExpandButton data={data} view={view} variants={[]} />} />
   );
 }
 
@@ -59,12 +55,9 @@ function AskedSection({ data, view, ask }: RoundSectionProps & { readonly ask: S
   );
 }
 
-const sizeOf = ({ isExpanded }: OutlineView): CardSize => (isExpanded ? "large" : "small");
-
 /** A round's cards, then the versions of the variant on the phone, the original first, when it has some. */
 function RoundCards({ data, view, ask }: RoundSectionProps & { readonly ask: ShownAsk }) {
   const { versions, phoneRound } = data;
-  const size = sizeOf(view);
   const versionCards =
     versions === null ? [] : [versions.original, ...versions.refined].filter(view.showsCard);
   const heading = versions === null ? "" : `Versions of ${nameOf(data, versions.original)}`;
@@ -75,7 +68,7 @@ function RoundCards({ data, view, ask }: RoundSectionProps & { readonly ask: Sho
         label="Round variants"
         group={roundLabel(ask)}
         cards={variantsIn(data, ask.variants.filter(view.showsCard))}
-        size={size}
+        size="large"
       />
       {versions !== null && versionCards.length > 0 && view.selected === phoneRound && (
         <div className="flex flex-col gap-1.5">
@@ -86,7 +79,7 @@ function RoundCards({ data, view, ask }: RoundSectionProps & { readonly ask: Sho
             group={heading}
             cards={variantsIn(data, versionCards)}
             original={versions.original}
-            size={size}
+            size="large"
           />
         </div>
       )}

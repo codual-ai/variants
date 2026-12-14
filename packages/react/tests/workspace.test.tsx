@@ -259,8 +259,9 @@ describe("VariantsWorkspace", () => {
     expect(within(tree).getByRole("heading", { name: "No variants yet" })).toBeVisible();
     expect(tree).toHaveTextContent("What should we try on Paywall?");
     expect(tree).toHaveTextContent(
-      "Ask below, and 3 variants appear here, each on its own branch. Click one to preview it.",
+      "Your coding agent makes 3 different takes, and you pick the one you like.",
     );
+    expect(tree).toHaveTextContent("Ask below, and the designs appear here. Click one to preview it.");
     expect(
       within(tree)
         .getAllByText(/^Variant \d$/)

@@ -58,6 +58,8 @@ export interface OutlineView {
   readonly setPathOnly: (isPathOnly: boolean) => void;
   /** `null` when the source can't star. */
   readonly starred: StarredView | null;
+  /** Whether the tree starts with your current screen's row: not with Starred on, nor where a host hides it. */
+  readonly showsCurrentRow: boolean;
   /** Whether a round shows only because a starred or kept one is nested in it, and isn't to be selected. */
   readonly isContext: (round: string) => boolean;
   /** Whether a variant's card shows: with Starred on and something to show, only starred ones do. */
@@ -89,6 +91,8 @@ interface OutlineViewInput {
    * round is open and none is behind "Show older". What was set before comes back after.
    */
   readonly showsEveryRow: boolean;
+  /** Whether the tree starts with your current screen's row; a host's live phone may show it instead. */
+  readonly showsCurrentScreen: boolean;
   /** The variant, of those whose cards show, that selecting a round puts on the phone; `undefined` while none can. */
   readonly variantFor: (round: string, showsCard: (variantId: string) => boolean) => string | undefined;
   readonly onPreview: (variantId: string) => void;
@@ -106,6 +110,10 @@ function longestRun(rounds: readonly string[], fits: (round: string) => boolean)
   return longest;
 }
 
+/** A group's first round that has a row, not one behind "Show older". */
+const firstShownRound = ({ rounds, older }: RowGroup) =>
+  rounds.find((round) => !older.has(round)) ?? CURRENT_ROW;
+
 /**
  * What the tree shows: the selected round, which rounds are open, Path only and Starred. The selected round is the
  * phone's, except one picked before it has anything to show, until the phone changes, or one picked while comparing,
@@ -113,8 +121,17 @@ function longestRun(rounds: readonly string[], fits: (round: string) => boolean)
  * without a starred design. A new round only scrolls into view.
  */
 export function useOutlineView(input: OutlineViewInput): OutlineView {
-  const { outline, previewing, isComparing, phoneRound, starred, showsEveryRow, variantFor, onPreview } =
-    input;
+  const {
+    outline,
+    previewing,
+    isComparing,
+    phoneRound,
+    starred,
+    showsEveryRow,
+    showsCurrentScreen,
+    variantFor,
+    onPreview,
+  } = input;
   const newest = [...outline.rounds.keys()].at(-1) ?? null;
   const following = phoneRound ?? CURRENT_ROW;
   // The round selected that the phone doesn't show.
@@ -129,6 +146,8 @@ export function useOutlineView(input: OutlineViewInput): OutlineView {
   const isExpanded = wantsExpanded && !showsEveryRow;
   const isPathOnly = wantsPathOnly && !showsEveryRow;
   const isStarredOnly = wantsStarredOnly && !showsEveryRow;
+  // Starred hides it too, since your current screen has no star.
+  const showsCurrentRow = showsCurrentScreen && !isStarredOnly;
   const [reveal, setReveal] = useState<Reveal>(() => ({
     round: phoneRound ?? newest ?? CURRENT_ROW,
     takesFocus: false,
@@ -222,9 +241,11 @@ export function useOutlineView(input: OutlineViewInput): OutlineView {
     isContext: (round) =>
       outline.rounds.get(round)?.isArchived === true || (isStarredOnly && !starredRounds.has(round)),
     showsCard,
-    firstRow: isStarredOnly ? (groupUnder(null).rounds[0] ?? CURRENT_ROW) : CURRENT_ROW,
+    showsCurrentRow,
+    firstRow: showsCurrentRow ? CURRENT_ROW : firstShownRound(groupUnder(null)),
     groupUnder,
-    isSelectedVisible: rowsAbove(outline, selected).every(isOpen),
+    isSelectedVisible:
+      (selected !== CURRENT_ROW || showsCurrentRow) && rowsAbove(outline, selected).every(isOpen),
     showOlder: (under) => {
       const [first] = groupUnder(under).older;
       setFullGroups((current) => new Set(current).add(under));
