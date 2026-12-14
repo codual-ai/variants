@@ -1,6 +1,7 @@
 import type { Reference } from "@codual/variants-core/browser";
 import { ArrowUp, Sparkles } from "lucide-react";
 import { ToggleGroup } from "radix-ui";
+import type { ReactNode } from "react";
 import type { AskMode } from "../types.js";
 import { Button, SEGMENT, SEGMENTS } from "../ui/button.js";
 import { cn } from "../ui/cn.js";
@@ -31,6 +32,8 @@ interface AskControlsProps {
   readonly canSend: boolean;
   /** Called when one of the controls takes focus, so the Selector steps aside. */
   readonly onControlFocus: () => void;
+  /** A host's own control, first in the row. */
+  readonly accessory?: ReactNode;
 }
 
 /** The ask box's one row of controls: Explore or Refine, Add image, Find inspiration, then send, or "Queue ↑". */
@@ -43,9 +46,11 @@ export function AskControls({
   isQueuing,
   canSend,
   onControlFocus,
+  accessory,
 }: AskControlsProps) {
   return (
     <div className="@container/ask flex items-center gap-1 px-2 pt-1 pb-2" onFocusCapture={onControlFocus}>
+      {accessory}
       <AskModeToggle
         askMode={mode.askMode}
         canRefine={mode.canRefine}

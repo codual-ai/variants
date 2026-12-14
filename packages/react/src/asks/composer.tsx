@@ -26,6 +26,8 @@ interface ComposerProps {
   readonly onControlFocus: () => void;
   /** What shows above the box: why the last action failed. */
   readonly children?: ReactNode;
+  /** A host's own control, first in the box's row of controls. */
+  readonly accessory?: ReactNode;
 }
 
 /** The one place to ask: what to ask, its controls, and what it changes and locks. */
@@ -88,6 +90,7 @@ export function Composer(props: ComposerProps) {
           isQueuing={sending.isQueuing}
           canSend={canSend}
           onControlFocus={props.onControlFocus}
+          accessory={props.accessory}
         />
         <AskChips
           unavailable={sending.unavailable}

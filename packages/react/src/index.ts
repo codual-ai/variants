@@ -1,6 +1,7 @@
 "use client";
 
 export type { ChipAsk, QuickAsk } from "./fixed.js";
+export { VariantsPanel, type VariantsPanelProps } from "./panel/variants-panel.js";
 export type { Theme } from "./top-bar/top-bar.js";
 export type {
   ActionOutcome,
@@ -33,4 +34,10 @@ export type {
   VariantsSource,
 } from "./types.js";
 export { useVariantsSnapshot } from "./use-variants.js";
+export type { PreviewStatus } from "./variant-state.js";
+export { type ShownDesign, shownDesign } from "./workspace/shown-design.js";
+export {
+  useWorkspaceModel as useVariantsModel,
+  type WorkspaceModel as VariantsModel,
+} from "./workspace/use-workspace-model.js";
 export { VariantsWorkspace, type VariantsWorkspaceProps } from "./workspace/variants-workspace.js";

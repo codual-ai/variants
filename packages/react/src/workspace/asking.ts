@@ -95,7 +95,7 @@ export function askingOf(model: WorkspaceModel, view: ShownView) {
           isForThisAsk: ownFixed !== null,
           preset: draft.preset,
           scope: selection.kind,
-          onFixedChange: ownFixed === null ? source.fix : fixOwn,
+          onFixedChange: ownFixed === null ? source.fix.bind(source) : fixOwn,
         },
       },
       find: {
