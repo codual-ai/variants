@@ -6,12 +6,11 @@ import type { AskMode, Region, Suggestion } from "../types.js";
 import { cancelEdit, editingNotes, ONE_MOMENT } from "./ask-again.js";
 import { askFrom, boxAsk } from "./send-ask.js";
 import type { ShownView } from "./shown-view.js";
-import { renamingOf } from "./use-naming.js";
 import type { WorkspaceModel } from "./use-workspace-model.js";
 
 /** The ask box's grouped props, and suggesting an ask, wired to the workspace. */
 export function askingOf(model: WorkspaceModel, view: ShownView) {
-  const { source, snapshot, asks, askBox, pending, selector, naming } = model;
+  const { source, snapshot, asks, askBox, pending, selector } = model;
   const { draft, count } = askBox;
   const { whole, regions, selection, fromName } = view;
   const { editing } = model;
@@ -66,9 +65,9 @@ export function askingOf(model: WorkspaceModel, view: ShownView) {
       },
       from: {
         name: fromName,
-        renaming: isFromVariant ? renamingOf(naming, snapshot, from) : null,
         placeholder: placeholderFor(askMode, selection, regions),
         note: null,
+        screen: null,
       },
       sending: {
         isQueuing: asks.some((each) => each.seconds === null),

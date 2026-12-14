@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { roundLabel } from "../ask-rounds.js";
 import { Composer } from "../asks/composer.js";
 import { EmptyAskLine } from "../asks/empty-ask-line.js";
@@ -28,6 +28,8 @@ interface LeftPanelProps {
   readonly accessory?: ReactNode;
   /** Whether Find inspiration shows: only where its gallery does. */
   readonly canFind: boolean;
+  /** Whether the ask's line starts with the screen picker: only where the top bar's isn't. */
+  readonly canPickScreen: boolean;
   readonly className?: string | undefined;
 }
 
@@ -43,8 +45,10 @@ export function LeftPanel({
   onPanelViewChange,
   accessory,
   canFind,
+  canPickScreen,
   className,
 }: LeftPanelProps) {
+  const [isPickerOpen, setPickerOpen] = useState(false);
   const { source, snapshot, asks, pending, naming, stars, compare } = model;
   const archive = source.archive?.bind(source) ?? null;
   const { tree, details } = snapshot;
@@ -123,7 +127,20 @@ export function LeftPanel({
         {emptyAsk !== null && <EmptyAskLine {...emptyAsk} />}
         <Composer
           {...asking.composer}
-          from={{ ...asking.composer.from, note: startsBranch ? NEW_BRANCH : null }}
+          from={{
+            ...asking.composer.from,
+            note: startsBranch ? NEW_BRANCH : null,
+            screen: canPickScreen
+              ? {
+                  screens: snapshot.project.screens,
+                  unscanned: snapshot.project.unscanned,
+                  current: snapshot.screen,
+                  onOpen: model.openScreen,
+                  isOpen: isPickerOpen,
+                  onOpenChange: setPickerOpen,
+                }
+              : null,
+          }}
           accessory={accessory}
           find={canFind ? asking.composer.find : { ...asking.composer.find, onOpen: undefined }}
         >

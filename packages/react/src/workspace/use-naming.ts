@@ -5,9 +5,6 @@ import { NO_ANSWER } from "./pending-action.js";
 /** How long a name or star may take to save before it counts as failed. */
 const SAVE_TIMEOUT_MS = 10_000;
 
-/** Where a name can be changed: above the phone, or the ask box's top line. */
-export type NamePlace = "phone" | "ask";
-
 /** A variant's name being changed, until it's saved or left as it was. */
 export interface NameEdit {
   readonly variant: string;
@@ -16,8 +13,6 @@ export interface NameEdit {
   /** The name it had. */
   readonly name: string;
   readonly text: string;
-  /** Where its box is while typing; anywhere else shows the name. */
-  readonly place: NamePlace;
   readonly state:
     | { readonly kind: "typing" }
     | { readonly kind: "saving" }

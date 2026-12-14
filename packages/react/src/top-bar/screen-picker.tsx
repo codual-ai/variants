@@ -8,7 +8,8 @@ import { Kbd } from "../ui/kbd.js";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover.js";
 import { revealIn } from "../ui/reveal.js";
 
-interface ScreenPickerProps {
+/** The screens an ask can be about, and the picker's open state. */
+export interface ScreenChoice {
   readonly screens: readonly AppScreen[];
   /** That some screens weren't scanned, and why. */
   readonly unscanned?: string | undefined;
@@ -18,10 +19,20 @@ interface ScreenPickerProps {
   readonly onOpenChange: (isOpen: boolean) => void;
 }
 
+interface ScreenPickerProps extends ScreenChoice {
+  /** The top bar's, with its icon and ⌘K, or the ask line's, small and first in it. */
+  readonly look: "bar" | "line";
+}
+
+const TRIGGER = {
+  bar: "h-8 gap-1 px-2",
+  line: "h-6 gap-1 px-1 text-variants-meta",
+} as const;
+
 /** What the picker lists, by name: flows are named only when the app has some. */
 const listNameOf = (hasFlows: boolean) => (hasFlows ? "Screens and flows" : "Screens");
 
-/** The open screen; ⌘K or a click lists every screen and flow to search and open. */
+/** The open screen; a click, or ⌘K in the top bar, lists every screen and flow to search and open. */
 export function ScreenPicker({
   screens,
   unscanned,
@@ -29,26 +40,37 @@ export function ScreenPicker({
   onOpen,
   isOpen,
   onOpenChange,
+  look,
 }: ScreenPickerProps) {
   const open = screens.find((screen) => screen.id === current);
+  const name = open?.name ?? current;
   const hasFlows = screens.some((screen) => screen.kind === "flow");
   const Icon = open?.kind === "flow" ? Route : Smartphone;
+  const isBar = look === "bar";
   return (
     <span className="inline-flex min-w-0 items-center gap-2">
       <Popover open={isOpen} onOpenChange={onOpenChange}>
         <PopoverTrigger
-          title={open?.name ?? current}
-          aria-keyshortcuts="Meta+K Control+K"
+          title={name}
+          aria-label={isBar ? undefined : `${open?.kind === "flow" ? "Flow" : "Screen"}: ${name}`}
+          aria-keyshortcuts={isBar ? "Meta+K Control+K" : undefined}
           className={cn(
-            "inline-flex h-8 min-w-0 cursor-pointer items-center gap-1 rounded-md px-2 font-medium hover:bg-accent",
+            "inline-flex min-w-0 cursor-pointer items-center rounded-md font-medium text-foreground hover:bg-accent",
+            TRIGGER[look],
             FOCUS_RING,
           )}
         >
-          <Icon aria-hidden className="mr-1 size-4 shrink-0 text-muted-foreground" />
-          <span className="max-w-48 truncate @max-[1279px]/workspace:max-w-24">{open?.name ?? current}</span>
-          <ChevronDown aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+          {isBar && <Icon aria-hidden className="mr-1 size-4 shrink-0 text-muted-foreground" />}
+          <span className={cn("truncate", isBar && "max-w-48 @max-[1279px]/workspace:max-w-24")}>{name}</span>
+          <ChevronDown aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
         </PopoverTrigger>
-        <PopoverContent sideOffset={12} aria-label={listNameOf(hasFlows)} className="w-80 overflow-hidden">
+        <PopoverContent
+          sideOffset={isBar ? 12 : 6}
+          align={isBar ? "center" : "start"}
+          aria-label={listNameOf(hasFlows)}
+          // Never taller than the room it has, so the search stays in view and the list scrolls.
+          className="flex max-h-(--radix-popover-content-available-height) w-80 flex-col overflow-hidden"
+        >
           <ScreenList
             screens={screens}
             hasFlows={hasFlows}
@@ -61,7 +83,7 @@ export function ScreenPicker({
           />
         </PopoverContent>
       </Popover>
-      <Kbd keys={["⌘", "K"]} className="@max-[1279px]/workspace:hidden" />
+      {isBar && <Kbd keys={["⌘", "K"]} className="@max-[1279px]/workspace:hidden" />}
     </span>
   );
 }
@@ -131,7 +153,7 @@ function ScreenList({ screens, hasFlows, unscanned, current, onOpen }: ScreenLis
         id={listId}
         role="listbox"
         aria-label={listName}
-        className="max-h-104 overflow-auto p-1"
+        className="max-h-104 min-h-0 flex-1 overflow-auto p-1"
       >
         {ordered.length === 0 && (
           <p className="px-2 py-6 text-center text-variants-body text-muted-foreground">No screens match</p>

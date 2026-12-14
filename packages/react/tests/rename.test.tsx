@@ -7,7 +7,6 @@ import { card, renderWorkspace } from "./helpers/render.js";
 const heading = (name: string) =>
   within(screen.getByRole("heading", { name })).getByRole("button", { description: "Rename" });
 const askForm = () => screen.getByRole("form", { name: "Ask for variants" });
-const askName = (name: string) => within(askForm()).getByRole("button", { name, description: "Rename" });
 const yourAsk = () => screen.getByRole("textbox", { name: "Your ask" });
 const box = () => screen.getByRole("textbox", { name: "Variant name" });
 
@@ -29,7 +28,7 @@ describe("renaming a variant", () => {
     expect(source.rename.mock.calls).toEqual([["paywall", "dark", "Cozy table"]]);
     expect(heading("Cozy table")).toHaveFocus();
     expect(card("Cozy table")).toBeVisible();
-    expect(askName("Cozy table")).toBeVisible();
+    expect(askForm()).toHaveTextContent("Explore from Cozy table");
     expect(document.body).not.toHaveTextContent("Dark premium");
   });
 
@@ -46,7 +45,7 @@ describe("renaming a variant", () => {
     const { source, user, publish } = renderWorkspace();
     expect(screen.queryByTitle("Rename")).not.toBeInTheDocument();
     await user.click(card("Dark premium"));
-    expect(screen.getAllByTitle("Rename")).toHaveLength(2);
+    expect(screen.getAllByTitle("Rename")).toHaveLength(1);
     const { dark: _, ...unnamed } = source.snapshot().details;
     act(() => publish({ ...source.snapshot(), details: unnamed }));
     expect(screen.queryByTitle("Rename")).not.toBeInTheDocument();
@@ -126,19 +125,5 @@ describe("renaming a variant", () => {
     await user.keyboard("{Enter}");
     await user.click(screen.getByRole("button", { name: "Keep the old name" }));
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-  });
-
-  it("renames from the ask box the variant it names, without sending the ask", async () => {
-    const { source, user } = await renaming();
-    await user.keyboard("{Escape}");
-    await user.type(yourAsk(), "Bolder");
-    await user.click(askName("Dark premium"));
-    expect(askForm()).toContainElement(box());
-    await user.keyboard("Cozy{Enter}");
-    expect(source.rename.mock.calls).toEqual([["paywall", "dark", "Cozy"]]);
-    expect(askName("Cozy")).toHaveFocus();
-    expect(heading("Cozy")).toBeVisible();
-    expect(source.ask).not.toHaveBeenCalled();
-    expect(yourAsk()).toHaveValue("Bolder");
   });
 });

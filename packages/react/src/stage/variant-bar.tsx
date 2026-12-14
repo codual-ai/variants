@@ -135,7 +135,6 @@ function VariantHeading({ variant, name, renaming }: VariantSubject) {
           key={variant.id}
           {...renaming}
           name={name}
-          place="phone"
           className="-mx-1.5 px-1.5 text-balance wrap-anywhere"
         />
       ) : (
