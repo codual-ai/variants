@@ -2,6 +2,7 @@ import { archivedVariants, nearestKept, type Platform } from "@codual/variants-c
 import { useEffect, useRef, useState } from "react";
 import { useAskBox } from "../asks/use-ask-box.js";
 import { useFinds } from "../finds/use-finds.js";
+import { usePanelMemory } from "../panel/panel-memory.js";
 import { listedAsks, withoutSkipped } from "../shown-asks.js";
 import type { Mode, VariantsSource } from "../types.js";
 import { useVariantsSnapshot } from "../use-variants.js";
@@ -68,6 +69,7 @@ export function useWorkspaceModel(source: VariantsSource) {
     sent: pending.sentAsk,
     from: view?.from.id,
   });
+  const panel = usePanelMemory(view?.shown.id);
   const pullRequestFlow = usePullRequestFlow({ source, snapshot, designActions, shownId: view?.shown.id });
   const shownAsks = withoutSkipped(snapshot.asks, snapshot.tree, snapshot.queue.asks, snapshot.archived);
   return {
@@ -92,6 +94,8 @@ export function useWorkspaceModel(source: VariantsSource) {
     designActions,
     /** Create pull request's steps for the variant on the phone. */
     pullRequestFlow,
+    /** What the left panel remembers while the workspace is open. */
+    panel,
     finds,
     /** The variants' names being changed; `null` when the source can't rename. */
     naming,

@@ -3,6 +3,14 @@
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+
+- `@codual/variants/react`, the workspace's left panel for React hosts that draw the phone themselves, such as the
+  Codual desktop app: `useVariantsModel`, `VariantsPanel` (with an `accessory` slot for the host's own control in
+  the ask box) and `shownDesign`, with the stylesheet at `@codual/variants/react/styles.css`.
+
 ## 0.2.0 - 2026-12-13
 
 ### Added

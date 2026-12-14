@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { roundLabel } from "../ask-rounds.js";
 import { Composer } from "../asks/composer.js";
 import { EmptyAskLine } from "../asks/empty-ask-line.js";
@@ -6,6 +7,7 @@ import { NameFailure } from "../asks/variant-name.js";
 import { isRunning } from "../shown-asks.js";
 import { useThread } from "../thread/use-thread.js";
 import { type PanelView, RoundsView } from "../tree/rounds-view.js";
+import { cn } from "../ui/cn.js";
 import { canPreview } from "../variant-state.js";
 import { roundActionsOf } from "../workspace/ask-again.js";
 import { askingOf } from "../workspace/asking.js";
@@ -22,13 +24,27 @@ interface LeftPanelProps {
   /** Variants or the thread, kept while the page is open. */
   readonly panelView: PanelView;
   readonly onPanelViewChange: (panelView: PanelView) => void;
+  /** A host's own control, first in the ask box's row of controls. */
+  readonly accessory?: ReactNode;
+  /** Whether Find inspiration shows: only where its gallery does. */
+  readonly canFind: boolean;
+  readonly className?: string | undefined;
 }
 
 /** Said where the thread shows what a send would leave out; in Variants a send only adds a round. */
 const NEW_BRANCH = "starts a new branch";
 
 /** The left panel: the rounds and their variants, or the thread, then the running ask and the ask box. */
-export function LeftPanel({ model, view, visited, panelView, onPanelViewChange }: LeftPanelProps) {
+export function LeftPanel({
+  model,
+  view,
+  visited,
+  panelView,
+  onPanelViewChange,
+  accessory,
+  canFind,
+  className,
+}: LeftPanelProps) {
   const { source, snapshot, asks, pending, naming, stars, compare } = model;
   const archive = source.archive?.bind(source) ?? null;
   const { tree, details } = snapshot;
@@ -53,7 +69,7 @@ export function LeftPanel({ model, view, visited, panelView, onPanelViewChange }
   return (
     <aside
       aria-label="Variants"
-      className="flex min-h-0 min-w-0 flex-col border-r border-border bg-background"
+      className={cn("flex min-h-0 min-w-0 flex-col border-r border-border bg-background", className)}
     >
       {/* A screen's own: its selected round, Path only and open rounds start afresh on another screen. */}
       <RoundsView
@@ -108,6 +124,8 @@ export function LeftPanel({ model, view, visited, panelView, onPanelViewChange }
         <Composer
           {...asking.composer}
           from={{ ...asking.composer.from, note: startsBranch ? NEW_BRANCH : null }}
+          accessory={accessory}
+          find={canFind ? asking.composer.find : { ...asking.composer.find, onOpen: undefined }}
         >
           {error !== null && (
             <p role="alert" className="border-b border-border bg-muted/50 px-3 py-2 text-variants-meta">

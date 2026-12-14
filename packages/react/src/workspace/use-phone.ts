@@ -39,6 +39,8 @@ export function usePhone(source: VariantsSource, snapshot: VariantsSnapshot) {
   const isNewScreen = phone.screen !== left.screen;
   if (isNewScreen || phone.variant !== left.variant) setLeft(phone);
   useEffect(() => {
+    // Nothing to say before the tree has a variant.
+    if (phone.variant === "") return;
     const say = () => source.pick(screen, phone.variant);
     window.addEventListener("focus", say);
     return () => window.removeEventListener("focus", say);

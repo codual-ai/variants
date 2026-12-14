@@ -9,11 +9,25 @@ import { z } from "zod";
 const run = promisify(execFile);
 const APP = fileURLToPath(new URL("../", import.meta.url));
 const PACKAGES = new URL("../../../packages/", import.meta.url);
-// The packages bundled into the CLI. `react` isn't one: the page's own build bundles it into the page.
+// The packages bundled into the CLI. `react` isn't one: the page's build and the panel's entry each bundle it, with
+// the packages it uses.
 const BUNDLED = ["core", "fingerprint", "mcp", "render", "runner"];
 const RENDER_HARNESS = new URL("render/harness/", PACKAGES);
-// What the bundled CLI reads from beside it, besides the render harness: the page and both skills.
-const SHIPPED = ["dist/cli.js", "dist/client/index.html", "dist/open-skill.md", "dist/variants-skill.md"];
+// What the bundled CLI reads from beside it, besides the render harness: the page and both skills; then the entries
+// for other programs, with their types.
+const SHIPPED = [
+  "dist/cli.js",
+  "dist/client/index.html",
+  "dist/open-skill.md",
+  "dist/variants-skill.md",
+  "dist/connect.js",
+  "dist/connect.d.ts",
+  "dist/react/index.js",
+  "dist/react/index.d.ts",
+  "dist/react/styles.css",
+];
+/** What the panel imports from its host: React, and zod, which installing the command installs. */
+const PANEL_IMPORTS = ["react", "react-dom", "react/jsx-runtime", "zod"];
 const packedSchema = z.array(z.object({ files: z.array(z.object({ path: z.string() })) })).length(1);
 const dependenciesSchema = z.object({ dependencies: z.record(z.string(), z.string()).default({}) });
 
@@ -46,6 +60,9 @@ describe("the published package", () => {
     expect(await readFile(new URL("../dist/cli.js", import.meta.url), "utf8")).toContain(
       '"./variants-skill.md"',
     );
+    const panel = await readFile(new URL("../dist/react/index.js", import.meta.url), "utf8");
+    const imported = new Set(Array.from(panel.matchAll(/^import .* from "([^"]+)";$/gm), ([, name]) => name));
+    expect([...imported].sort()).toEqual(PANEL_IMPORTS);
   });
 
   it("installs each package the bundle leaves out at the version Codual's own packages use", async () => {

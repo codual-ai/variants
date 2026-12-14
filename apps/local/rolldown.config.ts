@@ -7,7 +7,9 @@ import { z } from "zod";
 
 /**
  * Bundles the `variants` command into one file, so `@codual/variants` is the only package to publish, and
- * `@codual/variants/connect`, for programs that use a running workspace, into another with its types. Codual's own
+ * `@codual/variants/connect`, for programs that use a running workspace, and `@codual/variants/react`, the panel for
+ * React hosts, into files of their own with their types. The panel brings its UI packages inside it, so installing
+ * the command doesn't install them; React stays the host's. Codual's own
  * workspace packages go into the bundle, read from their source; the packages in `dependencies` stay outside it,
  * installed by npm next to it.
  */
@@ -15,6 +17,9 @@ import { z } from "zod";
 const WORKSPACE_PACKAGE = /^@codual\/variants-[a-z]+(?:\/|$)/;
 const SOURCE_CONDITION = "@codual/variants-source";
 const RENDER_HARNESS = "../../packages/render/harness";
+const PANEL_STYLES = "../../packages/react/src/styles.css";
+/** React, which the panel leaves to its host, since there must be one copy of it. */
+const HOST_REACT = /^react(-dom)?(\/|$)/;
 const SKILLS = {
   "open-skill.md": "../../skills/open/SKILL.md",
   "variants-skill.md": "../../skills/variants/SKILL.md",
@@ -56,6 +61,19 @@ const shared = {
   external: isExternal,
 } satisfies RolldownOptions;
 
+/** Bundles an entry's types with those of Codual's own packages, read from their builds, which `build` makes first. */
+const bundledTypes = (tsconfig: string) => dts({ tsconfig });
+
+/** Copies the panel's stylesheet beside it, where its `@source "."` points Tailwind at the panel's classes. */
+function copyPanelStyles(): Plugin {
+  return {
+    name: "copy-panel-styles",
+    writeBundle() {
+      cpSync(PANEL_STYLES, "dist/react/styles.css");
+    },
+  };
+}
+
 export default defineConfig([
   {
     ...shared,
@@ -66,10 +84,23 @@ export default defineConfig([
   {
     ...shared,
     input: "src/connect.ts",
-    plugins: [
-      // Eager, so the types of Codual's own packages come from their source even before they're built.
-      dts({ tsconfig: "tsconfig.json", tsc: { eager: true } }),
-    ],
+    plugins: [bundledTypes("tsconfig.json")],
     output: { dir: "dist", format: "esm" },
+  },
+  {
+    ...shared,
+    platform: "browser",
+    // A browser's conditions, so packages give their ES modules, whose unused parts the bundle leaves out.
+    resolve: { conditionNames: [SOURCE_CONDITION, "browser", "import", "module", "default"] },
+    input: { index: "src/react.ts" },
+    // Packages the command installs anyway, such as zod, stay outside too.
+    external: (id) => HOST_REACT.test(id) || isInstalled(id),
+    // Bundling drops each module's "use client"; the bundle says it once, at its top.
+    onLog: (level, log, handle) => {
+      if (log.code !== "MODULE_LEVEL_DIRECTIVE") handle(level, log);
+    },
+    // The browser's config, with JSX and the DOM.
+    plugins: [bundledTypes("tsconfig.client.json"), copyPanelStyles()],
+    output: { dir: "dist/react", format: "esm", banner: '"use client";' },
   },
 ]);

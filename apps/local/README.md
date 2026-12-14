@@ -20,6 +20,11 @@ variant on the phone, keeping what's locked.
 `connectToProject(folder, timeoutMs)` signs in to the workspace `variants --no-open` started on that project, and the
 connection follows its snapshots and posts the page's actions, with the API's paths and shapes exported beside it.
 
+`@codual/variants/react` is the workspace's left panel for React 19 hosts that draw the phone themselves, such as the
+Codual desktop app: `useVariantsModel(source)` over a `VariantsSource`, `<VariantsPanel model={model} />` for the
+rounds, their variants and the ask box, and `shownDesign(model)` for the design on the phone. Import
+`@codual/variants/react/styles.css` from a Tailwind CSS v4 stylesheet; it lists the theme variables the panel uses.
+
 Options: `--agent claude-code|codex` (Cursor only with `--allow-unsandboxed-agent`, since it has no sandbox),
 `--port <number>` (any free port by default) and `--no-open`. `variants --help` lists them.
 

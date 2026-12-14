@@ -1,8 +1,7 @@
 import { useRef, useState } from "react";
 import { InspirationGallery } from "../finds/inspiration-gallery.js";
-import { LeftPanel } from "../panel/left-panel.js";
+import { VariantsPanel } from "../panel/variants-panel.js";
 import type { Theme } from "../top-bar/top-bar.js";
-import type { PanelView } from "../tree/rounds-view.js";
 import type { VariantsSource } from "../types.js";
 import { cn } from "../ui/cn.js";
 import { Toast } from "../ui/toast.js";
@@ -35,11 +34,6 @@ export function VariantsWorkspace({ source, theme, onThemeChange, className }: V
     onPicker: () => setPickerOpen((on) => !on),
     onDismissToast: toast.dismiss,
   });
-  const shownId = view?.shown.id;
-  const [visited, setVisited] = useState<readonly string[]>([]);
-  const [panelView, setPanelView] = useState<PanelView>("variants");
-  if (shownId !== undefined && visited.at(-1) !== shownId)
-    setVisited([...visited.filter((id) => id !== shownId), shownId]);
   if (view === null) return null;
   return (
     <div
@@ -60,13 +54,7 @@ export function VariantsWorkspace({ source, theme, onThemeChange, className }: V
           picker={{ isOpen: isPickerOpen, onOpenChange: setPickerOpen }}
         />
         <div className={cn("grid min-h-0", COLUMNS)}>
-          <LeftPanel
-            model={model}
-            view={view}
-            visited={visited}
-            panelView={panelView}
-            onPanelViewChange={setPanelView}
-          />
+          <VariantsPanel model={model} canFind />
           {model.isFinding && (
             <InspirationGallery
               finds={finds}
