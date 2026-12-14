@@ -1,6 +1,7 @@
 import { MAX_EXPLORE, MIN_EXPLORE } from "@codual/variants-core/browser";
 import { ChevronDown } from "lucide-react";
 import { variantCount } from "../ask-summary.js";
+import { ScreenPicker } from "../top-bar/screen-picker.js";
 import type { AskMode } from "../types.js";
 import { FOCUS_RING } from "../ui/button.js";
 import { cn } from "../ui/cn.js";
@@ -12,7 +13,6 @@ import {
   DropdownMenuTrigger,
 } from "../ui/dropdown-menu.js";
 import type { AskFrom } from "./ask-box-props.js";
-import { VariantName } from "./variant-name.js";
 
 const COUNTS = Array.from({ length: MAX_EXPLORE - MIN_EXPLORE + 1 }, (_, index) => MIN_EXPLORE + index);
 
@@ -23,24 +23,25 @@ export interface FromLineProps {
   readonly onCountChange: (count: number) => void;
 }
 
-/** What the next ask grows from: "Explore from Warm glow table · 3 variants", or "Refine Warm glow table". */
+/**
+ * What the next ask grows from: "Explore from Warm glow table · 3 variants", or "Refine Warm glow table"; with the
+ * screen first where the ask box picks it: "Paywall ▾ · Explore from Warm glow table".
+ */
 export function FromLine({ askMode, from, count, onCountChange }: FromLineProps) {
+  const { screen } = from;
   return (
     <div className="flex h-8 min-w-0 items-center gap-1.5 px-3 pt-2 text-variants-meta text-muted-foreground">
-      <span className="shrink-0">{askMode === "refine" ? "Refine " : "Explore from "}</span>
-      {from.renaming === null ? (
-        <span className="min-w-0 truncate font-medium text-foreground">{from.name}</span>
-      ) : (
-        <span className="min-w-10 leading-6 font-medium text-foreground">
-          <VariantName
-            key={from.renaming.variant}
-            {...from.renaming}
-            name={from.name}
-            place="ask"
-            className="-mx-0.75 max-w-[calc(100%+0.375rem)] truncate px-0.75"
-          />
-        </span>
+      {screen !== null && (
+        <>
+          {/* Each name keeps some room in a narrow box; the note gives way first. */}
+          <span className="-ml-1 flex min-w-14 shrink">
+            <ScreenPicker {...screen} look="line" />
+          </span>
+          <span aria-hidden>·</span>
+        </>
       )}
+      <span className="shrink-0">{askMode === "refine" ? "Refine " : "Explore from "}</span>
+      <span className="min-w-12 truncate font-medium text-foreground">{from.name}</span>
       {askMode === "explore" && (
         <>
           <span aria-hidden>·</span>
@@ -50,7 +51,9 @@ export function FromLine({ askMode, from, count, onCountChange }: FromLineProps)
       {from.note !== null && (
         <>
           <span aria-hidden>·</span>
-          <span className="shrink-0 font-medium text-foreground">{from.note}</span>
+          <span title={from.note} className="min-w-0 truncate font-medium text-foreground">
+            {from.note}
+          </span>
         </>
       )}
     </div>

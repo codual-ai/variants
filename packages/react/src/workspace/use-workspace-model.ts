@@ -4,7 +4,7 @@ import { useAskBox } from "../asks/use-ask-box.js";
 import { useFinds } from "../finds/use-finds.js";
 import { usePanelMemory } from "../panel/panel-memory.js";
 import { listedAsks, withoutSkipped } from "../shown-asks.js";
-import type { Mode, VariantsSource } from "../types.js";
+import type { AppScreen, Mode, VariantsSource } from "../types.js";
 import { useVariantsSnapshot } from "../use-variants.js";
 import { useDesignActions } from "./design-actions.js";
 import type { Editing } from "./editing.js";
@@ -85,6 +85,11 @@ export function useWorkspaceModel(source: VariantsSource) {
     setPlatform,
     /** Puts a variant on the phone, which the next ask then grows from. */
     preview,
+    /** Opens another screen or flow, in the mode it takes. */
+    openScreen: (screen: AppScreen) => {
+      source.open(screen.id);
+      setMode(screen.kind);
+    },
     selector,
     /** Two designs side by side, which leaves the phone as it is. */
     compare,

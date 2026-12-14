@@ -51,6 +51,25 @@ describe("the panel on its own", () => {
     );
   });
 
+  it("starts the ask's line with the screen, whose list searches and opens another", async () => {
+    const { source } = fakeSource();
+    const user = userEvent.setup();
+    render(<Host source={source} />);
+    const askBox = screen.getByRole("form", { name: "Ask for variants" });
+    await user.click(within(askBox).getByRole("button", { name: "Screen: Paywall" }));
+    await user.keyboard("hom");
+    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["Home"]);
+    await user.keyboard("{Enter}");
+    expect(source.open).toHaveBeenLastCalledWith("home");
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+  });
+
+  it("names a flow as one in the ask's line", () => {
+    const { source } = fakeSource({ ...acmeSnapshot(), screen: "onboarding" });
+    render(<Host source={source} />);
+    expect(screen.getByRole("button", { name: "Flow: Onboarding" })).toBeVisible();
+  });
+
   it("keeps its tab while the tree is empty for a moment", async () => {
     const { source, publish } = fakeSource();
     const user = userEvent.setup();

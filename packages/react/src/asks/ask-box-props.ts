@@ -1,7 +1,7 @@
 import type { Reference } from "@codual/variants-core/browser";
 import type { RefObject } from "react";
+import type { ScreenChoice } from "../top-bar/screen-picker.js";
 import type { AskMode } from "../types.js";
-import type { Renaming } from "./variant-name.js";
 
 /** Explore or Refine, and how many variants an Explore ask makes. */
 export interface AskModeControl {
@@ -17,11 +17,11 @@ export interface AskModeControl {
 export interface AskFrom {
   /** A variant's name, or "your current screen". */
   readonly name: string;
-  /** The variant, to rename; `null` for your current screen, or while its name can't be changed. */
-  readonly renaming: Renaming | null;
   readonly placeholder: string;
   /** Said at the end of its line, such as "starts a new branch"; `null` for nothing. */
   readonly note: string | null;
+  /** The screen to ask about, first in the line, for a host without the top bar's picker; `null` for none. */
+  readonly screen: ScreenChoice | null;
 }
 
 /** Whether an ask can be sent now, and what sends it. */

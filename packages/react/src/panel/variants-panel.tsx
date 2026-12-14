@@ -9,6 +9,8 @@ export interface VariantsPanelProps {
   readonly accessory?: ReactNode;
   /** Whether Find inspiration shows, for a host that shows its gallery; off by default. */
   readonly canFind?: boolean;
+  /** Whether the ask's line starts with a screen picker, for a host without one of its own; on by default. */
+  readonly canPickScreen?: boolean;
   readonly className?: string;
 }
 
@@ -16,7 +18,13 @@ export interface VariantsPanelProps {
  * The rounds and their variants, or the thread, then the running ask and the ask box: the workspace's left panel, for
  * a host that shows the phone its own way. Nothing until the tree has a variant.
  */
-export function VariantsPanel({ model, accessory, canFind = false, className }: VariantsPanelProps) {
+export function VariantsPanel({
+  model,
+  accessory,
+  canFind = false,
+  canPickScreen = true,
+  className,
+}: VariantsPanelProps) {
   if (model.view === null) return null;
   return (
     <LeftPanel
@@ -27,6 +35,7 @@ export function VariantsPanel({ model, accessory, canFind = false, className }: 
       onPanelViewChange={model.panel.setView}
       accessory={accessory}
       canFind={canFind}
+      canPickScreen={canPickScreen}
       className={className}
     />
   );

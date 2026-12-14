@@ -2,7 +2,6 @@ import { PlatformMenu } from "../stage/platform-menu.js";
 import { ModeToggle, SelectorButton } from "../top-bar/ask-tools.js";
 import { ScreenPicker } from "../top-bar/screen-picker.js";
 import { type Theme, TopBar } from "../top-bar/top-bar.js";
-import type { AppScreen } from "../types.js";
 import { IS_FLOW_ASKING_READY, type ShownView } from "./shown-view.js";
 import type { WorkspaceModel } from "./use-workspace-model.js";
 
@@ -20,13 +19,9 @@ interface WorkspaceTopBarProps {
 
 /** The top bar: the screen picker, the Selector for the next ask, then the platform. */
 export function WorkspaceTopBar({ model, view, theme, onThemeChange, picker }: WorkspaceTopBarProps) {
-  const { source, snapshot, selector } = model;
+  const { snapshot, selector } = model;
   const { project } = snapshot;
   const { part } = view;
-  const openScreen = (screen: AppScreen) => {
-    source.open(screen.id);
-    model.setMode(screen.kind);
-  };
   const selectPart = (regionId: string) => {
     selector.choose(
       view.from.id,
@@ -44,9 +39,10 @@ export function WorkspaceTopBar({ model, view, theme, onThemeChange, picker }: W
           screens={project.screens}
           unscanned={project.unscanned}
           current={snapshot.screen}
-          onOpen={openScreen}
+          onOpen={model.openScreen}
           isOpen={picker.isOpen}
           onOpenChange={picker.onOpenChange}
+          look="bar"
         />
       }
       platform={

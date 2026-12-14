@@ -3,6 +3,17 @@
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+
+- `VariantsPanel` starts the ask's line with the screen it's about, "Paywall ▾", whose list searches and opens
+  another screen or flow, for hosts without the workspace's top bar (`canPickScreen`, on by default).
+
+### Changed
+
+- A variant is renamed above the phone; the ask's line only names it.
+
 ## 0.3.0 - 2026-12-14
 
 ### Added

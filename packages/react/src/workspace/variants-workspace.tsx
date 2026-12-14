@@ -54,7 +54,7 @@ export function VariantsWorkspace({ source, theme, onThemeChange, className }: V
           picker={{ isOpen: isPickerOpen, onOpenChange: setPickerOpen }}
         />
         <div className={cn("grid min-h-0", COLUMNS)}>
-          <VariantsPanel model={model} canFind />
+          <VariantsPanel model={model} canFind canPickScreen={false} />
           {model.isFinding && (
             <InspirationGallery
               finds={finds}
