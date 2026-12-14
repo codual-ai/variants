@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { tempDir } from "../../../packages/runner/tests/helpers/repo.js";
+import { REFUSED } from "../src/api.js";
 import { API, connectToProject } from "../src/connect.js";
 import { sessionFileFor, writeSessionFile } from "../src/session-file.js";
 import { SCREEN_ID } from "./helpers/fakes.js";
@@ -34,6 +35,17 @@ describe("connectToProject", () => {
       const first = await connection.next(() => true);
       expect(first.screen).toBe(SCREEN_ID);
       expect(first.fixed.look).toBe(true);
+      const refused = await connection.request(API.rename, {
+        screen: SCREEN_ID,
+        variant: "missing",
+        name: "x",
+      });
+      expect(refused.status).toBe(REFUSED);
+      expect(refused.body).not.toBe("");
+      expect(await connection.request(API.fixed, { aspect: "text", fixed: false })).toEqual({
+        status: 202,
+        body: "null",
+      });
       await connection.post(API.fixed, { aspect: "look", fixed: false });
       // Other snapshots, such as GitHub's status once checked, can come first.
       for await (const snapshot of connection.snapshots()) if (!snapshot.fixed.look) break;

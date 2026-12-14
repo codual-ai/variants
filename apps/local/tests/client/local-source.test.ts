@@ -1,38 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { REFUSED, type Snapshot } from "../../src/api.js";
+import { REFUSED } from "../../src/api.js";
 import { connectSource } from "../../src/client/local-source.js";
-
-const SNAPSHOT: Snapshot = {
-  project: {
-    name: "Acme",
-    branch: "main",
-    agent: "Coding agent",
-    canFind: false,
-    screens: [],
-    github: null,
-    asksBeforePullRequest: true,
-  },
-  screen: "paywall",
-  tree: {
-    current: "original",
-    variants: [
-      { id: "original", parent: null, branch: "main", platforms: ["ios"], status: { state: "built" } },
-    ],
-  },
-  details: {},
-  asks: [],
-  queue: { asks: [], isHeld: false },
-  emptyAsk: null,
-  saved: {},
-  undoableSave: null,
-  pullRequests: {},
-  starred: [],
-  archived: [],
-  notArchivable: {},
-  fixed: { concept: false, layout: false, look: true, text: true, journey: true },
-  suggestions: [],
-  error: null,
-};
+import { SNAPSHOT } from "./snapshot.js";
 
 /** The source of a page whose stream just opened, every action it sends, and how to answer the next one. */
 async function connected() {

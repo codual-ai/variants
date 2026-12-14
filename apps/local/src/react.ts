@@ -10,3 +10,11 @@ export type {
   VariantsSource,
 } from "@codual/variants-react";
 export { shownDesign, useVariantsModel, VariantsPanel } from "@codual/variants-react";
+/** Checks a snapshot that came from the workspace, for a host that receives them itself. */
+export { snapshotSchema } from "./api.js";
+export {
+  type Answer,
+  type ConnectedSource,
+  sourceOver,
+  type WorkspaceTransport,
+} from "./client/workspace-source.js";

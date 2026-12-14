@@ -20,6 +20,8 @@ export interface WorkspaceConnection {
   snapshots(): AsyncIterable<Snapshot>;
   /** Posts an action and returns what it answers once done; throws with the workspace's reason when it refuses. */
   post(pathname: string, body: unknown): Promise<unknown>;
+  /** Posts an action and returns its answer as it came, refused or not; throws only when it can't be sent. */
+  request(pathname: string, body: unknown): Promise<{ status: number; body: string }>;
   /** Reads a file the workspace serves, such as a preview's picture; throws when it can't. */
   get(pathname: string): Promise<Uint8Array>;
   close(): Promise<void>;
@@ -58,13 +60,20 @@ export async function connectWorkspace(
   }
   const read = snapshotsOf(events.body);
 
-  const request = async (pathname: string, init: RequestInit) => {
-    const response = await fetch(urlOf(pathname), {
+  const send = (pathname: string, init: RequestInit) =>
+    fetch(urlOf(pathname), {
       ...init,
       headers: { ...headers, ...init.headers },
       signal: AbortSignal.timeout(timeoutMs),
       redirect: "error",
     });
+  const postJson = (pathname: string, body: unknown) =>
+    send(pathname, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  const ok = async (response: Response) => {
     if (!response.ok) throw new Error(await response.text());
     return response;
   };
@@ -87,15 +96,12 @@ export async function connectWorkspace(
         if (!isStreamEnd(error)) throw error;
       }
     },
-    post: async (pathname, body) => {
-      const init = {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(body),
-      };
-      return (await request(pathname, init)).json();
+    post: async (pathname, body) => (await ok(await postJson(pathname, body))).json(),
+    request: async (pathname, body) => {
+      const response = await postJson(pathname, body);
+      return { status: response.status, body: await response.text() };
     },
-    get: async (pathname) => new Uint8Array(await (await request(pathname, {})).arrayBuffer()),
+    get: async (pathname) => new Uint8Array(await (await ok(await send(pathname, {}))).arrayBuffer()),
     async close() {
       stream.abort();
     },
