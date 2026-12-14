@@ -264,6 +264,9 @@ function signIn(response: ServerResponse, pathname: string, session: Session) {
     .end();
 }
 
+/** Shorter than the five minutes a Node client waits on a quiet stream. */
+const KEEP_ALIVE_MS = 60_000;
+
 function streamSnapshots(request: IncomingMessage, response: ServerResponse, workspace: Workspace) {
   response.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store" });
   const push = () => response.write(`data: ${JSON.stringify(workspace.snapshot())}\n\n`);
@@ -276,7 +279,12 @@ function streamSnapshots(request: IncomingMessage, response: ServerResponse, wor
       `Codual couldn't refresh this project: ${error instanceof Error ? error.message : String(error)}`,
     );
   });
-  request.on("close", stop);
+  // A comment now and then, so a client's quiet stream isn't taken for a dead one.
+  const keepAlive = setInterval(() => response.write(":\n\n"), KEEP_ALIVE_MS);
+  request.on("close", () => {
+    clearInterval(keepAlive);
+    stop();
+  });
 }
 
 /** An action the workspace refused; the snapshot it publishes says why too. */

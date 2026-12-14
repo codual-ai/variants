@@ -1,11 +1,13 @@
 import { cpSync, readFileSync, rmSync } from "node:fs";
 import { builtinModules } from "node:module";
 import path from "node:path";
-import { defineConfig, type Plugin } from "rolldown";
+import { defineConfig, type Plugin, type RolldownOptions } from "rolldown";
+import { dts } from "rolldown-plugin-dts";
 import { z } from "zod";
 
 /**
- * Bundles the `variants` command into one file, so `@codual/variants` is the only package to publish. Codual's own
+ * Bundles the `variants` command into one file, so `@codual/variants` is the only package to publish, and
+ * `@codual/variants/connect`, for programs that use a running workspace, into another with its types. Codual's own
  * workspace packages go into the bundle, read from their source; the packages in `dependencies` stay outside it,
  * installed by npm next to it.
  */
@@ -48,11 +50,26 @@ function copyRunTimeFiles(): Plugin {
   };
 }
 
-export default defineConfig({
-  input: "src/cli.ts",
+const shared = {
   platform: "node",
   resolve: { conditionNames: [SOURCE_CONDITION, "import", "node", "default"] },
   external: isExternal,
-  plugins: [copyRunTimeFiles()],
-  output: { dir: "dist", format: "esm", codeSplitting: false, cleanDir: true },
-});
+} satisfies RolldownOptions;
+
+export default defineConfig([
+  {
+    ...shared,
+    input: "src/cli.ts",
+    plugins: [copyRunTimeFiles()],
+    output: { dir: "dist", format: "esm", codeSplitting: false, cleanDir: true },
+  },
+  {
+    ...shared,
+    input: "src/connect.ts",
+    plugins: [
+      // Eager, so the types of Codual's own packages come from their source even before they're built.
+      dts({ tsconfig: "tsconfig.json", tsc: { eager: true } }),
+    ],
+    output: { dir: "dist", format: "esm" },
+  },
+]);

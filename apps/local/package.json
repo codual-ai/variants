@@ -12,6 +12,12 @@
   "bin": {
     "variants": "dist/cli.js"
   },
+  "exports": {
+    "./connect": {
+      "types": "./dist/connect.d.ts",
+      "default": "./dist/connect.js"
+    }
+  },
   "files": [
     "dist",
     "harness",
@@ -48,6 +54,7 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "rolldown": "1.2.19",
+    "rolldown-plugin-dts": "0.30.0",
     "tailwindcss": "4.3.4",
     "vite": "8.3.8"
   }

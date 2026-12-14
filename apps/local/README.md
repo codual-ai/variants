@@ -16,6 +16,10 @@ Installed (`npm install -g @codual/variants`), the command is `variants`.
 running workspace shows, and `variants_ask` asks it for variants through the same local API as the page, from the
 variant on the phone, keeping what's locked.
 
+`@codual/variants/connect` is for programs that work with a running workspace, such as the Codual desktop app:
+`connectToProject(folder, timeoutMs)` signs in to the workspace `variants --no-open` started on that project, and the
+connection follows its snapshots and posts the page's actions, with the API's paths and shapes exported beside it.
+
 Options: `--agent claude-code|codex` (Cursor only with `--allow-unsandboxed-agent`, since it has no sandbox),
 `--port <number>` (any free port by default) and `--no-open`. `variants --help` lists them.
 
