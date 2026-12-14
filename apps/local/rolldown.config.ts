@@ -66,7 +66,10 @@ export default defineConfig([
   {
     ...shared,
     input: "src/connect.ts",
-    plugins: [dts({ tsconfig: "tsconfig.json" })],
+    plugins: [
+      // Eager, so the types of Codual's own packages come from their source even before they're built.
+      dts({ tsconfig: "tsconfig.json", tsc: { eager: true } }),
+    ],
     output: { dir: "dist", format: "esm" },
   },
 ]);
