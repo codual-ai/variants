@@ -161,3 +161,43 @@
     background-position: -50% 0;
   }
 }
+
+/* A card coming out from behind "2 more": it slides in from the left as it fades in, and back on "Show less", still
+   when the user asks for less motion. Each waits its turn, set by `--variants-unfold-delay`. */
+@utility variants-unfold {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: variants-unfold 260ms ease-out both;
+    animation-delay: var(--variants-unfold-delay, 0ms);
+  }
+}
+
+@utility variants-fold {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: variants-fold 260ms ease-in both;
+    animation-delay: var(--variants-unfold-delay, 0ms);
+  }
+}
+
+@keyframes variants-unfold {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Its own name, not the unfold run backwards: a card that unfolded keeps that animation's name, which wouldn't play
+   again. */
+@keyframes variants-fold {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+}

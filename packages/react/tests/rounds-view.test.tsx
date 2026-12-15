@@ -301,6 +301,8 @@ describe("a refined design's versions", () => {
     await user.click(versionsButton()!);
     expect(screen.queryByRole("list", { name: "Round variants" })).not.toBeInTheDocument();
     expect(versionCard("Original")).toHaveAttribute("aria-pressed", "true");
+    // Numbered in the order asked.
+    expect(versionCard("Look w1")).toHaveAccessibleName(/, v2 · Look w1, /);
     await user.click(versionCard("Look w1"));
     expect(onPhone().getByRole("img", { name: "Look w1" })).toBeVisible();
     expect(versionCard("Look w1")).toHaveFocus();

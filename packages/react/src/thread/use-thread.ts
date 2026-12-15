@@ -102,8 +102,6 @@ export function useThread(now: Followed) {
   const { tip, opened } = thread;
   return {
     turns: turnsTo(now.asks, tip),
-    /** Whether an ask from `variant` goes on from the thread's end, leaving none of it out. */
-    goesOnFrom: (variant: string) => roundOf(now.asks, variant) === tip,
     /** Whether a round someone went on from shows all its variants, not only the one they chose. */
     isOpen: (round: string) => opened.has(round),
     setOpen: (round: string, isOpen: boolean) =>

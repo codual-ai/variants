@@ -14,11 +14,14 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 - Screens read by name: "WMFSurveyView" shows as "Survey".
 - The ideas to start from sit two to a row, and the words say "different takes" rather than branches.
-- A round's cards are larger, three to a row, with as much room under them as above.
+- A round's cards are larger, with as much room under them as above.
 - A refined design's versions take its round's place on "4 versions", in the same room, rather than listed under it.
 - Cards are plainer: the one on the phone is marked by its border alone, and designs are starred above the phone, not
   on their cards.
 - Your current screen's row no longer shows its branch.
+- The thread's cards are the size and grid Variants shows, with "2 more ›" under them, which slides the others
+  in and back out; each ask says "Round 1" in full, and the ask line no longer says a send starts a new branch.
+- A design's versions read "Original", "v1 · …", "v2 · …", in the order asked.
 
 ## 0.5.0 - 2026-12-14
 

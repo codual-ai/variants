@@ -1,3 +1,4 @@
+import type { Variant } from "@codual/variants-core/browser";
 import { ChevronLeft, Maximize2, Minimize2 } from "lucide-react";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { roundLabel } from "../ask-rounds.js";
@@ -127,7 +128,7 @@ function AskedSection({ data, view, ask, versionsOpen, onVersionsOpen }: AskedSe
             label={versions.heading}
             group={versions.heading}
             cards={variantsIn(data, versions.cards)}
-            original={versions.original}
+            labelOf={versions.labelOf}
             size={sizeOf(view)}
           />
         ) : (
@@ -176,11 +177,15 @@ function shownVersions(data: TreeData, view: OutlineView) {
   if (refined.length === 0) return null;
   const cards = view.showsCard(versions.original) ? [versions.original, ...refined] : refined;
   const count = refined.length;
+  const numberOf = new Map(versions.refined.map((id, index) => [id, index + 1]));
   return {
     original: versions.original,
     cards,
     count: count === 1 ? "1 version" : `${count} versions`,
     heading: `Versions of ${nameOf(data, versions.original)}`,
+    // Numbered in the order asked, whatever Starred shows: "Original", "v1 · Calm grid", "v2 · Bold header".
+    labelOf: ({ id }: Variant) =>
+      id === versions.original ? "Original" : `v${numberOf.get(id)} · ${nameOf(data, id)}`,
   };
 }
 

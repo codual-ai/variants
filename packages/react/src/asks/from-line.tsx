@@ -34,7 +34,7 @@ export function FromLine({ askMode, from, count, onCountChange }: FromLineProps)
     <div className="flex h-8 min-w-0 items-center gap-1.5 px-3 pt-2 text-variants-meta text-muted-foreground">
       {screen !== null && (
         <>
-          {/* Each name keeps some room in a narrow box; the note gives way first. */}
+          {/* Each name keeps some room in a narrow box. */}
           <span className="-ml-1 flex min-w-14 shrink">
             <ScreenPicker {...screen} look="line" />
           </span>
@@ -47,14 +47,6 @@ export function FromLine({ askMode, from, count, onCountChange }: FromLineProps)
         <>
           <span aria-hidden>·</span>
           <CountMenu count={count} onCountChange={onCountChange} />
-        </>
-      )}
-      {from.note !== null && (
-        <>
-          <span aria-hidden>·</span>
-          <span title={from.note} className="min-w-0 truncate font-medium text-foreground">
-            {from.note}
-          </span>
         </>
       )}
     </div>

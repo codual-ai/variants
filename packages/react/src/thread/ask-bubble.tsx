@@ -51,7 +51,7 @@ export function AskBubble({ ask, title, actions, queue, onShowRound }: AskBubble
                 ask.isQueued && "border-dashed",
               )}
             >
-              {ask.place.number}
+              {roundLabel(ask)}
             </span>
           </Button>
         </Tooltip>
