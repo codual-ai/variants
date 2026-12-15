@@ -26,7 +26,7 @@ import {
   variantRequestSchema,
 } from "../api.js";
 import { FindPictures } from "./find-pictures.js";
-import { NotReady } from "./screen-state.js";
+import { UnusableVariant } from "./screen-state.js";
 import {
   BAD_URL,
   cookieName,
@@ -304,7 +304,7 @@ class Refused extends Error {}
 /** A read of a design that isn't there or isn't ready is refused; any other failure is still the server's. */
 const refusing = <T>(reading: Promise<T>): Promise<T> =>
   reading.catch((error: unknown) => {
-    throw error instanceof NotReady ? new Refused(error.message) : error;
+    throw error instanceof UnusableVariant ? new Refused(error.message) : error;
   });
 
 class BodyTooLarge extends Error {

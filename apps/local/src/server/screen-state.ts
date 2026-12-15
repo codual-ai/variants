@@ -68,8 +68,8 @@ export async function freshScreen(
 }
 
 /** The variant `id`, which must have passed its checks to be used or grown from. */
-/** A variant asked for that isn't there, or isn't ready to use. */
-export class NotReady extends Error {
+/** A variant that can't be used: it isn't there, it's the original screen, or it's still being made. */
+export class UnusableVariant extends Error {
   constructor() {
     super("That variant isn't ready yet.");
   }
@@ -77,6 +77,6 @@ export class NotReady extends Error {
 
 export function usable(tree: Tree, id: string): Variant {
   const variant = tree.variants.find((each) => each.id === id);
-  if (variant === undefined || variant.parent === null || !isReady(variant)) throw new NotReady();
+  if (variant === undefined || variant.parent === null || !isReady(variant)) throw new UnusableVariant();
   return variant;
 }
