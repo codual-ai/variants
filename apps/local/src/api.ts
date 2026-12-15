@@ -28,6 +28,7 @@ export const API = {
   planPullRequest: "/api/pull-request/plan",
   checkGithub: "/api/github",
   diff: "/api/diff",
+  commits: "/api/commits",
   find: "/api/find",
   clearFinds: "/api/find/clear",
   findPictures: "/api/finds/",
@@ -310,6 +311,15 @@ export const startedAskSchema = z.strictObject({
 
 export const openRequestSchema = z.strictObject({ screen: z.string().min(1) });
 export const variantRequestSchema = z.strictObject({ variant: z.string().min(1) });
+
+/** A full commit id: SHA-1's 40 characters or SHA-256's 64. */
+const commitSchema = z.string().regex(/^[0-9a-f]{40}([0-9a-f]{24})?$/);
+/**
+ * Where a design's code is in the app's own git: `base`, the commit its screen's designs grew from, and `design`,
+ * the commit of its branch. A tool can merge the design into code that has moved on since `base`.
+ */
+export const designCommitsSchema = z.strictObject({ base: commitSchema, design: commitSchema });
+export type DesignCommits = z.infer<typeof designCommitsSchema>;
 export const pullRequestRequestSchema = z.strictObject({
   variant: z.string().min(1),
   /** When given, kept for the project: `false` once the user says not to ask again. */

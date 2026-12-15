@@ -12,7 +12,14 @@ import {
   type Tree,
 } from "@codual/variants-core";
 import type { AppFacts, FactsProvider, MoreFinds, ScreenSummary } from "@codual/variants-runner";
-import type { AskRequestBody, PullRequestPlan, Snapshot, StartedAsk, SuggestionRecord } from "../api.js";
+import type {
+  AskRequestBody,
+  DesignCommits,
+  PullRequestPlan,
+  Snapshot,
+  StartedAsk,
+  SuggestionRecord,
+} from "../api.js";
 import { applyVariant, undoVariant } from "./apply-variant.js";
 import { archivedAfter, isArchivedDesign, PICK_ARCHIVED } from "./archive.js";
 import type { StartRun } from "./ask-run.js";
@@ -381,13 +388,15 @@ export class Workspace {
 
   /** The patch a variant of the open screen makes to the code its tree grew from. */
   async diff(variantId: string): Promise<string> {
+    const { base, design } = await this.commits(variantId);
+    return patch(this.options.repo, base, design);
+  }
+
+  /** Where a variant of the open screen is in the app's git: the commit its tree grew from, and its own. */
+  async commits(variantId: string): Promise<DesignCommits> {
     const { screen, state: screenState } = this.#open();
     const variant = usable(this.#asking.treeOf(screen.id), variantId);
-    return patch(
-      this.options.repo,
-      screenState.rootCommit,
-      await branchCommit(this.options.repo, variant.branch),
-    );
+    return { base: screenState.rootCommit, design: await branchCommit(this.options.repo, variant.branch) };
   }
 
   /** Stops every agent still drafting, removes the runs' worktrees, then stops the renderer and finishes saving. */

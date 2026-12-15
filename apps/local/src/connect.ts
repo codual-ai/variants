@@ -9,6 +9,8 @@ export {
   API,
   type AskRequestBody,
   askRequestSchema,
+  type DesignCommits,
+  designCommitsSchema,
   openRequestSchema,
   type PreviewPhase,
   pickRequestSchema,

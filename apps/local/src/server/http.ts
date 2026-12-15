@@ -26,6 +26,7 @@ import {
   variantRequestSchema,
 } from "../api.js";
 import { FindPictures } from "./find-pictures.js";
+import { UnusableVariant } from "./screen-state.js";
 import {
   BAD_URL,
   cookieName,
@@ -148,7 +149,17 @@ async function route(
     }
     if (url.pathname === API.diff) {
       const variant = variantRequestSchema.parse({ variant: url.searchParams.get("variant") }).variant;
-      return send(response, 200, "text/plain; charset=utf-8", await workspace.diff(variant));
+      const diff = await refusing(workspace.diff(variant));
+      return send(response, 200, "text/plain; charset=utf-8", diff);
+    }
+    if (url.pathname === API.commits) {
+      const variant = variantRequestSchema.parse({ variant: url.searchParams.get("variant") }).variant;
+      return send(
+        response,
+        200,
+        "application/json",
+        JSON.stringify(await refusing(workspace.commits(variant))),
+      );
     }
   }
   const act = request.method === "POST" ? ACTIONS.get(url.pathname) : undefined;
@@ -289,6 +300,12 @@ function streamSnapshots(request: IncomingMessage, response: ServerResponse, wor
 
 /** An action the workspace refused; the snapshot it publishes says why too. */
 class Refused extends Error {}
+
+/** A read of a design that isn't there or isn't ready is refused; any other failure is still the server's. */
+const refusing = <T>(reading: Promise<T>): Promise<T> =>
+  reading.catch((error: unknown) => {
+    throw error instanceof UnusableVariant ? new Refused(error.message) : error;
+  });
 
 class BodyTooLarge extends Error {
   constructor() {
