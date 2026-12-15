@@ -3,7 +3,7 @@ import type { UserEvent } from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import type { VariantsSnapshot } from "../src/types.js";
 import { fakeSource } from "./helpers/acme.js";
-import { card, pickTreeOption, preview, renderWorkspace } from "./helpers/render.js";
+import { card, pickTreeOption, preview, renderWorkspace, versionsButton } from "./helpers/render.js";
 import { numbersShown, roundFrom, row, workspaceOf } from "./helpers/rounds.js";
 
 /** Rounds 1 (a), 1.1 (b), 2 (c), 1.1.1 (d) and 1.2 (e). */
@@ -171,12 +171,13 @@ describe("Archive", () => {
     expect(thread).not.toHaveTextContent("Ask e");
   });
 
-  it("shows no archived design among a kept version's versions, and edits from the nearest kept start", async () => {
+  it("lists no archived design's versions, and edits a kept version from the nearest kept start", async () => {
     const refined = [roundFrom("a", "original"), roundFrom("b", "a1", { mode: "refine" })];
-    const { source, user, publish } = renderWorkspace(fakeSource(workspaceOf(refined, "b1")));
-    expect(screen.getByRole("list", { name: /^Versions of / })).toBeInTheDocument();
+    const { source, user, publish } = renderWorkspace(fakeSource(workspaceOf(refined, "a1")));
+    expect(versionsButton()).toHaveTextContent("1 version");
     act(() => publish({ ...source.snapshot(), archived: ["a"] }));
-    expect(screen.queryByRole("list", { name: /^Versions of / })).toBeNull();
+    expect(versionsButton()).toBeNull();
+    await user.click(within(row("1.1")).getByText("1.1"));
     await user.click(button(/^Edit/));
     expect(askForm()).toHaveTextContent("your current screen");
     expect(askForm()).not.toHaveTextContent("Look a1");

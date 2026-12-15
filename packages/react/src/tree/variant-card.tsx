@@ -1,13 +1,12 @@
 import type { Variant } from "@codual/variants-core/browser";
-import { Check, GitBranch, GitPullRequest } from "lucide-react";
+import { GitBranch, GitPullRequest } from "lucide-react";
 import { Phone } from "../stage/phone.js";
 import { PreviewPlaceholder, statusLabel } from "../stage/preview-placeholder.js";
 import type { PullRequest, VariantDetails } from "../types.js";
 import { Button, FOCUS_RING } from "../ui/button.js";
 import { cn } from "../ui/cn.js";
-import { StarButton } from "../ui/star-button.js";
 import { Tooltip } from "../ui/tooltip.js";
-import { canPreview, type PreviewStatus, previewStatus } from "../variant-state.js";
+import { type PreviewStatus, previewStatus } from "../variant-state.js";
 import { nameOf, type TreeData } from "./tree-data.js";
 
 interface VariantCardProps {
@@ -59,16 +58,17 @@ function describe(name: string, details: VariantDetails | undefined, saved: Save
 /** The card's picture: short under the rounds, to leave them the height, or as wide as its card. */
 const SIZES = {
   small: { picture: "88px", placeholder: "card" },
+  medium: { picture: "200px", placeholder: "phone" },
   large: { picture: "calc((100cqw - 12px) * 844 / 390)", placeholder: "phone" },
 } as const;
 
 /**
  * One variant: its first screen (or its preview status in words) and its name. Clicking it puts it on the
- * phone, or beside it while comparing; its star leaves the phone as it is.
+ * phone, or beside it while comparing.
  */
 export function VariantCard(props: VariantCardProps) {
   const { data, variant, label, group, place, isTabStop, size } = props;
-  const { platform, previewing, compared, stars, onPreview, onLoadAgain } = data;
+  const { platform, previewing, compared, onPreview, onLoadAgain } = data;
   const details = data.details[variant.id];
   const status = previewStatus(variant, details, platform);
   const name = nameOf(data, variant.id);
@@ -87,7 +87,6 @@ export function VariantCard(props: VariantCardProps) {
           "border-dashed border-foreground outline outline-dashed outline-foreground hover:border-foreground",
       )}
     >
-      {isOnPhone && <OnPhoneCheck />}
       <Tooltip content={describe(name, details, saved)}>
         <button
           type="button"
@@ -116,14 +115,6 @@ export function VariantCard(props: VariantCardProps) {
           <span className="mt-1.5 block truncate text-variants-meta font-medium">{label}</span>
         </button>
       </Tooltip>
-      {stars !== null && variant.parent !== null && canPreview(variant) && (
-        <StarButton
-          name={name}
-          isStarred={stars.starred.has(variant.id)}
-          onToggle={() => stars.toggle(variant.id, name)}
-          className="absolute top-2 right-2 z-10 bg-card"
-        />
-      )}
       {canLoadAgain && (
         <Button
           variant="outline"
@@ -136,19 +127,6 @@ export function VariantCard(props: VariantCardProps) {
         </Button>
       )}
     </div>
-  );
-}
-
-/** The check in a corner of the card the phone shows. */
-function OnPhoneCheck() {
-  return (
-    <span
-      role="img"
-      aria-label="On phone"
-      className="pointer-events-none absolute top-2.5 left-2.5 z-10 grid size-5 place-items-center rounded-full border border-foreground bg-card text-foreground"
-    >
-      <Check aria-hidden className="size-3" strokeWidth={3} />
-    </span>
   );
 }
 

@@ -4,8 +4,8 @@ import { describe, expect, it, vi } from "vitest";
 import type { Ask, VariantsSnapshot } from "../src/types.js";
 import { fakeSource, variant } from "./helpers/acme.js";
 import { lockChip, scopeChip } from "./helpers/ask-chips.js";
-import { preview, renderWorkspace } from "./helpers/render.js";
-import { roundFrom, row, versionCard, workspaceOf } from "./helpers/rounds.js";
+import { preview, renderWorkspace, versionsButton } from "./helpers/render.js";
+import { roundFrom, row, workspaceOf } from "./helpers/rounds.js";
 
 const FIRST = roundFrom("a", "original", { count: 2, variants: ["a1", "a2"], references: [] });
 const redoRound = (id: string, patch: Partial<Ask> = {}) =>
@@ -88,8 +88,7 @@ describe("Redo", () => {
     );
     expect(source.stop).toHaveBeenCalledWith("r");
     act(() => publish(workspaceOf([FIRST, redoRound("r")], "a1")));
-    expect(versionCard("Original")).toBeVisible();
-    expect(versionCard("Look r1")).toBeVisible();
+    expect(versionsButton()).toHaveTextContent("1 version");
     expect(section("Round 1")).toBeVisible();
   });
 });
