@@ -46,7 +46,7 @@ describe("the thread", () => {
     expect(askWords()).toEqual(["Ask a", "Ask b", "Ask c"]);
     expect(
       within(askItem("Ask b")).getByRole("button", { name: "Round 1.2, show in Variants" }),
-    ).toBeVisible();
+    ).toHaveTextContent(/^Round 1\.2$/);
     act(() => publish({ ...workspaceOf(ASKS, "c1"), screen: "home" }));
     expect(screen.getByRole("tab", { name: "Thread" })).toHaveAttribute("aria-selected", "true");
   });
@@ -76,17 +76,11 @@ describe("the thread", () => {
     expect(answerNames("Ask a")).toEqual(["Look a2", "Look a1", "Look a3"]);
   });
 
-  it("isn't rewritten by looking back, and says when a send starts a new branch", async () => {
+  it("isn't rewritten by looking back", async () => {
     const { user } = await openThread();
-    expect(fromLine()).not.toHaveTextContent("starts a new branch");
     await user.click(answer("Ask b", "Look b1"));
     expect(askWords()).toEqual(["Ask a", "Ask b", "Ask c"]);
-    expect(fromLine()).toHaveTextContent(/^Explore from Look b1.*·starts a new branch$/);
-    await showView(user, "Variants");
-    expect(fromLine()).not.toHaveTextContent("starts a new branch");
-    await showView(user, "Thread");
-    await user.click(answer("Ask c", "Look c2"));
-    expect(fromLine()).not.toHaveTextContent("starts a new branch");
+    expect(fromLine()).toHaveTextContent(/^Explore from Look b1/);
   });
 
   it("starts the phone's thread when it shows a variant off the path", async () => {

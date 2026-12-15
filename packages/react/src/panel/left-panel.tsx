@@ -37,9 +37,6 @@ interface LeftPanelProps {
   readonly className?: string | undefined;
 }
 
-/** Said where the thread shows what a send would leave out; in Variants a send only adds a round. */
-const NEW_BRANCH = "starts a new branch";
-
 /** The left panel: the rounds and their variants, or the thread, then the running ask and the ask box. */
 export function LeftPanel({
   model,
@@ -69,7 +66,6 @@ export function LeftPanel({
     shown: shown.id,
     root,
   });
-  const startsBranch = panelView === "thread" && !thread.goesOnFrom(view.from.id);
   const isReady = (id: string) => tree.variants.some((variant) => variant.id === id && canPreview(variant));
   const emptyAsk = emptyAskLineOf(model);
   const error =
@@ -137,7 +133,6 @@ export function LeftPanel({
           {...asking.composer}
           from={{
             ...asking.composer.from,
-            note: startsBranch ? NEW_BRANCH : null,
             screen: canPickScreen
               ? {
                   screens: snapshot.project.screens,

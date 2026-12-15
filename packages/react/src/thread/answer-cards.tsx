@@ -1,17 +1,14 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { roundLabel } from "../ask-rounds.js";
 import { unless } from "../asks/round-actions.js";
-import { stepCards } from "../tree/card-group.js";
+import { CARD_COLUMNS, stepCards } from "../tree/card-group.js";
 import { nameOf, type TreeData, variantsIn } from "../tree/tree-data.js";
 import { VariantCard } from "../tree/variant-card.js";
 import { Button } from "../ui/button.js";
 import { cn } from "../ui/cn.js";
 import { Tooltip } from "../ui/tooltip.js";
 import type { Turn } from "./use-thread.js";
-
-/** A folded card's place slides to nothing, its card as wide as ever, so its name wraps the same. */
-const PLACE =
-  "flex shrink-0 justify-end overflow-hidden transition-[width] duration-300 motion-reduce:transition-none";
 
 interface AnswerCardsProps {
   readonly data: TreeData;
@@ -20,9 +17,18 @@ interface AnswerCardsProps {
   readonly onOpenChange: (isOpen: boolean) => void;
 }
 
+const SIZE = "medium";
+/** How long a card takes to slide in or out, and how long each waits after the one before it. */
+const SLIDE_MS = 260;
+const STAGGER_MS = 50;
+
+/** Whether cards may slide: not where the user asks for less motion, nor where nothing can say. */
+const canSlide = () => window.matchMedia?.("(prefers-reduced-motion: no-preference)").matches === true;
+
 /**
- * An ask's variants as cards, one Tab stop, which ← → step along. A round someone went on from shows the one they
- * chose first, and folds the others away behind "2 more"; the latest shows them all.
+ * An ask's variants as cards, as many to a row as in Variants, one Tab stop, which ← → step along. A round someone
+ * went on from shows the one they chose first, and folds the others away behind "2 more" under it; the latest shows
+ * them all.
  */
 export function AnswerCards({ data, turn: { ask, wentOn }, isOpen, onOpenChange }: AnswerCardsProps) {
   const { previewing } = data;
@@ -30,34 +36,52 @@ export function AnswerCards({ data, turn: { ask, wentOn }, isOpen, onOpenChange 
   const others = cards.filter(({ id }) => id !== wentOn);
   const folds = others.length > 0 && others.length < cards.length;
   const inOrder = [...cards.filter(({ id }) => id === wentOn), ...others];
-  const isFolded = (id: string) => folds && !isOpen && id !== wentOn;
-  const shown = inOrder.filter(({ id }) => !isFolded(id));
-  const tabStop = shown.some(({ id }) => id === previewing) ? previewing : shown[0]?.id;
+  // "Show less" closes the round at once; the others stay a moment longer, out of reach, sliding out the last first.
+  const [leaving, setLeaving] = useState<ReadonlySet<string>>(new Set());
+  const leaveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(leaveTimer.current), []);
+  const changeOpen = (next: boolean) => {
+    clearTimeout(leaveTimer.current);
+    const slidesOut = !next && canSlide();
+    setLeaving(new Set(slidesOut ? others.map(({ id }) => id) : []));
+    if (slidesOut)
+      leaveTimer.current = setTimeout(() => setLeaving(new Set()), SLIDE_MS + STAGGER_MS * others.length);
+    onOpenChange(next);
+  };
+  const shown = inOrder.filter(({ id }) => !folds || isOpen || id === wentOn || leaving.has(id));
+  const reachable = shown.filter(({ id }) => !leaving.has(id));
+  const tabStop = reachable.some(({ id }) => id === previewing) ? previewing : reachable[0]?.id;
   const group = roundLabel(ask);
+  // Unfolded, the others slide in one after another, and out the other way round.
+  const slideOf = (id: string) => {
+    if (leaving.has(id)) return "variants-fold";
+    return folds && id !== wentOn ? "variants-unfold" : undefined;
+  };
+  const delayOf = (id: string, index: number) =>
+    (leaving.has(id) ? shown.length - 1 - index : index) * STAGGER_MS;
   return (
-    <div className="flex min-w-0 items-center gap-1">
+    <div className="flex min-w-0 flex-col items-start gap-2">
       <ul
         aria-label={`${group} variants`}
         onKeyDown={(event) => stepCards(event, data.onPreview)}
-        className={cn("-m-1 flex min-w-0", folds ? "overflow-x-auto [scrollbar-width:thin]" : "flex-wrap")}
+        className={cn("grid w-full", CARD_COLUMNS[SIZE])}
       >
-        {inOrder.map((variant) => (
+        {shown.map((variant, index) => (
           <li
             key={variant.id}
-            inert={isFolded(variant.id)}
-            className={cn(PLACE, isFolded(variant.id) ? "w-0" : "w-34")}
+            inert={leaving.has(variant.id)}
+            className={slideOf(variant.id)}
+            style={{ "--variants-unfold-delay": `${delayOf(variant.id, index)}ms` } as CSSProperties}
           >
-            <div className="w-34 shrink-0 p-1">
-              <VariantCard
-                data={data}
-                variant={variant}
-                label={nameOf(data, variant.id)}
-                place={`${cards.indexOf(variant) + 1} of ${cards.length}`}
-                group={group}
-                isTabStop={tabStop === variant.id}
-                size="small"
-              />
-            </div>
+            <VariantCard
+              data={data}
+              variant={variant}
+              label={nameOf(data, variant.id)}
+              place={`${cards.indexOf(variant) + 1} of ${cards.length}`}
+              group={group}
+              isTabStop={tabStop === variant.id}
+              size={SIZE}
+            />
           </li>
         ))}
       </ul>
@@ -69,7 +93,7 @@ export function AnswerCards({ data, turn: { ask, wentOn }, isOpen, onOpenChange 
             others.some(({ id }) => id === previewing) ? `${nameOf(data, previewing)} is on the phone.` : null
           }
           group={group}
-          onOpenChange={onOpenChange}
+          onOpenChange={changeOpen}
         />
       )}
     </div>
@@ -85,7 +109,7 @@ interface FoldPillProps {
   readonly onOpenChange: (isOpen: boolean) => void;
 }
 
-/** "2 more ›" beside a folded round, "‹ Show less" beside an open one. */
+/** "2 more ›" under a folded round, "‹ Show less" under an open one: the cards are to the right. */
 function FoldPill({ count, isOpen, off, group, onOpenChange }: FoldPillProps) {
   const label = isOpen ? "Show less" : `Show ${count} more`;
   return (

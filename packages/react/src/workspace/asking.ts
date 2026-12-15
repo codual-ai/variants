@@ -66,7 +66,6 @@ export function askingOf(model: WorkspaceModel, view: ShownView) {
       from: {
         name: fromName,
         placeholder: placeholderFor(askMode, selection, regions),
-        note: null,
         screen: null,
       },
       sending: {
