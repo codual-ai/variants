@@ -3,6 +3,13 @@
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+
+- `GET /api/commits?variant=…` says where a design is in your app's git: the commit its screen's designs grew from
+  and the design's own, so a tool can merge it into code that has moved on since.
+
 ## 0.6.0 - 2026-12-14
 
 ### Added
