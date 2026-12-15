@@ -6,11 +6,13 @@ import { nameOf, type TreeData } from "./tree-data.js";
 import { VariantCard } from "./variant-card.js";
 
 /**
- * As many cards to a row as the panel fits at its usual widths: four small ones, three large ones. `auto-fill` keeps one
+ * As many cards to a row as the panel fits at its usual widths: four small ones, three medium ones, two or three large
+ * ones. `auto-fill` keeps one
  * or two from stretching across.
  */
 const COLUMNS = {
   small: "grid-cols-[repeat(auto-fill,minmax(min(120px,100%),1fr))] gap-2",
+  medium: "grid-cols-[repeat(auto-fill,minmax(min(120px,100%),1fr))] gap-3",
   large: "grid-cols-[repeat(auto-fill,minmax(min(168px,100%),1fr))] gap-3",
 } as const;
 
@@ -29,11 +31,9 @@ export function stepCards(event: KeyboardEvent<HTMLUListElement>, onPreview: (va
   if (next.getAttribute("aria-disabled") !== "true") onPreview(next.dataset.variant);
 }
 
-/** Scrolls `scroller` to the phone's card, the one just used when both groups have it. Returns whether either does. */
+/** Scrolls `scroller` to the phone's card. Returns whether it has one. */
 export function revealPhoneCard(scroller: HTMLElement): boolean {
-  const cards = [...scroller.querySelectorAll<HTMLElement>('[data-variant][aria-pressed="true"]')];
-  const card = cards.find((each) => each === document.activeElement) ?? cards[0];
-  const item = card?.closest("li");
+  const item = scroller.querySelector('[data-variant][aria-pressed="true"]')?.closest("li");
   if (!item) return false;
   revealIn(scroller, item);
   return true;

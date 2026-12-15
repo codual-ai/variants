@@ -10,7 +10,8 @@ export interface AskModeControl {
   readonly canRefine: boolean;
   readonly onAskModeChange: (askMode: AskMode) => void;
   readonly count: number;
-  readonly onCountChange: (count: number) => void;
+  /** Changes the count; absent where the host picks it, so the ask line doesn't offer it. */
+  readonly onCountChange: ((count: number) => void) | undefined;
 }
 
 /** What the next ask grows from, and the box's hint. */

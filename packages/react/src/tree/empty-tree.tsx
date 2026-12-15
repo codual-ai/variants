@@ -1,5 +1,4 @@
 import { Sparkles } from "lucide-react";
-import { variantCount } from "../ask-summary.js";
 import { Badge } from "../ui/badge.js";
 
 const SLOT_WIDTH = 100;
@@ -65,7 +64,7 @@ export function EmptyTree({ count }: { readonly count: number }) {
       </div>
       <h3 className="mt-2 text-variants-strong">No variants yet</h3>
       <p className="mt-1 max-w-80 text-variants-meta text-muted-foreground">
-        Ask below, and {variantCount(count)} appear here, each on its own branch. Click one to preview it.
+        Ask below, and the designs appear here. Click one to preview it.
       </p>
     </div>
   );

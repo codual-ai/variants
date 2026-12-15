@@ -1,4 +1,5 @@
 import type { Platform, Selection, Variant } from "@codual/variants-core/browser";
+import { readableScreenName, readableScreenNames } from "../screen-name.js";
 import type { Mode, VariantsSnapshot } from "../types.js";
 import { canPreview } from "../variant-state.js";
 import type { SelectionState } from "./use-selection.js";
@@ -64,7 +65,9 @@ export function shownView({ snapshot, phone, editedFrom, chosenPlatform, selecto
     whole,
     // A flow's id is not a screen, so with nothing drawn for a flow there is nothing to ask about yet.
     unavailable: unavailable(from, open?.kind === "flow" && screens.length === 0),
-    screenName: open?.name ?? snapshot.screen,
+    screenName:
+      readableScreenNames(snapshot.project.screens).get(snapshot.screen) ??
+      readableScreenName(snapshot.screen),
   };
 }
 

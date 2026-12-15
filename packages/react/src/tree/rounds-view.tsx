@@ -44,6 +44,7 @@ interface RoundsViewProps
     | "compared"
     | "onPreview"
     | "onLoadAgain"
+    | "showsCurrentScreen"
   > {
   readonly tree: Tree;
   /** The rounds listed, with failed variants already left out. */
@@ -116,6 +117,7 @@ export function RoundsView({
     phoneRound,
     starred: shared.stars?.starred ?? null,
     showsEveryRow: archive?.mode === "choosing",
+    showsCurrentScreen: shared.showsCurrentScreen,
     variantFor,
     onPreview,
   });

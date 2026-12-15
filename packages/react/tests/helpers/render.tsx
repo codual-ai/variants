@@ -14,6 +14,13 @@ export function renderWorkspace(source = fakeSource(), { isStrict = false } = {}
 
 /** The phone, with the bar above it. */
 export const preview = () => screen.getByRole("region", { name: "Preview" });
+/** "3 versions" in the round's title, while the design on the phone has some; `null` otherwise. */
+export const versionsButton = () => screen.queryByRole("button", { name: /^\d+ versions?$/ });
+/** A version's card, by its name, or "Original", once "3 versions" shows them. */
+export const versionCard = (name: string) =>
+  within(screen.getByRole("list", { name: /^Versions of / })).getByRole("button", {
+    name: new RegExp(`, ${name}, \\d`),
+  });
 
 const findCard = (name: string) =>
   within(screen.getByRole("list", { name: "Round variants" })).queryByRole("button", {

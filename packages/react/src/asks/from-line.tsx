@@ -20,7 +20,8 @@ export interface FromLineProps {
   readonly askMode: AskMode;
   readonly from: AskFrom;
   readonly count: number;
-  readonly onCountChange: (count: number) => void;
+  /** Absent where the host picks the count. */
+  readonly onCountChange: ((count: number) => void) | undefined;
 }
 
 /**
@@ -42,7 +43,7 @@ export function FromLine({ askMode, from, count, onCountChange }: FromLineProps)
       )}
       <span className="shrink-0">{askMode === "refine" ? "Refine " : "Explore from "}</span>
       <span className="min-w-12 truncate font-medium text-foreground">{from.name}</span>
-      {askMode === "explore" && (
+      {askMode === "explore" && onCountChange !== undefined && (
         <>
           <span aria-hidden>·</span>
           <CountMenu count={count} onCountChange={onCountChange} />

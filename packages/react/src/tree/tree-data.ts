@@ -22,6 +22,8 @@ export interface TreeData {
   readonly repeatedTitles: ReadonlySet<string>;
   /** Your current screen. */
   readonly root: Variant;
+  /** Whether the rounds start with your current screen, its row and its card; a host's live phone may show it instead. */
+  readonly showsCurrentScreen: boolean;
   /** The round that made the variant on the phone; `null` while it shows your current screen. */
   readonly phoneRound: string | null;
   /** The variant on the phone, and its design's versions; `null` when it has none. */

@@ -1,5 +1,6 @@
 import { Check, ChevronDown, Route, Search, Smartphone } from "lucide-react";
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
+import { readableScreenName, readableScreenNames } from "../screen-name.js";
 import type { AppScreen } from "../types.js";
 import { Badge } from "../ui/badge.js";
 import { FOCUS_RING } from "../ui/button.js";
@@ -43,7 +44,7 @@ export function ScreenPicker({
   look,
 }: ScreenPickerProps) {
   const open = screens.find((screen) => screen.id === current);
-  const name = open?.name ?? current;
+  const name = readableScreenNames(screens).get(current) ?? readableScreenName(current);
   const hasFlows = screens.some((screen) => screen.kind === "flow");
   const Icon = open?.kind === "flow" ? Route : Smartphone;
   const isBar = look === "bar";
@@ -102,7 +103,11 @@ function ScreenList({ screens, hasFlows, unscanned, current, onOpen }: ScreenLis
   const listId = useId();
   const listName = listNameOf(hasFlows);
   const searchLabel = `Search ${listName.toLowerCase()}`;
-  const matches = screens.filter((screen) => screen.name.toLowerCase().includes(query.trim().toLowerCase()));
+  const names = readableScreenNames(screens);
+  const sought = query.trim().toLowerCase();
+  const matches = screens.filter((screen) =>
+    [screen.name, names.get(screen.id) ?? screen.name].some((name) => name.toLowerCase().includes(sought)),
+  );
   const groups: readonly { readonly label: string; readonly items: readonly AppScreen[] }[] = [
     { label: "Screens", items: matches.filter((screen) => screen.kind === "screen") },
     { label: "Flows", items: matches.filter((screen) => screen.kind === "flow") },
@@ -171,6 +176,7 @@ function ScreenList({ screens, hasFlows, unscanned, current, onOpen }: ScreenLis
                   key={screen.id}
                   id={optionId(screen)}
                   screen={screen}
+                  name={names.get(screen.id) ?? screen.name}
                   isCurrent={screen.id === current}
                   isActive={screen === activeScreen}
                   onOpen={() => onOpen(screen)}
@@ -213,12 +219,14 @@ function startIndex(screens: readonly AppScreen[], current: string): number {
 interface ScreenOptionProps {
   readonly id: string;
   readonly screen: AppScreen;
+  /** As the list shows it, which may not be the code's name. */
+  readonly name: string;
   readonly isCurrent: boolean;
   readonly isActive: boolean;
   readonly onOpen: () => void;
 }
 
-function ScreenOption({ id, screen, isCurrent, isActive, onOpen }: ScreenOptionProps) {
+function ScreenOption({ id, screen, name, isCurrent, isActive, onOpen }: ScreenOptionProps) {
   const Icon = screen.kind === "flow" ? Route : Smartphone;
   const count = screen.kind === "flow" ? screen.screens : screen.variants;
   return (
@@ -236,7 +244,7 @@ function ScreenOption({ id, screen, isCurrent, isActive, onOpen }: ScreenOptionP
       )}
     >
       <Icon aria-hidden className="size-4 shrink-0" />
-      <span className="truncate">{screen.name}</span>
+      <span className="truncate">{name}</span>
       {isCurrent ? (
         <>
           {count > 0 && <Badge className="ml-auto">{count}</Badge>}

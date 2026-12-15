@@ -6,12 +6,17 @@ import { acmeSnapshot, fakeSource } from "./helpers/acme.js";
 import { card } from "./helpers/render.js";
 
 /** A host that draws its own phone beside the panel, with its own control in the ask box. */
-function Host({ source }: { readonly source: VariantsSource }) {
+function Host({ source, isLive = false }: { readonly source: VariantsSource; readonly isLive?: boolean }) {
   const model = useVariantsModel(source);
   const design = shownDesign(model);
   return (
     <>
-      <VariantsPanel model={model} accessory={<button type="button">Design</button>} />
+      <VariantsPanel
+        model={model}
+        accessory={<button type="button">Design</button>}
+        canPickCount={!isLive}
+        showsCurrentScreen={!isLive}
+      />
       {design !== null && (
         <section aria-label="Host phone">
           <h2>{design.name}</h2>
@@ -49,6 +54,20 @@ describe("the panel on its own", () => {
       "src",
       "/Dark premium.jpg",
     );
+  });
+
+  it("leaves your current screen and the count to a host whose phone is live and picks the count", () => {
+    const { source } = fakeSource();
+    render(<Host source={source} isLive />);
+    const panel = screen.getByRole("complementary", { name: "Variants" });
+    expect(within(panel).queryByRole("treeitem", { name: "Your current screen" })).not.toBeInTheDocument();
+    expect(within(panel).queryByRole("button", { name: /Variants per ask/ })).not.toBeInTheDocument();
+    // Tab still reaches the tree, on a row that shows.
+    expect(
+      within(panel)
+        .getAllByRole("treeitem")
+        .filter((row) => row.tabIndex === 0),
+    ).toHaveLength(1);
   });
 
   it("starts the ask's line with the screen, whose list searches and opens another", async () => {

@@ -15,6 +15,8 @@ import { askTitle, fromName, roundStatus, type TreeData } from "./tree-data.js";
 interface RoundTitleProps {
   readonly data: TreeData;
   readonly ask: ShownAsk;
+  /** Put before the round's buttons, such as "3 versions". */
+  readonly start?: ReactNode;
   /** Put at the end, such as the expand button. */
   readonly end: ReactNode;
 }
@@ -23,7 +25,7 @@ interface RoundTitleProps {
  * "Round 1: Make the table calm · 3 variants", which opens the whole ask, then Ask again and Edit, or a queued ask's
  * buttons, and what goes at the end.
  */
-export function RoundTitle({ data, ask, end }: RoundTitleProps) {
+export function RoundTitle({ data, ask, start, end }: RoundTitleProps) {
   const actions = data.roundActions(ask);
   const status = roundStatus(data, ask);
   const isCounted = ask.mode === "explore" && status === "" && !ask.isQueued;
@@ -32,6 +34,7 @@ export function RoundTitle({ data, ask, end }: RoundTitleProps) {
     <TitleRow
       end={
         <>
+          {start}
           {ask.isQueued ? (
             <QueueButtons ask={ask} actions={data.queueActions(ask)} />
           ) : (

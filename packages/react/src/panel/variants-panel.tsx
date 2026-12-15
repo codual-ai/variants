@@ -11,6 +11,13 @@ export interface VariantsPanelProps {
   readonly canFind?: boolean;
   /** Whether the ask's line starts with a screen picker, for a host without one of its own; on by default. */
   readonly canPickScreen?: boolean;
+  /** Whether the ask box offers how many variants to make, for a host that doesn't pick it itself; on by default. */
+  readonly canPickCount?: boolean;
+  /**
+   * Whether the rounds start with your current screen, for a host whose phone doesn't already show it live; on by
+   * default. Off, the host gives its own way back to your current screen from a variant.
+   */
+  readonly showsCurrentScreen?: boolean;
   readonly className?: string;
 }
 
@@ -23,6 +30,8 @@ export function VariantsPanel({
   accessory,
   canFind = false,
   canPickScreen = true,
+  canPickCount = true,
+  showsCurrentScreen = true,
   className,
 }: VariantsPanelProps) {
   if (model.view === null) return null;
@@ -36,6 +45,8 @@ export function VariantsPanel({
       accessory={accessory}
       canFind={canFind}
       canPickScreen={canPickScreen}
+      canPickCount={canPickCount}
+      showsCurrentScreen={showsCurrentScreen}
       className={className}
     />
   );

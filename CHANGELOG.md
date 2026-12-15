@@ -3,6 +3,23 @@
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+
+- `VariantsPanel` takes `canPickCount` and `showsCurrentScreen` (both on by default), for a host that picks how many
+  variants an ask makes and whose phone already shows your current screen live.
+
+### Changed
+
+- Screens read by name: "WMFSurveyView" shows as "Survey".
+- The ideas to start from sit two to a row, and the words say "different takes" rather than branches.
+- A round's cards are larger, three to a row, with as much room under them as above.
+- A refined design's versions take its round's place on "4 versions", in the same room, rather than listed under it.
+- Cards are plainer: the one on the phone is marked by its border alone, and designs are starred above the phone, not
+  on their cards.
+- Your current screen's row no longer shows its branch.
+
 ## 0.5.0 - 2026-12-14
 
 ### Added
