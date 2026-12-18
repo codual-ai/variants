@@ -11,6 +11,11 @@ and versions follow [Semantic Versioning](https://semver.org/).
   its own CSS, by their `data-variants-part` names.
 - `VariantsPanel` takes `hasSendInCorner` (off by default), which puts send in the ask box's bottom corner.
 
+### Changed
+
+- An ask with nothing to design from, such as "Hello" or random letters, gets a short reply above the ask box instead of
+  variants nobody asked for.
+
 ## 0.7.2 - 2026-12-18
 
 ### Added

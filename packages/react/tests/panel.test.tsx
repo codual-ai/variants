@@ -60,9 +60,24 @@ describe("the panel on its own", () => {
           part.getAttribute("data-variants-part"),
         ),
       );
-    const { unmount } = render(<Host source={fakeSource(workspaceOf([])).source} />);
+    const { unmount } = render(
+      <Host
+        source={
+          fakeSource({ ...workspaceOf([]), emptyAsk: { ask: roundFrom("e", "original"), why: "Hi!" } }).source
+        }
+      />,
+    );
     expect(parts()).toEqual(
-      new Set(["starters", "starters-title", "starter", "ask-area", "ask-box", "ask-text", "send"]),
+      new Set([
+        "starters",
+        "starters-title",
+        "starter",
+        "ask-area",
+        "last-ask",
+        "ask-box",
+        "ask-text",
+        "send",
+      ]),
     );
     unmount();
 

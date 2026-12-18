@@ -45,7 +45,7 @@ const textOf = (result: Awaited<ReturnType<Client["callTool"]>>) =>
   (result.content as { type: string; text: string }[])[0]?.text ?? "";
 
 describe("Codual's MCP tools", () => {
-  it("offers exactly the four tools, each with a strict input schema, under the version it was given", async () => {
+  it("offers exactly its tools, each with a strict input schema, under the version it was given", async () => {
     const { tools } = await servedRun();
     const client = await connect(tools.server);
     expect(client.getServerVersion()?.version).toBe(TEST_VERSION);
@@ -88,6 +88,18 @@ describe("Codual's MCP tools", () => {
       expect(result.isError).toBe(true);
       expect(textOf(result)).toMatch(/validation/i);
     }
+    await client.close();
+  });
+
+  it("takes a short reply to an ask instead of a plan", async () => {
+    const { run, tools } = await servedRun();
+    const client = await connect(tools.server);
+    const reply = (text: string) => client.callTool({ name: "reply_to_ask", arguments: { reply: text } });
+    expect((await reply(" ")).isError).toBe(true);
+    expect((await reply("x".repeat(301))).isError).toBe(true);
+    expect(run.reply).toBeUndefined();
+    expect((await reply("What would you like to change?")).isError).toBeFalsy();
+    expect(run.reply).toBe("What would you like to change?");
     await client.close();
   });
 

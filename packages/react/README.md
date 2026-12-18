@@ -36,6 +36,7 @@ A host styles the parts of the panel that make it a chat with its own CSS, by na
 | --------------------------------------- | ------------------------------------------------------------ |
 | `ask-area`                              | The bottom of the panel: the running ask, then the ask box   |
 | `running`                               | The running ask, with its progress and **Stop**              |
+| `last-ask`                              | Your agent's reply to the last ask, or why it made nothing   |
 | `ask-box`, `ask-text`                   | The ask box, and where its words are typed                   |
 | `send`, `queue`                         | The button that sends an ask; `queue` while another ask runs |
 | `thread`, `ask-bubble`                  | The thread, and each ask in it but the archived ones         |

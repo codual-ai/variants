@@ -8,10 +8,11 @@ import type { WorkspaceModel } from "./use-workspace-model.js";
 export function emptyAskLineOf(model: WorkspaceModel): EmptyAskLineProps | null {
   const { source, snapshot, pending } = model;
   if (snapshot.emptyAsk === null) return null;
-  const { ask, why } = snapshot.emptyAsk;
+  const { ask, why, isReply = false } = snapshot.emptyAsk;
   const start = nameOfStart(snapshot, ask.from);
   const off = waitsFor(model);
   return {
+    isReply,
     why: [why, ...missingNotes(model.restoredDraft.missing)].join(" "),
     tip:
       ask.quickAsk === "redo"

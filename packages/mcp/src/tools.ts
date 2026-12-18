@@ -1,5 +1,5 @@
 import { imageTypeOfBase64 } from "@codual/variants-core";
-import { planSchema, type Run, variantNumberSchema } from "@codual/variants-runner";
+import { planSchema, type Run, replySchema, variantNumberSchema } from "@codual/variants-runner";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
@@ -47,6 +47,22 @@ export function registerTools(server: McpServer, run: Run) {
       );
       return result.isError === true ? result : { ...result, content: [...result.content, ...images] };
     },
+  );
+  server.registerTool(
+    "reply_to_ask",
+    {
+      description:
+        "Only when the ask holds nothing to design from, such as a greeting or random letters: replies to the user " +
+        "instead of designing, and ends the run with no variants. One or two short, friendly sentences in plain " +
+        'words that say what you need, naming the screen, such as "What would you like to change on Paywall?". ' +
+        "The user answers by sending a new ask, which won't include this one. Not once variants are planned.",
+      inputSchema: replySchema,
+    },
+    ({ reply }) =>
+      answer(() => {
+        run.replyToAsk(reply);
+        return { ended: true };
+      }),
   );
   server.registerTool(
     "plan_variants",

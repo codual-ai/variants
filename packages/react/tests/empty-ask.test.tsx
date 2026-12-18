@@ -85,6 +85,21 @@ describe("an ask that makes nothing", () => {
     expect(lockChip()).toHaveAccessibleName("3 locked: Design direction, Text, User journey");
   });
 
+  it("shows the agent's reply in both views, with no Ask again, until it's dismissed", async () => {
+    const reply = "What would you like to change on Paywall?";
+    const { source, user } = renderWorkspace(
+      fakeSource({ ...emptied(), emptyAsk: { ask: LOST, why: reply, isReply: true } }),
+    );
+    const shown = () => screen.getByRole("region", { name: "Reply" });
+    expect(shown()).toHaveTextContent(reply);
+    await user.click(screen.getByRole("tab", { name: "Thread" }));
+    expect(shown()).toHaveTextContent(reply);
+    expect(within(shown()).queryByRole("button", { name: "Ask again" })).toBeNull();
+    expect(box()).toHaveValue("");
+    await user.click(within(shown()).getByRole("button", { name: "Dismiss" }));
+    expect(source.dismissEmptyAsk).toHaveBeenCalledExactlyOnceWith("e");
+  });
+
   it("leaves what was typed since, and Ask again sends exactly the old ask, once", async () => {
     const { source, user, end } = await sent();
     await user.type(box(), "Bolder");

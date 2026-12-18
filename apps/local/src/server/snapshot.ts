@@ -142,7 +142,14 @@ export function snapshotOf(input: SnapshotInput): Snapshot {
       asks: screenState.queue.map(({ baseCommit: _baseCommit, ...ask }) => shownAsk(ask, kept)),
       isHeld: input.isQueueHeld,
     },
-    emptyAsk: emptyAsk === undefined ? null : { ask: shownAsk(emptyAsk, kept), why: emptyWhy(emptyAsk) },
+    emptyAsk:
+      emptyAsk === undefined
+        ? null
+        : {
+            ask: shownAsk(emptyAsk, kept),
+            why: emptyWhy(emptyAsk),
+            ...(emptyAsk.reply !== undefined && { isReply: true }),
+          },
     starred: screenState.starred.filter((id) => kept.has(id)),
     archived: screenState.archived,
     notArchivable: Object.fromEntries(notArchivable(screenState)),
@@ -200,7 +207,10 @@ function previewOf(
 }
 
 /** A saved ask, or an empty one, as the page gets it, with only the variants still shown. */
-const shownAsk = ({ references, unstarted: _unstarted, ...ask }: EmptyAsk, kept: ReadonlySet<string>) => ({
+const shownAsk = (
+  { references, unstarted: _unstarted, reply: _reply, ...ask }: EmptyAsk,
+  kept: ReadonlySet<string>,
+) => ({
   ...ask,
   variants: ask.variants.filter((id) => kept.has(id)),
   ...(references !== undefined && { references: references.map(shownReference) }),

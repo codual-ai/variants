@@ -133,6 +133,8 @@ export interface AskQueue {
 export interface EmptyAsk {
   readonly ask: Ask;
   readonly why: string;
+  /** When `why` is the agent's own reply to an ask it couldn't design from, such as "Hello". */
+  readonly isReply?: true;
 }
 
 /** A reference an ask was sent with, as the page shows it: an image at an address it can load, or a link. */
