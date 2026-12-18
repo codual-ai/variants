@@ -5,9 +5,19 @@ import { cn } from "./cn.js";
 export const FOCUS_RING =
   "outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 
-/** A row of toggle items, such as Explore / Refine, or of tabs; items use `SEGMENT`, chosen when `on` or `active`. */
-export const SEGMENTS = "inline-flex h-8 items-center gap-0.5 rounded-md bg-muted p-0.5";
-export const SEGMENT = `inline-flex h-7 cursor-pointer items-center rounded-sm font-medium whitespace-nowrap text-muted-foreground hover:text-foreground data-[state=on]:bg-variants-raised data-[state=on]:text-foreground data-[state=on]:shadow-variants-sm data-[state=active]:bg-variants-raised data-[state=active]:text-foreground data-[state=active]:shadow-variants-sm ${FOCUS_RING}`;
+/**
+ * A row of toggle items, such as Explore / Refine, or of tabs; items use `SEGMENT`, chosen when `on` or `active`. A host
+ * sets its shape and size with the `--variants-switch-*` tokens.
+ */
+export const SEGMENTS =
+  "inline-flex h-(--variants-switch-height) items-center gap-0.5 rounded-(--variants-switch-radius) [border:var(--variants-switch-border)] bg-muted p-0.5";
+export const SEGMENT = `inline-flex h-full cursor-pointer items-center rounded-[calc(var(--variants-switch-radius)-2px)] font-medium whitespace-nowrap text-muted-foreground hover:text-foreground data-[state=on]:bg-variants-raised data-[state=on]:text-foreground data-[state=on]:shadow-variants-sm data-[state=active]:bg-variants-raised data-[state=active]:text-foreground data-[state=active]:shadow-variants-sm ${FOCUS_RING}`;
+
+/** The size of a `SEGMENT` in a bar, and beside an ask's smaller controls, where the host sets none. */
+export const SEGMENT_IN_BAR =
+  "px-[var(--variants-switch-padding,12px)] text-[length:var(--variants-switch-text,14px)]";
+export const SEGMENT_IN_ASK =
+  "px-[var(--variants-switch-padding,8px)] text-[length:var(--variants-switch-text,13px)]";
 
 export const buttonVariants = cva(
   `inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 font-medium whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-45 aria-disabled:cursor-default aria-disabled:opacity-45 [&_svg]:shrink-0 ${FOCUS_RING}`,

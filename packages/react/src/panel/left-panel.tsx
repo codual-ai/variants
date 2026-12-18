@@ -75,7 +75,10 @@ export function LeftPanel({
   return (
     <aside
       aria-label="Variants"
-      className={cn("flex min-h-0 min-w-0 flex-col border-r border-border bg-background", className)}
+      className={cn(
+        "@container/panel flex min-h-0 min-w-0 flex-col border-r border-border bg-background",
+        className,
+      )}
     >
       {/* A screen's own: its selected round, Path only and open rounds start afresh on another screen. */}
       <RoundsView
@@ -111,7 +114,7 @@ export function LeftPanel({
         onLoadAgain={source.retryPreview?.bind(source)}
         showsCurrentScreen={showsCurrentScreen}
       />
-      <div className="shrink-0 px-3 pt-2 pb-3">
+      <div className="shrink-0 px-4 pt-2 pb-3">
         {running !== undefined && (
           <RunningStrip
             ask={running}

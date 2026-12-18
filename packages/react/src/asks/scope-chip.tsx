@@ -53,7 +53,7 @@ function WholeChip({ name, Icon }: { readonly name: string; readonly Icon: Lucid
 
 function PartChip({ name, wholeName, area, onClearPart }: ScopeChipProps) {
   return (
-    <span className={cn(ASK_CHIP, SELECTED, "pr-0.5")}>
+    <span className={cn(ASK_CHIP, SELECTED, "pr-0.5 @max-[400px]/panel:pr-0.5")}>
       {area !== undefined && <AreaThumbnail src={area.src} rect={area.rect} />}
       <ScopeName name={name} />
       <button

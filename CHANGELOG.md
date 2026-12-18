@@ -3,6 +3,19 @@
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+
+- The React components' switches, such as Tree / Thread, and the panel's header take a host's own shape and size, with
+  the `--variants-switch-*` and `--variants-header-height` tokens.
+
+### Changed
+
+- The panel fits a narrow column: suggestions sit one to a line, the empty Tree's phones keep their shape, and
+  less important words give way to names and counts.
+- In a wide panel, the suggestions and the ask box share the same edges.
+
 ## 0.7.1 - 2026-12-18
 
 ### Changed

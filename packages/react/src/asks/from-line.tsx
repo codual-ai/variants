@@ -31,7 +31,7 @@ export interface FromLineProps {
 export function FromLine({ askMode, from, count, onCountChange }: FromLineProps) {
   const { screen } = from;
   return (
-    <div className="flex h-8 min-w-0 items-center gap-1.5 px-3 pt-2 text-variants-meta text-muted-foreground">
+    <div className="@container/from flex h-8 min-w-0 items-center gap-1.5 px-3 pt-2 text-variants-meta text-muted-foreground">
       {screen !== null && (
         <>
           {/* Each name keeps some room in a narrow box. */}
@@ -41,7 +41,10 @@ export function FromLine({ askMode, from, count, onCountChange }: FromLineProps)
           <span aria-hidden>·</span>
         </>
       )}
-      <span className="shrink-0">{askMode === "refine" ? "Refine " : "Explore from "}</span>
+      {/* Said only to screen readers in a narrow box, so the names fit; Explore / Refine below shows it too. */}
+      <span className={cn("shrink-0", screen !== null && "@max-[300px]/from:sr-only")}>
+        {askMode === "refine" ? "Refine " : "Explore from "}
+      </span>
       <span className="min-w-12 truncate font-medium text-foreground">{from.name}</span>
       {askMode === "explore" && onCountChange !== undefined && (
         <>

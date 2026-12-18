@@ -3,7 +3,7 @@ import { ArrowUp, Sparkles } from "lucide-react";
 import { ToggleGroup } from "radix-ui";
 import type { ReactNode } from "react";
 import type { AskMode } from "../types.js";
-import { Button, SEGMENT, SEGMENTS } from "../ui/button.js";
+import { Button, SEGMENT, SEGMENT_IN_ASK, SEGMENTS } from "../ui/button.js";
 import { cn } from "../ui/cn.js";
 import { Tooltip } from "../ui/tooltip.js";
 import type { AskFind, AskModeControl } from "./ask-box-props.js";
@@ -11,10 +11,11 @@ import { AddReference } from "./references.js";
 
 /**
  * How much of their labels Add image and Find inspiration show, by the width of the ask box's one row of controls:
- * the whole label, a short one ("Image"), or none, leaving the icon with its tooltip and accessible name.
+ * the whole label, a short one ("Image"), or none, leaving the icon with its tooltip and accessible name. Each leaves
+ * room for all of them beside "Queue ↑".
  */
-const FULL_LABEL = "hidden @min-[408px]/ask:inline";
-const SHORT_LABEL = "hidden @min-[344px]/ask:inline @min-[408px]/ask:hidden";
+const FULL_LABEL = "hidden @min-[472px]/ask:inline";
+const SHORT_LABEL = "hidden @min-[416px]/ask:inline @min-[472px]/ask:hidden";
 const ASK_MODES: readonly { readonly value: AskMode; readonly label: string }[] = [
   { value: "explore", label: "Explore" },
   { value: "refine", label: "Refine" },
@@ -81,9 +82,9 @@ export function AskControls({
         size={isQueuing ? "sm" : "icon-sm"}
         aria-label={isQueuing ? "Queue" : "Ask"}
         disabled={!canSend}
-        className="ml-auto rounded-full"
+        className={cn("ml-auto rounded-full", isQueuing && "@max-[300px]/ask:w-8 @max-[300px]/ask:px-0")}
       >
-        {isQueuing && "Queue"}
+        {isQueuing && <span className="hidden @min-[300px]/ask:inline">Queue</span>}
         <ArrowUp aria-hidden />
       </Button>
     </div>
@@ -115,7 +116,7 @@ function AskModeToggle({
           key={option.value}
           value={option.value}
           disabled={option.value === "refine" && !canRefine}
-          className={cn(SEGMENT, "px-2 text-variants-meta disabled:cursor-default disabled:opacity-45")}
+          className={cn(SEGMENT, SEGMENT_IN_ASK, "disabled:cursor-default disabled:opacity-45")}
         >
           {option.label}
         </ToggleGroup.Item>
