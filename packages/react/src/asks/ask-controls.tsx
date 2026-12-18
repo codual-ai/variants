@@ -11,10 +11,11 @@ import { AddReference } from "./references.js";
 
 /**
  * How much of their labels Add image and Find inspiration show, by the width of the ask box's one row of controls:
- * the whole label, a short one ("Image"), or none, leaving the icon with its tooltip and accessible name.
+ * the whole label, a short one ("Image"), or none, leaving the icon with its tooltip and accessible name. Each leaves
+ * room for all of them beside "Queue ↑".
  */
-const FULL_LABEL = "hidden @min-[464px]/ask:inline";
-const SHORT_LABEL = "hidden @min-[372px]/ask:inline @min-[464px]/ask:hidden";
+const FULL_LABEL = "hidden @min-[472px]/ask:inline";
+const SHORT_LABEL = "hidden @min-[416px]/ask:inline @min-[472px]/ask:hidden";
 const ASK_MODES: readonly { readonly value: AskMode; readonly label: string }[] = [
   { value: "explore", label: "Explore" },
   { value: "refine", label: "Refine" },
@@ -81,9 +82,9 @@ export function AskControls({
         size={isQueuing ? "sm" : "icon-sm"}
         aria-label={isQueuing ? "Queue" : "Ask"}
         disabled={!canSend}
-        className="ml-auto rounded-full"
+        className={cn("ml-auto rounded-full", isQueuing && "@max-[300px]/ask:w-8 @max-[300px]/ask:px-0")}
       >
-        {isQueuing && <span className="hidden @min-[270px]/ask:inline">Queue</span>}
+        {isQueuing && <span className="hidden @min-[300px]/ask:inline">Queue</span>}
         <ArrowUp aria-hidden />
       </Button>
     </div>

@@ -200,12 +200,12 @@ interface PanelHeaderProps {
   readonly options: RefObject<HTMLButtonElement | null>;
 }
 
-// As tall as the host says; a second row only when the buttons need it.
+// At least as tall as the host says; a second row only when the buttons need it.
 const HEADER =
   "flex min-h-(--variants-header-height) shrink-0 flex-wrap items-center gap-x-2.5 gap-y-1.5 py-1.5 border-b border-border px-4 text-variants-body";
 
 /**
- * The switch, then in the Tree "18 rounds · 38 variants · 1 running · 2 in the queue", the Path only chip while it is
+ * The switch, then in the Tree "1 running · 2 in the queue · 18 rounds · 38 variants", the Path only chip while it is
  * on, Starred and the ⋯ menu; while choosing what to archive, or over what is, those instead.
  */
 function PanelHeader({ asks, rounds, view, archive, options }: PanelHeaderProps) {
@@ -237,7 +237,7 @@ function PanelHeader({ asks, rounds, view, archive, options }: PanelHeaderProps)
   );
 }
 
-/** "18 rounds · 38 variants · 1 running · 2 in the queue", the Path only chip while it is on, Starred and the ⋯ menu. */
+/** "1 running · 2 in the queue · 18 rounds · 38 variants", the Path only chip while it is on, Starred and the ⋯ menu. */
 function RoundCounts({
   asks,
   rounds,
@@ -248,7 +248,7 @@ function RoundCounts({
   const made = asks.reduce((total, ask) => total + ask.variants.length, 0);
   const running = asks.filter(isRunning).length;
   const queued = queuedCount(asks);
-  const done = rounds - queued;
+  const started = rounds - queued;
   return (
     <>
       {/* Takes the room the buttons leave, and ends in "…" when that isn't enough; what's being made comes first. */}
@@ -257,7 +257,7 @@ function RoundCounts({
           <>
             <LoaderCircle
               aria-hidden
-              className="mr-1 inline size-3.5 animate-spin align-[-2px] motion-reduce:hidden"
+              className="mr-1 inline size-3.5 animate-spin align-[-2px] motion-reduce:animate-none"
             />
             {running}
             <span className={HIDDEN_WHEN_NARROW}> running</span>
@@ -271,9 +271,9 @@ function RoundCounts({
           </span>
         )}
         <span className={cn(rounds > 0 && HIDDEN_WHEN_NARROWEST)}>
-          {done > 0 && roundCount(done)}
-          <span className={cn(done > 0 && HIDDEN_WHEN_NARROW)}>
-            {done > 0 && " · "}
+          {started > 0 && roundCount(started)}
+          <span className={cn(started > 0 && HIDDEN_WHEN_NARROW)}>
+            {started > 0 && " · "}
             {variantCount(made)}
           </span>
         </span>
