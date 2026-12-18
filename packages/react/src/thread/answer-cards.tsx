@@ -26,7 +26,7 @@ const STAGGER_MS = 50;
 const canSlide = () => window.matchMedia?.("(prefers-reduced-motion: no-preference)").matches === true;
 
 /**
- * An ask's variants as cards, as many to a row as in Variants, one Tab stop, which ← → step along. A round someone
+ * An ask's variants as cards, as many to a row as in the Tree, one Tab stop, which ← → step along. A round someone
  * went on from shows the one they chose first, and folds the others away behind "2 more" under it; the latest shows
  * them all.
  */

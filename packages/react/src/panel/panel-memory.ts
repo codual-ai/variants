@@ -8,7 +8,7 @@ import type { PanelView } from "../tree/rounds-view.js";
  */
 export function usePanelMemory(shownId: string | undefined) {
   const [visited, setVisited] = useState<readonly string[]>([]);
-  const [view, setView] = useState<PanelView>("variants");
+  const [view, setView] = useState<PanelView>("tree");
   if (shownId !== undefined && visited.at(-1) !== shownId)
     setVisited([...visited.filter((id) => id !== shownId), shownId]);
   return { visited, view, setView };
