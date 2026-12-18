@@ -113,7 +113,7 @@ describe("sample data", () => {
     const { renderer } = pickyRenderer();
     const open = { writeSample, renderer };
     const { workspace } = await openWorkspace(await appRepo(), await tempDir(), two, undefined, open);
-    await settledWhere(workspace, (snapshot) => phaseOf(snapshot) === "writing");
+    await vi.waitFor(() => expect(writeSample).toHaveBeenCalledTimes(1));
     await workspace.open(other.id);
     await settledWhere(workspace, (snapshot) => phaseOf(snapshot) === "writing");
     await workspace.open(id);
