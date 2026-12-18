@@ -28,6 +28,8 @@ interface ComposerProps {
   readonly children?: ReactNode;
   /** A host's own control, first in the box's row of controls. */
   readonly accessory?: ReactNode;
+  /** Whether the chips come before the controls, so send is in the box's corner. */
+  readonly hasSendInCorner: boolean;
 }
 
 /** The one place to ask: what to ask, its controls, and what it changes and locks. */
@@ -60,11 +62,34 @@ export function Composer(props: ComposerProps) {
     event.preventDefault();
     send();
   };
+  const controls = (
+    <AskControls
+      mode={mode}
+      isFull={references.isFull}
+      onAddReference={(reference) => references.add([reference])}
+      onFiles={input.addFiles}
+      find={props.find}
+      isQueuing={sending.isQueuing}
+      canSend={canSend}
+      onControlFocus={props.onControlFocus}
+      accessory={props.accessory}
+    />
+  );
+  const chips = (
+    <AskChips
+      unavailable={sending.unavailable}
+      scope={props.scope}
+      lock={props.lock}
+      onControlFocus={props.onControlFocus}
+      isOwnRow={!props.hasSendInCorner}
+    />
+  );
   return (
     <>
       {props.editing !== null && <EditingBar {...props.editing} />}
       <form
         aria-label="Ask for variants"
+        data-variants-part="ask-box"
         onSubmit={send}
         onDragOver={(event) => event.preventDefault()}
         onDrop={input.addPastedOrDropped}
@@ -81,23 +106,8 @@ export function Composer(props: ComposerProps) {
           onKeyDown={sendOnEnter}
           onPaste={input.addPastedOrDropped}
         />
-        <AskControls
-          mode={mode}
-          isFull={references.isFull}
-          onAddReference={(reference) => references.add([reference])}
-          onFiles={input.addFiles}
-          find={props.find}
-          isQueuing={sending.isQueuing}
-          canSend={canSend}
-          onControlFocus={props.onControlFocus}
-          accessory={props.accessory}
-        />
-        <AskChips
-          unavailable={sending.unavailable}
-          scope={props.scope}
-          lock={props.lock}
-          onControlFocus={props.onControlFocus}
-        />
+        {props.hasSendInCorner ? chips : controls}
+        {props.hasSendInCorner ? controls : chips}
       </form>
     </>
   );

@@ -1,3 +1,4 @@
+import { cn } from "../ui/cn.js";
 import { LockChip, type LockChipProps } from "./lock-chip.js";
 import { ScopeChip, type ScopeChipProps } from "./scope-chip.js";
 
@@ -8,13 +9,15 @@ interface AskChipsProps {
   readonly lock: LockChipProps;
   /** Called when a chip takes focus, so the Selector steps aside. */
   readonly onControlFocus: () => void;
+  /** Whether a line sets them off from what's above, as the box's last row. */
+  readonly isOwnRow: boolean;
 }
 
-/** The ask box's last row: what the ask changes, then what it locks. */
-export function AskChips({ unavailable, scope, lock, onControlFocus }: AskChipsProps) {
+/** The ask box's chips: what the ask changes, then what it locks. */
+export function AskChips({ unavailable, scope, lock, onControlFocus, isOwnRow }: AskChipsProps) {
   return (
     <div
-      className="flex flex-wrap items-center gap-1.5 border-t border-border p-2"
+      className={cn("flex flex-wrap items-center gap-1.5 p-2", isOwnRow && "border-t border-border")}
       onFocusCapture={onControlFocus}
     >
       {unavailable !== null && (

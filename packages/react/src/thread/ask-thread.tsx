@@ -22,7 +22,10 @@ interface AskThreadProps {
 export function AskThread({ data, thread, onShowRound }: AskThreadProps) {
   const isOnCurrent = data.previewing === data.root.id;
   return (
-    <div className="variants-scroll flex min-h-0 flex-1 flex-col-reverse border-b border-border">
+    <div
+      data-variants-part="thread"
+      className="variants-scroll flex min-h-0 flex-1 flex-col-reverse border-b border-border"
+    >
       <div className={cn("flex flex-col gap-5 pt-4", !isOnCurrent && "pb-3")}>
         {thread.turns.length > 0 && (
           <ol aria-label="Asks that led here" className="flex flex-col gap-5 px-4">

@@ -55,6 +55,7 @@ export function AskField({
       )}
       <textarea
         ref={inputRef}
+        data-variants-part="ask-text"
         aria-label="Your ask"
         placeholder={from.placeholder}
         value={draft.text}

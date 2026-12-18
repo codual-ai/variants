@@ -5,6 +5,12 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+### Added
+
+- A host styles the chat parts of `VariantsPanel`, such as the ask box, the send button and the asks in the thread, with
+  its own CSS, by their `data-variants-part` names.
+- `VariantsPanel` takes `hasSendInCorner` (off by default), which puts send in the ask box's bottom corner.
+
 ### Changed
 
 - An ask with nothing to design from, such as "Hello" or random letters, gets a short reply above the ask box instead of

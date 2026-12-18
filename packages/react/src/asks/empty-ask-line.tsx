@@ -22,6 +22,7 @@ export function EmptyAskLine({ isReply, why, tip, off, onAskAgain, onDismiss }: 
   return (
     <section
       aria-label={isReply ? "Reply" : "Last ask"}
+      data-variants-part="last-ask"
       className="mb-2 flex min-h-9 flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-border bg-background py-1 pr-1 pl-3 text-variants-meta shadow-variants-sm"
     >
       <p className={cn("min-w-0 flex-1 wrap-anywhere", !isReply && "text-muted-foreground")}>{why}</p>
