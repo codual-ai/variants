@@ -7,9 +7,10 @@ import { TOOL_TIMEOUT_MS } from "./xcodebuild.js";
 const LIST_END = /\n\s*\]/;
 const DEVICE_FOLDER = /\bDebug-iphoneos\b/g;
 const COMPILE_ARGUMENTS = '"swiftASTCommandArguments"';
+const BRIDGING_HEADER = "-import-objc-header";
 // The compiler arguments a design needs too: where the app's modules and macros are, and how to read them.
 const KEPT_WITH_VALUE: ReadonlySet<string> = new Set([
-  ...["-sdk", "-target", "-swift-version", "-package-name", "-D", "-F", "-I", "-Xcc", "-import-objc-header"],
+  ...["-sdk", "-target", "-swift-version", "-package-name", "-D", "-F", "-I", "-Xcc", BRIDGING_HEADER],
   ...["-enable-upcoming-feature", "-enable-experimental-feature", "-default-isolation"],
   ...["-plugin-path", "-external-plugin-path", "-load-plugin-executable"],
 ]);
@@ -98,3 +99,9 @@ export function keptArguments(all: readonly string[]): string[] {
   }
   return kept;
 }
+
+/** The arguments without the app's bridging header and its path. */
+export const withoutBridgingHeader = (compileArguments: readonly string[]) =>
+  compileArguments.filter(
+    (argument, index) => argument !== BRIDGING_HEADER && compileArguments[index - 1] !== BRIDGING_HEADER,
+  );

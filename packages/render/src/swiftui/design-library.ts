@@ -4,6 +4,7 @@ import path from "node:path";
 import { syncFolder } from "../harness-folder.js";
 import { isMissingFile } from "../missing-file.js";
 import type { AppBuild } from "./app-build.js";
+import { withoutBridgingHeader } from "./compile-arguments.js";
 import { ENTRY_FILE, explainCompileError, hostedEntry, screenMaker } from "./screen-entry.js";
 import { namesIn } from "./swift-declarations.js";
 import { codeOnly } from "./swift-preview.js";
@@ -38,7 +39,7 @@ export async function buildDesign(
   cacheDir: string,
   signal: AbortSignal,
 ): Promise<string> {
-  const sources = await sourcesOf(app, design);
+  const { sources, modules } = await sourcesOf(app, design);
   // The app keeps every library it loaded, so each design's module has a name of its own, and one already built is
   // never written over.
   const module = `VariantsDesign_${digestOf(sources, app)}`;
@@ -48,7 +49,7 @@ export async function buildDesign(
   await syncFolder(folder, sources);
   const compiling = [
     ...["swiftc", "-emit-library", "-parse-as-library", "-module-name", module, "-o", library],
-    ...["-module-cache-path", path.join(cacheDir, "modules"), ...app.compileArguments],
+    ...["-module-cache-path", path.join(cacheDir, "modules"), ...argumentsFor(modules, app)],
     // What the design uses of the app is found in the app as it loads.
     ...["-Xlinker", "-undefined", "-Xlinker", "dynamic_lookup", ...sources.keys()],
   ];
@@ -60,15 +61,19 @@ export async function buildDesign(
   return library;
 }
 
-/** The files to compile, by name: the design's own, and the one that makes its screen. */
-async function sourcesOf(app: AppBuild, design: Design): Promise<Files> {
+/** The files to compile, by name: the design's own, and the one that makes its screen. And the modules they're from. */
+async function sourcesOf(
+  app: AppBuild,
+  design: Design,
+): Promise<{ sources: Files; modules: ReadonlySet<string> }> {
   const files = await ownFiles(app, design);
   const hosted = hostedEntry(design.files[design.entry] ?? "", design.view);
   files.set(design.entry, hosted.source);
-  const modules = [...files.keys()].map(
-    (rel) => app.moduleOf.get(path.join(design.root, rel)) ?? app.moduleName,
-  );
-  const imports = [...new Set(modules)].map((name) => `@testable import ${name}`).join("; ");
+  const moduleOf = (rel: string) => app.moduleOf.get(path.join(design.root, rel));
+  // A new file belongs where the screen does.
+  const screenModule = moduleOf(design.entry) ?? app.moduleName;
+  const modules = new Set([...files.keys()].map((rel) => moduleOf(rel) ?? screenModule));
+  const imports = [...modules].map((name) => `@testable import ${name}`).join("; ");
   const sources: Files = new Map(
     [...files].map(([rel, text], index) => [
       // Swift can't compile two files with one name; its errors still name the design's own paths.
@@ -76,8 +81,12 @@ async function sourcesOf(app: AppBuild, design: Design): Promise<Files> {
       `${imports}\n#sourceLocation(file: ${JSON.stringify(rel)}, line: 1)\n${text}`,
     ]),
   );
-  return sources.set(ENTRY_FILE, screenMaker(hosted.view));
+  return { sources: sources.set(ENTRY_FILE, screenMaker(hosted.view)), modules };
 }
+
+/** The compiler's arguments for files of `modules`. Only the app's own module sees what its bridging header names. */
+const argumentsFor = (modules: ReadonlySet<string>, { compileArguments, moduleName }: AppBuild) =>
+  modules.has(moduleName) ? compileArguments : withoutBridgingHeader(compileArguments);
 
 /** The design's files the app can't stand in for: the screen, what changed, and what uses what changed. */
 async function ownFiles(app: AppBuild, { root, entry, files }: Design): Promise<Files> {

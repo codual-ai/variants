@@ -1,3 +1,6 @@
+/** The name of the preview in sample data Codual added to a file, which is used over the file's own. */
+export const SAMPLE_PREVIEW = "Codual sample data";
+
 const PREVIEW = /#Preview\b/g;
 // Its conformance may follow other ones, but not the opening brace.
 const PREVIEW_PROVIDER = /\bstruct\s+([A-Za-z_][A-Za-z0-9_]*)\s*:[^{]*\bPreviewProvider\b/;
@@ -36,13 +39,19 @@ export function previewOf(source: string, view: string): Preview | undefined {
   return { state, body: kept.join("\n") };
 }
 
+/** Whether the file has a preview of the view that Codual can draw it with. */
+export function hasUsablePreview(source: string, view: string): boolean {
+  const preview = previewOf(source, view);
+  return preview !== undefined && !("unusable" in preview);
+}
+
 const countOf = (code: string, char: string) => code.split(char).length - 1;
 
 const isBalanced = (code: string) =>
   ["()", "[]", "{}"].every((pair) => countOf(code, pair.charAt(0)) === countOf(code, pair.charAt(1)));
 
 /**
- * How the file's previews build the view: the body of the `#Preview` named after it, else the first one, else
+ * How the file's previews build the view: the body of sample data's `#Preview`, else the one named after it, else the first one, else
  * a `PreviewProvider`'s `previews`, read through the provider so its other members resolve. Undefined when the file
  * has none.
  */
@@ -52,7 +61,8 @@ export function previewBody(source: string, view: string): string | undefined {
     const preview = previewAfter(source, code, match.index + match[0].length);
     return preview === undefined ? [] : [preview];
   });
-  const preview = previews.find(({ name }) => name === view) ?? previews[0];
+  const named = (wanted: string) => previews.find(({ name }) => name === wanted);
+  const preview = named(SAMPLE_PREVIEW) ?? named(view) ?? previews[0];
   if (preview !== undefined) return preview.body;
   const provider = PREVIEW_PROVIDER.exec(code);
   return provider?.[1] === undefined ? undefined : ` ${provider[1]}.previews `;

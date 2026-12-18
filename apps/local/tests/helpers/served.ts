@@ -1,6 +1,7 @@
 import { realpath } from "node:fs/promises";
 import path from "node:path";
 import type { Find } from "@codual/variants-core";
+import type { Renderer } from "@codual/variants-render";
 import type { AppFacts, MoreFinds } from "@codual/variants-runner";
 import { afterEach, vi } from "vitest";
 import { gitIn, tempDir, tempRepo, writeFiles } from "../../../../packages/runner/tests/helpers/repo.js";
@@ -34,9 +35,11 @@ export async function openWorkspace(
   workDir: string,
   facts: AppFacts = fakeFacts(),
   startRun?: StartRun,
-  timing: Pick<WorkspaceOptions, "undoWindowMs"> = {},
+  options: Pick<WorkspaceOptions, "undoWindowMs" | "writeSample"> & { renderer?: Renderer } = {},
 ) {
-  const { renderer, jobs } = fakeRenderer();
+  const { renderer: ownRenderer, ...workspaceOptions } = options;
+  const { renderer: drawsAll, jobs } = fakeRenderer();
+  const renderer = ownRenderer ?? drawsAll;
   const runs = fakeRuns(app.repo);
   const findInspiration = vi.fn(
     async (_query: string, _signal: AbortSignal, _more?: MoreFinds): Promise<Find[]> => [],
@@ -54,7 +57,7 @@ export async function openWorkspace(
     project: { name: "sample", agent: "Coding agent" },
     // The wait between automatic tries is the policy's to test; here a preview that may be retried is retried at once.
     previewTries: { retryWaitMs: 0 },
-    ...timing,
+    ...workspaceOptions,
   });
   closing.push(() => workspace.close());
   return { workspace, renderer, jobs, findInspiration, ...runs };

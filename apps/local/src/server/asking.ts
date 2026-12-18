@@ -33,13 +33,14 @@ import { AutoRetries } from "./auto-retries.js";
 import { messageOf } from "./message-of.js";
 import { placedRegions } from "./placed-regions.js";
 import { OUT_OF_TIME, withinBudget } from "./preview-budget.js";
-import { classifyFailure, TOOK_TOO_LONG } from "./preview-failure.js";
+import { classifyFailure, needsSample, TOOK_TOO_LONG } from "./preview-failure.js";
 import { type LinePlace, PreviewLine } from "./preview-line.js";
 import { drawOrder, PreviewQueue } from "./preview-queue.js";
 import type { FailedPreview, PreviewTries, SimulatorBeforeTry } from "./preview-retries.js";
-import { type Previews, RENDER_VERSION } from "./previews.js";
+import { type PreviewJob, type Previews, RENDER_VERSION } from "./previews.js";
 import { NOTHING_TO_REDO, redoOf } from "./redo.js";
 import { branchCommit, changedFiles, headCommit, workingRevision } from "./repo.js";
+import { SampleData, type WriteSample } from "./sample-data.js";
 import type { SavedReferences } from "./saved-references.js";
 import { emptyView, freshScreen, usable } from "./screen-state.js";
 import { canFixIt } from "./self-fix.js";
@@ -84,6 +85,8 @@ export interface AskingOptions {
   /** Where each ask's references are kept, for Ask again, Edit and Redo. */
   references: SavedReferences;
   startRun: StartRun;
+  /** Asks the user's coding agent for a SwiftUI screen's sample data; absent when it can't. */
+  writeSample?: WriteSample;
   state: WorkspaceState;
   branch: string;
   /** Called after every change, to publish and save it. */
@@ -152,6 +155,7 @@ export class Asking {
   /** The retry lined up now, and how to take it back out of line while it waits. */
   #retrying: { screen: string; leave: () => void } | undefined;
   readonly #selfFixes: SelfFixes;
+  readonly #samples: SampleData | undefined;
 
   constructor(private readonly options: AskingOptions) {
     this.#line = new PreviewLine(
@@ -167,6 +171,12 @@ export class Asking {
       },
       options.previewTries?.retryWaitMs,
     );
+    if (options.writeSample !== undefined)
+      this.#samples = new SampleData(
+        options.repo,
+        path.join(options.workDir, "samples"),
+        options.writeSample,
+      );
     this.#selfFixes = new SelfFixes({
       repo: options.repo,
       branchOf: async ({ screen, variantId }) => ({
@@ -212,7 +222,10 @@ export class Asking {
     const position = this.#line.position(key);
     if (position !== undefined) return { phase: "waiting", position };
     const startedAt = this.#line.startedAt(key);
-    if (startedAt === undefined) return undefined;
+    if (startedAt === undefined) {
+      const needsIt = variantId === ROOT_ID && this.#samples?.isNeeded(screen.id) === true;
+      return needsIt ? { phase: "writing" } : undefined;
+    }
     if (this.options.previews.isBlocked(platformOf(screen)))
       return { phase: "blocked", reason: SIMULATOR_HELD };
     return { phase: "drawing", startedAt };
@@ -450,6 +463,7 @@ export class Asking {
     this.stopStarting();
     this.#autoRetries.close();
     this.#stopWatching();
+    this.#samples?.close();
     await this.#line.close();
     await this.#selfFixes.close();
     await this.#ahead.close();
@@ -542,6 +556,8 @@ export class Asking {
     const screenState = this.#screenState(screen.id);
     const drawing = this.#drawingCurrent.get(screenState);
     if (drawing !== undefined) return drawing;
+    // It's drawn once its sample data is written.
+    if (this.#samples?.isNeeded(screen.id)) return Promise.resolve();
     const showing = this.#show(screen, ROOT_ID, async () => screenState.rootCommit, "front").finally(() =>
       this.#drawingCurrent.delete(screenState),
     );
@@ -678,8 +694,11 @@ export class Asking {
     if (screen === undefined) return;
     const commit = screenState?.rootCommit ?? factsCommit;
     const { job } = await variantCode({ repo, facts, screen, factsCommit, commit });
-    await previews.render(job);
+    await previews.render(await this.#withSample(job));
   }
+
+  /** The job with its screen's sample data, if it's drawn with some. */
+  #withSample = async (job: PreviewJob): Promise<PreviewJob> => (await this.#samples?.addTo(job)) ?? job;
 
   /** Lines up the variant's preview; it settles once drawn or failed, and never throws. */
   #show(
@@ -702,8 +721,31 @@ export class Asking {
       // Once the line has moved on, so a retry of this same preview lines it up again; a simulator failure waits.
       if (view.previewFailed) this.#autoRetries.noteFailure(key);
       this.#autoRetries.retryNext();
+      if (variantId === ROOT_ID) this.#afterOriginal(screen, view);
     });
     return showing;
+  }
+
+  /** Once the screen's own code drew, draws the designs that waited for its sample data; else has that written. */
+  #afterOriginal(screen: ScreenSummary, view: VariantView) {
+    if (view.previewFailed) {
+      const improving = this.#improveSample(screen).catch(this.options.fail);
+      this.#showing.add(improving);
+      void improving.finally(() => this.#showing.delete(improving));
+      return;
+    }
+    const { views } = this.#screenState(screen.id);
+    const waited = ({ id, status }: Variant) =>
+      status.state === "accepted" && views[id]?.previewFailed && needsSample(views[id].previewReason ?? "");
+    for (const { id } of this.treeOf(screen.id).variants.filter(waited)) void this.#showVariant(screen, id);
+  }
+
+  /** Has the agent write the sample data the open screen needs, if it needs any, then draws the screen again. */
+  async #improveSample(screen: ScreenSummary) {
+    const isOpen = () => this.options.state.screen === screen.id;
+    const shouldDraw = await this.#samples?.improve(screen, isOpen);
+    if (shouldDraw) await this.#show(screen, ROOT_ID, this.#commitOf(screen.id, ROOT_ID), "front");
+    else this.options.changed();
   }
 
   /**
@@ -735,13 +777,15 @@ export class Asking {
     const { repo, facts, previews } = this.options;
     const commit = await commitOf();
     const code = await variantCode({ repo, facts, screen, factsCommit: this.options.factsCommit, commit });
+    const job = await this.#withSample(code.job);
     if (outOfTime.aborted) return;
     // A renderer stuck past the preview's time is stopped, so the next preview starts afresh.
-    const giveUp = () => void previews.giveUp(code.job);
+    const giveUp = () => void previews.giveUp(job);
     outOfTime.addEventListener("abort", giveUp, { once: true });
-    const preview = await previews.render(code.job);
+    const preview = await previews.render(job);
     outOfTime.removeEventListener("abort", giveUp);
     if (outOfTime.aborted) return;
+    if (variantId === ROOT_ID) this.#samples?.noteDrawing(job, preview);
     view.regions = placedRegions(code.parts, preview.ok ? preview.elements : [], variantId);
     if (!preview.ok) {
       failPreview(view, preview.error);
@@ -767,7 +811,7 @@ export class Asking {
     const { repo, facts, factsCommit, previews } = this.options;
     const { job } = await variantCode({ repo, facts, screen, factsCommit, commit, drafted });
     if (!(await previews.ready(job.platform))) return undefined;
-    const preview = await previews.render(job);
+    const preview = await previews.render(await this.#withSample(job));
     return preview.ok ? { png: await previews.picture(preview.file) } : { error: preview.error };
   }
 

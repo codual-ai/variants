@@ -16,11 +16,27 @@ export function declarationsOf(code: string): { kind: string; name: string; at: 
   });
 }
 
-// At the start of a line, so not a member or a local.
-const TOP_LEVEL_VALUE = /^(?:(?:@\w+|public|package|internal|nonisolated)\s+)*(?:func|let|var)\s+(\w+)/gm;
+const VISIBLE_DECLARATION = new RegExp(`(?:^|;)([^;\\n]*?)\\b(?:${KINDS}|func|let|var)\\s+(\\w+)`, "gm");
+// `private(set)` is only about writing, so the rest of the app still sees it.
+const PRIVATE = /\b(?:file)?private\b(?!\()/;
 
-/** The names `code` declares or extends that other files may use: its types, and its top-level functions and values. */
-export const namesIn = (code: string): string[] => [
-  ...declarationsOf(code).map(({ name }) => name),
-  ...[...code.matchAll(TOP_LEVEL_VALUE)].flatMap(([, name]) => name ?? []),
-];
+/**
+ * The names `code` declares or extends that other files can use: its types, and its top-level functions and values. A
+ * type inside another is left out, as other files name the outer one too.
+ */
+export const namesIn = (code: string): string[] =>
+  [...topLevel(code).matchAll(VISIBLE_DECLARATION)].flatMap(([, modifiers = "", name]) =>
+    name === undefined || PRIVATE.test(modifiers) ? [] : [name],
+  );
+
+/** The code outside every pair of braces. */
+function topLevel(code: string): string {
+  let depth = 0;
+  let kept = "";
+  for (const piece of code.split(/([{}])/)) {
+    if (piece === "{") depth += 1;
+    else if (piece === "}") depth -= 1;
+    else if (depth === 0) kept += piece;
+  }
+  return kept;
+}

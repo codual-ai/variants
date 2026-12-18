@@ -76,6 +76,9 @@ describe("why a preview failed", () => {
 
   it("reads a compile error that only mentions the simulator's words as the code's", () => {
     expect(classifyFailure("Timer.swift:4:2: 'took too long' is not a member").kind).toBe("code");
+    expect(classifyFailure("My App/Cart.swift:3:1: no such type").reason).toBe(
+      "This design's code doesn't build.",
+    );
     expect(classifyFailure("Paywall.kt:9:1 Unresolved reference: simctl").kind).toBe("code");
   });
 

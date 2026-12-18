@@ -33,6 +33,7 @@ import type { Previews } from "./previews.js";
 import { openPullRequest, type PullRequestState } from "./pull-request.js";
 import { checkHeadIsPushed, checkRemote } from "./push-design.js";
 import { branchCommit, currentBranch, DETACHED, headCommit, patch } from "./repo.js";
+import type { WriteSample } from "./sample-data.js";
 import type { SavedReferences } from "./saved-references.js";
 import { SavesBeforeFix } from "./saves-before-fix.js";
 import { openScreen, usable } from "./screen-state.js";
@@ -57,6 +58,8 @@ export interface WorkspaceOptions {
   startRun: StartRun;
   /** Asks the user's coding agent to search the web for examples to borrow style from; absent when it can't. */
   findInspiration?: (query: string, signal: AbortSignal, more?: MoreFinds) => Promise<Find[]>;
+  /** Asks the user's coding agent for a SwiftUI screen's sample data; absent when it can't. */
+  writeSample?: WriteSample;
   project: { name: string; agent: string };
   /** How previews are tried; `PREVIEW_BUDGET_MS` and `RETRY_WAIT_MS` by default. */
   previewTries?: PreviewTries;

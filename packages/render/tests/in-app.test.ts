@@ -2,7 +2,12 @@ import { chmod, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { type AppBuild, projectFolders } from "../src/swiftui/app-build.js";
-import { argumentLists, forSimulator, keptArguments } from "../src/swiftui/compile-arguments.js";
+import {
+  argumentLists,
+  forSimulator,
+  keptArguments,
+  withoutBridgingHeader,
+} from "../src/swiftui/compile-arguments.js";
 import { buildDesign, type Design } from "../src/swiftui/design-library.js";
 import { tempDir } from "./helpers/temp.js";
 
@@ -68,6 +73,13 @@ async function compiled(build: AppBuild, design: Design) {
 
 const namesIn = (sources: string[]) => sources.map((text) => /file: "([^"]+)"/.exec(text)?.[1]).sort();
 
+describe("the app's bridging header", () => {
+  it("is left out with its path, for a file of a package", () => {
+    const compileArguments = ["-F", "/frameworks", "-import-objc-header", "/app/My-Bridging.h", "-DDEBUG"];
+    expect(withoutBridgingHeader(compileArguments)).toEqual(["-F", "/frameworks", "-DDEBUG"]);
+  });
+});
+
 describe("a design's library", () => {
   it("has only the screen when nothing else changed, and reads the rest from the app", async () => {
     await fakeCompiler();
@@ -96,6 +108,15 @@ describe("a design's library", () => {
     await writeFile(path.join(design.root, "Kit/Card.swift"), card);
     const files = { ...design.files, "Kit/Badge.swift": badge, "Kit/Card.swift": card };
     expect(namesIn(await compiled(build, { ...design, files }))).toContain("Kit/Card.swift");
+  });
+
+  it("leaves out files that use the same names as the screen's private or inner types", async () => {
+    await fakeCompiler();
+    const { build, design } = await app();
+    const inner = "enum Badge {}\n";
+    const screen = `${SCREEN}private extension EmptyView {}\nprivate enum Card {\n${inner}}\n`;
+    const files = { ...design.files, [design.entry]: screen };
+    expect(namesIn(await compiled(build, { ...design, files }))).toEqual(["App/Home.swift"]);
   });
 
   it("has a file the app was built without, which the app then has no copy of", async () => {

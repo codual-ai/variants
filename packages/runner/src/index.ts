@@ -45,5 +45,6 @@ export {
   type VariantPreview,
   variantNumberSchema,
 } from "./run-schema.js";
+export { type SampleRequest, writeSampleData } from "./sample-data.js";
 export { findInspiration, type MoreFinds, type SearchOptions } from "./search.js";
 export type { FileChanges } from "./worktree-changes.js";
