@@ -92,8 +92,9 @@ export function snapshotOf(input: SnapshotInput): Snapshot {
         view === undefined
           ? undefined
           : selfFixOf(view, input.fixingCrash(variant.id), stillCrashesOf(screenState, variant.id, input));
-      // A picture from before a crash isn't the design as it is now.
-      const image = selfFix === undefined || selfFix.kind === "fixed" ? (view?.image ?? null) : null;
+      // A picture from before its last preview failed, or while a crash is fixed, isn't the design as it is now.
+      const isOutdated = view?.previewFailed === true || (selfFix !== undefined && selfFix.kind !== "fixed");
+      const image = isOutdated ? null : (view?.image ?? null);
       const shown = {
         id: screen.id,
         image: image === null ? null : { src: `${API.previews}${image.file}`, seconds: image.seconds },

@@ -32,9 +32,9 @@ describe("the signal server", () => {
 
   it("gives a host that asks the published request at once, when it shows another or none", async () => {
     const signals = await server();
-    signals.publish({ variant: "compact", renderId: "compact-1" });
+    signals.publish({ library: "/compact.dylib", renderId: "compact-1" });
     expect(await (await fetch(signals.requestUrl)).json()).toEqual({
-      variant: "compact",
+      library: "/compact.dylib",
       renderId: "compact-1",
     });
     expect(await (await fetch(`${signals.requestUrl}?after=warm-up`)).json()).toMatchObject({
@@ -46,7 +46,7 @@ describe("the signal server", () => {
     const signals = await startSignalServer({ holdMs: 50 });
     try {
       expect((await fetch(signals.requestUrl)).status).toBe(204);
-      signals.publish({ variant: "compact", renderId: "compact-1" });
+      signals.publish({ library: "/compact.dylib", renderId: "compact-1" });
       expect((await fetch(`${signals.requestUrl}?after=compact-1`)).status).toBe(204);
     } finally {
       await signals.close();

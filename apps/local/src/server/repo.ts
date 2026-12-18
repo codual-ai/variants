@@ -1,4 +1,6 @@
-import { realpath } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { realpath, stat } from "node:fs/promises";
+import path from "node:path";
 import { git } from "@codual/variants-runner";
 
 /** Pathspecs read as plain paths, never as patterns or magic, so a file name can't widen what git touches. */
@@ -54,6 +56,33 @@ export async function changedFiles(
 /** A file's text at a commit, or undefined when the commit doesn't have it. */
 export async function fileAt(repo: string, commit: string, rel: string): Promise<string | undefined> {
   return git(repo, ["cat-file", "blob", `${commit}:${rel}`]).catch(() => undefined);
+}
+
+/**
+ * What the working folder holds now, as a name that changes whenever a file in it does: its commit, and when each
+ * file that differs from it was last written.
+ */
+export async function workingRevision(repo: string): Promise<string> {
+  const changed = await git(repo, [
+    "status",
+    "--porcelain=v1",
+    "-z",
+    "--untracked-files=all",
+    "--no-renames",
+  ]);
+  const entries = changed.split("\0").filter((entry) => entry !== "");
+  const written = await Promise.all(
+    // Each entry is two status letters, a space and the path; a deleted file has no time.
+    entries.map((entry) =>
+      stat(path.join(repo, entry.slice(3))).then(
+        ({ mtimeMs }) => mtimeMs,
+        () => null,
+      ),
+    ),
+  );
+  return createHash("sha256")
+    .update(JSON.stringify([await headCommit(repo), entries, written]))
+    .digest("hex");
 }
 
 /** The patch between two commits, for reading. */

@@ -55,6 +55,7 @@
   },
   "dependencies": {
     "@codual/replay": "0.1.3",
+    "@codual/runner": "0.10.0",
     "@modelcontextprotocol/sdk": "1.32.2",
     "designlane": "0.6.0",
     "smol-toml": "1.9.1",

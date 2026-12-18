@@ -24,8 +24,8 @@ export interface SimulatorEngine<H extends SimulatorHost> {
   start(deviceType: string, teardown: Teardown): Promise<H>;
   /** Opens the host on Codual's simulator for `deviceType`, after the previous device was closed. */
   openDevice(host: H, deviceType: string): Promise<string>;
-  /** The host app's bundle id, closed along with its simulator. */
-  bundleId: string;
+  /** The host app's bundle id, closed before its simulator is shut down; left out, shutting down closes it. */
+  bundleId?: string;
   /** What the warm host does for each variant of `job`. */
   variantHost(host: H, job: RenderJob): VariantHost;
 }
@@ -76,8 +76,8 @@ export async function lockSimulators(cacheDir: string, wait?: LockWait): Promise
 export async function bootDevice(
   cacheDir: string,
   deviceType: string,
-  bundleId: string,
   teardown: Teardown,
+  bundleId?: string,
 ): Promise<string> {
   const udid = await simulator.ownSimulator(cacheDir, deviceType);
   // Recorded before booting, so a boot that times out still gets shut down.
@@ -88,8 +88,8 @@ export async function bootDevice(
 }
 
 /** Closes the host app and shuts the simulator down; the simulator itself is kept for the next start. */
-async function closeDevice(udid: string, bundleId: string) {
-  await simulator.terminate(udid, bundleId);
+async function closeDevice(udid: string, bundleId?: string) {
+  if (bundleId !== undefined) await simulator.terminate(udid, bundleId);
   await simulator.shutdown(udid);
 }
 

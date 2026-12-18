@@ -7,6 +7,9 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- SwiftUI previews are drawn inside your real app, which Codual builds and runs on its own simulator, so screens that had
+  no preview get one and nothing in it is a placeholder.
+- A SwiftUI variant's preview is drawn again when you open its screen after changing your app.
 - The ask box no longer names the screen twice.
 
 ## 0.7.3 - 2026-12-18

@@ -1,3 +1,4 @@
+import path from "node:path";
 import { z } from "zod";
 import type { ScreenElement } from "./screen-elements.js";
 
@@ -40,30 +41,18 @@ const filesSchema = z.record(z.string(), z.string().max(MAX_FILE_CHARS)).superRe
   }
 });
 
-// A file inside an asset catalog folder, such as `App/Assets.xcassets/Logo.imageset/logo.png`.
-const IN_ASSET_CATALOG = /(?:^|\/)[^/]+\.xcassets\/./;
-
-const assetsSchema = z
-  .record(
-    z.string(),
-    z.custom<Uint8Array>((value) => value instanceof Uint8Array),
-  )
-  .superRefine((assets, context) => {
-    for (const rel of Object.keys(assets).filter(
-      (rel) => !isRelativePath(rel) || !IN_ASSET_CATALOG.test(rel),
-    )) {
-      context.addIssue({
-        code: "custom",
-        message: `${JSON.stringify(rel)}: assets are files in a .xcassets folder.`,
-      });
-    }
-  });
-
 export const appearanceSchema = z.enum(["light", "dark"]);
 
 export const variantInputSchema = z.strictObject({
   id: z.string().regex(VARIANT_ID, "Variant ids use letters, digits, '-' and '_', up to 64 characters."),
   files: filesSchema,
+});
+
+const appSourceSchema = z.strictObject({
+  /** The folder the job's paths start from. */
+  root: z.string().refine(path.isAbsolute, "The app's folder is an absolute path."),
+  /** Changes whenever the app's files do, which is when the app is built again. */
+  revision: z.string(),
 });
 
 export const renderJobSchema = z
@@ -78,8 +67,8 @@ export const renderJobSchema = z
     aliases: z
       .record(z.string().regex(ALIAS_PREFIX, "An alias is a prefix such as '@/'."), folderSchema)
       .default({}),
-    /** SwiftUI: the files of the app's asset catalogs, path to bytes, which the host app compiles as its own. */
-    assets: assetsSchema.default({}),
+    /** SwiftUI, which needs it: the app the files are from. Codual builds it and draws its screens inside it. */
+    app: appSourceSchema.optional(),
     variants: z.array(variantInputSchema).min(1).max(MAX_VARIANTS),
     /** A simulator device type, such as "iPhone 16". */
     device: z.string().min(1).max(100),
@@ -117,6 +106,7 @@ function caseClash(paths: readonly string[]): [string, string] | undefined {
 export type Appearance = z.infer<typeof appearanceSchema>;
 export type RenderJobInput = z.input<typeof renderJobSchema>;
 export type RenderJob = z.infer<typeof renderJobSchema>;
+export type AppSource = z.infer<typeof appSourceSchema>;
 export type VariantInput = z.infer<typeof variantInputSchema>;
 
 export type RenderResult =

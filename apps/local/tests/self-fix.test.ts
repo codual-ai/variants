@@ -160,6 +160,7 @@ describe("a design that crashes when it opens", () => {
       previewReason: CRASH,
       fixRuns: null,
       crashDetail: CRASH_DETAIL,
+      appRevision: null,
       fixCommit: null,
     };
     expect(crashOf(view)).toBe(CRASH);
@@ -184,6 +185,7 @@ describe("a design that crashes when it opens", () => {
       previewReason: CRASH,
       fixRuns: null,
       crashDetail: null,
+      appRevision: null,
       fixCommit: null,
     };
     const screen = { id: "home", name: "Home", file: "Home.swift", framework: "swiftui" } as const;

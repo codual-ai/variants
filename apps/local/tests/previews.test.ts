@@ -1,6 +1,6 @@
 import path from "node:path";
 import type { Platform } from "@codual/variants-core";
-import type { ScreenSummary } from "@codual/variants-runner";
+import type { AppFacts, FileChanges, ScreenSummary } from "@codual/variants-runner";
 import { describe, expect, it, vi } from "vitest";
 import { tempDir, tempRepo } from "../../../packages/runner/tests/helpers/repo.js";
 import { type PreviewJob, Previews, rendererFor } from "../src/server/previews.js";
@@ -24,10 +24,26 @@ const SCREENS: Readonly<Record<ScreenSummary["framework"], ScreenSummary>> = {
 };
 
 /** The preview job for an app whose one screen is `screen`, read from a real commit. */
-async function jobOf(screen: ScreenSummary, text = "// the screen\n", others = {}): Promise<PreviewJob> {
+async function jobOf(
+  screen: ScreenSummary,
+  text = "// the screen\n",
+  others = {},
+  drafted: FileChanges = new Map(),
+): Promise<PreviewJob> {
   const { repo, baseCommit } = await tempRepo({ [screen.file]: text, ...others });
-  const facts = { ...fakeFacts(), filesFor: () => [{ file: screen.file, why: "declaration" as const }] };
-  const code = await variantCode({ repo, facts, screen, factsCommit: baseCommit, commit: baseCommit });
+  const facts: AppFacts = {
+    ...fakeFacts(),
+    filesFor: () => [{ file: screen.file, why: "declaration" }],
+    withChanges: async () => facts,
+  };
+  const code = await variantCode({
+    repo,
+    facts,
+    screen,
+    factsCommit: baseCommit,
+    commit: baseCommit,
+    drafted,
+  });
   return code.job;
 }
 
@@ -69,11 +85,29 @@ describe("previews by framework", () => {
     });
   });
 
-  it("carries the app's files declaring the types a SwiftUI screen uses, so they aren't stubbed", async () => {
+  it("carries the app's files declaring the types a SwiftUI screen uses", async () => {
     const screen = "struct HomeView: View { var session: Session }\n";
     const session = "final class Session {}\n";
     const job = await jobOf(SCREENS.swiftui, screen, { "App/Session.swift": session, "App/Other.swift": "" });
     expect(job.files).toEqual({ "App/Home.swift": screen, "App/Session.swift": session });
+  });
+
+  it("carries a variant's new helper files that the screen uses, with or without a type in them", async () => {
+    const screen = "struct HomeView: View { var body: some View { Text(title()).tint(Color.leaf) } }\n";
+    const helpers: FileChanges = new Map([
+      ["App/Name.swift", 'func appName() -> String { "Home" }\n'],
+      ["App/Title.swift", "func title() -> String { appName() }\n"],
+      ["App/Leaf.swift", "extension Color { static let leaf = Color.green }\n"],
+      ["App/Unused.swift", "func unused() {}\n"],
+      ["App/Notes.md", "title\n"],
+    ]);
+    const job = await jobOf(SCREENS.swiftui, screen, {}, helpers);
+    expect(Object.keys(job.files).sort()).toEqual([
+      "App/Home.swift",
+      "App/Leaf.swift",
+      "App/Name.swift",
+      "App/Title.swift",
+    ]);
   });
 
   it("renders a Compose screen's @Preview from its own file", async () => {
@@ -162,31 +196,14 @@ describe("previews by framework", () => {
     expect(made.get("ios")?.jobs).toHaveLength(1);
   });
 
-  it("draws the same code again when an asset changes, handing the renderer the asset's bytes", async () => {
+  it("draws the same code again once the app's files change, an image say", async () => {
     const { previews, made } = await fakePreviews();
-    const card = "App/Assets.xcassets/2C.imageset/2C.png";
-    const swiftui = await jobOf(SCREENS.swiftui, "// the screen\n", { [card]: "card" });
-    expect(swiftui.assets.map((asset) => asset.path)).toEqual([card]);
+    const swiftui = await jobOf(SCREENS.swiftui);
+    const { app } = swiftui;
+    if (app === undefined) throw new Error("A SwiftUI job names its app.");
     const first = await previews.render(swiftui);
-    const [asset] = swiftui.assets;
-    const changed = asset === undefined ? [] : [{ ...asset, modifiedMs: asset.modifiedMs + 1 }];
-    expect(await previews.render({ ...swiftui, assets: changed })).not.toEqual(first);
-    const sent = made.get("ios")?.jobs.map((job) => new TextDecoder().decode(job.assets?.[card]));
-    expect(sent).toEqual(["card", "card"]);
-  });
-
-  it("reuses a kept picture without reading its assets", async () => {
-    const { previews } = await fakePreviews();
-    const card = "App/Assets.xcassets/2C.imageset/2C.png";
-    const swiftui = await jobOf(SCREENS.swiftui, "// the screen\n", { [card]: "card" });
-    const first = await previews.render(swiftui);
-    await previews.stop();
-    const unreadable = swiftui.assets.map((asset) => ({ ...asset, location: "/nowhere/2C.png" }));
-    const later = new Previews(() => fakeRenderer().renderer, previews.dir);
-    expect(await later.render({ ...swiftui, assets: unreadable })).toMatchObject({
-      ok: true,
-      file: first.ok && first.file,
-    });
+    expect(await previews.render({ ...swiftui, app: { ...app, revision: "later" } })).not.toEqual(first);
+    expect(made.get("ios")?.jobs.map((job) => job.app?.root)).toEqual([app.root, app.root]);
   });
 
   it("waits for the same code's preview while it is drawn, rather than drawing it again", async () => {

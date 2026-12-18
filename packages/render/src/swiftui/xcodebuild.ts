@@ -1,87 +1,88 @@
 import { execFile } from "node:child_process";
-import path from "node:path";
 import { promisify } from "node:util";
-import { PACKAGE_FOLDER } from "./generated.js";
 
 const run = promisify(execFile);
-export const PROJECT = "VariantsHost.xcodeproj";
-const SCHEME = "VariantsHost";
-const DERIVED_DATA = "DerivedData";
-// The first build compiles SwiftUI's module cache from scratch.
+// A large app's first build.
 const BUILD_TIMEOUT_MS = 10 * 60_000;
+/** For what only reads a project or compiles a few files. */
+export const TOOL_TIMEOUT_MS = 5 * 60_000;
+const MAX_OUTPUT_BYTES = 64 * 1024 * 1024;
 const MAX_MESSAGE_CHARS = 2_000;
 
-export const appPath = (root: string) =>
-  path.join(root, DERIVED_DATA, "Build", "Products", "Debug-iphonesimulator", "VariantsHost.app");
+/** A tool ran out of time, which says nothing about the code, so trying again may work. */
+export class TookTooLong extends Error {
+  constructor(tool: string, limitMs: number) {
+    super(`${tool} didn't finish within ${limitMs / 60_000} minutes.`);
+  }
+}
+
+// `execFile` ends a tool itself only when its time is up, or when its signal aborts, which is checked first.
+const wasTimedOut = (error: unknown) => error instanceof Error && "killed" in error && error.killed === true;
 
 export type BuildOutcome = { ok: true } | { ok: false; output: string };
 
-/**
- * Builds the host app for the simulator, incrementally, with the harness's own DerivedData, so other Xcode
- * builds on the Mac don't affect it. Aborting `signal` stops the build.
- */
-export async function xcodebuild(root: string, signal: AbortSignal): Promise<BuildOutcome> {
-  const arch = process.arch === "arm64" ? "arm64" : "x86_64";
+export const PROCESSOR = process.arch === "arm64" ? "arm64" : "x86_64";
+
+/** Debug for the simulator, for this Mac's processor only. */
+export const SIMULATOR_BUILD = [
+  ...["-configuration", "Debug", "-destination", "generic/platform=iOS Simulator"],
+  `ARCHS=${PROCESSOR}`,
+];
+
+/** Runs `xcodebuild build` in `folder`, and gives what Xcode said if it failed. Aborting `signal` stops it. */
+export async function xcodebuild(
+  folder: string,
+  buildArguments: readonly string[],
+  signal: AbortSignal,
+): Promise<BuildOutcome> {
   try {
-    await run(
-      "xcodebuild",
-      [
-        "build",
-        ...["-project", PROJECT, "-scheme", SCHEME, "-configuration", "Debug"],
-        ...["-destination", "generic/platform=iOS Simulator", "-derivedDataPath", DERIVED_DATA],
-        `ARCHS=${arch}`,
-        "-quiet",
-      ],
-      { cwd: root, maxBuffer: 64 * 1024 * 1024, timeout: BUILD_TIMEOUT_MS, signal },
-    );
+    await run("xcodebuild", ["build", ...buildArguments, "-quiet"], {
+      cwd: folder,
+      maxBuffer: MAX_OUTPUT_BYTES,
+      timeout: BUILD_TIMEOUT_MS,
+      signal,
+    });
     return { ok: true };
   } catch (error) {
     if (signal.aborted) throw error;
-    if (error instanceof Error && "killed" in error && error.killed === true) {
-      throw new Error(`xcodebuild didn't finish within ${BUILD_TIMEOUT_MS / 60_000} minutes.`);
-    }
-    const streams = ["stdout", "stderr"].map((key) =>
-      error instanceof Error && key in error ? String(Reflect.get(error, key)) : "",
-    );
-    return { ok: false, output: streams.join("\n") };
+    if (wasTimedOut(error)) throw new TookTooLong("xcodebuild", BUILD_TIMEOUT_MS);
+    return { ok: false, output: printedBy(error) };
   }
 }
 
-/** Compile errors, by the variant module they are in, with the paths the job uses. */
-export interface BuildErrors {
-  /** Variant module index to `file:line:column: message` lines. */
-  byModule: Map<number, string[]>;
-  /** Errors outside any variant module, such as a broken package. */
-  other: string[];
+/** What `tool` prints to stdout, run in `folder`; rejects with what it said when it fails. */
+export async function runTool(
+  tool: string,
+  toolArguments: readonly string[],
+  folder: string,
+  signal: AbortSignal,
+): Promise<string> {
+  const options = { cwd: folder, maxBuffer: MAX_OUTPUT_BYTES, timeout: TOOL_TIMEOUT_MS, signal };
+  try {
+    return (await run(tool, toolArguments, options)).stdout;
+  } catch (error) {
+    signal.throwIfAborted();
+    throw wasTimedOut(error) ? new TookTooLong(tool, TOOL_TIMEOUT_MS) : error;
+  }
 }
 
-const DIAGNOSTIC = /^(.+?):(\d+):(\d+): error: (.+)$/;
+/** What a tool that failed printed. */
+export const printedBy = (error: unknown): string =>
+  ["stdout", "stderr"]
+    .map((key) => (error instanceof Error && key in error ? String(Reflect.get(error, key)) : ""))
+    .join("\n");
+
+export const DIAGNOSTIC = /^(.+?):(\d+):(\d+): error: (.+)$/;
 const OTHER_ERROR = /^(?:xcodebuild: )?error: (.+)$/;
-const IN_VARIANT = new RegExp(`/${PACKAGE_FOLDER}/Sources/VariantsVariant(\\d+)/(.+)$`);
-
-export function parseBuildErrors(output: string): BuildErrors {
-  const errors: BuildErrors = { byModule: new Map(), other: [] };
-  const seen = new Set<string>();
-  for (const line of output.split("\n").map((text) => text.trim())) {
-    if (seen.has(line)) continue;
-    seen.add(line);
-    const diagnostic = DIAGNOSTIC.exec(line);
-    const inVariant = diagnostic === null ? null : IN_VARIANT.exec(diagnostic[1] ?? "");
-    if (diagnostic !== null && inVariant !== null) {
-      const [, , row, column, message] = diagnostic;
-      const index = Number(inVariant[1]);
-      const list = errors.byModule.get(index) ?? [];
-      list.push(`${inVariant[2]}:${row}:${column}: ${message}`);
-      errors.byModule.set(index, list);
-    } else if (diagnostic !== null) {
-      errors.other.push(line);
-    } else {
-      const other = OTHER_ERROR.exec(line);
-      if (other !== null) errors.other.push(other[1] ?? line);
-    }
-  }
-  return errors;
-}
 
 /** Error lines as one message, kept short enough to show. */
 export const errorMessage = (lines: readonly string[]) => lines.join("\n").slice(0, MAX_MESSAGE_CHARS);
+
+/** Why a build failed: the errors it named, each once, or else the end of what it printed. */
+export function buildFailure(output: string): string {
+  const lines = new Set(output.split("\n").map((line) => line.trim()));
+  const errors = [...lines].flatMap((line) =>
+    DIAGNOSTIC.test(line) ? [line] : (OTHER_ERROR.exec(line)?.[1] ?? []),
+  );
+  return errors.length > 0 ? errorMessage(errors) : output.trim().slice(-MAX_MESSAGE_CHARS);
+}

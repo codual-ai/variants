@@ -22,6 +22,8 @@ const NO_MAC = /^iOS rendering needs macOS/;
 const NO_ANDROID_SDK = /^Compose rendering needs the Android SDK/;
 const NO_SWIFT_PREVIEW = /^Codual couldn't build \S+ without arguments/;
 const UNUSABLE_SWIFT_PREVIEW = /^Codual couldn't use \S+'s #Preview/;
+const APP_NOT_BUILT = /^Codual couldn't build the app: /;
+const NO_APP = /^Codual couldn't find the app: /;
 const UNREADABLE_SCREEN = /^Codual (?:can't read this screen's code|reads one screen at a time)/;
 const SIMULATOR_BUSY = /^Another Codual (?:window|preview host)/;
 const TOO_LONG =
@@ -32,7 +34,7 @@ const NOT_RESPONDING =
   /^(?:The (?:Compose harness|render JVM) (?:didn't start|exited while starting|stopped twice|didn't report)|Metro (?:didn't start|exited)|Couldn't (?:start the render JVM|run Gradle|find a free port for Metro)|The renderer was stopped|The previews stopped before|Command failed: xcrun simctl)/;
 // A compiler's `File.swift:3:5: …` or `File.kt:3:5 …`, the builds' own words, and the Compose entry's checks.
 const DOESNT_BUILD =
-  /^(?:[^\s:]+:\d+:\d+[: ]|The SwiftUI harness didn't build|The build failed|Calling the composable|\S+ has no function named|(?:The entry )?\S+ isn't a Kotlin)/;
+  /^(?:[^\s:]+:\d+:\d+[: ]|The build failed|Calling the composable|\S+ has no function named|(?:The entry )?\S+ isn't a Kotlin)/;
 
 // What the app reported as it drew the screen (the screen's own error, or a JavaScript one), or its crash report.
 const CRASH = /^(?:The screen didn't render: |[A-Z][A-Za-z]*Error\b|The app crashed: )/;
@@ -49,6 +51,8 @@ const RULES: readonly (readonly [RegExp, PreviewFailure])[] = [
   [NO_ANDROID_SDK, setup("Previews need the Android SDK. Install it with Android Studio's SDK Manager.")],
   [NO_SWIFT_PREVIEW, setup("Previews need a #Preview for this screen. Add one to its file.")],
   [UNUSABLE_SWIFT_PREVIEW, setup("Codual can't use this screen's #Preview yet.")],
+  [APP_NOT_BUILT, setup("Codual couldn't build your app, which draws the previews. Check it in Xcode.")],
+  [NO_APP, setup("Previews are drawn in your app, and Codual found no Xcode project for it.")],
   [UNREADABLE_SCREEN, setup("Codual can't read this screen's code yet.")],
   [SIMULATOR_BUSY, simulator(WAS_BUSY)],
   [TOO_LONG, simulator(TOOK_TOO_LONG)],

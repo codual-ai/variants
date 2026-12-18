@@ -29,8 +29,13 @@ const savedWithoutPicture = () =>
     view.image = null;
   });
 
+interface SavedView {
+  image: unknown;
+  previewFailed?: boolean;
+}
+
 /** A workspace with one accepted variant, its saved view changed by `change`. */
-async function savedWith(change: (view: { image: unknown }) => void) {
+async function savedWith(change: (view: SavedView) => void) {
   const app = await appRepo();
   const workDir = await tempDir();
   const first = await openWorkspace(app, workDir);
@@ -41,14 +46,19 @@ async function savedWith(change: (view: { image: unknown }) => void) {
   first.runs[0]!.finish();
   await settledWhere(first.workspace, (snapshot) => snapshot.asks[0]?.seconds !== null);
   await first.workspace.close();
+  await changeSaved(workDir, change);
+  return { app, workDir };
+}
+
+/** Changes the variant's view in the saved workspace, which must be closed. */
+async function changeSaved(workDir: string, change: (view: SavedView) => void) {
   const file = path.join(workDir, "workspace.json");
   const saved = JSON.parse(await readFile(file, "utf8"));
-  for (const screen of Object.values<{ views: Record<string, { image: unknown }> }>(saved.screens)) {
+  for (const screen of Object.values<{ views: Record<string, SavedView> }>(saved.screens)) {
     const view = screen.views[VARIANT];
     if (view !== undefined) change(view);
   }
   await writeFile(file, JSON.stringify(saved));
-  return { app, workDir };
 }
 
 describe("previews that never finished", () => {
@@ -72,6 +82,51 @@ describe("previews that never finished", () => {
       .map((screen) => screen.views[VARIANT])
       .find((each) => each !== undefined);
     expect(view?.image.drawnBy).toBe(RENDER_VERSION);
+  });
+
+  it("draws a SwiftUI variant again, on open, once the app's files change, whether it was drawn or failed", async () => {
+    const { app, workDir } = await savedWithoutPicture();
+    const facts = fakeFacts();
+    const swiftui = {
+      ...facts,
+      screens: () => facts.screens().map((each) => ({ ...each, framework: "swiftui" as const })),
+    };
+    const variantJobs = async () => {
+      const { workspace, jobs } = await openWorkspace(app, workDir, swiftui);
+      await settledWhere(workspace, (snapshot) => phaseOf(snapshot) === "ready");
+      await workspace.close();
+      return jobs.filter((job) => Object.values(job.files).includes(VARIANT_TEXT)).length;
+    };
+    expect(await variantJobs()).toBe(1);
+    expect(await variantJobs()).toBe(0);
+    await writeFile(path.join(app.repo, "README.md"), "Changed\n");
+    expect(await variantJobs()).toBe(1);
+    await changeSaved(workDir, (view) => {
+      view.previewFailed = true;
+      view.image = null;
+    });
+    await writeFile(path.join(app.repo, "README.md"), "Fixed now\n");
+    expect(await variantJobs()).toBe(1);
+  });
+
+  it("says a redraw failed, rather than show the picture from before the app changed, and tries it once", async () => {
+    const { app, workDir } = await savedWithoutPicture();
+    const facts = fakeFacts();
+    const screens = () => facts.screens().map((each) => ({ ...each, framework: "swiftui" as const }));
+    const { workspace } = await openWorkspace(app, workDir, { ...facts, screens });
+    await settledWhere(workspace, (snapshot) => phaseOf(snapshot) === "ready");
+    await workspace.close();
+    await writeFile(path.join(app.repo, "README.md"), "Changed\n");
+    const withChanges = vi.fn(async () => {
+      throw new Error("Codual can't read this screen's code.");
+    });
+    for (const _open of ["after the change", "again"]) {
+      const opened = await openWorkspace(app, workDir, { ...facts, screens, withChanges });
+      const failed = await settledWhere(opened.workspace, (snapshot) => phaseOf(snapshot) === "failed");
+      expect(failed.details[VARIANT]?.screens.ios?.[0]?.image).toBeNull();
+      await opened.workspace.close();
+    }
+    expect(withChanges).toHaveBeenCalledTimes(1);
   });
 
   it("fails the preview, saying why, when its code can't be read", async () => {
@@ -199,7 +254,6 @@ describe("the simulator", () => {
       entry: "Home.tsx",
       component: "default",
       files: { "Home.tsx": `// ${Math.random()}` },
-      assets: [],
       device: "iPhone 16",
     };
   }

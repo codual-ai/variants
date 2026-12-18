@@ -9,8 +9,8 @@ export {
 export { HostBusyError } from "./host-lock.js";
 export {
   type Appearance,
+  type AppSource,
   appearanceSchema,
-  isRelativePath,
   parseJob,
   type RenderJob,
   type RenderJobInput,
@@ -24,4 +24,9 @@ export { createReactNativeRenderer, type ReactNativeRendererOptions } from "./rn
 export { type ElementRole, type Rect, type ScreenElement, screenElementSchema } from "./screen-elements.js";
 export { DEFAULT_DEVICE } from "./simulator-host.js";
 export { createSwiftUIRenderer, type SwiftUIRendererOptions } from "./swiftui/renderer.js";
+export {
+  DECLARATION_GREP as swiftDeclarationGrep,
+  declarationsOf as swiftDeclarations,
+  namesIn as swiftNames,
+} from "./swiftui/swift-declarations.js";
 export { codeOnly as swiftCodeOnly } from "./swiftui/swift-preview.js";

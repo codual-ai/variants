@@ -4,6 +4,7 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { type Platform, resolveInside } from "@codual/variants-core";
 import {
+  type AppSource,
   createComposeRenderer,
   createReactNativeRenderer,
   createSwiftUIRenderer,
@@ -12,14 +13,13 @@ import {
   screenElementSchema,
 } from "@codual/variants-render";
 import { z } from "zod";
-import { type AssetFile, readAssets } from "./asset-catalogs.js";
 
 const MS_PER_SECOND = 1000;
 /** How long a warm renderer with nothing to draw keeps the simulator before letting it go. */
 export const IDLE_RELEASE_MS = 90_000;
 const NAME_LENGTH = 24;
 /** Bumped whenever the renderers draw the same code differently, so no older picture is reused. */
-export const RENDER_VERSION = 7;
+export const RENDER_VERSION = 8;
 /** A preview's file name, as `previewName` makes it: never a path. */
 export const PREVIEW_FILE = /^[0-9a-f]{24}\.png$/;
 
@@ -31,9 +31,9 @@ export interface PreviewJob {
   entry: string;
   component: string;
   files: Readonly<Record<string, string>>;
-  /** SwiftUI: the app's asset catalog files, read only when the preview is drawn. */
-  assets: readonly AssetFile[];
   device: string;
+  /** SwiftUI: the app, which its screens are drawn inside. */
+  app?: AppSource;
 }
 
 /** A drawn preview, or why not, in the renderer's words. */
@@ -54,10 +54,9 @@ const elementsFile = (file: string) => file.replace(/\.png$/, ".json");
 
 // A screen's code always looks the same, so the job names its picture: a variant previewed before it was accepted
 // is drawn once, even across restarts. The original of every screen is a variant named "original", so the variant can't.
-const previewName = ({ screen, entry, component, device, files, assets }: PreviewJob) => {
+const previewName = ({ screen, entry, component, device, files, app }: PreviewJob) => {
   const sorted = Object.entries(files).sort(([left], [right]) => left.localeCompare(right));
-  const assetIdentities = assets.map((asset) => [asset.path, asset.size, asset.modifiedMs]);
-  const key = JSON.stringify([RENDER_VERSION, screen, entry, component, device, sorted, assetIdentities]);
+  const key = JSON.stringify([RENDER_VERSION, screen, entry, component, device, sorted, app?.revision]);
   return createHash("sha256").update(key).digest("hex").slice(0, NAME_LENGTH);
 };
 
@@ -201,10 +200,10 @@ export class Previews {
         entry: job.entry,
         component: job.component,
         files: job.files,
-        assets: await readAssets(job.assets),
         variants: [{ id: name, files: {} }],
         device: job.device,
         appearance: "light",
+        ...(job.app !== undefined && { app: job.app }),
       });
       for await (const result of results) {
         if (!("png" in result)) {

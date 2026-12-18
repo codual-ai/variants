@@ -22,8 +22,8 @@ function fakeResponse() {
   return { response, answer, close: () => closed.emit("close") };
 }
 
-const COMPACT = { variant: "compact", renderId: "compact-1" };
-const ROOMY = { variant: "roomy", renderId: "roomy-1" };
+const COMPACT = { library: "/compact.dylib", renderId: "compact-1" };
+const ROOMY = { library: "/roomy.dylib", renderId: "roomy-1" };
 
 describe("the render a host app shows next", () => {
   it("holds an ask until a different render is set, then gives it that render, not to be cached", () => {

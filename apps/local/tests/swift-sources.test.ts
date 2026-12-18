@@ -41,7 +41,7 @@ describe("the Swift files a preview carries", () => {
     ]);
   });
 
-  it("leave a type no app file declares to be stubbed, as one from another module is", async () => {
+  it("leave out a type no app file declares, as one from another module is", async () => {
     expect(await carried({ "App/Model/Other.swift": "struct Other {}\n" })).toEqual({});
   });
 
@@ -100,7 +100,7 @@ describe("the Swift files a preview carries", () => {
     expect(Object.keys(await carried(files))).toEqual(["App/Model/Session.swift"]);
   });
 
-  it("fail when git can't read the commit, rather than stub every type", async () => {
+  it("fail when git can't read the commit, rather than carry nothing", async () => {
     const { repo } = await tempRepo({ [SCREEN]: ACCOUNT });
     const read = carriedSwift({
       repo,
