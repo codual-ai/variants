@@ -51,9 +51,9 @@ const isBalanced = (code: string) =>
   ["()", "[]", "{}"].every((pair) => countOf(code, pair.charAt(0)) === countOf(code, pair.charAt(1)));
 
 /**
- * How the file's previews build the view: the body of sample data's `#Preview`, else the one named after it, else the first one, else
- * a `PreviewProvider`'s `previews`, read through the provider so its other members resolve. Undefined when the file
- * has none.
+ * How the file's previews build the view: the body of sample data's `#Preview`, else of the one named after the view,
+ * else of the first one, else a `PreviewProvider`'s `previews`, read through the provider so its other members resolve.
+ * Undefined when the file has none.
  */
 export function previewBody(source: string, view: string): string | undefined {
   const code = codeOnly(source);

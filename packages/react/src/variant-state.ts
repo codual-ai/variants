@@ -3,8 +3,8 @@ import type { SelfFix, VariantDetails } from "./types.js";
 
 /**
  * Where a variant's preview is on one platform, as the card and the phone both say it: still being written, waiting
- * its turn, being drawn, waiting for its sample data, held up by another Codual window, being fixed by the agent after it crashed, failed, or
- * ready. A crash the agent gave up on, or that stopped working, says which in `fix`.
+ * its turn, being drawn, waiting for its sample data, held up by another Codual window, being fixed by the agent after
+ * it crashed, failed, or ready. A crash the agent gave up on, or that stopped working, says which in `fix`.
  */
 export type PreviewStatus =
   | { readonly kind: "drafting" }
