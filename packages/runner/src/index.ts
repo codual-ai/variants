@@ -37,6 +37,7 @@ export {
   type RunEvent,
   type RunOptions,
   type RunRequest,
+  replySchema,
   runRequestSchema,
   type StartOptions,
   type SubmitResult,

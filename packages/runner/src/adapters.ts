@@ -55,7 +55,13 @@ export interface AgentAdapter {
 // Distinct from the user's installed `variants` server, so a run's config never merges into it.
 const SERVER_NAME = "variants-run";
 /** The tools Codual's MCP server offers, by the names agents are allowed to call. */
-export const TOOL_NAMES = ["get_context", "plan_variants", "submit_variant", "list_tree"] as const;
+export const TOOL_NAMES = [
+  "get_context",
+  "reply_to_ask",
+  "plan_variants",
+  "submit_variant",
+  "list_tree",
+] as const;
 const TOKEN_VARIABLE = "VARIANTS_MCP_TOKEN";
 const CLAUDE_MCP_CONFIG = "variants-mcp.json";
 const CLAUDE_SETTINGS = "variants-claude-settings.json";

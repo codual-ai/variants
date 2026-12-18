@@ -64,6 +64,7 @@ export function fakeRenderer(elements: readonly ScreenElement[] = []) {
 export interface FakeRun extends AskRun {
   request: RunRequest;
   options: RunOptions;
+  reply: string | undefined;
   accept(number: VariantNumber, files: Readonly<Record<string, string>>): Promise<void>;
   /** Turns a draft down, as the checks do; with no retries left it is rejected for good. */
   reject(number: VariantNumber, reasons: readonly string[], retriesLeft: number): void;
@@ -110,6 +111,7 @@ export function fakeRuns(repo: string, prefix = "run") {
       options,
       selection: request.selection,
       closed: false,
+      reply: undefined,
       get variants() {
         return variants;
       },

@@ -46,8 +46,14 @@ const viewSchema = z.strictObject({
 /** An ask waiting its turn, with the commit its start design was at when it was sent, which it runs from. */
 const queuedAskSchema = savedAskSchema.extend({ baseCommit: z.string().min(1) });
 
-/** An ask that made nothing; one that left the queue without starting says why in a sentence. */
-const emptyAskSchema = savedAskSchema.extend({ unstarted: z.string().min(1).exactOptional() });
+/**
+ * An ask that made nothing; one that left the queue without starting says why in a sentence, and one the agent couldn't
+ * design from has its reply.
+ */
+const emptyAskSchema = savedAskSchema.extend({
+  unstarted: z.string().min(1).exactOptional(),
+  reply: z.string().min(1).exactOptional(),
+});
 
 /** A screen saved when it kept one ask that made nothing, as it's saved now. */
 function withEmptyAsks(saved: unknown): unknown {

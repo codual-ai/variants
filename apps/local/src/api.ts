@@ -242,10 +242,12 @@ export const snapshotSchema = z.strictObject({
   /** The asks waiting to start on this screen, the next first, and whether they wait for Start. */
   queue: z.strictObject({ asks: z.array(askSchema), isHeld: z.boolean() }),
   /**
-   * The latest ask on this screen that made nothing, and why; once it's dismissed or another ask is sent, the one before
-   * it, or `null`.
+   * The latest ask on this screen that made nothing, and why, or the agent's reply to it; once it's dismissed or
+   * another ask is sent, the one before it, or `null`.
    */
-  emptyAsk: z.strictObject({ ask: askSchema, why: z.string().min(1) }).nullable(),
+  emptyAsk: z
+    .strictObject({ ask: askSchema, why: z.string().min(1), isReply: z.literal(true).exactOptional() })
+    .nullable(),
   /** The branch each of the open screen's variants was saved as, by its id. */
   saved: z.record(z.string(), z.string().min(1)),
   /** The variant whose save Undo can still take back; `null` when none. */

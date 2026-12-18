@@ -58,6 +58,7 @@ export class Run {
   #agent: AgentProcess | undefined;
   #closed = false;
   #replacements = 0;
+  #reply: string | undefined;
   readonly #created = Date.now();
   #deadline: NodeJS.Timeout | undefined;
   readonly #configFiles: string[] = [];
@@ -98,6 +99,11 @@ export class Run {
     return this.#tree;
   }
 
+  /** What the agent said instead of designing; undefined when it designs. */
+  get reply(): string | undefined {
+    return this.#reply;
+  }
+
   /** This run's own variants, as the tree now has them. */
   get variants(): readonly Variant[] {
     return this.#tree.variants.filter((variant) => this.drafts.some((draft) => draft.id === variant.id));
@@ -115,11 +121,24 @@ export class Run {
     return runContext({ request, app, tree: this.#tree, drafts, parent, examples });
   }
 
+  /** Ends a run whose ask holds nothing to design from, with the agent's reply; only a worded ask, before its plan. */
+  replyToAsk(reply: string) {
+    this.#refuseOnceReplied();
+    const { mode, references = [] } = this.request;
+    if (mode === "redo" || mode === "fix") throw new Error(`A ${mode} is always designed; plan it instead.`);
+    if (references.length > 0) throw new Error("The ask has references to design from; plan the variants.");
+    if (this.drafts.some((draft) => draft.direction !== undefined))
+      throw new Error("The variants are already planned, so write and submit them.");
+    this.#reply = reply;
+    this.#agent?.stop();
+  }
+
   /**
    * Takes the agent's `count` directions if they differ enough and respect Keep; they can change until a submit.
    * After that, it takes the one direction of the replacement it names, new against every direction so far.
    */
   plan(plan: Plan): PlanResult {
+    this.#refuseOnceReplied();
     const open = draftsToPlan(this.drafts, plan.variant);
     const planned = this.drafts
       .filter((draft) => !open.includes(draft))
@@ -327,6 +346,11 @@ export class Run {
     });
     this.#emit({ type: "replacing", variant: number, replaces: rejected.number });
     return replacementOf(rejected.number, number, this.request);
+  }
+
+  /** The agent can still call tools for a moment while it's being stopped. */
+  #refuseOnceReplied() {
+    if (this.#reply !== undefined) throw new Error("You replied to the ask, so this run is over. Stop now.");
   }
 
   #earlier(field: "label" | "concept"): string[] {

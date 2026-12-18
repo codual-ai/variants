@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { tempDir, writeFiles } from "../../../packages/runner/tests/helpers/repo.js";
+import { snapshotSchema } from "../src/api.js";
 import { Store } from "../src/server/store.js";
 import { explore, KEEP_TEXT, SCREEN_FILE, SCREEN_ID } from "./helpers/fakes.js";
 import { appRepo, openWorkspace, servedWorkspace, snapshotWhere } from "./helpers/served.js";
@@ -56,6 +57,32 @@ describe("an ask that ends with nothing", () => {
     const { asks, emptyAsk } = await stream.until((snapshot) => snapshot.emptyAsk !== null);
     expect(asks).toEqual([]);
     expect(emptyAsk?.why).toBe(why);
+  });
+
+  it("has the agent's reply to an ask it couldn't design from, after a restart too", async () => {
+    const app = await appRepo();
+    const workDir = await tempDir();
+    const { workspace, runs } = await openWorkspace(app, workDir);
+    const replied = snapshotWhere(workspace, (snapshot) => snapshot.emptyAsk !== null);
+    await workspace.ask(explore(2) as Parameters<typeof workspace.ask>[0]);
+    const run = runs[0]!;
+    run.reply = "What would you like to change on Paywall?";
+    for (const index of [1, 2] as const) run.fail(index, "Coding agent was stopped.");
+    run.finish();
+    const shown = { asks: [], emptyAsk: { why: run.reply, isReply: true, ask: { id: "run1" } } };
+    expect(snapshotSchema.parse(await replied)).toMatchObject(shown);
+    await workspace.close();
+    const reopened = (await openWorkspace(app, workDir)).workspace;
+    expect(snapshotSchema.parse(reopened.snapshot())).toMatchObject(shown);
+  });
+
+  it("says it was stopped when the agent was replying as the user stopped it", async () => {
+    const { post, run, stream } = await asked();
+    run.reply = "What would you like to change on Paywall?";
+    await post("/api/stop", { ask: "run1" });
+    const { emptyAsk } = await stream.until((snapshot) => snapshot.emptyAsk !== null);
+    expect(emptyAsk?.why).toBe(STOPPED);
+    expect(emptyAsk).not.toHaveProperty("isReply");
   });
 
   it("is shown running until its agent has stopped, with the next ask waiting behind it", async () => {

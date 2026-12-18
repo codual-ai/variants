@@ -3,6 +3,13 @@
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Changed
+
+- An ask with nothing to design from, such as "Hello" or random letters, gets a short reply above the ask box instead of
+  variants nobody asked for.
+
 ## 0.7.2 - 2026-12-18
 
 ### Added
