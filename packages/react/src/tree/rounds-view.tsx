@@ -251,8 +251,25 @@ function RoundCounts({
   const done = rounds - queued;
   return (
     <>
-      {/* Takes the room the buttons leave, and ends in "…" when that isn't enough. */}
+      {/* Takes the room the buttons leave, and ends in "…" when that isn't enough; what's being made comes first. */}
       <span className="min-w-0 flex-1 basis-0 truncate text-variants-meta font-normal text-muted-foreground">
+        {running > 0 && (
+          <>
+            <LoaderCircle
+              aria-hidden
+              className="mr-1 inline size-3.5 animate-spin align-[-2px] motion-reduce:hidden"
+            />
+            {running}
+            <span className={HIDDEN_WHEN_NARROW}> running</span>
+            <span className={HIDDEN_WHEN_NARROWEST}> · </span>
+          </>
+        )}
+        {queued > 0 && (
+          <span className={HIDDEN_WHEN_NARROW}>
+            <span>{queued} in the queue</span>
+            {" · "}
+          </span>
+        )}
         <span className={cn(rounds > 0 && HIDDEN_WHEN_NARROWEST)}>
           {done > 0 && roundCount(done)}
           <span className={cn(done > 0 && HIDDEN_WHEN_NARROW)}>
@@ -260,23 +277,6 @@ function RoundCounts({
             {variantCount(made)}
           </span>
         </span>
-        {running > 0 && (
-          <>
-            <span className={HIDDEN_WHEN_NARROWEST}> · </span>
-            <LoaderCircle
-              aria-hidden
-              className="mr-1 inline size-3.5 animate-spin align-[-2px] motion-reduce:hidden"
-            />
-            {running}
-            <span className={HIDDEN_WHEN_NARROW}> running</span>
-          </>
-        )}
-        {queued > 0 && (
-          <span className={HIDDEN_WHEN_NARROW}>
-            {" · "}
-            <span>{queued} in the queue</span>
-          </span>
-        )}
       </span>
       {rounds > 0 && view.isPathOnly && (
         <PathOnlyChip
