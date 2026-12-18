@@ -29,7 +29,10 @@ export function AskBubble({ ask, title, actions, queue, onShowRound }: AskBubble
   const { off, notes, onAskAgain, onEdit } = actions;
   return (
     <div className="flex flex-col items-end gap-1">
-      <div className="flex max-w-4/5 min-w-0 flex-col gap-2 rounded-2xl rounded-br-sm border border-border px-3.5 py-2">
+      <div
+        data-variants-part="ask-bubble"
+        className="flex max-w-4/5 min-w-0 flex-col gap-2 rounded-2xl rounded-br-sm border border-border px-3.5 py-2"
+      >
         <p className="whitespace-pre-line wrap-anywhere">
           <span className="sr-only">You asked: </span>
           {title}

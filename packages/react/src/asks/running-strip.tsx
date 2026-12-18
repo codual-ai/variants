@@ -35,6 +35,7 @@ export function RunningStrip({ ask, round, ready, stop }: RunningStripProps) {
   return (
     <section
       aria-label="Running ask"
+      data-variants-part="running"
       className="mb-2 flex h-9 items-center gap-2 rounded-lg border border-border bg-background pr-1 pl-3 text-variants-meta text-muted-foreground shadow-variants-sm"
     >
       <span className="shrink-0 font-medium text-foreground">{round}</span>

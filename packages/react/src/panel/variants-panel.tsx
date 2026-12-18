@@ -18,6 +18,11 @@ export interface VariantsPanelProps {
    * default. Off, the host gives its own way back to your current screen from a variant.
    */
   readonly showsCurrentScreen?: boolean;
+  /**
+   * Whether send is in the ask box's bottom corner, as in most chats, with what the ask changes and locks above its
+   * row; off by default.
+   */
+  readonly hasSendInCorner?: boolean;
   readonly className?: string;
 }
 
@@ -32,6 +37,7 @@ export function VariantsPanel({
   canPickScreen = true,
   canPickCount = true,
   showsCurrentScreen = true,
+  hasSendInCorner = false,
   className,
 }: VariantsPanelProps) {
   if (model.view === null) return null;
@@ -47,6 +53,7 @@ export function VariantsPanel({
       canPickScreen={canPickScreen}
       canPickCount={canPickCount}
       showsCurrentScreen={showsCurrentScreen}
+      hasSendInCorner={hasSendInCorner}
       className={className}
     />
   );

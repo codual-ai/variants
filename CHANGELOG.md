@@ -3,6 +3,14 @@
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+
+- A host styles the chat parts of `VariantsPanel`, such as the ask box, the send button and the asks in the thread, with
+  its own CSS, by their `data-variants-part` names.
+- `VariantsPanel` takes `hasSendInCorner` (off by default), which puts send in the ask box's bottom corner.
+
 ## 0.7.2 - 2026-12-18
 
 ### Added

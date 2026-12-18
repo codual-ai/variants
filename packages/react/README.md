@@ -29,6 +29,20 @@ unless the host opts out with `.light` or `data-theme="light"`; a host sets any 
 `--variants-switch-border`, `--variants-switch-text` and `--variants-switch-padding`. Menus render at the end of `body`, so set theme
 variables on `:root` or `body` rather than on a wrapper.
 
+A host styles the parts of the panel that make it a chat with its own CSS, by name, as in
+`[data-variants-part="ask-box"]`. CSS outside a cascade layer wins over the panel's own.
+
+| Part                                    | What it is                                                   |
+| --------------------------------------- | ------------------------------------------------------------ |
+| `ask-area`                              | The bottom of the panel: the running ask, then the ask box   |
+| `running`                               | The running ask, with its progress and **Stop**              |
+| `ask-box`, `ask-text`                   | The ask box, and where its words are typed                   |
+| `send`, `queue`                         | The button that sends an ask; `queue` while another ask runs |
+| `thread`, `ask-bubble`                  | The thread, and each ask in it but the archived ones         |
+| `starters`, `starters-title`, `starter` | The first asks to pick from, their heading, and each one     |
+
+`VariantsPanel`'s `hasSendInCorner` puts send in the ask box's bottom corner.
+
 ## Data
 
 `VariantsSource` is what an app implements to connect the workspace to the runner and the renderer: a snapshot of

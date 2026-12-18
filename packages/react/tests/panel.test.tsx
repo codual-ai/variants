@@ -4,9 +4,16 @@ import { describe, expect, it, vi } from "vitest";
 import { shownDesign, useVariantsModel, VariantsPanel, type VariantsSource } from "../src/index.js";
 import { acmeSnapshot, fakeSource } from "./helpers/acme.js";
 import { card } from "./helpers/render.js";
+import { roundFrom, workspaceOf } from "./helpers/rounds.js";
+
+interface HostProps {
+  readonly source: VariantsSource;
+  readonly isLive?: boolean;
+  readonly hasSendInCorner?: boolean;
+}
 
 /** A host that draws its own phone beside the panel, with its own control in the ask box. */
-function Host({ source, isLive = false }: { readonly source: VariantsSource; readonly isLive?: boolean }) {
+function Host({ source, isLive = false, ...panel }: HostProps) {
   const model = useVariantsModel(source);
   const design = shownDesign(model);
   return (
@@ -16,6 +23,7 @@ function Host({ source, isLive = false }: { readonly source: VariantsSource; rea
         accessory={<button type="button">Design</button>}
         canPickCount={!isLive}
         showsCurrentScreen={!isLive}
+        {...panel}
       />
       {design !== null && (
         <section aria-label="Host phone">
@@ -33,6 +41,39 @@ function Host({ source, isLive = false }: { readonly source: VariantsSource; rea
 const hostPhone = () => screen.getByRole("region", { name: "Host phone" });
 
 describe("the panel on its own", () => {
+  it("ends the ask box with send when the host asks for it, and with the chips otherwise", () => {
+    const { source } = fakeSource();
+    const lastButton = () =>
+      within(screen.getByRole("form", { name: "Ask for variants" }))
+        .getAllByRole("button")
+        .at(-1);
+    const { rerender } = render(<Host source={source} />);
+    expect(lastButton()).toHaveAccessibleName(/locked/i);
+    rerender(<Host source={source} hasSendInCorner />);
+    expect(lastButton()).toHaveAccessibleName("Ask");
+  });
+
+  it("names its chat parts for a host's CSS", async () => {
+    const parts = () =>
+      new Set(
+        [...document.querySelectorAll("[data-variants-part]")].map((part) =>
+          part.getAttribute("data-variants-part"),
+        ),
+      );
+    const { unmount } = render(<Host source={fakeSource(workspaceOf([])).source} />);
+    expect(parts()).toEqual(
+      new Set(["starters", "starters-title", "starter", "ask-area", "ask-box", "ask-text", "send"]),
+    );
+    unmount();
+
+    const running = roundFrom("b", "a1", { seconds: null });
+    render(<Host source={fakeSource(workspaceOf([roundFrom("a", "original"), running], "b1")).source} />);
+    await userEvent.setup().click(screen.getByRole("tab", { name: "Thread" }));
+    expect(parts()).toEqual(
+      new Set(["thread", "ask-bubble", "ask-area", "running", "ask-box", "ask-text", "queue"]),
+    );
+  });
+
   it("lists the rounds, with the host's control in the ask box, and tells the host what's on the phone", async () => {
     const { source } = fakeSource({ ...acmeSnapshot(), starred: ["dark"] });
     const user = userEvent.setup();

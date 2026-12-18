@@ -34,6 +34,8 @@ interface LeftPanelProps {
   readonly canPickCount: boolean;
   /** Whether the rounds start with your current screen: only where the phone doesn't show it live already. */
   readonly showsCurrentScreen: boolean;
+  /** Whether send is in the ask box's corner, with the chips above its row: only where the host asks for it. */
+  readonly hasSendInCorner: boolean;
   readonly className?: string | undefined;
 }
 
@@ -49,6 +51,7 @@ export function LeftPanel({
   canPickScreen,
   canPickCount,
   showsCurrentScreen,
+  hasSendInCorner,
   className,
 }: LeftPanelProps) {
   const [isPickerOpen, setPickerOpen] = useState(false);
@@ -114,7 +117,7 @@ export function LeftPanel({
         onLoadAgain={source.retryPreview?.bind(source)}
         showsCurrentScreen={showsCurrentScreen}
       />
-      <div className="shrink-0 px-4 pt-2 pb-3">
+      <div data-variants-part="ask-area" className="shrink-0 px-4 pt-2 pb-3">
         {running !== undefined && (
           <RunningStrip
             ask={running}
@@ -149,6 +152,7 @@ export function LeftPanel({
           }}
           mode={canPickCount ? asking.composer.mode : { ...asking.composer.mode, onCountChange: undefined }}
           accessory={accessory}
+          hasSendInCorner={hasSendInCorner}
           find={canFind ? asking.composer.find : { ...asking.composer.find, onOpen: undefined }}
         >
           {error !== null && (

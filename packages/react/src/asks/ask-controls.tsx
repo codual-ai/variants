@@ -79,6 +79,7 @@ export function AskControls({
       )}
       <Button
         type="submit"
+        data-variants-part={isQueuing ? "queue" : "send"}
         size={isQueuing ? "sm" : "icon-sm"}
         aria-label={isQueuing ? "Queue" : "Ask"}
         disabled={!canSend}
