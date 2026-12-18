@@ -8,6 +8,9 @@ const VARIANT_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
 const ALIAS_PREFIX = /^[@#~$][\w@#~$-]*\/$/;
 
+/** Whether a pattern can be used as a folder prefix by the React Native renderer. */
+export const isAliasPrefix = (prefix: string) => ALIAS_PREFIX.test(prefix);
+
 const MAX_PATH_CHARS = 500;
 const PATH_RULE = "file paths are relative, use forward slashes, and have no '.', '..' or hidden (dot) parts";
 

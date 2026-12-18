@@ -75,7 +75,7 @@ export function planStubs({ sources, aliases, provided }: StubInput): StubPlan {
 }
 
 /** Where a relative or aliased import points among the files, or undefined for a package. */
-function localTarget(importer: string, specifier: string, aliases: Readonly<Record<string, string>>) {
+export function localTarget(importer: string, specifier: string, aliases: Readonly<Record<string, string>>) {
   if (specifier.startsWith("./") || specifier.startsWith("../")) {
     const target = path.posix.normalize(path.posix.join(path.posix.dirname(importer), specifier));
     if (target === ".." || target.startsWith("../")) {
@@ -90,7 +90,8 @@ function localTarget(importer: string, specifier: string, aliases: Readonly<Reco
   return path.posix.normalize(`${aliases[prefix]}${specifier.slice(prefix.length)}`);
 }
 
-function resolveFile(target: string, paths: ReadonlySet<string>): string | undefined {
+/** Resolves a target using the same file and platform suffixes as the preview harness. */
+export function resolveFile(target: string, paths: ReadonlySet<string>): string | undefined {
   const candidates = [
     target,
     ...RESOLVE_SUFFIXES.flatMap((suffix) => [target + suffix, `${target}/index${suffix}`]),

@@ -4,6 +4,7 @@ import { assetCatalogFiles } from "./asset-catalogs.js";
 import type { CodePart } from "./placed-regions.js";
 import type { PreviewJob } from "./previews.js";
 import { changedFiles, fileAt } from "./repo.js";
+import { rnAliasFiles } from "./rn-aliases.js";
 import { platformOf } from "./snapshot.js";
 import { carriedSwift } from "./swift-sources.js";
 
@@ -40,13 +41,21 @@ export async function variantCode(code: VariantCode): Promise<{ parts: CodePart[
   const isSwiftUI = screen.framework === "swiftui";
   if (isSwiftUI) Object.assign(files, await carriedSwift({ repo, commit, files, drafted }));
   const assets = isSwiftUI ? await assetCatalogFiles(repo, screen.file) : [];
+  const aliases =
+    screen.framework === "react-native" ? await rnAliasFiles({ repo, commit, files, drafted }) : {};
   return {
     parts: facts.parts(screen.id).map(({ id, label, span }) => ({
       id,
       label,
       code: files[span.file]?.slice(span.start, span.end) ?? "",
     })),
-    job: { screen: screen.id, platform: platformOf(screen), assets, ...jobFor(screen, files) },
+    job: {
+      screen: screen.id,
+      platform: platformOf(screen),
+      assets,
+      ...jobFor(screen, files),
+      ...(Object.keys(aliases).length > 0 && { aliases }),
+    },
   };
 }
 
