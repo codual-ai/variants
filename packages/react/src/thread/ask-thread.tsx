@@ -11,7 +11,7 @@ import type { ThreadState, Turn } from "./use-thread.js";
 interface AskThreadProps {
   readonly data: TreeData;
   readonly thread: ThreadState;
-  /** Shows a round in Variants. */
+  /** Shows a round in the Tree. */
   readonly onShowRound: (round: string) => void;
 }
 

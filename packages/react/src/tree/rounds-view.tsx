@@ -66,7 +66,7 @@ interface RoundsViewProps
 
 /** The panel's two views, in order, as its switch names them. */
 const PANEL_VIEWS = [
-  { value: "variants", label: "Variants" },
+  { value: "tree", label: "Tree" },
   { value: "thread", label: "Thread" },
 ] as const;
 
@@ -78,7 +78,7 @@ const VIEW = "flex min-h-0 flex-1 flex-col outline-none";
 const roundCount = (count: number) => (count === 1 ? "1 round" : `${count} rounds`);
 
 /**
- * The switch between the panel's views over the same rounds: Variants, the rounds as an outline on top, each nested
+ * The switch between the panel's views over the same rounds: the Tree, the rounds as an outline on top, each nested
  * under the round it grew from, and the selected round's variants as cards below; or the thread.
  */
 export function RoundsView({
@@ -145,12 +145,12 @@ export function RoundsView({
     >
       <PanelHeader
         asks={asks}
-        rounds={panelView === "variants" ? asks.filter(({ isArchived }) => !isArchived).length : null}
+        rounds={panelView === "tree" ? asks.filter(({ isArchived }) => !isArchived).length : null}
         view={view}
         archive={archive}
         options={options}
       />
-      <Tabs.Content value="variants" className={VIEW}>
+      <Tabs.Content value="tree" className={VIEW}>
         {archive !== null && <ArchiveNotes archive={archive} />}
         {asks.length === 0 && !showsArchived ? (
           <div className="variants-scroll flex min-h-0 flex-1 flex-col gap-2 border-b border-border">
@@ -174,7 +174,7 @@ export function RoundsView({
           data={data}
           thread={thread}
           onShowRound={(round) => {
-            onPanelViewChange("variants");
+            onPanelViewChange("tree");
             view.show(round);
           }}
         />
@@ -191,7 +191,7 @@ function RoundsList({ data, view }: { readonly data: TreeData; readonly view: Ou
 
 interface PanelHeaderProps {
   readonly asks: readonly ShownAsk[];
-  /** How many kept rounds there are, in Variants; `null` in the thread, which shows no counts. */
+  /** How many kept rounds there are, in the Tree; `null` in the thread, which shows no counts. */
   readonly rounds: number | null;
   readonly view: OutlineView;
   readonly archive: Archive | null;
@@ -202,7 +202,7 @@ interface PanelHeaderProps {
 const HEADER = "flex h-12 shrink-0 items-center gap-2.5 border-b border-border px-4 text-variants-body";
 
 /**
- * The switch, then in Variants "18 rounds · 38 variants · 1 running · 2 in the queue", the Path only chip while it is
+ * The switch, then in the Tree "18 rounds · 38 variants · 1 running · 2 in the queue", the Path only chip while it is
  * on, Starred and the ⋯ menu; while choosing what to archive, or over what is, those instead.
  */
 function PanelHeader({ asks, rounds, view, archive, options }: PanelHeaderProps) {

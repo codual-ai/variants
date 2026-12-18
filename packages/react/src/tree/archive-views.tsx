@@ -83,7 +83,7 @@ export function ArchivedHeader({
           Restore all
         </Button>
         <Button ref={back} variant="outline" size="xs" onClick={archive.close}>
-          Back to Variants
+          Back to Tree
         </Button>
       </span>
     </>

@@ -452,7 +452,7 @@ describe("expanding a round", () => {
     expect(expand()).toHaveAttribute("aria-expanded", "false");
     await user.click(expand());
     expect(isTreeShown()).toBe(false);
-    expect(screen.getByRole("tab", { name: "Variants" })).toBeVisible();
+    expect(screen.getByRole("tab", { name: "Tree" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Tree options" })).toBeVisible();
     expect(showRounds()).toHaveAttribute("aria-expanded", "true");
     expect(showRounds()).toHaveFocus();

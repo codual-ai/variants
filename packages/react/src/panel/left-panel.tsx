@@ -21,7 +21,7 @@ interface LeftPanelProps {
   readonly view: ShownView;
   /** The variants shown on the phone in this visit, the latest last. */
   readonly visited: readonly string[];
-  /** Variants or the thread, kept while the page is open. */
+  /** The Tree or the thread, kept while the page is open. */
   readonly panelView: PanelView;
   readonly onPanelViewChange: (panelView: PanelView) => void;
   /** A host's own control, first in the ask box's row of controls. */

@@ -103,7 +103,7 @@ describe("Archive", () => {
     await user.click(button("Show rounds"));
     act(() => publish({ ...source.snapshot(), archived: ["c"] }));
     expect(button("Archived (1)")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Back to Variants" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Back to Tree" })).toBeNull();
   });
 
   it("leaves the thread where it is when a round archived before the page opened is restored", async () => {
@@ -119,7 +119,7 @@ describe("Archive", () => {
   it("gives the keyboard back to Archived (n) with every round archived", async () => {
     const { user } = rendered("original", { archived: ["a", "b", "c", "d", "e"] });
     await user.click(button("Archived (5)"));
-    await user.click(button("Back to Variants"));
+    await user.click(button("Back to Tree"));
     expect(button("Archived (5)")).toHaveFocus();
   });
 

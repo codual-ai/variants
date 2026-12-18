@@ -13,8 +13,7 @@ const ASKS = [
   roundFrom("c", "b1", { variants: ["c1", "c2"], count: 2 }),
 ];
 
-const showView = (user: UserEvent, name: "Variants" | "Thread") =>
-  user.click(screen.getByRole("tab", { name }));
+const showView = (user: UserEvent, name: "Tree" | "Thread") => user.click(screen.getByRole("tab", { name }));
 
 const thread = () => screen.getByRole("list", { name: "Asks that led here" });
 const turnItems = () => [...thread().children].filter((item) => item instanceof HTMLElement);
@@ -35,7 +34,7 @@ const fromLine = () => screen.getByText("Explore from").parentElement!;
 
 async function openThread(current = "c1") {
   const rendered = renderWorkspace(fakeSource(workspaceOf(ASKS, current)));
-  expect(screen.getByRole("tab", { name: "Variants" })).toHaveAttribute("aria-selected", "true");
+  expect(screen.getByRole("tab", { name: "Tree" })).toHaveAttribute("aria-selected", "true");
   await showView(rendered.user, "Thread");
   return rendered;
 }
@@ -45,7 +44,7 @@ describe("the thread", () => {
     const { publish } = await openThread();
     expect(askWords()).toEqual(["Ask a", "Ask b", "Ask c"]);
     expect(
-      within(askItem("Ask b")).getByRole("button", { name: "Round 1.2, show in Variants" }),
+      within(askItem("Ask b")).getByRole("button", { name: "Round 1.2, show in Tree" }),
     ).toHaveTextContent(/^Round 1\.2$/);
     act(() => publish({ ...workspaceOf(ASKS, "c1"), screen: "home" }));
     expect(screen.getByRole("tab", { name: "Thread" })).toHaveAttribute("aria-selected", "true");
@@ -66,7 +65,7 @@ describe("the thread", () => {
 
   it("opens a round while its other variant is on the phone, which it can't fold away, and keeps it open after", async () => {
     const { user } = await openThread();
-    await showView(user, "Variants");
+    await showView(user, "Tree");
     await user.click(row("1"));
     await showView(user, "Thread");
     expect(answerNames("Ask a")).toEqual(["Look a2", "Look a1", "Look a3"]);
@@ -85,7 +84,7 @@ describe("the thread", () => {
 
   it("starts the phone's thread when it shows a variant off the path", async () => {
     const { user } = await openThread();
-    await showView(user, "Variants");
+    await showView(user, "Tree");
     await user.click(row("1.1"));
     await showView(user, "Thread");
     expect(askWords()).toEqual(["Ask a", "Ask x"]);
@@ -110,7 +109,7 @@ describe("the thread", () => {
     const other = roundFrom("o", "original", { text: "Newest" });
     act(() => publish(workspaceOf([...ASKS, other], "c1")));
     expect(askWords()).toEqual(["Ask a", "Ask b", "Ask c"]);
-    await showView(user, "Variants");
+    await showView(user, "Tree");
     await user.click(screen.getByRole("treeitem", { name: /^Your current screen/ }));
     await showView(user, "Thread");
     const sent = roundFrom("s", "original", { text: "Newest" });
@@ -118,10 +117,10 @@ describe("the thread", () => {
     expect(askWords()).toEqual(["Newest"]);
   });
 
-  it("opens a round in Variants from its number", async () => {
+  it("opens a round in the Tree from its number", async () => {
     const { user } = await openThread();
-    await user.click(screen.getByRole("button", { name: "Round 1.2, show in Variants" }));
-    expect(screen.getByRole("tab", { name: "Variants" })).toHaveAttribute("aria-selected", "true");
+    await user.click(screen.getByRole("button", { name: "Round 1.2, show in Tree" }));
+    expect(screen.getByRole("tab", { name: "Tree" })).toHaveAttribute("aria-selected", "true");
     expect(row("1.2")).toHaveAttribute("aria-selected", "true");
     expect(row("1.2")).toHaveFocus();
   });

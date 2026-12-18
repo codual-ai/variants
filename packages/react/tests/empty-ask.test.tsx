@@ -58,7 +58,7 @@ async function sent(ask: Ask = LOST) {
 }
 
 describe("an ask that makes nothing", () => {
-  it("is a round while it runs, then none in Variants or the thread, its number free", async () => {
+  it("is a round while it runs, then none in the Tree or the thread, its number free", async () => {
     const { user, publish, end } = await sent();
     expect(numbersShown()).toEqual(["1", "1.1", "1.2"]);
     end();
@@ -67,7 +67,7 @@ describe("an ask that makes nothing", () => {
     expect(thread()).toHaveTextContent("Ask a");
     expect(thread()).not.toHaveTextContent("Calmer");
     act(() => publish(workspaceOf([...ROUNDS, roundFrom("n", "a1")], "a1")));
-    await user.click(screen.getByRole("tab", { name: "Variants" }));
+    await user.click(screen.getByRole("tab", { name: "Tree" }));
     expect(row("1.2")).toHaveAccessibleName(/“Ask n”/);
   });
 

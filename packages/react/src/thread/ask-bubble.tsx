@@ -14,7 +14,7 @@ interface AskBubbleProps {
   readonly actions: RoundActions;
   /** A queued ask's words and buttons, in place of Ask again and Edit; `null` for any other. */
   readonly queue: QueueActions | null;
-  /** Shows its round in Variants. */
+  /** Shows its round in the Tree. */
   readonly onShowRound: () => void;
 }
 
@@ -37,11 +37,11 @@ export function AskBubble({ ask, title, actions, queue, onShowRound }: AskBubble
         {references.length > 0 && <SentReferences references={references} />}
       </div>
       <div className="-mr-1.5 flex items-center text-variants-meta">
-        <Tooltip content="Show in Variants">
+        <Tooltip content="Show in Tree">
           <Button
             variant="ghost"
             size="xs"
-            aria-label={`${roundLabel(ask)}, show in Variants`}
+            aria-label={`${roundLabel(ask)}, show in Tree`}
             onClick={onShowRound}
             className={WORD}
           >
