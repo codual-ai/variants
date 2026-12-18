@@ -13,8 +13,8 @@ import { AddReference } from "./references.js";
  * How much of their labels Add image and Find inspiration show, by the width of the ask box's one row of controls:
  * the whole label, a short one ("Image"), or none, leaving the icon with its tooltip and accessible name.
  */
-const FULL_LABEL = "hidden @min-[408px]/ask:inline";
-const SHORT_LABEL = "hidden @min-[344px]/ask:inline @min-[408px]/ask:hidden";
+const FULL_LABEL = "hidden @min-[464px]/ask:inline";
+const SHORT_LABEL = "hidden @min-[372px]/ask:inline @min-[464px]/ask:hidden";
 const ASK_MODES: readonly { readonly value: AskMode; readonly label: string }[] = [
   { value: "explore", label: "Explore" },
   { value: "refine", label: "Refine" },
@@ -83,7 +83,7 @@ export function AskControls({
         disabled={!canSend}
         className="ml-auto rounded-full"
       >
-        {isQueuing && "Queue"}
+        {isQueuing && <span className="hidden @min-[270px]/ask:inline">Queue</span>}
         <ArrowUp aria-hidden />
       </Button>
     </div>
@@ -115,7 +115,7 @@ function AskModeToggle({
           key={option.value}
           value={option.value}
           disabled={option.value === "refine" && !canRefine}
-          className={cn(SEGMENT, "px-2 text-variants-meta disabled:cursor-default disabled:opacity-45")}
+          className={cn(SEGMENT, "disabled:cursor-default disabled:opacity-45")}
         >
           {option.label}
         </ToggleGroup.Item>

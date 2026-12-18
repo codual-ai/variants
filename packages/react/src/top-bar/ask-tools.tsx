@@ -34,7 +34,7 @@ export function ModeToggle({
       className={SEGMENTS}
     >
       {MODES.map(({ value, label, icon: Icon }) => (
-        <ToggleGroup.Item key={value} value={value} className={cn(SEGMENT, "gap-2 px-3 text-variants-body")}>
+        <ToggleGroup.Item key={value} value={value} className={cn(SEGMENT, "gap-2")}>
           <Icon aria-hidden className="size-4" />
           <span className="@max-[1279px]/workspace:sr-only">{label}</span>
         </ToggleGroup.Item>

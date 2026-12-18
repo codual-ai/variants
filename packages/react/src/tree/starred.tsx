@@ -1,24 +1,32 @@
 import { Star } from "lucide-react";
 import { Button } from "../ui/button.js";
 import { cn } from "../ui/cn.js";
+import { HIDDEN_WHEN_NARROW } from "../ui/narrow.js";
+import { Tooltip } from "../ui/tooltip.js";
 import type { StarredView } from "./use-outline-view.js";
 
-/** "★ Starred (2)" in the header: shows only the rounds with a starred design, and their starred cards. */
+/**
+ * "★ Starred (2)" in the header, or "★ (2)" in a narrow panel: shows only the rounds with a starred design, and their
+ * starred cards.
+ */
 export function StarredToggle({ view }: { readonly view: StarredView }) {
   return (
-    <Button
-      variant="outline"
-      size="xs"
-      aria-pressed={view.isOnly}
-      onClick={() => view.setOnly(!view.isOnly)}
-      className={cn(
-        "rounded-full font-normal",
-        view.isOnly && "border-foreground bg-foreground text-background hover:bg-foreground",
-      )}
-    >
-      <Star aria-hidden className="fill-current" />
-      Starred{view.count > 0 && ` (${view.count})`}
-    </Button>
+    <Tooltip content="Only starred designs">
+      <Button
+        variant="outline"
+        size="xs"
+        aria-pressed={view.isOnly}
+        onClick={() => view.setOnly(!view.isOnly)}
+        className={cn(
+          "rounded-full font-normal",
+          view.isOnly && "border-foreground bg-foreground text-background hover:bg-foreground",
+        )}
+      >
+        <Star aria-hidden className="fill-current" />
+        <span className={HIDDEN_WHEN_NARROW}>Starred</span>
+        {view.count > 0 && ` (${view.count})`}
+      </Button>
+    </Tooltip>
   );
 }
 

@@ -24,7 +24,7 @@ export function TreeOptions({ view, onStartChoosing, triggerRef }: TreeOptionsPr
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button ref={triggerRef} variant="ghost" size="icon-sm" aria-label="Tree options">
+        <Button ref={triggerRef} variant="ghost" size="icon-sm" aria-label="Tree options" className="size-7">
           <Ellipsis aria-hidden />
         </Button>
       </DropdownMenuTrigger>

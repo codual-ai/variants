@@ -9,6 +9,7 @@ import { SentReferences } from "../asks/sent-references.js";
 import type { ShownAsk } from "../shown-asks.js";
 import { FOCUS_RING } from "../ui/button.js";
 import { cn } from "../ui/cn.js";
+import { HIDDEN_WHEN_NARROWEST } from "../ui/narrow.js";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover.js";
 import { askTitle, fromName, roundStatus, type TreeData } from "./tree-data.js";
 
@@ -49,7 +50,12 @@ export function RoundTitle({ data, ask, start, end }: RoundTitleProps) {
           <span className="truncate">
             <span className="font-semibold">{roundLabel(ask)}:</span> {askTitle(data, ask)}
           </span>
-          {count !== "" && <span className="shrink-0 whitespace-pre text-muted-foreground"> · {count}</span>}
+          {count !== "" && (
+            <span className={cn("shrink-0 whitespace-pre text-muted-foreground", HIDDEN_WHEN_NARROWEST)}>
+              {" "}
+              · {count}
+            </span>
+          )}
         </WholeAsk>
       </h3>
       {status !== "" && (

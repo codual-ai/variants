@@ -9,6 +9,7 @@ import { AskThread } from "../thread/ask-thread.js";
 import type { ThreadState } from "../thread/use-thread.js";
 import { SEGMENT, SEGMENTS } from "../ui/button.js";
 import { cn } from "../ui/cn.js";
+import { HIDDEN_WHEN_NARROW, HIDDEN_WHEN_NARROWEST } from "../ui/narrow.js";
 import { previewStatus } from "../variant-state.js";
 import {
   ArchivedButton,
@@ -154,7 +155,7 @@ export function RoundsView({
         {archive !== null && <ArchiveNotes archive={archive} />}
         {asks.length === 0 && !showsArchived ? (
           <div className="variants-scroll flex min-h-0 flex-1 flex-col gap-2 border-b border-border">
-            <div className="mx-auto w-full max-w-120 px-4 pt-4">
+            <div className="w-full px-4 pt-4">
               <StarterAsks {...shared.starters} />
             </div>
             <EmptyTree count={shared.starters.count} />
@@ -199,7 +200,9 @@ interface PanelHeaderProps {
   readonly options: RefObject<HTMLButtonElement | null>;
 }
 
-const HEADER = "flex h-12 shrink-0 items-center gap-2.5 border-b border-border px-4 text-variants-body";
+// A 28px control, 8px above and below it, and the line under it; a second row only when the buttons need it.
+const HEADER =
+  "flex min-h-[45px] shrink-0 flex-wrap items-center gap-x-2.5 gap-y-1.5 py-2 border-b border-border px-4 text-variants-body";
 
 /**
  * The switch, then in the Tree "18 rounds · 38 variants · 1 running · 2 in the queue", the Path only chip while it is
@@ -222,7 +225,7 @@ function PanelHeader({ asks, rounds, view, archive, options }: PanelHeaderProps)
     <div className={HEADER}>
       <Tabs.List aria-label="View" className={SEGMENTS}>
         {PANEL_VIEWS.map(({ value, label }) => (
-          <Tabs.Trigger key={value} value={value} className={cn(SEGMENT, "px-3 text-variants-body")}>
+          <Tabs.Trigger key={value} value={value} className={SEGMENT}>
             {label}
           </Tabs.Trigger>
         ))}
@@ -245,22 +248,33 @@ function RoundCounts({
   const made = asks.reduce((total, ask) => total + ask.variants.length, 0);
   const running = asks.filter(isRunning).length;
   const queued = queuedCount(asks);
+  const done = rounds - queued;
   return (
     <>
-      <span className="flex min-w-0 items-center gap-2">
-        <span className="truncate text-variants-meta font-normal text-muted-foreground">
-          {rounds > queued && `${roundCount(rounds - queued)} · `}
-          {variantCount(made)}
+      {/* Takes the room the buttons leave, and ends in "…" when that isn't enough. */}
+      <span className="min-w-0 flex-1 basis-0 truncate text-variants-meta font-normal text-muted-foreground">
+        <span className={cn(rounds > 0 && HIDDEN_WHEN_NARROWEST)}>
+          {done > 0 && roundCount(done)}
+          <span className={cn(done > 0 && HIDDEN_WHEN_NARROW)}>
+            {done > 0 && " · "}
+            {variantCount(made)}
+          </span>
         </span>
         {running > 0 && (
-          <span className="inline-flex items-center gap-1 text-variants-meta font-normal whitespace-nowrap text-muted-foreground">
-            <LoaderCircle aria-hidden className="size-3.5 animate-spin motion-reduce:hidden" />
-            {running} running
-          </span>
+          <>
+            <span className={HIDDEN_WHEN_NARROWEST}> · </span>
+            <LoaderCircle
+              aria-hidden
+              className="mr-1 inline size-3.5 animate-spin align-[-2px] motion-reduce:hidden"
+            />
+            {running}
+            <span className={HIDDEN_WHEN_NARROW}> running</span>
+          </>
         )}
         {queued > 0 && (
-          <span className="text-variants-meta font-normal whitespace-nowrap text-muted-foreground">
-            {queued} in the queue
+          <span className={HIDDEN_WHEN_NARROW}>
+            {" · "}
+            <span>{queued} in the queue</span>
           </span>
         )}
       </span>

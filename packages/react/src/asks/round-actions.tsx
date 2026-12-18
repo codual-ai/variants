@@ -1,5 +1,6 @@
 import { Pencil, RotateCw } from "lucide-react";
 import { Button } from "../ui/button.js";
+import { HIDDEN_WHEN_NARROW } from "../ui/narrow.js";
 import { Tooltip } from "../ui/tooltip.js";
 
 export const ASK_AGAIN_TIP = "Sends the same ask again as a new round. This one stays.";
@@ -22,7 +23,7 @@ export function RoundActionButtons({ off, notes, onAskAgain, onEdit }: RoundActi
       <Tooltip content={off ?? [ASK_AGAIN_TIP, ...notes].join(" ")}>
         <Button variant="outline" size="xs" {...unless(off, onAskAgain)} className="font-normal">
           <RotateCw aria-hidden />
-          Ask again
+          <span className={HIDDEN_WHEN_NARROW}>Ask again</span>
         </Button>
       </Tooltip>
       {onEdit !== null && <EditButton off={off} onEdit={onEdit} />}

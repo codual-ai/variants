@@ -36,7 +36,7 @@ describe("Archive", () => {
     expect(numbersShown()).toEqual(["1", "1.2", "2"]);
     expect(row("1")).toHaveAccessibleName(/ · archived · /);
     expect(screen.getByRole("tabpanel")).not.toHaveTextContent("Look a1");
-    expect(screen.getByText(/^2 rounds · 2 variants/)).toBeInTheDocument();
+    expect(screen.getByRole("tablist").parentElement).toHaveTextContent("2 rounds · 2 variants");
     await user.click(within(row("1")).getByText("1"));
     expect(row("1")).toHaveAttribute("aria-selected", "false");
     await choose(user, "1");

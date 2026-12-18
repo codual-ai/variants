@@ -25,15 +25,15 @@ export interface StarterAsksProps {
   readonly onSuggest: (suggestion: Suggestion) => void;
 }
 
-/** Asks to start from on your current screen, two to a row. */
+/** Asks to start from on your current screen, one to a row, or two in a wide panel. */
 export function StarterAsks({ screenName, count, showsCount, suggestions, onSuggest }: StarterAsksProps) {
   return (
-    <div className="flex flex-col gap-3">
+    <div className="@container flex flex-col gap-3">
       <p className="text-variants-body text-muted-foreground">
         What should we try on {screenName}? Your coding agent makes {showsCount ? count : "a few"} different
         takes, and you pick the one you like.
       </p>
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid gap-2 @min-[440px]:grid-cols-2">
         {suggestions.map((suggestion) => {
           const Icon = iconFor(suggestion);
           return (

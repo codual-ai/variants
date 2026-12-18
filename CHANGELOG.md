@@ -3,6 +3,15 @@
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Changed
+
+- The panel fits a narrow column: suggestions sit one to a line, the empty Tree's phones keep their shape, and
+  less important words give way to names and counts.
+- In a wide panel, the suggestions and the ask box share the same edges.
+- The switches, such as Tree / Thread, are pills, and the panel's header is 45px tall.
+
 ## 0.7.1 - 2026-12-18
 
 ### Changed
