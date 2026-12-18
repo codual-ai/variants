@@ -5,6 +5,11 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+### Added
+
+- Opening a SwiftUI screen that needs data and has no `#Preview` has your coding agent write sample data to draw it with,
+  kept outside your app.
+
 ### Changed
 
 - SwiftUI previews are drawn inside your real app, which Codual builds and runs on its own simulator, so screens that had

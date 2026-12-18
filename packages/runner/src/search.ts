@@ -1,8 +1,5 @@
-import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
-import path from "node:path";
 import { type Find, findSchema, MAX_FINDS } from "@codual/variants-core";
-import type { AgentAdapter } from "./adapters.js";
-import { startAgentProcess } from "./agent-process.js";
+import { askOnce, type OneOffOptions } from "./one-off.js";
 
 /** A search is a quick job: past this, the agent is stopped. */
 export const SEARCH_TIMEOUT_MS = 120_000;
@@ -57,43 +54,18 @@ function jsonOf(text: string): unknown {
   }
 }
 
-export interface SearchOptions {
-  adapter: AgentAdapter;
-  /** Where the search's own empty folder goes, outside the project. */
-  workDir: string;
-  /** Stops the agent, as when the user cancels. */
-  signal?: AbortSignal;
-  timeoutMs?: number;
+export interface SearchOptions extends OneOffOptions {
   /** For "Find more". */
   more?: MoreFinds | undefined;
 }
 
 /** Asks the user's coding agent to search the web for examples of `query`, with only its web tools. */
 export async function findInspiration(query: string, options: SearchOptions): Promise<Find[]> {
-  const { adapter, workDir, signal, timeoutMs = SEARCH_TIMEOUT_MS, more } = options;
+  const { adapter, more } = options;
   if (adapter.search === undefined) throw new Error(`${adapter.name} can't search the web for Codual yet.`);
-  await mkdir(workDir, { recursive: true });
-  const dir = await mkdtemp(path.join(workDir, "find-"));
-  try {
-    const command = adapter.search(searchInstruction(query, more));
-    const answer = path.join(dir, "answer.txt");
-    const agent = startAgentProcess(
-      { ...command, files: [] },
-      {
-        cwd: dir,
-        passEnv: adapter.passEnv,
-        logFile: path.join(dir, "agent.log"),
-        stdoutFile: answer,
-        timeoutMs,
-      },
-    );
-    if (signal?.aborted) agent.stop();
-    signal?.addEventListener("abort", agent.stop);
-    const exit = await agent.done.finally(() => signal?.removeEventListener("abort", agent.stop));
-    if (exit.outcome !== "exited" || exit.code !== 0) throw new Error(`${adapter.name} couldn't search.`);
-    const seen = new Set(more?.seen);
-    return findsIn(await readFile(answer, "utf8")).filter((find) => !seen.has(find.url));
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
+  const command = adapter.search(searchInstruction(query, more));
+  const answer = await askOnce(command, { timeoutMs: SEARCH_TIMEOUT_MS, ...options });
+  if (answer === undefined) throw new Error(`${adapter.name} couldn't search.`);
+  const seen = new Set(more?.seen);
+  return findsIn(answer).filter((find) => !seen.has(find.url));
 }

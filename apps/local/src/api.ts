@@ -80,12 +80,13 @@ const previewScreenSchema = z.strictObject({
 });
 
 /**
- * Where a variant's preview is, live: waiting its turn, being drawn, held up by another Codual process on the
- * simulator, drawn, or failed. Only drawn and failed are ever saved.
+ * Where a variant's preview is, live: waiting its turn, being drawn, waiting for its sample data, held up by another
+ * Codual process on the simulator, drawn, or failed. Only drawn and failed are ever saved.
  */
 export const previewPhaseSchema = z.discriminatedUnion("phase", [
   z.strictObject({ phase: z.literal("waiting"), position: z.int().min(1) }),
   z.strictObject({ phase: z.literal("drawing"), startedAt: z.number().nonnegative() }),
+  z.strictObject({ phase: z.literal("writing") }),
   z.strictObject({ phase: z.literal("blocked"), reason: z.string().min(1) }),
   z.strictObject({ phase: z.literal("ready") }),
   z.strictObject({

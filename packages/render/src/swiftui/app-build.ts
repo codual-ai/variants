@@ -15,7 +15,7 @@ const ESCAPED = /\\(.)/g;
 export interface AppBuild {
   appPath: string;
   bundleId: string;
-  /** The app's own module, which a file the build doesn't have belongs to. */
+  /** The app's own module. */
   moduleName: string;
   /** When it was built, which tells one build from the next. */
   builtAt: number;

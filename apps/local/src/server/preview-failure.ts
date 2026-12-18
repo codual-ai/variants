@@ -34,7 +34,7 @@ const NOT_RESPONDING =
   /^(?:The (?:Compose harness|render JVM) (?:didn't start|exited while starting|stopped twice|didn't report)|Metro (?:didn't start|exited)|Couldn't (?:start the render JVM|run Gradle|find a free port for Metro)|The renderer was stopped|The previews stopped before|Command failed: xcrun simctl)/;
 // A compiler's `File.swift:3:5: …` or `File.kt:3:5 …`, the builds' own words, and the Compose entry's checks.
 const DOESNT_BUILD =
-  /^(?:[^\s:]+:\d+:\d+[: ]|The build failed|Calling the composable|\S+ has no function named|(?:The entry )?\S+ isn't a Kotlin)/;
+  /^(?:[^:\n]+\.\w+:\d+:\d+[: ]|The build failed|Calling the composable|\S+ has no function named|(?:The entry )?\S+ isn't a Kotlin)/;
 
 // What the app reported as it drew the screen (the screen's own error, or a JavaScript one), or its crash report.
 const CRASH = /^(?:The screen didn't render: |[A-Z][A-Za-z]*Error\b|The app crashed: )/;
@@ -65,9 +65,19 @@ const RULES: readonly (readonly [RegExp, PreviewFailure])[] = [
 /** What any other failure is: the design's, never retried, so an unknown failure can't loop. */
 const UNKNOWN = code("This design's preview couldn't be drawn.");
 
+/** Whether the code the screen was drawn with is at fault: it doesn't build, or it crashed. */
+export function isCodesFault(error: string): boolean {
+  const failure = classifyFailure(error);
+  return failure.kind === "crash" || (failure.kind === "code" && failure !== UNKNOWN);
+}
+
 /** Why a simulator failure still has no preview after every automatic try: another window, or no answer. */
 export const afterLastTry = ({ reason }: PreviewFailure) =>
   reason === WAS_BUSY ? "Another Codual window is using the simulator." : NO_RESPONSE;
+
+/** Whether a SwiftUI screen couldn't be drawn for want of a preview Codual can use, as sample data gives it. */
+export const needsSample = (error: string) =>
+  NO_SWIFT_PREVIEW.test(error) || UNUSABLE_SWIFT_PREVIEW.test(error);
 
 /** Sorts a renderer's error, or a saved reason from an older version, by the words the renderers use. */
 export function classifyFailure(error: string): PreviewFailure {

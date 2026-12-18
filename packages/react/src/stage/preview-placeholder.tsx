@@ -17,6 +17,8 @@ export function statusLabel(status: PreviewStatus): string {
       return status.position > 1 ? `Preview in line · ${ordinal(status.position)}` : "Preview in line";
     case "drawing":
       return "Preview on the way";
+    case "writing":
+      return "Writing sample data…";
     case "blocked":
       return "Simulator busy";
     case "fixing":

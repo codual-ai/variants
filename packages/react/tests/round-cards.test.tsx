@@ -26,6 +26,7 @@ describe("a round's cards", () => {
     [{ phase: "waiting", position: 2 } as const, "Preview in line · 2nd", false],
     [{ phase: "blocked", reason: "another Codual window is using it" } as const, "Simulator busy", false],
     [{ phase: "drawing", startedAt: 0 } as const, "Preview on the way", true],
+    [{ phase: "writing" } as const, "Writing sample data…", true],
   ])("shows %o in words in the card's picture", (preview, words, isSpinning) => {
     renderWorkspace(fakeSource(withDetails({ preview })));
     expect(card("Warm minimal")).toHaveTextContent(words);

@@ -3,13 +3,14 @@ import type { SelfFix, VariantDetails } from "./types.js";
 
 /**
  * Where a variant's preview is on one platform, as the card and the phone both say it: still being written, waiting
- * its turn, being drawn, held up by another Codual window, being fixed by the agent after it crashed, failed, or
- * ready. A crash the agent gave up on, or that stopped working, says which in `fix`.
+ * its turn, being drawn, waiting for its sample data, held up by another Codual window, being fixed by the agent after
+ * it crashed, failed, or ready. A crash the agent gave up on, or that stopped working, says which in `fix`.
  */
 export type PreviewStatus =
   | { readonly kind: "drafting" }
   | { readonly kind: "waiting"; readonly position: number }
   | { readonly kind: "drawing"; readonly startedAt: number }
+  | { readonly kind: "writing" }
   | { readonly kind: "blocked"; readonly reason: string }
   | { readonly kind: "fixing"; readonly crash: string }
   | {
@@ -61,6 +62,8 @@ export function previewStatus(
       return { kind: "waiting", position: preview.position };
     case "drawing":
       return { kind: "drawing", startedAt: preview.startedAt };
+    case "writing":
+      return { kind: "writing" };
     case "blocked":
       return { kind: "blocked", reason: preview.reason };
     case "failed":
@@ -78,7 +81,10 @@ export function previewStatus(
 
 /** Whether a status means something is still happening, so a spinner shows. */
 export const isBusy = (status: PreviewStatus) =>
-  status.kind === "drafting" || status.kind === "drawing" || status.kind === "fixing";
+  status.kind === "drafting" ||
+  status.kind === "drawing" ||
+  status.kind === "writing" ||
+  status.kind === "fixing";
 
 export function platformState(details: VariantDetails | undefined, platform: Platform): PlatformState {
   const screens = details?.screens[platform] ?? [];

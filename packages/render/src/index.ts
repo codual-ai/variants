@@ -29,4 +29,4 @@ export {
   declarationsOf as swiftDeclarations,
   namesIn as swiftNames,
 } from "./swiftui/swift-declarations.js";
-export { codeOnly as swiftCodeOnly } from "./swiftui/swift-preview.js";
+export { codeOnly as swiftCodeOnly, hasUsablePreview, SAMPLE_PREVIEW } from "./swiftui/swift-preview.js";

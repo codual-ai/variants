@@ -16,6 +16,8 @@ import {
   notReadyMessage,
   pruneRuns,
   runsFolderFor,
+  type SampleRequest,
+  writeSampleData,
 } from "@codual/variants-runner";
 import { z } from "zod";
 import { serveChatTools } from "./chat/serve-chat-tools.js";
@@ -185,6 +187,10 @@ async function serve({ repo, sessionFile, flags, skill, release }: Serving) {
           signal,
           more,
         }),
+    }),
+    ...(agent.adapter.read !== undefined && {
+      writeSample: (request: SampleRequest, signal: AbortSignal) =>
+        writeSampleData(request, { adapter: agent.adapter, workDir: path.join(workDir, "samples"), signal }),
     }),
     project: { name: path.basename(repo), agent: agent.label },
   });
