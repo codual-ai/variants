@@ -18,6 +18,7 @@ export interface AskModeControl {
 export interface AskFrom {
   /** A variant's name, or "your current screen". */
   readonly name: string;
+  readonly isCurrentScreen: boolean;
   readonly placeholder: string;
   /** The screen to ask about, first in the line, for a host without the top bar's picker; `null` for none. */
   readonly screen: ScreenChoice | null;
