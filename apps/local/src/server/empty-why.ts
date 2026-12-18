@@ -9,7 +9,8 @@ const WHY: Readonly<Record<NonNullable<SavedAsk["ended"]>, string>> = {
 // A redo's locks come from its variant, so there's nothing to unlock.
 const NO_TAKE = "No new take on this variant fit its locks.";
 
-export function emptyWhy({ ended = "interrupted", quickAsk, unstarted }: EmptyAsk): string {
+export function emptyWhy({ ended = "interrupted", quickAsk, unstarted, reply }: EmptyAsk): string {
   if (unstarted !== undefined) return unstarted;
+  if (reply !== undefined) return reply;
   return ended === "exhausted" && quickAsk === "redo" ? NO_TAKE : WHY[ended];
 }

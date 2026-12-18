@@ -78,7 +78,8 @@ export function useRestoreDraft({ snapshot, askBox, selector, isEditing, sent, f
       loading.current?.abort();
       setOwnFixed(null);
     }
-    const ask = emptyAsk?.ask;
+    // An ask that only got a reply said nothing to keep, so the box stays free for the answer.
+    const ask = emptyAsk?.isReply === true ? undefined : emptyAsk?.ask;
     const holdsRestored = restored !== null && !isEditing && isUnchanged(askBox, selector, restored);
     const isFree = holdsRestored || (!isEditing && isEmpty(askBox, selector));
     // An ask made with one click has no words of its own.

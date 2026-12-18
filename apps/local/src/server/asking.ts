@@ -515,7 +515,13 @@ export class Asking {
       if (ended !== undefined) ask.ended = ended;
     }
     screenState.tree = { ...screenState.tree, variants: [...screenState.tree.variants, ...variants] };
-    screenState.emptyAsks.push(...dropEmptyAsks(screenState));
+    // One the user stopped says so, even if the agent was replying.
+    const reply = live.isStopped ? undefined : live.run.reply;
+    screenState.emptyAsks.push(
+      ...dropEmptyAsks(screenState).map((empty) =>
+        empty.id === live.id && reply !== undefined ? { ...empty, reply } : empty,
+      ),
+    );
     live.release();
     this.#startNext(live.screen);
     this.options.changed();

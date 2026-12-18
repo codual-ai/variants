@@ -68,6 +68,11 @@ describe("the Codual Variants skill", () => {
     for (const field of fields) expect(instruction).toContain(`\`${field}\``);
   });
 
+  it("lets the agent reply to an ask with nothing to design from, but never to a redo", () => {
+    expect(agentInstruction(EXPLORE, SKILL)).toContain("call reply_to_ask, then stop");
+    expect(agentInstruction({ ...EXPLORE, mode: "redo", count: 1 }, SKILL)).not.toContain("reply_to_ask");
+  });
+
   it("asks for different concepts, or one concept in new designs with Concept fixed", () => {
     expect(agentInstruction(EXPLORE, SKILL)).toContain("3 directions, each a different concept");
     expect(agentInstruction({ ...EXPLORE, keep: { ...NEW_LAYOUTS, concept: true } }, SKILL)).toContain(

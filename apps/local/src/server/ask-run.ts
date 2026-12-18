@@ -16,6 +16,8 @@ export interface AskRun {
   readonly selection: Selection;
   /** The run's own variants, as they now stand. */
   readonly variants: readonly Variant[];
+  /** What the agent said instead of designing; undefined when it designs. */
+  readonly reply: string | undefined;
   subscribe(listener: (event: RunEvent) => void): () => void;
   /** Settles once the agent has exited and every variant it left unsubmitted has failed. */
   readonly done: Promise<void>;
@@ -49,6 +51,9 @@ export function agentRuns({ adapter, allowUnsandboxedAgent, skill, version }: Ag
         selection: run.request.selection,
         get variants() {
           return run.variants;
+        },
+        get reply() {
+          return run.reply;
         },
         subscribe: (listener) => run.subscribe(listener),
         done: agent.done.then(() => undefined),
