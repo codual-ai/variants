@@ -7,7 +7,7 @@ import { StarterAsks } from "../asks/starter-asks.js";
 import { isRunning, queuedCount, type ShownAsk } from "../shown-asks.js";
 import { AskThread } from "../thread/ask-thread.js";
 import type { ThreadState } from "../thread/use-thread.js";
-import { SEGMENT, SEGMENTS } from "../ui/button.js";
+import { SEGMENT, SEGMENT_IN_BAR, SEGMENTS } from "../ui/button.js";
 import { cn } from "../ui/cn.js";
 import { HIDDEN_WHEN_NARROW, HIDDEN_WHEN_NARROWEST } from "../ui/narrow.js";
 import { previewStatus } from "../variant-state.js";
@@ -200,9 +200,9 @@ interface PanelHeaderProps {
   readonly options: RefObject<HTMLButtonElement | null>;
 }
 
-// A 28px control, 8px above and below it, and the line under it; a second row only when the buttons need it.
+// As tall as the host says; a second row only when the buttons need it.
 const HEADER =
-  "flex min-h-[45px] shrink-0 flex-wrap items-center gap-x-2.5 gap-y-1.5 py-2 border-b border-border px-4 text-variants-body";
+  "flex min-h-(--variants-header-height) shrink-0 flex-wrap items-center gap-x-2.5 gap-y-1.5 py-1.5 border-b border-border px-4 text-variants-body";
 
 /**
  * The switch, then in the Tree "18 rounds · 38 variants · 1 running · 2 in the queue", the Path only chip while it is
@@ -225,7 +225,7 @@ function PanelHeader({ asks, rounds, view, archive, options }: PanelHeaderProps)
     <div className={HEADER}>
       <Tabs.List aria-label="View" className={SEGMENTS}>
         {PANEL_VIEWS.map(({ value, label }) => (
-          <Tabs.Trigger key={value} value={value} className={SEGMENT}>
+          <Tabs.Trigger key={value} value={value} className={cn(SEGMENT, SEGMENT_IN_BAR)}>
             {label}
           </Tabs.Trigger>
         ))}

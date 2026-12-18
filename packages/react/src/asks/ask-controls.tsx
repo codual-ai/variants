@@ -3,7 +3,7 @@ import { ArrowUp, Sparkles } from "lucide-react";
 import { ToggleGroup } from "radix-ui";
 import type { ReactNode } from "react";
 import type { AskMode } from "../types.js";
-import { Button, SEGMENT, SEGMENTS } from "../ui/button.js";
+import { Button, SEGMENT, SEGMENT_IN_ASK, SEGMENTS } from "../ui/button.js";
 import { cn } from "../ui/cn.js";
 import { Tooltip } from "../ui/tooltip.js";
 import type { AskFind, AskModeControl } from "./ask-box-props.js";
@@ -115,7 +115,7 @@ function AskModeToggle({
           key={option.value}
           value={option.value}
           disabled={option.value === "refine" && !canRefine}
-          className={cn(SEGMENT, "disabled:cursor-default disabled:opacity-45")}
+          className={cn(SEGMENT, SEGMENT_IN_ASK, "disabled:cursor-default disabled:opacity-45")}
         >
           {option.label}
         </ToggleGroup.Item>

@@ -24,7 +24,9 @@ Colors come from the host's CSS variables (`--background`, `--foreground`, `--ca
 `--variants-selection-foreground`, `--variants-raised`, `--variants-device`, `--variants-device-edge`, and the
 shadows `--variants-shadow-sm`, `--variants-shadow-lg`, `--variants-shadow-phone`) have
 light and dark values: dark applies under a `.dark` class or `data-theme="dark"`, or with the system setting
-unless the host opts out with `.light` or `data-theme="light"`; a host sets any of them to override it. Menus render at the end of `body`, so set theme
+unless the host opts out with `.light` or `data-theme="light"`; a host sets any of them to override it. Shape and size are the host's to set too: the panel's header with
+`--variants-header-height`, and the switches, such as Tree / Thread, with `--variants-switch-height`, `--variants-switch-radius`,
+`--variants-switch-border`, `--variants-switch-text` and `--variants-switch-padding`. Menus render at the end of `body`, so set theme
 variables on `:root` or `body` rather than on a wrapper.
 
 ## Data

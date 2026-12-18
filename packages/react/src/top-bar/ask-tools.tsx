@@ -3,7 +3,7 @@ import { ToggleGroup } from "radix-ui";
 import { unless } from "../asks/round-actions.js";
 import { type ChoiceProps, ListedRegions } from "../stage/regions.js";
 import type { Mode } from "../types.js";
-import { Button, SEGMENT, SEGMENTS } from "../ui/button.js";
+import { Button, SEGMENT, SEGMENT_IN_BAR, SEGMENTS } from "../ui/button.js";
 import { cn } from "../ui/cn.js";
 import { Kbd } from "../ui/kbd.js";
 import { Popover, PopoverAnchor, PopoverContent } from "../ui/popover.js";
@@ -34,7 +34,7 @@ export function ModeToggle({
       className={SEGMENTS}
     >
       {MODES.map(({ value, label, icon: Icon }) => (
-        <ToggleGroup.Item key={value} value={value} className={cn(SEGMENT, "gap-2")}>
+        <ToggleGroup.Item key={value} value={value} className={cn(SEGMENT, SEGMENT_IN_BAR, "gap-2")}>
           <Icon aria-hidden className="size-4" />
           <span className="@max-[1279px]/workspace:sr-only">{label}</span>
         </ToggleGroup.Item>

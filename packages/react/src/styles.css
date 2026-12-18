@@ -5,11 +5,19 @@
  * scale (text-variants-caption, -meta, -body, -strong, -title, -heading). Each token has a light
  * value and a dark value; dark applies under a `.dark` class or `data-theme="dark"`, or with the system setting
  * unless the host opts out with `.light` or `data-theme="light"` (on the root or any wrapper). A host overrides
- * any token by setting it.
+ * any token by setting it, such as `--variants-switch-radius: 999px` for pills. The switches' text size and side
+ * padding, `--variants-switch-text` and `--variants-switch-padding`, are unset: each switch then uses its own.
  */
 @source ".";
 
 @layer base {
+  :root {
+    --variants-header-height: 48px;
+    --variants-switch-height: 32px;
+    --variants-switch-radius: 6px;
+    --variants-switch-border: none;
+  }
+
   :root {
     --variants-canvas: #fafafa;
     --variants-dot: #e2e2e2;
