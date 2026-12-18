@@ -126,6 +126,16 @@ describe("the panel on its own", () => {
     ).toHaveLength(1);
   });
 
+  it("names the screen once in the ask's line, and what an ask grows from only when that's a variant", async () => {
+    const { source } = fakeSource();
+    render(<Host source={source} />);
+    const askBox = screen.getByRole("form", { name: "Ask for variants" });
+    expect(within(askBox).getByRole("button", { name: "Screen: Paywall" })).toBeVisible();
+    expect(askBox).toHaveTextContent(/^Paywall·\d variants/);
+    await userEvent.setup().click(card("Dark premium"));
+    expect(askBox).toHaveTextContent("Paywall·Explore from Dark premium");
+  });
+
   it("starts the ask's line with the screen, whose list searches and opens another", async () => {
     const { source } = fakeSource();
     const user = userEvent.setup();

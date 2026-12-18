@@ -65,6 +65,7 @@ export function askingOf(model: WorkspaceModel, view: ShownView) {
       },
       from: {
         name: fromName,
+        isCurrentScreen: !isFromVariant,
         placeholder: placeholderFor(askMode, selection, regions),
         screen: null,
       },

@@ -3,6 +3,13 @@
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Changed
+
+- Where the ask box picks the screen, an ask from your current screen names it once: "Paywall", not "Paywall · Explore from
+  your current screen".
+
 ## 0.7.3 - 2026-12-18
 
 ### Added

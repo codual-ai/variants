@@ -26,26 +26,30 @@ export interface FromLineProps {
 
 /**
  * What the next ask grows from: "Explore from Warm glow table · 3 variants", or "Refine Warm glow table"; with the
- * screen first where the ask box picks it: "Paywall ▾ · Explore from Warm glow table".
+ * screen first where the ask box picks it: "Paywall ▾ · Explore from Warm glow table", or just "Paywall ▾" from your
+ * current screen, which that already names.
  */
 export function FromLine({ askMode, from, count, onCountChange }: FromLineProps) {
   const { screen } = from;
+  const isNamedByScreen = screen !== null && from.isCurrentScreen;
   return (
     <div className="@container/from flex h-8 min-w-0 items-center gap-1.5 px-3 pt-2 text-variants-meta text-muted-foreground">
       {screen !== null && (
+        // Each name keeps some room in a narrow box.
+        <span className="-ml-1 flex min-w-14 shrink">
+          <ScreenPicker {...screen} look="line" />
+        </span>
+      )}
+      {!isNamedByScreen && (
         <>
-          {/* Each name keeps some room in a narrow box. */}
-          <span className="-ml-1 flex min-w-14 shrink">
-            <ScreenPicker {...screen} look="line" />
+          {screen !== null && <span aria-hidden>·</span>}
+          {/* Said only to screen readers in a narrow box, so the names fit; Explore / Refine below shows it too. */}
+          <span className={cn("shrink-0", screen !== null && "@max-[300px]/from:sr-only")}>
+            {askMode === "refine" ? "Refine " : "Explore from "}
           </span>
-          <span aria-hidden>·</span>
+          <span className="min-w-12 truncate font-medium text-foreground">{from.name}</span>
         </>
       )}
-      {/* Said only to screen readers in a narrow box, so the names fit; Explore / Refine below shows it too. */}
-      <span className={cn("shrink-0", screen !== null && "@max-[300px]/from:sr-only")}>
-        {askMode === "refine" ? "Refine " : "Explore from "}
-      </span>
-      <span className="min-w-12 truncate font-medium text-foreground">{from.name}</span>
       {askMode === "explore" && onCountChange !== undefined && (
         <>
           <span aria-hidden>·</span>
