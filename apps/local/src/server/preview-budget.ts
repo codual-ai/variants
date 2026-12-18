@@ -1,5 +1,5 @@
-/** How long one preview may take in all, waiting for the simulator included. */
-export const PREVIEW_BUDGET_MS = 6 * 60_000;
+/** How long one preview may take in all: waiting for the simulator, and building a large app, included. */
+export const PREVIEW_BUDGET_MS = 15 * 60_000;
 
 /** What `withinBudget` resolves with once the time runs out. */
 export const OUT_OF_TIME = Symbol("out of time");

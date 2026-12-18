@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { resolveInside } from "@codual/variants-core";
 import { isMissingFile } from "./missing-file.js";
 
-export type HarnessFiles = ReadonlyMap<string, string | Uint8Array>;
+type HarnessFiles = ReadonlyMap<string, string | Uint8Array>;
 
 /** The platforms that have a harness template. */
 export type HarnessPlatform = "swiftui" | "rn" | "compose";

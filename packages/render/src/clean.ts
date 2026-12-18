@@ -5,11 +5,11 @@ import { EXPO_GO_FOLDER } from "./rn/expo-go.js";
 import { harnessRoot as reactNativeHarness } from "./rn/harness-project.js";
 import { deleteSimulator, ownedSimulators, REGISTRY_FILE, shutdown } from "./simulator.js";
 import { lockSimulators } from "./simulator-host.js";
-import { harnessRoot as swiftUIHarness } from "./swiftui/harness-project.js";
+import { harnessRoot as swiftUIHarness } from "./swiftui/in-app-host.js";
 
 /**
- * Removes what the iOS renderers keep in the cache: the simulators Codual created, the React Native and
- * SwiftUI harnesses with their packages and builds, and Expo Go. Refuses while a render host is running.
+ * Removes what the iOS renderers keep in the cache: the simulators Codual created, the React Native harness with its
+ * packages and builds, the builds of SwiftUI apps, and Expo Go. Refuses while a render host is running.
  */
 export async function cleanIos(cacheDir: string): Promise<{ simulators: number }> {
   const release = await lockSimulators(cacheDir, NO_WAIT);

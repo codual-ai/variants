@@ -1,15 +1,7 @@
-import path from "node:path";
-import { swiftCodeOnly } from "@codual/variants-render";
+import { swiftCodeOnly, swiftDeclarationGrep, swiftDeclarations } from "@codual/variants-render";
 import { type FileChanges, git } from "@codual/variants-runner";
 import { fileAt } from "./repo.js";
 
-const KINDS = "class|struct|enum|actor|protocol|typealias|extension";
-// The same declaration, in git grep's POSIX syntax. POSIX has no `\b`, and newer git (2.54, on macOS 27) matches
-// nothing with it, so the start of a word is the line's start or a character that can't be in a name.
-const DECLARATION_GREP = `(^|[^A-Za-z0-9_])(${KINDS})[[:space:]]+[A-Za-z_][A-Za-z0-9_]*`;
-const DECLARATION = new RegExp(`\\b(${KINDS})\\s+([A-Za-z_][A-Za-z0-9_]*)`, "g");
-// `class func`, `class var`: a modifier, not a declaration.
-const NOT_A_NAME: ReadonlySet<string> = new Set(["func", "var", "let", "case", "subscript", "init"]);
 const TYPE_NAME = /\b[A-Z][A-Za-z0-9_]*\b/g;
 // Code the app builds but doesn't ship, or someone else's: never carried into a preview.
 const NOT_APP_FOLDER = /^(?:pods|carthage|deriveddata|build|\.build|\.swiftpm|vendor)$/i;
@@ -48,8 +40,8 @@ const indexes = new Map<string, Promise<Index>>();
 
 /**
  * The app's own Swift files that declare the types the screen's files use, and extend those the app declares,
- * followed through what those files use in turn, so the preview builds with the real types. One file declares each
- * type; what isn't found is left to be stubbed.
+ * followed through what those files use in turn, so a design that changes one of them shows it. One file declares each
+ * type; what isn't found is the app's as it was built.
  */
 export async function carriedSwift(sources: SwiftSources): Promise<Record<string, string>> {
   const carrier = new Carrier(sources, await committedIndex(sources.repo, sources.commit));
@@ -71,8 +63,6 @@ export async function carriedSwift(sources: SwiftSources): Promise<Record<string
 class Carrier {
   readonly carried = new Map<string, string>();
   readonly #topLevel = new Set<string>();
-  // Swift can't build two files with one name in a module.
-  readonly #basenames = new Set<string>();
   readonly #draftedIndex: Index;
 
   constructor(
@@ -82,8 +72,7 @@ class Carrier {
     this.#draftedIndex = indexOf(
       [...sources.drafted].flatMap(([rel, text]) => (text === null ? [] : [[rel, swiftCodeOnly(text)]])),
     );
-    for (const [rel, text] of Object.entries(sources.files))
-      this.#take(rel, declarationsIn(swiftCodeOnly(text)));
+    for (const text of Object.values(sources.files)) this.#take(declarationsIn(swiftCodeOnly(text)));
   }
 
   get isFull(): boolean {
@@ -120,7 +109,7 @@ class Carrier {
   /** Carries the file if it's new app code that `fits` and redeclares nothing; its code, when carried. */
   async #carry(rel: string, fits: (found: FileDeclarations) => boolean): Promise<string | undefined> {
     if (this.isFull || rel in this.sources.files || this.carried.has(rel)) return undefined;
-    if (!isAppCode(rel) || this.#basenames.has(basenameOf(rel))) return undefined;
+    if (!isAppCode(rel)) return undefined;
     const { repo, commit, drafted } = this.sources;
     const text = drafted.has(rel) ? (drafted.get(rel) ?? undefined) : await fileAt(repo, commit, rel);
     if (text === undefined) return undefined;
@@ -129,13 +118,12 @@ class Carrier {
     if (!fits(found) || APP_ENTRY.test(code) || [...found.topLevel].some((name) => this.#topLevel.has(name)))
       return undefined;
     this.carried.set(rel, text);
-    this.#take(rel, found);
+    this.#take(found);
     return code;
   }
 
-  #take(rel: string, found: FileDeclarations) {
+  #take(found: FileDeclarations) {
     for (const name of found.topLevel) this.#topLevel.add(name);
-    this.#basenames.add(basenameOf(rel));
   }
 }
 
@@ -153,7 +141,7 @@ function committedIndex(repo: string, commit: string): Promise<Index> {
 }
 
 async function grepDeclarations(repo: string, commit: string): Promise<Index> {
-  const args = ["grep", "-I", "-z", "-o", "-E", DECLARATION_GREP, commit, "--", "*.swift"];
+  const args = ["grep", "-I", "-z", "-o", "-E", swiftDeclarationGrep, commit, "--", "*.swift"];
   const out = await git(repo, args).catch((error: unknown) => {
     if (gitExitCode(error) === GREP_NO_MATCH) return "";
     throw error;
@@ -167,20 +155,10 @@ async function grepDeclarations(repo: string, commit: string): Promise<Index> {
   return indexOf(matches);
 }
 
-/** Each type `code` declares or extends, and where its declaration starts. */
-function declarationsOf(code: string): { kind: string; name: string; at: number }[] {
-  return [...code.matchAll(DECLARATION)].flatMap((match) => {
-    const [, kind, name] = match;
-    return kind === undefined || name === undefined || NOT_A_NAME.has(name)
-      ? []
-      : [{ kind, name, at: match.index }];
-  });
-}
-
 function indexOf(codeByFile: readonly [rel: string, code: string][]): Index {
   const index: Index = { declaring: new Map(), extending: new Map() };
   for (const [rel, code] of codeByFile)
-    for (const { kind, name } of declarationsOf(code)) {
+    for (const { kind, name } of swiftDeclarations(code)) {
       const map = kind === "extension" ? index.extending : index.declaring;
       map.set(name, (map.get(name) ?? new Set()).add(rel));
     }
@@ -191,7 +169,7 @@ function declarationsIn(code: string): FileDeclarations {
   const found: FileDeclarations = { topLevel: new Set(), extended: new Set() };
   let braceDepth = 0;
   let scanned = 0;
-  for (const { kind, name, at } of declarationsOf(code)) {
+  for (const { kind, name, at } of swiftDeclarations(code)) {
     for (; scanned < at; scanned += 1) {
       if (code[scanned] === "{") braceDepth += 1;
       if (code[scanned] === "}") braceDepth -= 1;
@@ -207,7 +185,5 @@ function gitExitCode(error: unknown): unknown {
   return typeof cause === "object" && cause !== null && "code" in cause ? cause.code : undefined;
 }
 
-const basenameOf = (rel: string) => path.posix.basename(rel).toLowerCase();
-
-export const isAppFolder = (folder: string) => !NOT_APP_FOLDER.test(folder) && !TEST_FOLDER.test(folder);
+const isAppFolder = (folder: string) => !NOT_APP_FOLDER.test(folder) && !TEST_FOLDER.test(folder);
 const isAppCode = (rel: string) => rel.endsWith(".swift") && rel.split("/").slice(0, -1).every(isAppFolder);

@@ -1,35 +1,15 @@
 import SwiftUI
 import UIKit
-import VariantsScreens
 
-// Codual's render host, launched with `-VariantsRequestURL <url> -VariantsSignalURL <url>`. It asks the first
-// for the variant to show, shows it, and posts "rendered" to the second once that render has been drawn.
-@main
-struct VariantsHostApp: App {
-    @StateObject private var requests = RequestWaiter(source: launchURL("VariantsRequestURL"))
-    private let signal = launchURL("VariantsSignalURL")
+// Asks Codual for the render to show, and reports it drawn.
 
-    init() {
-        ScreenElements.enableAccessibility()
-    }
-
-    var body: some Scene {
-        WindowGroup {
-            if let request = requests.current {
-                HostScreen(request: request, signal: signal).id(request.renderId)
-            } else {
-                Color.clear
-            }
-        }
-    }
-}
-
-private func launchURL(_ key: String) -> URL? {
+func launchURL(_ key: String) -> URL? {
     UserDefaults.standard.string(forKey: key).flatMap(URL.init(string:))
 }
 
 struct RenderRequest: Decodable, Equatable {
-    let variant: String
+    /// The built design to load.
+    let library: String
     let renderId: String
 }
 
@@ -98,31 +78,34 @@ private func nextAnswer(from source: URL, shown: String) async -> Answer {
     }
 }
 
-struct HostScreen: View {
-    let request: RenderRequest
-    let signal: URL?
+/// Tells Codual how the request's render went: `rendered` with the elements on screen, or why it couldn't be.
+enum RenderOutcome {
+    case rendered(elements: [[String: Any]])
+    case failed(String)
 
-    var body: some View {
-        if let screen = VariantsScreens.screen(request.variant) {
-            screen.onAppear {
-                FrameWaiter.afterFrames(2) {
-                    ScreenElements.whenSettled { report(["status": "rendered", "elements": $0]) }
-                }
-            }
-        } else {
-            Color.clear.onAppear {
-                report(["status": "error", "message": "The host has no variant named \(request.variant)."])
-            }
+    func report(for request: RenderRequest) {
+        guard let signal = launchURL("VariantsSignalURL") else { return }
+        var outcome: [String: Any] = ["renderId": request.renderId]
+        switch self {
+        case .rendered(let elements):
+            outcome["status"] = "rendered"
+            outcome["elements"] = elements
+        case .failed(let message):
+            outcome["status"] = "error"
+            outcome["message"] = message
         }
-    }
-
-    private func report(_ outcome: [String: Any]) {
-        guard let signal else { return }
         var post = URLRequest(url: signal)
         post.httpMethod = "POST"
         post.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        post.httpBody = try? JSONSerialization.data(withJSONObject: outcome.merging(["renderId": request.renderId]) { $1 })
+        post.httpBody = try? JSONSerialization.data(withJSONObject: outcome)
         URLSession.shared.dataTask(with: post).resume()
+    }
+
+    /// Reports the request rendered once its screen is drawn and has stopped moving.
+    static func reportWhenDrawn(_ request: RenderRequest) {
+        FrameWaiter.afterFrames(2) {
+            ScreenElements.whenSettled { rendered(elements: $0).report(for: request) }
+        }
     }
 }
 

@@ -40,7 +40,8 @@ Options: `--agent claude-code|codex` (Cursor only with `--allow-unsandboxed-agen
   Progress toward the count appears as it happens; a variant the agent can't get right is quietly replaced.
 - **Previews.** Each screen renders with its app's framework: SwiftUI and React Native on Codual's own iOS
   simulator, taking turns there, and Jetpack Compose on Android with no emulator. Each starts with its first
-  preview; until it's ready the phone shows “Preview on the way…”.
+  preview; until it's ready the phone shows “Preview on the way…”. SwiftUI screens are drawn
+  inside your app, which Codual builds and runs on that simulator.
 - **The phone and saving.** Your next ask grows from what's on the phone, which the ask box names. Each browser
   window has its own phone; a screen opens on the one left in the window you used last. "Redo" above the phone asks
   for another take on the variant there, kept as a version beside it. "Save as branch" puts the files the variant changed in one commit on a new branch,

@@ -1,6 +1,7 @@
-/** The render a host app is asked to show: which variant, and the id its "rendered" signal will carry. */
+/** The render a host app is asked to show: a design, and the id its "rendered" signal will carry. */
 export interface RenderRequest {
-  variant: string;
+  /** The design's built library, for the app to load. */
+  library: string;
   renderId: string;
 }
 

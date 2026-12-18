@@ -8,7 +8,7 @@ export async function waitForExit(pid: number, signal: AbortSignal): Promise<num
   return Date.now();
 }
 
-function isRunning(pid: number): boolean {
+export function isRunning(pid: number): boolean {
   try {
     process.kill(pid, 0);
     return true;

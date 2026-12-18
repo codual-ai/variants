@@ -1,0 +1,59 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+		B20000000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			buildConfigurationList = B20000000000000000000002;
+			compatibilityVersion = "Xcode 16.0";
+			developmentRegion = en;
+			knownRegions = (en, Base);
+			mainGroup = B20000000000000000000003;
+			productRefGroup = B20000000000000000000004;
+			targets = (B20000000000000000000005);
+		};
+		B20000000000000000000002 = {isa = XCConfigurationList; buildConfigurations = (B20000000000000000000006); defaultConfigurationName = Debug; };
+		B20000000000000000000003 = {isa = PBXGroup; children = (B20000000000000000000007, B20000000000000000000004); sourceTree = "<group>"; };
+		B20000000000000000000004 /* Products */ = {isa = PBXGroup; children = (B20000000000000000000008); name = Products; sourceTree = "<group>"; };
+		B20000000000000000000005 /* Garden */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B20000000000000000000009;
+			buildPhases = (B20000000000000000000010);
+			buildRules = ();
+			dependencies = ();
+			fileSystemSynchronizedGroups = (B20000000000000000000007);
+			name = Garden;
+			productName = Garden;
+			productReference = B20000000000000000000008;
+			productType = "com.apple.product-type.application";
+		};
+		B20000000000000000000006 /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {ONLY_ACTIVE_ARCH = YES; }; name = Debug; };
+		B20000000000000000000007 /* Garden */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Garden; sourceTree = "<group>"; };
+		B20000000000000000000008 /* Garden.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; path = Garden.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		B20000000000000000000009 = {isa = XCConfigurationList; buildConfigurations = (B20000000000000000000011); defaultConfigurationName = Debug; };
+		B20000000000000000000010 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		B20000000000000000000011 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = NO;
+				CODE_SIGNING_ALLOWED = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.variants.garden;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+	};
+	rootObject = B20000000000000000000001 /* Project object */;
+}

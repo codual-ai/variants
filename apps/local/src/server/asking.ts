@@ -39,7 +39,7 @@ import { drawOrder, PreviewQueue } from "./preview-queue.js";
 import type { FailedPreview, PreviewTries, SimulatorBeforeTry } from "./preview-retries.js";
 import { type Previews, RENDER_VERSION } from "./previews.js";
 import { NOTHING_TO_REDO, redoOf } from "./redo.js";
-import { branchCommit, changedFiles, headCommit } from "./repo.js";
+import { branchCommit, changedFiles, headCommit, workingRevision } from "./repo.js";
 import type { SavedReferences } from "./saved-references.js";
 import { emptyView, freshScreen, usable } from "./screen-state.js";
 import { canFixIt } from "./self-fix.js";
@@ -551,23 +551,31 @@ export class Asking {
 
   /**
    * Draws again every ready variant of the screen with no picture to show (one cut off when Codual stopped, say),
-   * newest round first, then retries a failed preview the simulator may have caused, as `AutoRetries` decides. A
-   * retry still waiting for another screen is dropped.
+   * or whose app has changed since its preview, newest round first. Then retries a failed preview the simulator may have
+   * caused, as `AutoRetries` decides; a retry still waiting for another screen is dropped.
    */
-  redrawMissing(screen: ScreenSummary) {
+  async redrawOutdated(screen: ScreenSummary): Promise<void> {
     if (this.#retrying !== undefined && this.#retrying.screen !== screen.id) this.#retrying.leave();
+    const appRevision = await this.#appRevision(screen);
     const screenState = this.#screenState(screen.id);
-    const missing = this.treeOf(screen.id)
+    const outdated = this.treeOf(screen.id)
       .variants.filter((variant) => variant.parent !== null && variant.status.state === "accepted")
-      .filter((variant) => this.#needsPicture(screenState.views[variant.id]))
+      .filter((variant) => this.#needsPicture(screenState.views[variant.id], appRevision))
       .reverse();
-    for (const variant of missing) this.#showVariant(screen, variant.id);
+    for (const variant of outdated) this.#showVariant(screen, variant.id);
     this.#autoRetries.retryNext();
   }
 
-  /** Whether the view has no picture, or one an older version of the renderers drew. */
-  #needsPicture(view: VariantView | undefined): boolean {
-    if (view === undefined || view.previewFailed) return false;
+  /** What the app's files are now, for a screen drawn inside the app: SwiftUI's. */
+  async #appRevision({ framework }: ScreenSummary): Promise<string | null> {
+    return framework === "swiftui" ? workingRevision(this.options.repo) : null;
+  }
+
+  /** Whether the app has changed since the view's preview, or it has no picture, or an older renderers' one. */
+  #needsPicture(view: VariantView | undefined, appRevision: string | null): boolean {
+    if (view === undefined) return false;
+    if (view.appRevision !== appRevision) return true;
+    if (view.previewFailed) return false;
     if (view.image === null || view.image.drawnBy !== RENDER_VERSION) return true;
     return !existsSync(path.join(this.options.previews.dir, view.image.file));
   }
@@ -703,11 +711,14 @@ export class Asking {
    * preview, saying why. The line publishes the result once it moves on.
    */
   async #draw(screen: ScreenSummary, view: VariantView, variantId: string, commitOf: () => Promise<string>) {
-    const drawn = await withinBudget(
-      (outOfTime) => this.#render(screen, view, variantId, commitOf, outOfTime),
-      this.options.previewTries?.budgetMs,
-    ).catch((error: unknown) => failPreview(view, messageOf(error)));
+    // Read before drawing, so a change made meanwhile draws it again when its screen next opens.
+    let appRevision: string | null = null;
+    const drawn = await withinBudget(async (outOfTime) => {
+      appRevision = await this.#appRevision(screen);
+      return this.#render(screen, view, variantId, commitOf, outOfTime);
+    }, this.options.previewTries?.budgetMs).catch((error: unknown) => failPreview(view, messageOf(error)));
     if (drawn === OUT_OF_TIME) failPreview(view, TOOK_TOO_LONG);
+    view.appRevision = appRevision;
     // Before the line moves on, so no snapshot shows a crash that is about to be fixed as stopped working.
     if (view.previewFailed && variantId !== ROOT_ID)
       this.#selfFixes.afterCrash({ key: this.#keyOf(screen.id, variantId), screen, variantId, view });

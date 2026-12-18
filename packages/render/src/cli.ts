@@ -14,18 +14,19 @@ import { saveResult } from "./save-result.js";
 import { DEFAULT_DEVICE } from "./simulator-host.js";
 import { createSwiftUIRenderer } from "./swiftui/renderer.js";
 
-const HELP = `Renders variants of a screen: React Native and SwiftUI on Codual's own iOS simulator, Jetpack Compose on
-the JVM.
+const HELP = `Renders variants of a screen: React Native and SwiftUI on Codual's own iOS simulator, SwiftUI inside your app, and
+Jetpack Compose on the JVM.
 
 Usage:
   variants-render rn --entry <file> --files <dir> --variants <dir> --out <dir> [options]
-  variants-render swiftui --entry <file> --files <dir> --variants <dir> --out <dir> [options]
+  variants-render swiftui --app <dir> --entry <file> --files <dir> --variants <dir> --out <dir> [options]
   variants-render compose --entry <file> --files <dir> --variants <dir> --out <dir> [options]
   variants-render clean
 
 Options:
   --entry <file>        The screen's file, relative to --files.
   --files <dir>         The screen and the design-system files it needs.
+  --app <dir>           swiftui: your app's folder, which Codual builds. The other paths are as they are in it.
   --variants <dir>      One subfolder per variant, holding the files it changes.
   --out <dir>           Where to write <variant>.png.
   --component <name>    The export to render (default: the default export; for compose, the file's @Preview;
@@ -36,11 +37,11 @@ Options:
   --alias <prefix=dir>  rn: an import alias, such as @/=src/. Repeatable.
   --json                Print the results as JSON.
 
-clean deletes Codual's simulators, render harnesses, host app and Gradle from ${defaultCacheDir()}.
+clean deletes Codual's simulators, render harnesses, app builds and Gradle from ${defaultCacheDir()}.
 
 Examples:
   variants-render rn --entry screens/Paywall.tsx --files ./screen --variants ./variants --out ./renders
-  variants-render swiftui --entry Screens/Paywall.swift --files ./screen --variants ./variants --out ./renders
+  variants-render swiftui --app . --entry Screens/Paywall.swift --files ./screen --variants ./variants --out ./renders
   variants-render compose --entry ui/PaywallScreen.kt --files ./screen --variants ./variants --out ./renders`;
 
 const RENDERERS = {
@@ -67,6 +68,7 @@ const renderFlagsSchema = z.object({
   files: z.string({ error: "--files is required." }),
   variants: z.string({ error: "--variants is required." }),
   out: z.string({ error: "--out is required." }),
+  app: z.string().optional(),
   component: z.string().optional(),
   device: z.string().optional(),
   appearance: appearanceSchema.default("light"),
@@ -108,6 +110,7 @@ async function renderCommand(
       files: { type: "string" },
       variants: { type: "string" },
       out: { type: "string" },
+      app: { type: "string" },
       component: { type: "string" },
       device: { type: "string" },
       appearance: { type: "string" },
@@ -133,6 +136,8 @@ async function renderCommand(
     entry: flags.entry,
     ...(flags.component === undefined ? {} : { component: flags.component }),
     files: screen.files,
+    // Each run starts a renderer of its own, which builds the app as it is then.
+    ...(flags.app !== undefined && { app: { root: path.resolve(flags.app), revision: "cli" } }),
     aliases,
     variants: variants.map(({ id, files }) => ({ id, files })),
     device,

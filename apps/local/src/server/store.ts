@@ -39,6 +39,11 @@ const viewSchema = z.strictObject({
    * `null` otherwise.
    */
   crashDetail: z.string().nullable().default(null),
+  /**
+   * SwiftUI: what the app's files were, as `workingRevision` names them, when its last preview started, so it's drawn
+   * again once they change; `null` before that, and for the other frameworks.
+   */
+  appRevision: z.string().nullable().default(null),
   /** The commit its last fix landed as; `null` before any fix landed. */
   fixCommit: z.string().min(1).nullable().default(null),
 });

@@ -113,7 +113,7 @@ async function openDevice(
   deviceType: string,
   teardown: Teardown,
 ): Promise<string> {
-  const udid = await bootDevice(cacheDir, deviceType, EXPO_GO.bundleId, teardown);
+  const udid = await bootDevice(cacheDir, deviceType, teardown, EXPO_GO.bundleId);
   if (!(await simulator.isInstalled(udid, EXPO_GO.bundleId))) await simulator.install(udid, host.appPath);
   await simulator.writeDefaults(udid, EXPO_GO.bundleId, EXPO_GO_DEFAULTS);
   const renderId = `launch-${randomUUID()}`;

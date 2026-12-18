@@ -1,8 +1,9 @@
 # @codual/variants-render
 
-Renders variants of a screen from their real code and returns a PNG of each. Codual never builds or runs
-your app: it copies the screen and the design-system files it needs into its own small harness project, stubs
-what only the app has (navigation, state, native modules, network), and renders there.
+Renders variants of a screen from their real code and returns a PNG of each. SwiftUI screens are drawn inside your
+app, which Codual builds. For React Native and Jetpack Compose, Codual never builds or runs your app: it copies the
+screen and the design-system files it needs into its own small harness project, stubs what only the app has
+(navigation, state, native modules, network), and renders there.
 
 React Native and SwiftUI render on iOS, on a simulator Codual creates for itself. Jetpack Compose renders on
 the JVM, with no emulator.
@@ -23,17 +24,18 @@ the JVM, with no emulator.
 
 ## How SwiftUI rendering works
 
-- **A warm host.** `start()` builds Codual's own small Xcode project (a host app linking a local Swift
-  package) with no variants, boots Codual's simulator, and launches the host there.
-- **One build per job.** Each variant's Swift files (the screen's files with the variant's on top) become
-  their own module in the package, so variants can declare the same types and one incremental build compiles
-  them all. The host then shows each variant in turn, reports when it has been drawn, and only then is the
-  screenshot taken. A variant that doesn't compile yields its compiler errors, with the job's paths, and the
-  others still render.
-- **Stubs.** A type the screen uses but the job doesn't carry becomes a view that shows the content it wraps,
-  or a box labeled with its name; an `import` of a module the harness doesn't have gets an empty module.
-  Anything used another way (a view model, a model with fields) stays a compile error: include a real or fake
-  version of it in the job's files.
+- **Your app, built by Codual.** The job's `app` is your app's folder and a name for its files as they are now (`root`,
+  `revision`). Codual builds the app with Xcode into its own cache, so your own builds are left alone. The first build
+  takes as long as a clean build of your app. It's built again, incrementally, when `revision` changes or the renderer
+  starts. If the app doesn't build, the result is that error.
+- **A small library per variant.** Only the screen's file, the files the variant changed and those that use what they
+  declare are compiled. Everything else is the app's own code, so nothing is stubbed. A variant that doesn't compile
+  yields its compiler errors, with the job's paths, and the others still render.
+- **One running app.** It runs on Codual's simulator, and loads each variant in turn in a window over its own. It
+  reports when the variant has been drawn, and only then is the screenshot taken. The app starts as it always does, its
+  network requests included. It is launched with `CODUAL_VARIANTS=1`, which your app can check to leave out analytics.
+
+A screen that needs arguments is drawn from its file's `#Preview`. One with neither can't be drawn, and nor can a widget.
 
 ## Use it
 
@@ -60,10 +62,10 @@ Or from the command line, with a folder of files and one subfolder per variant:
 
 ```sh
 variants-render rn --entry screens/Paywall.tsx --files ./screen --variants ./variants --out ./renders --alias @/=
-variants-render swiftui --entry Screens/Paywall.swift --files ./screen --variants ./variants --out ./renders
+variants-render swiftui --app . --entry Screens/Paywall.swift --files ./screen --variants ./variants --out ./renders
 ```
 
-`createSwiftUIRenderer()` takes the same jobs. Its `component` is the view type to render, built with no
+`createSwiftUIRenderer()` takes the same jobs, with `app`. Its `component` is the view type to render, built with no
 arguments; by default it is the type named after the entry file (`Paywall` for `Screens/Paywall.swift`).
 
 ## How Jetpack Compose rendering works
@@ -98,11 +100,10 @@ variants-render compose --entry ui/PaywallScreen.kt --files ./screen --variants 
   against that render's time limit.
 - Compose: `clean` stops only daemons of the Gradle Codual downloads; a daemon started through a custom
   `gradle` option is left to its idle timeout.
-- SwiftUI: stubbed types carry across the jobs of one session, so a later job that imports a real framework
-  type with the same name as an earlier stub can get the placeholder instead.
 - SwiftUI: the screenshot is taken two frames after the screen appears, so content that animates or loads
   after appearing may be captured mid-change.
-- SwiftUI: the first variant's `durationMs` includes the build for the whole job.
+- SwiftUI: the first variant's `durationMs` includes building the app.
+- SwiftUI: a screen in a package is compiled with the app's own build flags, not that package's.
 
 ## What it needs and keeps
 
@@ -110,7 +111,7 @@ variants-render compose --entry ui/PaywallScreen.kt --files ./screen --variants 
 - One iOS render host runs per cache at a time, since React Native and SwiftUI share Codual's simulators.
 - The first `start()` downloads Expo Go (about 450 MB) and installs the harness's packages (about 550 MB)
   with install scripts turned off. Both are kept in `~/Library/Caches/codual-variants` (or `VARIANTS_CACHE_DIR`),
-  along with the list of simulators Codual created. The SwiftUI harness keeps its build there too.
+  along with the list of simulators Codual created. The builds of SwiftUI apps are kept there too.
 - `stop()` shuts the simulator down but keeps it, so the next start is quick.
   `variants-render clean` deletes Codual's simulators and everything it keeps in the cache.
 - Compose needs JDK 17 or later (`JAVA_HOME` or `java` on the path) and the Android SDK with the android-36

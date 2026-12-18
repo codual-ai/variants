@@ -1,9 +1,8 @@
-import { COMPOSE_DEFAULT_DEVICE, DEFAULT_DEVICE } from "@codual/variants-render";
+import { COMPOSE_DEFAULT_DEVICE, DEFAULT_DEVICE, swiftCodeOnly, swiftNames } from "@codual/variants-render";
 import type { AppFacts, FileChanges, ScreenSummary } from "@codual/variants-runner";
-import { assetCatalogFiles } from "./asset-catalogs.js";
 import type { CodePart } from "./placed-regions.js";
 import type { PreviewJob } from "./previews.js";
-import { changedFiles, fileAt } from "./repo.js";
+import { changedFiles, fileAt, workingRevision } from "./repo.js";
 import { platformOf } from "./snapshot.js";
 import { carriedSwift } from "./swift-sources.js";
 
@@ -38,16 +37,49 @@ export async function variantCode(code: VariantCode): Promise<{ parts: CodePart[
     if (text !== undefined) files[file] = text;
   }
   const isSwiftUI = screen.framework === "swiftui";
-  if (isSwiftUI) Object.assign(files, await carriedSwift({ repo, commit, files, drafted }));
-  const assets = isSwiftUI ? await assetCatalogFiles(repo, screen.file) : [];
+  if (isSwiftUI) {
+    Object.assign(files, changedHelpers(changes, files));
+    Object.assign(files, await carriedSwift({ repo, commit, files, drafted }));
+  }
+  const app = isSwiftUI ? { root: repo, revision: await workingRevision(repo) } : undefined;
   return {
     parts: facts.parts(screen.id).map(({ id, label, span }) => ({
       id,
       label,
       code: files[span.file]?.slice(span.start, span.end) ?? "",
     })),
-    job: { screen: screen.id, platform: platformOf(screen), assets, ...jobFor(screen, files) },
+    job: {
+      screen: screen.id,
+      platform: platformOf(screen),
+      ...(app !== undefined && { app }),
+      ...jobFor(screen, files),
+    },
   };
+}
+
+/**
+ * The changed Swift files that declare or extend something `files` use, or that another of these files uses: the app
+ * wasn't built with them.
+ */
+function changedHelpers(
+  changes: ReadonlyMap<string, string | null>,
+  files: Readonly<Record<string, string>>,
+): Record<string, string> {
+  const wordsIn = (text: string) => swiftCodeOnly(text).match(/\w+/g) ?? [];
+  const used = new Set(Object.values(files).flatMap(wordsIn));
+  const helpers = new Map<string, string>();
+  let found: [string, string][];
+  do {
+    found = [...changes].flatMap(([rel, text]): [string, string][] => {
+      if (text === null || !rel.endsWith(".swift") || helpers.has(rel)) return [];
+      return swiftNames(swiftCodeOnly(text)).some((name) => used.has(name)) ? [[rel, text]] : [];
+    });
+    for (const [rel, text] of found) {
+      helpers.set(rel, text);
+      for (const word of wordsIn(text)) used.add(word);
+    }
+  } while (found.length > 0);
+  return Object.fromEntries(helpers);
 }
 
 /** What a screen's renderer needs: SwiftUI's view by name, Compose's `@Preview` (the default), or RN's entry. */

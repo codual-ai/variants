@@ -22,7 +22,6 @@ const SAID = {
   code: [
     "Paywall.swift:12:5: cannot find 'PlanRow' in scope",
     "Paywall.kt:3:9 Unresolved reference: PlanRow",
-    "The SwiftUI harness didn't build: error: unable to resolve module dependency",
     "Calling the composable: No value passed for parameter 'plans'",
     "Paywall.kt has no function named PaywallScreen.",
     "",
@@ -40,6 +39,8 @@ const SAID = {
     "Codual couldn't build PaywallView without arguments; add a #Preview to its file so Codual knows how to show it.",
     "Codual couldn't use PaywallView's #Preview; it needs a store.",
     "Codual can't read this screen's code yet.",
+    "Codual couldn't build the app: Garden/PlantStore.swift:3:5: error: cannot find 'Nope' in scope",
+    "Codual couldn't find the app: no Xcode project above the screen's file makes one.",
   ],
 } as const;
 

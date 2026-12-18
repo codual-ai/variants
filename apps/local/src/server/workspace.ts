@@ -139,7 +139,7 @@ export class Workspace {
     await openScreen({ ...options, state, screen, branch });
     const workspace = new Workspace(options, state, branch, factsCommit);
     workspace.#asking.showCurrent(screen);
-    workspace.#asking.redrawMissing(screen);
+    await workspace.#asking.redrawOutdated(screen);
     return workspace;
   }
 
@@ -161,7 +161,7 @@ export class Workspace {
       if (screen === undefined) throw new Error("That screen isn't in the project.");
       await openScreen({ ...this.options, state: this.state, screen, branch: this.branch });
       this.#asking.showCurrent(screen);
-      this.#asking.redrawMissing(screen);
+      await this.#asking.redrawOutdated(screen);
     });
   }
 
