@@ -7,8 +7,7 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- Where the ask box picks the screen, an ask from your current screen names it once: "Paywall", not "Paywall · Explore from
-  your current screen".
+- The ask box no longer names the screen twice.
 
 ## 0.7.3 - 2026-12-18
 
