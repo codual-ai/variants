@@ -180,15 +180,18 @@ const NOT_RUNNING = /found nothing to terminate|current state: Shut/;
 const simctlMessage = (error: unknown) =>
   error instanceof Error && "stderr" in error && typeof error.stderr === "string" ? error.stderr : "";
 
-export async function isInstalled(udid: string, bundleId: string): Promise<boolean> {
+/** Where the simulator keeps the app it has installed; undefined when it has none. */
+export async function installedPath(udid: string, bundleId: string): Promise<string | undefined> {
   try {
-    await simctl("get_app_container", udid, bundleId);
-    return true;
+    return (await simctl("get_app_container", udid, bundleId)).trim();
   } catch (error) {
-    if (NOT_INSTALLED.test(simctlMessage(error))) return false;
+    if (NOT_INSTALLED.test(simctlMessage(error))) return undefined;
     throw error;
   }
 }
+
+export const isInstalled = async (udid: string, bundleId: string): Promise<boolean> =>
+  (await installedPath(udid, bundleId)) !== undefined;
 
 export async function install(udid: string, appPath: string): Promise<void> {
   await simctl("install", udid, appPath);

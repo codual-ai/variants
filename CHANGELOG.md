@@ -3,6 +3,13 @@
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Changed
+
+- SwiftUI previews come much sooner after a break or a restart: your app isn't built or installed again while its code is
+  the same.
+
 ## 0.8.0 - 2026-12-19
 
 ### Added

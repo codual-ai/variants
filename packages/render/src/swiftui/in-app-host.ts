@@ -2,7 +2,7 @@ import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { harnessTemplate } from "../harness-folder.js";
 import type { AppSource, RenderJob, VariantInput } from "../job.js";
-import { type AppBuild, buildApp, projectFolders } from "./app-build.js";
+import { type AppBuild, appOf, projectFolders } from "./app-build.js";
 import { buildDesign, removeDesigns } from "./design-library.js";
 import { viewName } from "./screen-entry.js";
 import { PROCESSOR, runTool, TookTooLong } from "./xcodebuild.js";
@@ -24,14 +24,14 @@ export interface InAppDesign {
 /** Builds a variant to be drawn inside the app it's from. */
 export type BuildInApp = (source: AppSource, job: RenderJob, variant: VariantInput) => Promise<InAppDesign>;
 
-/** Builds an app once for each revision of its files, and reuses that build, or its failure, until they change. */
+/** Builds an app once for each revision of its files. A build is kept on disk too; a failure only until this stops. */
 export function inAppBuilder(folder: string, signal: AbortSignal): BuildInApp {
   const builds = new Map<string, Promise<AppBuild | undefined>>();
   let builtRevision: string | undefined;
   let host: Promise<string> | undefined;
 
-  const buildOf = (projectFolder: string) => {
-    const build = builds.get(projectFolder) ?? buildApp(projectFolder, folder, signal);
+  const buildOf = (projectFolder: string, revision: string) => {
+    const build = builds.get(projectFolder) ?? appOf(projectFolder, { cacheDir: folder, revision, signal });
     builds.set(projectFolder, build);
     return build;
   };
@@ -42,7 +42,7 @@ export function inAppBuilder(folder: string, signal: AbortSignal): BuildInApp {
     try {
       // The nearest project may be a library's, inside the app's.
       for (const projectFolder of await projectFolders(root, entry)) {
-        const app = await buildOf(projectFolder);
+        const app = await buildOf(projectFolder, revision);
         if (app !== undefined) return app;
       }
     } catch (error) {

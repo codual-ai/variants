@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { parseArgs } from "node:util";
@@ -136,8 +137,8 @@ async function renderCommand(
     entry: flags.entry,
     ...(flags.component === undefined ? {} : { component: flags.component }),
     files: screen.files,
-    // Each run starts a renderer of its own, which builds the app as it is then.
-    ...(flags.app !== undefined && { app: { root: path.resolve(flags.app), revision: "cli" } }),
+    // A new revision each run, so the app is built as it is then.
+    ...(flags.app !== undefined && { app: { root: path.resolve(flags.app), revision: randomUUID() } }),
     aliases,
     variants: variants.map(({ id, files }) => ({ id, files })),
     device,

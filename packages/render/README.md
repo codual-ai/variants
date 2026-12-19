@@ -26,8 +26,8 @@ the JVM, with no emulator.
 
 - **Your app, built by Codual.** The job's `app` is your app's folder and a name for its files as they are now (`root`,
   `revision`). Codual builds the app with Xcode into its own cache, so your own builds are left alone. The first build
-  takes as long as a clean build of your app. It's built again, incrementally, when `revision` changes or the renderer
-  starts. If the app doesn't build, the result is that error.
+  takes as long as a clean build of your app. It's built again, incrementally, when `revision` or your
+  Xcode changes. If the app doesn't build, the result is that error.
 - **A small library per variant.** Only the screen's file, the files the variant changed and those that use what they
   declare are compiled. Everything else is the app's own code, so nothing is stubbed. A variant that doesn't compile
   yields its compiler errors, with the job's paths, and the others still render.

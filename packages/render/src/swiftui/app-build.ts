@@ -1,16 +1,22 @@
 import { createHash } from "node:crypto";
-import { readdir, readFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { findApp } from "@codual/runner";
 import { z } from "zod";
 import { isMissingFile } from "../missing-file.js";
 import { compileArgumentsOf } from "./compile-arguments.js";
-import { buildFailure, runTool, SIMULATOR_BUILD, xcodebuild } from "./xcodebuild.js";
+import { saveBuild, savedBuild } from "./saved-build.js";
+import { buildFailure, PROCESSOR, runTool, SIMULATOR_BUILD, xcodebuild } from "./xcodebuild.js";
 
 const XCODE_PROJECT = /\.(?:xcodeproj|xcworkspace)$/;
 const FOLDER_DIGEST_CHARS = 12;
 const FILE_LIST = /\.SwiftFileList$/;
 const ESCAPED = /\\(.)/g;
+/** What the last build made, and from what, beside it. */
+const BUILD_NOTE = "codual-build.json";
+/** Bumped whenever Codual builds apps, or notes what it built, differently. */
+const BUILD_VERSION = 1;
+
 /** The user's app, built for the simulator so that a design's code can use everything in it. */
 export interface AppBuild {
   appPath: string;
@@ -42,17 +48,42 @@ const entriesOf = (folder: string) =>
     throw error;
   });
 
+/** Where a project's app is built, and the revision of the files it's built from. */
+export interface AppBuildOptions {
+  cacheDir: string;
+  revision: string;
+  signal: AbortSignal;
+}
+
 /**
- * Builds the app of the Xcode project in `folder`, as its files are now; undefined when the project makes no app, such
- * as a library's. It goes in `cacheDir`, so the next build is incremental and the user's own builds are left alone.
+ * The app of the Xcode project in `folder`, built unless the last build was made the same way from the same revision;
+ * undefined when the project makes no app, such as a library's. It goes in `cacheDir`, so the next build is incremental
+ * and the user's own builds are left alone.
  */
-export async function buildApp(
+export async function appOf(
   folder: string,
-  cacheDir: string,
+  { cacheDir, revision, signal }: AppBuildOptions,
+): Promise<AppBuild | undefined> {
+  const derivedData = path.join(cacheDir, "apps", `${path.basename(folder)}-${digestOf(folder)}`);
+  const note = path.join(derivedData, BUILD_NOTE);
+  const xcode = await runTool("xcodebuild", ["-version"], folder, signal);
+  const madeFrom = JSON.stringify([BUILD_VERSION, PROCESSOR, xcode, revision]);
+  const saved = await savedBuild(note, madeFrom);
+  if (saved !== undefined) return saved.app;
+  // A build that fails or is stopped leaves files of its own, so the last note no longer holds.
+  await rm(note, { force: true });
+  const app = await buildApp(folder, derivedData, signal);
+  await mkdir(derivedData, { recursive: true });
+  await saveBuild(note, madeFrom, { app });
+  return app;
+}
+
+async function buildApp(
+  folder: string,
+  derivedData: string,
   signal: AbortSignal,
 ): Promise<AppBuild | undefined> {
   const { container, scheme } = await findApp(folder, signal);
-  const derivedData = path.join(cacheDir, "apps", `${path.basename(folder)}-${digestOf(folder)}`);
   const buildArguments = [
     ...[`-${container.kind}`, container.path, "-scheme", scheme, "-derivedDataPath", derivedData],
     ...SIMULATOR_BUILD,
