@@ -25,6 +25,12 @@ its state types or its theme, which other screens share.
   plus their own login variables). The ask reaches them only through the tools, as data.
 - Claude Code runs with `--permission-mode dontAsk` and a settings file allowing `Read`, `Edit` and `Write` only
   under each worktree (`Edit(//<worktree>/**)`) plus Codual's tools, and denying `Bash` and web access.
+- Codex runs with a permission profile that lets its commands read and write only the run folder, with no network. Its
+  user settings and command rules are left out, so they can't loosen this or add MCP servers, and its connected apps,
+  plugins, browser and computer tools are off. An older Codex that doesn't know these limits stops with an error.
+- Asked a question about the app, either agent reads only the app's folder and changes nothing.
+  `VARIANTS_AGENTS_INTEGRATION=1 pnpm exec vitest run packages/runner/tests/agent-limits-integration.test.ts` checks
+  these limits with the real agents, which must be installed and signed in.
 - Codual runs git on a worktree through the git folder it recorded (`--git-dir`, `--work-tree`), with
   fsmonitor, hooks, external diffs and pagers off and no inherited `GIT_*` variables, and rejects a variant
   whose `.git` file or folder was changed.
