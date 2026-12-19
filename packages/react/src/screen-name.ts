@@ -1,3 +1,5 @@
+import type { AppScreen, VariantsSnapshot } from "./types.js";
+
 /** A name in code: letters and digits only, as a class or file is named. */
 const CODE_NAME = /^[A-Za-z0-9]+$/;
 /** What a screen's code is usually named after, at the end: "SurveyView", "SettingsScreen", "ArticleViewController". */
@@ -19,16 +21,35 @@ export function readableScreenName(name: string): string {
 }
 
 /**
- * Each screen's name as a list shows it, by id: readable, except where two would read the same, as "PDFReaderView" and
- * "ReaderView" both read "Reader", which keep their code names to tell them apart.
+ * Each screen's name as a list shows it, by id: the host's when it gives one, else a readable form of its code's name.
+ * A readable name that reads the same as another screen's gives way to the code's, to tell them apart: "PDFReaderView"
+ * and "ReaderView" would both read "Reader".
  */
 export function readableScreenNames(
-  screens: readonly { readonly id: string; readonly name: string }[],
+  screens: readonly Pick<AppScreen, "id" | "name" | "givenName">[],
 ): ReadonlyMap<string, string> {
-  const readable = screens.map(
-    (screen) => [screen.id, readableScreenName(screen.name), screen.name] as const,
-  );
+  const named = screens.map((screen) => ({
+    ...screen,
+    shown: screen.givenName ?? readableScreenName(screen.name),
+  }));
   const counts = new Map<string, number>();
-  for (const [, name] of readable) counts.set(name, (counts.get(name) ?? 0) + 1);
-  return new Map(readable.map(([id, name, codeName]) => [id, counts.get(name) === 1 ? name : codeName]));
+  for (const { shown } of named) counts.set(shown, (counts.get(shown) ?? 0) + 1);
+  return new Map(
+    named.map(({ id, name, givenName, shown }) => [
+      id,
+      givenName !== undefined || counts.get(shown) === 1 ? shown : name,
+    ]),
+  );
+}
+
+/** What a host calls the screen with this id; undefined for one it has no name for. */
+export type NameOfScreen = (screenId: string) => string | undefined;
+
+/** The snapshot with its screens under the host's names. */
+export function withGivenNames(snapshot: VariantsSnapshot, nameOfScreen: NameOfScreen): VariantsSnapshot {
+  const screens = snapshot.project.screens.map((screen) => {
+    const givenName = nameOfScreen(screen.id);
+    return givenName === undefined ? screen : { ...screen, givenName };
+  });
+  return { ...snapshot, project: { ...snapshot.project, screens } };
 }

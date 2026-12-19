@@ -9,6 +9,7 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 - A preview on its way says what's happening, such as building your app, with a progress bar and about how long is left.
 - **Rebuild app** builds your app again and redraws its previews.
+- `@codual/variants/react`: a host can give the app's screens its own names, with `nameOfScreen` in `useVariantsModel`.
 
 ### Changed
 

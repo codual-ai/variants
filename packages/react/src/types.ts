@@ -159,9 +159,16 @@ export interface Suggestion {
 }
 
 /** A screen or flow of the app that can be opened. */
-export type AppScreen =
-  | { readonly kind: "screen"; readonly id: string; readonly name: string; readonly variants: number }
-  | { readonly kind: "flow"; readonly id: string; readonly name: string; readonly screens: number };
+export type AppScreen = {
+  readonly id: string;
+  /** As its code names it. */
+  readonly name: string;
+  /** What the host calls it, shown as it is; otherwise a readable form of its code's name shows. */
+  readonly givenName?: string;
+} & (
+  | { readonly kind: "screen"; readonly variants: number }
+  | { readonly kind: "flow"; readonly screens: number }
+);
 
 /** Whether pull requests can be opened for the project on GitHub (`repo` is "owner/name"), or why not, in a sentence. */
 export type GithubStatus =

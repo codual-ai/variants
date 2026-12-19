@@ -41,5 +41,6 @@ export { type ShownDesign, shownDesign } from "./workspace/shown-design.js";
 export {
   useWorkspaceModel as useVariantsModel,
   type WorkspaceModel as VariantsModel,
+  type WorkspaceModelOptions as VariantsModelOptions,
 } from "./workspace/use-workspace-model.js";
 export { VariantsWorkspace, type VariantsWorkspaceProps } from "./workspace/variants-workspace.js";
