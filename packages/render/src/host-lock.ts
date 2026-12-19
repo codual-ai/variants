@@ -1,10 +1,12 @@
 import { randomUUID } from "node:crypto";
-import { link, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { link, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { isMissingFile } from "./missing-file.js";
+import { isRunning } from "./process-exit.js";
 
 const LOCK_FILE = "host.lock";
+const PRIVATE_FILE = 0o600;
 const PID = /^\d+$/;
 const WAIT_MS = 60_000;
 const POLL_MS = 500;
@@ -44,21 +46,20 @@ export async function lockHarness(
   let waited = false;
   for (;;) {
     signal?.throwIfAborted();
-    const release = await claim(root, lock);
+    const release = await claim(lock);
     if (release !== undefined) return release;
     const owner = await readOwner(lock);
     if (owner === undefined) continue;
-    if (!PID.test(owner) || !isRunning(Number(owner))) {
-      await reclaimStaleLock(lock, owner);
-      continue;
-    }
+    const isHeld = isHeldBy(owner);
+    if (!isHeld && (await removeStaleLock(lock, owner))) continue;
     if (Date.now() >= giveUpAt) {
       throw new HostBusyError(
         `Another Codual preview host (process ${owner}) is still using this cache's simulators or harness. Stop it, then try again.`,
       );
     }
-    if (!waited) onWait(owner);
-    waited = true;
+    // Another host taking over a stale lock is the one to wait for, once it has it.
+    if (isHeld && !waited) onWait(owner);
+    waited ||= isHeld;
     await delay(Math.min(pollMs, Math.max(0, giveUpAt - Date.now())), undefined, { signal }).catch(
       (error: unknown) => {
         // The abort's own reason says why the wait stopped; the timer's only says it was aborted.
@@ -70,46 +71,51 @@ export async function lockHarness(
 }
 
 /** Takes the lock if no one holds it; undefined when someone does. */
-async function claim(root: string, lock: string): Promise<(() => Promise<void>) | undefined> {
-  // The lock appears with its process id already in it (a hard link can't overwrite), so another host never
-  // reads it empty and mistakes it for stale.
-  const claimed = path.join(root, `${LOCK_FILE}.${randomUUID()}`);
-  await writeFile(claimed, String(process.pid));
+const claim = async (lock: string) =>
+  (await createLock(lock)) ? () => rm(lock, { force: true }) : undefined;
+
+/**
+ * Creates the lock holding `pid`, whole: written to a file of its own first, then linked into place, which fails when
+ * a lock is already there, so no one reads it empty and mistakes it for stale. False when there's one already.
+ */
+export async function createLock(lock: string, pid = process.pid): Promise<boolean> {
+  const written = `${lock}.${randomUUID()}`;
+  await writeFile(written, String(pid), { mode: PRIVATE_FILE, flag: "wx" });
   try {
-    await link(claimed, lock);
-    return () => rm(lock, { force: true });
+    await link(written, lock);
+    return true;
   } catch (error) {
     if (!hasCode(error, "EEXIST")) throw error;
-    return undefined;
+    return false;
   } finally {
-    await rm(claimed, { force: true });
+    await rm(written, { force: true });
   }
 }
 
 /**
- * Removes a lock left by `deadOwner`, but never a fresh lock another host took in the meantime. The lock is
- * moved aside under a unique name first, which only one process can do; if what was moved turns out to be
- * someone else's new lock, it is put back.
+ * Removes a lock left by `deadOwner`, but never a fresh one taken in the meantime: only one process at a time does, by
+ * holding a lock on the removal itself, so the lock can't change between being read and removed. False when another
+ * process is removing it now.
  */
-export async function reclaimStaleLock(lock: string, deadOwner: string): Promise<void> {
-  const tomb = `${lock}.stale.${randomUUID()}`;
-  try {
-    await rename(lock, tomb);
-  } catch (error) {
-    if (isMissingFile(error)) return;
-    throw error;
+export async function removeStaleLock(lock: string, deadOwner: string): Promise<boolean> {
+  const removal = `${lock}.removal`;
+  if (!(await createLock(removal))) {
+    const remover = await readOwner(removal);
+    if (remover === undefined || isHeldBy(remover)) return false;
+    // That process ended before it was done, so its lock is stale too.
+    return (await removeStaleLock(removal, remover)) && removeStaleLock(lock, deadOwner);
   }
   try {
-    const moved = (await readFile(tomb, "utf8")).trim();
-    if (moved !== deadOwner)
-      await link(tomb, lock).catch((error: unknown) => {
-        // Someone claimed the lock again in the moment it was aside; theirs stands.
-        if (!hasCode(error, "EEXIST")) throw error;
-      });
+    // Checked again, as a new process can have the dead one's id.
+    if ((await readOwner(lock)) === deadOwner && !isHeldBy(deadOwner)) await rm(lock, { force: true });
+    return true;
   } finally {
-    await rm(tomb, { force: true });
+    await rm(removal, { force: true });
   }
 }
+
+/** Whether the process a lock names is still running. */
+const isHeldBy = (owner: string) => PID.test(owner) && isRunning(Number(owner));
 
 /** Who holds the lock, or undefined if it was released while we looked. */
 async function readOwner(lock: string): Promise<string | undefined> {
@@ -118,14 +124,5 @@ async function readOwner(lock: string): Promise<string | undefined> {
   } catch (error) {
     if (isMissingFile(error)) return undefined;
     throw error;
-  }
-}
-
-function isRunning(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return hasCode(error, "EPERM");
   }
 }

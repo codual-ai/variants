@@ -6,7 +6,7 @@ export {
   type ComposeRendererOptions,
   createComposeRenderer,
 } from "./compose/renderer.js";
-export { HostBusyError } from "./host-lock.js";
+export { createLock, HostBusyError, removeStaleLock } from "./host-lock.js";
 export {
   type Appearance,
   type AppSource,
@@ -19,6 +19,7 @@ export {
   type VariantInput,
   variantInputSchema,
 } from "./job.js";
+export { isRunning } from "./process-exit.js";
 export type { Renderer, RenderStep } from "./renderer.js";
 export { createReactNativeRenderer, type ReactNativeRendererOptions } from "./rn/renderer.js";
 export { type ElementRole, type Rect, type ScreenElement, screenElementSchema } from "./screen-elements.js";
