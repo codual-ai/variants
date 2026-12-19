@@ -19,6 +19,7 @@ import {
 } from "../simulator-host.js";
 import type { Teardown } from "../teardown.js";
 import { type BuildInApp, harnessRoot, type InAppDesign, inAppBuilder } from "./in-app-host.js";
+import { installBuild } from "./installed-build.js";
 
 /** What the running app prints, which a crash takes its last lines from; each launch starts it afresh. */
 const APP_OUTPUT = "app-output.log";
@@ -125,8 +126,8 @@ async function closeApp(host: Host, { udid, bundleId }: RunningApp) {
 }
 
 /**
- * Installs and launches the app's latest build on the current simulator, unless it is already running there, and waits
- * until it has a screen: a crash before that is the app's own, not the design's.
+ * Launches the app's latest build on the current simulator, unless it is already running there, and waits until it has a
+ * screen: a crash before that is the app's own, not the design's.
  */
 async function openApp(host: Host, { app, hostLibrary }: InAppDesign): Promise<RunningApp> {
   const { bundleId, appPath, builtAt: build } = app;
@@ -143,7 +144,7 @@ async function openApp(host: Host, { app, hostLibrary }: InAppDesign): Promise<R
   // Only its own launch ends an app, so another one left running would go on asking for renders.
   if (running !== undefined && running.bundleId !== bundleId)
     await simulator.terminate(udid, running.bundleId);
-  await simulator.install(udid, appPath);
+  await installBuild(udid, app, host.root);
   const output = path.join(host.root, APP_OUTPUT);
   // simctl adds to the file, so a crash would otherwise get lines from an earlier launch.
   await rm(output, { force: true });
