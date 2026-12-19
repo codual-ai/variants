@@ -48,15 +48,22 @@ export interface PreviewScreen {
 /** One platform's screens for a variant: one in Screen mode, the flow's screens in order in Flow mode. */
 export type PlatformScreens = Readonly<Partial<Record<Platform, readonly PreviewScreen[]>>>;
 
+/** What's being done for a preview, since when (ms since the epoch), and about how long it takes, if known. */
+export interface PreviewStep {
+  readonly name: "waiting" | "starting" | "building" | "preparing" | "opening" | "writing" | "drawing";
+  readonly startedAt: number;
+  readonly expectedMs?: number | undefined;
+}
+
 /**
  * Where a variant's preview is: waiting its turn (1 is next), being drawn since `startedAt` (ms since the epoch),
  * waiting while the agent writes its sample data, held up while another Codual window uses the simulator, drawn, or
  * failed with a short reason, the tool's own words for it, and whose code is at fault, when someone's is.
  */
 export type PreviewPhase =
-  | { readonly phase: "waiting"; readonly position: number }
-  | { readonly phase: "drawing"; readonly startedAt: number }
-  | { readonly phase: "writing" }
+  | { readonly phase: "waiting"; readonly position: number; readonly step?: PreviewStep | undefined }
+  | { readonly phase: "drawing"; readonly startedAt: number; readonly step?: PreviewStep | undefined }
+  | { readonly phase: "writing"; readonly step?: PreviewStep | undefined }
   | { readonly phase: "blocked"; readonly reason: string }
   | { readonly phase: "ready" }
   | {
@@ -298,6 +305,8 @@ export interface VariantsSource {
   planPullRequest?(variantId: string): Promise<PlanOutcome> | undefined;
   /** Load again: draws a variant's preview again, after the simulator failed it every time. */
   retryPreview?(variantId: string): void;
+  /** Rebuild app: builds the app again and draws its previews inside it; absent when the source can't. */
+  rebuildApp?(): void;
   /** Fix it: starts one run of the agent to fix a design that crashes when it opens. */
   fixDesign?(variantId: string): Promise<ActionOutcome> | undefined;
   /** Where a variant's code changes can be read, as a patch, when the source can say. */

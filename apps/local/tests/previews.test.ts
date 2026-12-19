@@ -50,6 +50,7 @@ async function jobOf(
     factsCommit: baseCommit,
     commit: baseCommit,
     rootCommit: baseCommit,
+    appRevision: screen.framework === "swiftui" ? "now" : null,
     drafted,
   });
   return code.job;

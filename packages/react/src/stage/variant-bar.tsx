@@ -4,12 +4,13 @@ import { FixButton, type PressedButtonProps } from "../asks/main-buttons.js";
 import {
   CompareButton,
   type CompareButtonProps,
+  RebuildButton,
   RedoButton,
   type RedoProps,
 } from "../asks/variant-actions.js";
 import { type Renaming, VariantName } from "../asks/variant-name.js";
 import { StarButton, type StarProps } from "../ui/star-button.js";
-import { canPreview, type PreviewStatus } from "../variant-state.js";
+import { canPreview, isAppBroken, type PreviewStatus } from "../variant-state.js";
 import { MainActionButton } from "./main-action-button.js";
 import { PreviewFailure } from "./preview-status.js";
 
@@ -20,6 +21,8 @@ interface CurrentSubject {
   readonly kind: "current";
   readonly status: PreviewStatus;
   readonly onLoadAgain: (() => void) | undefined;
+  /** Builds the user's app again; absent when the screen isn't drawn inside it. */
+  readonly onRebuildApp: (() => void) | undefined;
 }
 
 interface VariantSubject {
@@ -44,6 +47,8 @@ interface VariantSubject {
   readonly redo: RedoProps;
   /** Draws its preview again, once the simulator failed it every time; absent otherwise. */
   readonly onLoadAgain: (() => void) | undefined;
+  /** Builds the user's app again; absent when the screen isn't drawn inside it. */
+  readonly onRebuildApp: (() => void) | undefined;
   /** Fix it, the main button for a design that crashes when it opens or doesn't build; absent otherwise. */
   readonly fix: PressedButtonProps | undefined;
   /** Where it landed in its round, for screen readers: "Warm glow table, 2 of 3". */
@@ -84,17 +89,25 @@ const LINES = "max-w-sm text-variants-meta";
 /** A subject's rows, with the Compare button beside Redo. */
 type RowsProps<Subject> = Subject & { readonly compare: CompareButtonProps };
 
-function CurrentRows({ status, onLoadAgain, compare }: RowsProps<CurrentSubject>) {
+function CurrentRows({ status, onLoadAgain, onRebuildApp, compare }: RowsProps<CurrentSubject>) {
   return (
     <>
       <div className={ROW}>
         <h2 className={NAME}>Your current screen</h2>
         <div className={ACTIONS}>
+          {onRebuildApp !== undefined && !isAppBroken(status) && (
+            <RebuildButton onRebuildApp={onRebuildApp} />
+          )}
           <CompareButton {...compare} />
         </div>
       </div>
       <div className={LINES}>
-        <PreviewFailure status={status} diffUrl={undefined} onLoadAgain={onLoadAgain} />
+        <PreviewFailure
+          status={status}
+          diffUrl={undefined}
+          onLoadAgain={onLoadAgain}
+          onRebuildApp={onRebuildApp}
+        />
       </div>
     </>
   );
@@ -110,6 +123,9 @@ function VariantRows({ compare, ...subject }: RowsProps<VariantSubject>) {
           {subject.star !== null && <StarButton key={variant.id} {...subject.star} className="mt-1" />}
         </div>
         <div className={ACTIONS}>
+          {subject.onRebuildApp !== undefined && !isAppBroken(subject.status) && (
+            <RebuildButton onRebuildApp={subject.onRebuildApp} />
+          )}
           <CompareButton {...compare} />
           <RedoButton {...subject.redo} />
           <MainActionButton
@@ -155,7 +171,12 @@ function BarLines(subject: VariantSubject) {
           {failure}
         </p>
       )}
-      <PreviewFailure status={status} diffUrl={subject.diffUrl} onLoadAgain={subject.onLoadAgain} />
+      <PreviewFailure
+        status={status}
+        diffUrl={subject.diffUrl}
+        onLoadAgain={subject.onLoadAgain}
+        onRebuildApp={subject.onRebuildApp}
+      />
       {!hasNews && <p className="text-pretty text-muted-foreground">{why}</p>}
       {!hasNews && fixedNote !== undefined && <p className="text-muted-foreground">{fixedNote}</p>}
     </>

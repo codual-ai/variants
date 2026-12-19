@@ -235,6 +235,11 @@ export class Workspace {
     return this.#act(async () => this.#asking.retryPreview(this.#open().screen, variantId));
   }
 
+  /** Rebuild app: builds the app again, then draws the open screen and its designs inside it. */
+  rebuildApp(): Promise<void> {
+    return this.#act(async () => this.#asking.rebuildApp());
+  }
+
   /** Fix it: starts one run of the agent to fix a design of the open screen that crashes when it opens. */
   fixDesign(variantId: string): Promise<void> {
     return this.#act(async () => this.#asking.fixDesign(this.#open().screen, variantId));

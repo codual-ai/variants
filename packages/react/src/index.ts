@@ -2,6 +2,7 @@
 
 export type { ChipAsk, QuickAsk } from "./fixed.js";
 export { VariantsPanel, type VariantsPanelProps } from "./panel/variants-panel.js";
+export { stepLabel } from "./stage/step-progress.js";
 export type { Theme } from "./top-bar/top-bar.js";
 export type {
   ActionOutcome,
@@ -20,6 +21,7 @@ export type {
   PlatformScreens,
   PreviewPhase,
   PreviewScreen,
+  PreviewStep,
   Project,
   PullRequest,
   PullRequestPlan,

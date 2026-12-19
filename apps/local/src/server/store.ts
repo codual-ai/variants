@@ -113,6 +113,8 @@ const stateSchema = z.strictObject({
   screens: z.record(z.string(), screenStateSchema),
   /** Asks by default, which also covers states saved before this existed. */
   asksBeforePullRequest: z.boolean().default(true),
+  /** When the user last pressed Rebuild app, as ms since the epoch; 0 before that. */
+  rebuiltAt: z.number().nonnegative().default(0),
 });
 
 export type VariantView = z.infer<typeof viewSchema>;
@@ -141,7 +143,8 @@ export class Store {
       if (error instanceof Error && "code" in error && error.code === "ENOENT") return undefined;
       throw error;
     });
-    if (text === undefined) return { version: 1, screen: null, screens: {}, asksBeforePullRequest: true };
+    if (text === undefined)
+      return { version: 1, screen: null, screens: {}, asksBeforePullRequest: true, rebuiltAt: 0 };
     const state = stateSchema.parse(JSON.parse(text));
     for (const screen of Object.values(state.screens)) {
       screen.tree.variants = screen.tree.variants.map((variant) =>

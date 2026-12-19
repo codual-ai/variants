@@ -1,6 +1,12 @@
 import type { Platform } from "@codual/variants-core";
 import type { RenderJobInput, RenderResult } from "./job.js";
 
+/**
+ * What a renderer is doing for a variant: starting the simulator, building its app, preparing the variant's own code,
+ * opening the app on the simulator, or drawing the screen.
+ */
+export type RenderStep = "starting" | "building" | "preparing" | "opening" | "drawing";
+
 /** Renders variants of one screen from their code, on one platform. */
 export interface Renderer {
   readonly platform: Platform;

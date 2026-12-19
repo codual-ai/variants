@@ -25,6 +25,7 @@ import {
   askKind,
   MAX_QUEUED,
   type PreviewPhase,
+  type PreviewStep,
   type SavedReference,
   type StartedAsk,
   type WordedAsk,
@@ -105,6 +106,16 @@ export interface AskingOptions {
 /** An ask as it was sent, with everything it's sent with; a redo's comes from the ask that made its variant. */
 type SentAsk = WordedAsk | Awaited<ReturnType<typeof redoOf>>;
 
+/** One preview being drawn: whose, from which commit, and in the app as it was at `appRevision`. */
+interface Rendering {
+  screen: ScreenSummary;
+  view: VariantView;
+  variantId: string;
+  commitOf: () => Promise<string>;
+  appRevision: string | null;
+  outOfTime: AbortSignal;
+}
+
 /** One ask being answered on a screen. */
 interface LiveAsk {
   /** Its run's id, or the id it was given in the queue. */
@@ -138,6 +149,8 @@ export class Asking {
   /** Screen states whose current code is being drawn; a fresh state for the same screen is drawn again. */
   readonly #drawingCurrent = new WeakMap<ScreenState, Promise<void>>();
   /** The project's other screens, drawn ahead so each shows at once when it opens. */
+  /** The screen whose sample data the agent is writing now, and since when. */
+  #writing: { screenId: string; startedAt: number } | undefined;
   readonly #ahead = new PreviewQueue((screenId) => this.#drawAhead(screenId));
   /** The open screens' previews, drawn one at a time before any screen is drawn ahead. */
   readonly #line: PreviewLine;
@@ -182,7 +195,7 @@ export class Asking {
         options.writeSample,
       );
     this.#appChanges = new AppChanges({
-      revision: () => workingRevision(options.repo),
+      revision: () => this.#revision(),
       onChange: () => this.#redrawInChangedApp(),
     });
     this.#selfFixes = new SelfFixes({
@@ -228,15 +241,37 @@ export class Asking {
   previewPhase(screen: ScreenSummary, variantId: string): PreviewPhase | undefined {
     const key = this.#keyOf(screen.id, variantId);
     const position = this.#line.position(key);
-    if (position !== undefined) return { phase: "waiting", position };
+    if (position !== undefined) return { phase: "waiting", position, step: this.#waitingStep() };
     const startedAt = this.#line.startedAt(key);
     if (startedAt === undefined) {
       const needsIt = variantId === ROOT_ID && this.#samples?.isNeeded(screen.id) === true;
-      return needsIt ? { phase: "writing" } : undefined;
+      return needsIt ? { phase: "writing", step: this.#writingStep(screen.id) } : undefined;
     }
     if (this.options.previews.isBlocked(platformOf(screen)))
       return { phase: "blocked", reason: SIMULATOR_HELD };
-    return { phase: "drawing", startedAt };
+    return { phase: "drawing", startedAt, step: this.#drawingStep(screen, startedAt) };
+  }
+
+  /** Since when a preview in line waits for the one being drawn. */
+  #waitingStep(): PreviewStep | undefined {
+    const startedAt = this.#line.drawingSince;
+    return startedAt === undefined ? undefined : { name: "waiting", startedAt };
+  }
+
+  /** The step the renderer is at; SwiftUI's says each one, so until its first the screen's code is being read. */
+  #drawingStep(screen: ScreenSummary, startedAt: number): PreviewStep | undefined {
+    const { previews } = this.options;
+    const step = previews.step(platformOf(screen));
+    if (step !== undefined || screen.framework !== "swiftui") return step;
+    return { name: "preparing", startedAt, expectedMs: previews.times.expected("preparing") };
+  }
+
+  /** Since when the agent writes sample data, the screen's or another's it waits for, and about how long that takes. */
+  #writingStep(screenId: string): PreviewStep | undefined {
+    if (this.#writing === undefined) return undefined;
+    const { startedAt } = this.#writing;
+    const name = this.#writing.screenId === screenId ? "writing" : "waiting";
+    return { name, startedAt, expectedMs: this.options.previews.times.expected("writing") };
   }
 
   /** The variants of the screen's live asks that Codual has turned a draft of down. */
@@ -610,9 +645,22 @@ export class Asking {
     void this.redrawOutdated(screen).catch(fail);
   }
 
+  /** What the app's files are now, as a name that changes with them, and each time the user has the app rebuilt. */
+  async #revision(): Promise<string> {
+    return `${await workingRevision(this.options.repo)}-${this.options.state.rebuiltAt}`;
+  }
+
   /** What the app's files are now, for a screen drawn inside the app: SwiftUI's. */
   async #appRevision({ framework }: ScreenSummary): Promise<string | null> {
-    return framework === "swiftui" ? workingRevision(this.options.repo) : null;
+    return framework === "swiftui" ? this.#revision() : null;
+  }
+
+  /** Rebuild app: builds it again, for a change Codual can't see, and draws the open screen's designs inside it. */
+  rebuildApp() {
+    this.options.state.rebuiltAt = Date.now();
+    // A preview being drawn now is in the app as it was, so it's drawn again after.
+    void this.#line.drawing?.then(() => this.#redrawInChangedApp());
+    this.#redrawInChangedApp();
   }
 
   /** Whether the app has changed since the view's preview, or it has no picture, or an older renderers' one. */
@@ -721,7 +769,16 @@ export class Asking {
     const screenState = state.screens[screenId];
     if (screen === undefined) return;
     const commit = screenState?.rootCommit ?? factsCommit;
-    const { job } = await variantCode({ repo, facts, screen, factsCommit, commit, rootCommit: commit });
+    const appRevision = await this.#appRevision(screen);
+    const { job } = await variantCode({
+      repo,
+      facts,
+      screen,
+      factsCommit,
+      commit,
+      rootCommit: commit,
+      appRevision,
+    });
     await previews.render(await this.#withSample(job));
   }
 
@@ -771,7 +828,15 @@ export class Asking {
   /** Has the agent write the sample data the open screen needs, if it needs any, then draws the screen again. */
   async #improveSample(screen: ScreenSummary) {
     const isOpen = () => this.options.state.screen === screen.id;
-    const shouldDraw = await this.#samples?.improve(screen, isOpen);
+    const onWrite = () => {
+      this.#writing = { screenId: screen.id, startedAt: Date.now() };
+      this.options.changed();
+    };
+    const shouldDraw = await this.#samples?.improve(screen, { isOpen, onWrite });
+    if (this.#writing?.screenId === screen.id) {
+      if (shouldDraw) this.options.previews.times.note("writing", Date.now() - this.#writing.startedAt);
+      this.#writing = undefined;
+    }
     if (shouldDraw) await this.#show(screen, ROOT_ID, this.#commitOf(screen.id, ROOT_ID), "front");
     else this.options.changed();
   }
@@ -785,7 +850,7 @@ export class Asking {
     let appRevision: string | null = null;
     const drawn = await withinBudget(async (outOfTime) => {
       appRevision = await this.#appRevision(screen);
-      return this.#render(screen, view, variantId, commitOf, outOfTime);
+      return this.#render({ screen, view, variantId, commitOf, appRevision, outOfTime });
     }, this.options.previewTries?.budgetMs).catch((error: unknown) => failPreview(view, messageOf(error)));
     if (drawn === OUT_OF_TIME) failPreview(view, TOOK_TOO_LONG);
     view.appRevision = appRevision;
@@ -796,18 +861,12 @@ export class Asking {
   }
 
   /** Renders the variant's code into its view, writing nothing once time ran out, and letting its renderer go then. */
-  async #render(
-    screen: ScreenSummary,
-    view: VariantView,
-    variantId: string,
-    commitOf: () => Promise<string>,
-    outOfTime: AbortSignal,
-  ) {
+  async #render({ screen, view, variantId, commitOf, appRevision, outOfTime }: Rendering) {
     const { repo, facts, previews } = this.options;
     const commit = await commitOf();
     const { rootCommit } = this.#screenState(screen.id);
     const { factsCommit } = this.options;
-    const code = await variantCode({ repo, facts, screen, factsCommit, commit, rootCommit });
+    const code = await variantCode({ repo, facts, screen, factsCommit, commit, rootCommit, appRevision });
     const job = await this.#withSample(code.job);
     if (outOfTime.aborted) return;
     // A renderer stuck past the preview's time is stopped, so the next preview starts afresh.
@@ -840,7 +899,17 @@ export class Asking {
   ): Promise<VariantPreview | undefined> {
     const { repo, facts, factsCommit, previews } = this.options;
     const { rootCommit } = this.#screenState(screen.id);
-    const { job } = await variantCode({ repo, facts, screen, factsCommit, commit, rootCommit, drafted });
+    const appRevision = await this.#appRevision(screen);
+    const { job } = await variantCode({
+      repo,
+      facts,
+      screen,
+      factsCommit,
+      commit,
+      rootCommit,
+      appRevision,
+      drafted,
+    });
     if (!(await previews.ready(job.platform))) return undefined;
     const preview = await previews.render(await this.#withSample(job));
     return preview.ok ? { png: await previews.picture(preview.file) } : { error: preview.error };

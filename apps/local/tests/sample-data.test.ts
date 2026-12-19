@@ -64,7 +64,10 @@ async function opened(answers: readonly string[], app?: { repo: string }, workDi
 describe("sample data", () => {
   it("is written as a screen that needs it opens, outside the app, and used again without asking", async () => {
     const first = await opened([WORKS]);
-    await settledWhere(first.workspace, (snapshot) => phaseOf(snapshot) === "writing");
+    await settledWhere(first.workspace, (snapshot) => {
+      const preview = snapshot.details[ROOT_ID]?.preview;
+      return preview?.phase === "writing" && preview.step?.name === "writing";
+    });
     await settledWhere(first.workspace, (snapshot) => phaseOf(snapshot) === "ready");
     expect(first.writeSample).toHaveBeenCalledTimes(1);
     expect(first.writeSample.mock.calls[0]?.[0]).toMatchObject({ file: SCREEN_FILE, view: "PaywallScreen" });
@@ -115,7 +118,9 @@ describe("sample data", () => {
     const { workspace } = await openWorkspace(await appRepo(), await tempDir(), two, undefined, open);
     await vi.waitFor(() => expect(writeSample).toHaveBeenCalledTimes(1));
     await workspace.open(other.id);
-    await settledWhere(workspace, (snapshot) => phaseOf(snapshot) === "writing");
+    const waiting = await settledWhere(workspace, (snapshot) => phaseOf(snapshot) === "writing");
+    // The other screen's is still being written, so this one waits with a bar of its own.
+    expect(waiting.details[ROOT_ID]?.preview).toMatchObject({ step: { name: "waiting" } });
     await workspace.open(id);
     expect(phaseOf(workspace.snapshot())).toBe("writing");
     answers[0]?.(WORKS);

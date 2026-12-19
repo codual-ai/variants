@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import type { SelfFix } from "../types.js";
 import { cn } from "../ui/cn.js";
 import { isBusy, type PreviewStatus, SLOW_PREVIEW_SECONDS } from "../variant-state.js";
+import { stepLabel } from "./step-progress.js";
 
 const MS_PER_SECOND = 1000;
 const ORDINALS = ["", "", "2nd", "3rd"];
@@ -16,9 +17,9 @@ export function statusLabel(status: PreviewStatus): string {
     case "waiting":
       return status.position > 1 ? `Preview in line · ${ordinal(status.position)}` : "Preview in line";
     case "drawing":
-      return "Preview on the way";
+      return status.step === undefined ? "Preview on the way" : stepLabel(status.step);
     case "writing":
-      return "Writing sample data…";
+      return "Writing sample data";
     case "blocked":
       return "Simulator busy";
     case "fixing":
@@ -47,7 +48,7 @@ export function sayFixed(selfFix: Extract<SelfFix, { kind: "fixed" }>): string {
 }
 
 /**
- * The line above or below the phone, which says a little more than the card: why it waits, why it failed, or what
+ * The line above or inside the phone, which says a little more than the card: why it waits, why it failed, or what
  * the agent is doing about it.
  */
 export function statusLine(status: PreviewStatus, isSlow: boolean): string {
@@ -74,11 +75,11 @@ export function useIsSlowPreview(status: PreviewStatus): boolean {
 
 interface PreviewPlaceholderProps {
   readonly status: PreviewStatus;
-  /** A tree card's small picture, or the big phone. */
+  /** A small card's picture, or one big enough for the phone's words. */
   readonly size: "card" | "phone";
 }
 
-/** What a screen with no picture shows inside its phone: a quiet canvas with its status in words. */
+/** What a card with no picture shows in its place: a quiet canvas with its status in words. */
 export function PreviewPlaceholder({ status, size }: PreviewPlaceholderProps) {
   const isCard = size === "card";
   return (

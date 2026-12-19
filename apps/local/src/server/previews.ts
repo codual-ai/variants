@@ -9,10 +9,13 @@ import {
   createReactNativeRenderer,
   createSwiftUIRenderer,
   type Renderer,
+  type RenderStep,
   type ScreenElement,
   screenElementSchema,
 } from "@codual/variants-render";
 import { z } from "zod";
+import type { PreviewStep } from "../api.js";
+import { StepTimes } from "./step-times.js";
 
 const MS_PER_SECOND = 1000;
 /** How long a warm renderer with nothing to draw keeps the simulator before letting it go. */
@@ -45,7 +48,12 @@ export type Preview =
 export interface RendererHooks {
   /** Another Codual process holds the simulators, and the renderer is waiting for them. */
   onLockWait: () => void;
+  /** A step of drawing a preview starts. */
+  onStep: (step: RenderStep) => void;
 }
+
+/** How long each step of a preview took last time, kept beside the pictures. */
+const STEP_TIMES = "step-times.json";
 
 const keptElementsSchema = z.array(screenElementSchema);
 
@@ -96,13 +104,18 @@ export class Previews {
   readonly #stopping = new Set<Promise<void>>();
   /** The platforms whose renderer waits for another Codual process to let the simulators go. */
   readonly #blocked = new Set<Platform>();
+  /** The step each platform's renderer is at, for the previews whose renderer says. */
+  readonly #steps = new Map<Platform, { name: RenderStep; startedAt: number }>();
   readonly #listeners = new Set<() => void>();
+  readonly times: StepTimes;
 
   constructor(
     private readonly createRenderer: (platform: Platform, hooks: RendererHooks) => Renderer,
     readonly dir: string,
     private readonly idleReleaseMs = IDLE_RELEASE_MS,
-  ) {}
+  ) {
+    this.times = new StepTimes(path.join(dir, STEP_TIMES));
+  }
 
   /** Draws the job once: the same code again gets the same preview, or waits for the one being drawn. */
   render(job: PreviewJob): Promise<Preview> {
@@ -124,7 +137,13 @@ export class Previews {
     return this.#blocked.has(platform);
   }
 
-  /** Calls `listener` whenever a renderer starts or stops waiting for the simulators. */
+  /** What the platform's renderer is doing for the preview it's drawing; undefined when it isn't, or doesn't say. */
+  step(platform: Platform): PreviewStep | undefined {
+    const step = this.#steps.get(platform);
+    return step && { ...step, expectedMs: this.times.expected(step.name) };
+  }
+
+  /** Calls `listener` whenever a renderer starts or stops waiting for the simulators, or goes on to another step. */
   onChange(listener: () => void): () => void {
     this.#listeners.add(listener);
     return () => this.#listeners.delete(listener);
@@ -136,6 +155,7 @@ export class Previews {
     const running = this.#running.get(job.platform);
     if (running === undefined) return;
     this.#running.delete(job.platform);
+    this.#steps.delete(job.platform);
     this.#setBlocked(job.platform, false);
     await this.#stopRenderer(running.renderer);
   }
@@ -188,7 +208,27 @@ export class Previews {
     if (this.#blocked.has(platform) === isBlocked) return;
     if (isBlocked) this.#blocked.add(platform);
     else this.#blocked.delete(platform);
+    this.#changed();
+  }
+
+  #changed() {
     for (const listener of this.#listeners) listener();
+  }
+
+  #startStep(platform: Platform, name: RenderStep) {
+    if (this.#steps.get(platform)?.name === name) return;
+    // A build interrupts preparing, so the time until then says nothing of how long preparing takes.
+    if (name === "building") this.#steps.delete(platform);
+    else this.#finishStep(platform);
+    this.#steps.set(platform, { name, startedAt: Date.now() });
+    this.#changed();
+  }
+
+  /** The platform's step worked, so how long it took is kept for the next time. */
+  #finishStep(platform: Platform) {
+    const step = this.#steps.get(platform);
+    if (step !== undefined) this.times.note(step.name, Date.now() - step.startedAt);
+    this.#steps.delete(platform);
   }
 
   async #draw(job: PreviewJob, name: string): Promise<Preview> {
@@ -207,9 +247,11 @@ export class Previews {
       });
       for await (const result of results) {
         if (!("png" in result)) {
+          this.#steps.delete(job.platform);
           const { error, crashDetail } = result;
           return { ok: false, error, ...(crashDetail !== undefined && { crashDetail }) };
         }
+        this.#finishStep(job.platform);
         await mkdir(this.dir, { recursive: true });
         await this.#keep(elementsFile(file), JSON.stringify(result.elements));
         await this.#keep(file, result.png);
@@ -218,6 +260,7 @@ export class Previews {
       }
       return { ok: false, error: "The preview came back empty." };
     } catch (error) {
+      this.#steps.delete(job.platform);
       return { ok: false, error: error instanceof Error ? error.message : String(error) };
     }
   }
@@ -280,7 +323,14 @@ export class Previews {
       await running.started;
       return running.renderer;
     }
-    const renderer = this.createRenderer(platform, { onLockWait: () => this.#setBlocked(platform, true) });
+    const renderer = this.createRenderer(platform, {
+      onLockWait: () => this.#setBlocked(platform, true),
+      onStep: (step) => {
+        // Its first step comes once it has the simulators.
+        this.#setBlocked(platform, false);
+        this.#startStep(platform, step);
+      },
+    });
     // Given up or stopped while it waited its turn, it no longer belongs here, so it never starts untracked.
     const ownsIt = () => {
       if (this.#running.get(platform) !== entry) throw new Error(STOPPED_WHILE_WAITING);
@@ -298,7 +348,9 @@ export class Previews {
     try {
       await entry.started;
       entry.hasStarted = true;
+      this.#finishStep(platform);
     } catch (error) {
+      this.#steps.delete(platform);
       if (this.#running.get(platform) === entry) this.#running.delete(platform);
       throw error;
     } finally {

@@ -109,6 +109,57 @@ describe("previews that never finished", () => {
     expect(await variantJobs()).toBe(1);
   });
 
+  it("builds the app and draws its pictures again when Rebuild app is pressed, with no file changed", async () => {
+    const { app, workDir } = await savedWithoutPicture();
+    const facts = fakeFacts();
+    const screens = () => facts.screens().map((each) => ({ ...each, framework: "swiftui" as const }));
+    const { workspace, jobs } = await openWorkspace(app, workDir, { ...facts, screens });
+    const areDrawn = (snapshot: Snapshot) =>
+      phaseOf(snapshot) === "ready" && phaseOf(snapshot, "original") === "ready";
+    await settledWhere(workspace, areDrawn);
+    const before = jobs.length;
+    const builtBefore = jobs.at(-1)?.app?.revision;
+    await workspace.rebuildApp();
+    const rebuilding = workspace.snapshot();
+    expect(areDrawn(rebuilding)).toBe(false);
+    expect(rebuilding.details.original?.screens.ios?.[0]?.image).toBeNull();
+    await settledWhere(workspace, areDrawn);
+    const again = jobs.slice(before);
+    expect(again.some((job) => Object.values(job.files).includes(VARIANT_TEXT))).toBe(true);
+    expect(new Set(again.map((job) => job.app?.revision)).size).toBe(1);
+    expect(again[0]?.app?.revision).not.toBe(builtBefore);
+  });
+
+  it("draws a preview again when Rebuild app is pressed while it's being drawn", async () => {
+    const { app, workDir } = await savedWithoutPicture();
+    const facts = fakeFacts();
+    const screens = () => facts.screens().map((each) => ({ ...each, framework: "swiftui" as const }));
+    const { renderer } = fakeRenderer();
+    const revisions: (string | undefined)[] = [];
+    let finishFirst = () => {};
+    const slow: Renderer = {
+      ...renderer,
+      async *render(job) {
+        revisions.push(job.app?.revision);
+        if (revisions.length === 1)
+          await new Promise<void>((resolve) => {
+            finishFirst = resolve;
+          });
+        yield* renderer.render(job);
+      },
+    };
+    const { workspace } = await openWorkspace(app, workDir, { ...facts, screens }, undefined, {
+      renderer: slow,
+    });
+    await vi.waitFor(() => expect(revisions).toHaveLength(1));
+    await workspace.rebuildApp();
+    finishFirst();
+    // The one being drawn, then both designs in the app as rebuilt.
+    await vi.waitFor(() => expect(revisions).toHaveLength(3));
+    expect(revisions[1]).not.toBe(revisions[0]);
+    expect(revisions[2]).toBe(revisions[1]);
+  });
+
   it("draws the open screen again by itself once an app that didn't build is changed", async () => {
     const { app, workDir } = await savedWithoutPicture();
     const facts = fakeFacts();
@@ -222,7 +273,11 @@ describe("previews that never finished", () => {
       await workspace.ask(askRequestSchema.parse(explore(2)));
       await runs.runs[0]!.accept(1, { [SCREEN_FILE]: VARIANT_TEXT });
       const waiting = await settledWhere(workspace, (snapshot) => phaseOf(snapshot) === "waiting");
-      expect(waiting.details[VARIANT]?.preview).toEqual({ phase: "waiting", position: 1 });
+      expect(waiting.details[VARIANT]?.preview).toMatchObject({
+        phase: "waiting",
+        position: 1,
+        step: { name: "waiting" },
+      });
       finishCurrent();
       await settledWhere(workspace, (snapshot) => phaseOf(snapshot) === "drawing");
       await vi.waitFor(() => expect(renders).toBe(2));

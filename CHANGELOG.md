@@ -5,8 +5,14 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+### Added
+
+- A preview on its way says what's happening, such as building your app, with a progress bar and about how long is left.
+- **Rebuild app** builds your app again and redraws its previews.
+
 ### Changed
 
+- A preview being drawn again, such as after your code changed, shows its progress instead of the old picture.
 - SwiftUI previews come much sooner after a break or a restart: your app isn't built or installed again while its code is
   the same.
 

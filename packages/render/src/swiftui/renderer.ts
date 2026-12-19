@@ -7,7 +7,7 @@ import type { RenderJob, VariantInput } from "../job.js";
 import { isRunning } from "../process-exit.js";
 import type { VariantHost } from "../render-loop.js";
 import { type RunningApp, renderedUnlessCrashed } from "../rendered-unless-crashed.js";
-import type { Renderer } from "../renderer.js";
+import type { Renderer, RenderStep } from "../renderer.js";
 import { type SignalServer, startSignalServer } from "../signal-server.js";
 import * as simulator from "../simulator.js";
 import {
@@ -36,12 +36,15 @@ export interface SwiftUIRendererOptions {
   variantTimeoutMs?: number;
   /** Told once, when another Codual process holds the simulators and this renderer starts waiting for them. */
   onLockWait?: () => void;
+  /** Told as each step of drawing a variant starts. */
+  onStep?: (step: RenderStep) => void;
 }
 
 interface Host extends SimulatorHost {
   root: string;
   signals: SignalServer;
   buildInApp: BuildInApp;
+  onStep: (step: RenderStep) => void;
   /** The build running on which simulator, so a new build or device installs and launches again. */
   running: (RunningApp & { build: number }) | undefined;
   /** The recording of the app's requests, from just before its launch until it's launched again or stopped. */
@@ -55,11 +58,12 @@ interface Host extends SimulatorHost {
  */
 export function createSwiftUIRenderer(options: SwiftUIRendererOptions = {}): Renderer {
   const cacheDir = options.cacheDir ?? defaultCacheDir();
+  const { onStep = () => {} } = options;
   const variantTimeoutMs = options.variantTimeoutMs ?? DEFAULT_VARIANT_TIMEOUT_MS;
   return createSimulatorRenderer<Host>(
     {
       platform: "ios",
-      start: (deviceType, teardown) => startHost(cacheDir, deviceType, teardown),
+      start: (deviceType, teardown) => startHost({ cacheDir, deviceType, teardown, onStep }),
       openDevice: (host, deviceType) => bootDevice(cacheDir, deviceType, host.teardown),
       variantHost: (host, job) => variantHost(host, job, variantTimeoutMs),
     },
@@ -71,8 +75,16 @@ export function createSwiftUIRenderer(options: SwiftUIRendererOptions = {}): Ren
   );
 }
 
+interface HostOptions {
+  cacheDir: string;
+  deviceType: string;
+  teardown: Teardown;
+  onStep: (step: RenderStep) => void;
+}
+
 /** Boots Codual's simulator; the app is built and opened with the first variant, whose job names it. */
-async function startHost(cacheDir: string, deviceType: string, teardown: Teardown): Promise<Host> {
+async function startHost({ cacheDir, deviceType, teardown, onStep }: HostOptions): Promise<Host> {
+  onStep("starting");
   const root = harnessRoot(cacheDir);
   await mkdir(root, { recursive: true });
   const signals = await startSignalServer();
@@ -87,7 +99,8 @@ async function startHost(cacheDir: string, deviceType: string, teardown: Teardow
     root,
     signals,
     // Builds stop as soon as the renderer starts stopping, so a stop never waits for one.
-    buildInApp: inAppBuilder(root, teardown.signal),
+    buildInApp: inAppBuilder(root, teardown.signal, onStep),
+    onStep,
     teardown,
     device: { type: deviceType, udid },
     running: undefined,
@@ -103,6 +116,7 @@ function variantHost(host: Host, job: RenderJob, timeoutMs: number): VariantHost
         throw new Error("A SwiftUI job has to name its app, which its screens are drawn in.");
       const design = await host.buildInApp(job.app, job, variant);
       const app = await openApp(host, design);
+      host.onStep("drawing");
       const expectation = host.signals.expect(renderId, timeoutMs);
       host.signals.publish({ renderId, library: design.library });
       return renderedUnlessCrashed(expectation, app).catch(async (error: unknown) => {
@@ -136,6 +150,7 @@ async function openApp(host: Host, { app, hostLibrary }: InAppDesign): Promise<R
   const isSameApp = running?.udid === udid && running.bundleId === bundleId && running.build === build;
   // It may have crashed since it drew the last variant, which would otherwise be blamed on this one.
   if (isSameApp && isRunning(running.pid)) return running;
+  host.onStep("opening");
   // A fresh launch must not pick up the last request, which may be the one that crashed the app.
   host.signals.publish(undefined);
   // The launch below ends the app running now, so its recording ends too; each launch records its own requests.

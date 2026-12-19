@@ -19,7 +19,7 @@ export {
   type VariantInput,
   variantInputSchema,
 } from "./job.js";
-export type { Renderer } from "./renderer.js";
+export type { Renderer, RenderStep } from "./renderer.js";
 export { createReactNativeRenderer, type ReactNativeRendererOptions } from "./rn/renderer.js";
 export { type ElementRole, type Rect, type ScreenElement, screenElementSchema } from "./screen-elements.js";
 export { DEFAULT_DEVICE } from "./simulator-host.js";

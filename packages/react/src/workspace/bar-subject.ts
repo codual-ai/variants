@@ -28,7 +28,9 @@ export function barSubjectOf(model: WorkspaceModel, view: ShownView): BarSubject
     status.kind === "failed" && status.canLoadAgain && retryPreview
       ? () => retryPreview(shown.id)
       : undefined;
-  if (shown.parent === null) return { kind: "current", status, onLoadAgain };
+  // Only SwiftUI screens are drawn inside the user's app.
+  const onRebuildApp = platform === "ios" ? source.rebuildApp?.bind(source) : undefined;
+  if (shown.parent === null) return { kind: "current", status, onLoadAgain, onRebuildApp };
   const nameOf = (id: string) => details[id]?.name ?? id;
   const progress = model.designActions.progressOf(shown.id);
   const main = buildMainButton(model, shown.id, status);
@@ -52,6 +54,7 @@ export function barSubjectOf(model: WorkspaceModel, view: ShownView): BarSubject
       onRedo: () => void pending.run("ask", shown.id, () => source.ask({ mode: "redo", from: shown.id })),
     },
     onLoadAgain,
+    onRebuildApp,
     fix: buildFixButton(model, shown.id, status),
     place: round.length > 1 ? `${nameOf(shown.id)}, ${round.indexOf(shown.id) + 1} of ${round.length}` : "",
   };
