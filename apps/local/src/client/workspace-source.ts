@@ -138,7 +138,7 @@ export function variantsActions(
     createPullRequest: (variant, options) => send(API.pullRequest, { variant, ...options }),
     planPullRequest,
     retryPreview: (variant) => post(API.retryPreview, { variant }),
-    fixCrash: (variant) => send(API.fixCrash, { variant }),
+    fixDesign: (variant) => send(API.fixDesign, { variant }),
     stop: (askId) => send(API.stop, { ask: askId }),
     startQueue: (askId) => send(API.startQueue, { ask: askId }),
     unqueue: (askId) => send(API.unqueue, { ask: askId }),

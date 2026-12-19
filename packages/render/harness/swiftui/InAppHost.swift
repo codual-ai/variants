@@ -21,9 +21,17 @@ private final class InAppHost {
 
     func start() {
         ScreenElements.enableAccessibility()
+        let activations = NotificationCenter.default.publisher(for: UIScene.didActivateNotification)
+        // Codual sends the first design only after this, so a crash before it is the app's own.
+        activations.first()
+            .sink { _ in
+                guard let launch = launchArgument("VariantsLaunchID") else { return }
+                RenderOutcome.rendered(elements: []).report(as: launch)
+            }
+            .store(in: &changes)
         // A request may come before the app has a scene to show it in, and the other way round.
         requests.$current
-            .combineLatest(NotificationCenter.default.publisher(for: UIScene.didActivateNotification))
+            .combineLatest(activations)
             .compactMap { request, activation in
                 guard let request, let scene = activation.object as? UIWindowScene else { return nil }
                 return (request, scene)
@@ -36,7 +44,7 @@ private final class InAppHost {
     private func show(_ request: RenderRequest, in scene: UIWindowScene) {
         guard let makeScreen = screenMaker(in: request.library) else {
             let reason = dlerror().map { String(cString: $0) } ?? "no reason given"
-            RenderOutcome.failed("The app couldn't load the design: \(reason)").report(for: request)
+            RenderOutcome.failed("The app couldn't load the design: \(reason)").report(as: request.renderId)
             return
         }
         let window = window ?? UIWindow(windowScene: scene)

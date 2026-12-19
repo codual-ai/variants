@@ -236,8 +236,8 @@ export class Workspace {
   }
 
   /** Fix it: starts one run of the agent to fix a design of the open screen that crashes when it opens. */
-  fixCrash(variantId: string): Promise<void> {
-    return this.#act(async () => this.#asking.fixCrash(this.#open().screen, variantId));
+  fixDesign(variantId: string): Promise<void> {
+    return this.#act(async () => this.#asking.fixDesign(this.#open().screen, variantId));
   }
 
   /** Fixes or frees one aspect on the open screen for the next ask. */
@@ -634,7 +634,7 @@ export class Workspace {
       isQueueHeld: this.#asking.isHeld(screen.id),
       livePreview: (variantId) => this.#asking.previewPhase(screen, variantId),
       isOutOfTries: (variantId) => this.#asking.isOutOfTries(screen.id, variantId),
-      fixingCrash: (variantId) => this.#asking.fixingCrash(screen.id, variantId),
+      fixingError: (variantId) => this.#asking.fixingError(screen.id, variantId),
       isSavedBeforeFix: (variantId) => this.#savesBeforeFix.has(screen.id, variantId),
       suggestions,
       layoutNote: layoutNoteOf(this.options.facts, screen.id),

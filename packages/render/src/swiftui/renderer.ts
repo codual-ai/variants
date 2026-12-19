@@ -1,5 +1,6 @@
 import { mkdir, rm } from "node:fs/promises";
 import path from "node:path";
+import { crashedAtLaunch } from "../app-crash.js";
 import { type AppRecordings, createAppRecordings } from "../app-network.js";
 import { defaultCacheDir } from "../cache.js";
 import type { RenderJob, VariantInput } from "../job.js";
@@ -22,6 +23,8 @@ import { type BuildInApp, harnessRoot, type InAppDesign, inAppBuilder } from "./
 /** What the running app prints, which a crash takes its last lines from; each launch starts it afresh. */
 const APP_OUTPUT = "app-output.log";
 const DEFAULT_VARIANT_TIMEOUT_MS = 20_000;
+/** How long the app may take, once launched, until it has a screen. */
+const STARTUP_TIMEOUT_MS = 60_000;
 
 export interface SwiftUIRendererOptions {
   /** The simulator device type to warm up, such as "iPhone 16". */
@@ -102,13 +105,7 @@ function variantHost(host: Host, job: RenderJob, timeoutMs: number): VariantHost
       const expectation = host.signals.expect(renderId, timeoutMs);
       host.signals.publish({ renderId, library: design.library });
       return renderedUnlessCrashed(expectation, app).catch(async (error: unknown) => {
-        // The screen may have crashed or stuck the app, so the next variant launches it afresh, recording anew. One
-        // still running would go on asking for renders; the render's own error matters more than ending it.
-        host.running = undefined;
-        // Once stopping, the simulator may already be another Codual's.
-        if (!host.teardown.signal.aborted)
-          await simulator.terminate(app.udid, app.bundleId).catch(() => undefined);
-        await host.recordings.stop();
+        await closeApp(host, app);
         throw error;
       });
     },
@@ -116,7 +113,21 @@ function variantHost(host: Host, job: RenderJob, timeoutMs: number): VariantHost
   };
 }
 
-/** Installs and launches the app's latest build on the current simulator, unless it is already running there. */
+/**
+ * Ends an app that a screen may have crashed or stuck, so the next variant launches it afresh, recording anew: one
+ * still running would go on asking for renders. Why it's closed matters more than ending it, so failing to is no error.
+ */
+async function closeApp(host: Host, { udid, bundleId }: RunningApp) {
+  host.running = undefined;
+  // Once stopping, the simulator may already be another Codual's.
+  if (!host.teardown.signal.aborted) await simulator.terminate(udid, bundleId).catch(() => undefined);
+  await host.recordings.stop();
+}
+
+/**
+ * Installs and launches the app's latest build on the current simulator, unless it is already running there, and waits
+ * until it has a screen: a crash before that is the app's own, not the design's.
+ */
 async function openApp(host: Host, { app, hostLibrary }: InAppDesign): Promise<RunningApp> {
   const { bundleId, appPath, builtAt: build } = app;
   const { udid } = host.device;
@@ -137,16 +148,27 @@ async function openApp(host: Host, { app, hostLibrary }: InAppDesign): Promise<R
   // simctl adds to the file, so a crash would otherwise get lines from an earlier launch.
   await rm(output, { force: true });
   const network = await host.recordings.start();
-  const args = ["-VariantsRequestURL", host.signals.requestUrl, "-VariantsSignalURL", host.signals.url];
   const launchedAt = Date.now();
+  const launchId = `launch-${launchedAt}`;
+  const args = [
+    ...["-VariantsRequestURL", host.signals.requestUrl, "-VariantsSignalURL", host.signals.url],
+    ...["-VariantsLaunchID", launchId],
+  ];
+  const opening = host.signals.expect(launchId, simulator.simctlTimeout("launch") + STARTUP_TIMEOUT_MS);
   const pid = await simulator
     .launch(udid, bundleId, args, { output, environment: withHost(network.environment, hostLibrary) })
     .catch(async (error: unknown) => {
+      opening.cancel();
       await host.recordings.stop();
       throw error;
     });
-  host.running = { udid, bundleId, pid, appPath, launchedAt, output, network, build };
-  return host.running;
+  const launched = { udid, bundleId, pid, appPath, launchedAt, output, network, build };
+  await renderedUnlessCrashed(opening, launched).catch(async (error: unknown) => {
+    await closeApp(host, launched);
+    throw crashedAtLaunch(error);
+  });
+  host.running = launched;
+  return launched;
 }
 
 /** The environment to launch the app with: the recording's, with Codual's host loaded too. */

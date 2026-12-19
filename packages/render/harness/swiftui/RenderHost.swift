@@ -3,8 +3,12 @@ import UIKit
 
 // Asks Codual for the render to show, and reports it drawn.
 
+func launchArgument(_ key: String) -> String? {
+    UserDefaults.standard.string(forKey: key)
+}
+
 func launchURL(_ key: String) -> URL? {
-    UserDefaults.standard.string(forKey: key).flatMap(URL.init(string:))
+    launchArgument(key).flatMap(URL.init(string:))
 }
 
 struct RenderRequest: Decodable, Equatable {
@@ -78,14 +82,14 @@ private func nextAnswer(from source: URL, shown: String) async -> Answer {
     }
 }
 
-/// Tells Codual how the request's render went: `rendered` with the elements on screen, or why it couldn't be.
+/// Tells Codual how a render went: `rendered` with the elements on screen, or why it couldn't be.
 enum RenderOutcome {
     case rendered(elements: [[String: Any]])
     case failed(String)
 
-    func report(for request: RenderRequest) {
+    func report(as renderId: String) {
         guard let signal = launchURL("VariantsSignalURL") else { return }
-        var outcome: [String: Any] = ["renderId": request.renderId]
+        var outcome: [String: Any] = ["renderId": renderId]
         switch self {
         case .rendered(let elements):
             outcome["status"] = "rendered"
@@ -104,7 +108,7 @@ enum RenderOutcome {
     /// Reports the request rendered once its screen is drawn and has stopped moving.
     static func reportWhenDrawn(_ request: RenderRequest) {
         FrameWaiter.afterFrames(2) {
-            ScreenElements.whenSettled { rendered(elements: $0).report(for: request) }
+            ScreenElements.whenSettled { rendered(elements: $0).report(as: request.renderId) }
         }
     }
 }

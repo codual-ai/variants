@@ -51,7 +51,7 @@ export type PlatformScreens = Readonly<Partial<Record<Platform, readonly Preview
 /**
  * Where a variant's preview is: waiting its turn (1 is next), being drawn since `startedAt` (ms since the epoch),
  * waiting while the agent writes its sample data, held up while another Codual window uses the simulator, drawn, or
- * failed with a short reason, and with the app's own words when the design crashed it.
+ * failed with a short reason, the tool's own words for it, and whose code is at fault, when someone's is.
  */
 export type PreviewPhase =
   | { readonly phase: "waiting"; readonly position: number }
@@ -62,18 +62,19 @@ export type PreviewPhase =
   | {
       readonly phase: "failed";
       readonly reason: string;
-      readonly crash?: string | undefined;
+      readonly error?: string | undefined;
+      readonly brokenIn?: "design" | "app" | undefined;
       readonly canLoadAgain?: true | undefined;
     };
 
-/** Where the agent is with a design that crashed when it opened; the source's `selfFix`. */
+/** Where the agent is with a design that crashed when it opened or didn't build; the source's `selfFix`. */
 export type SelfFix =
-  | { readonly kind: "fixing"; readonly crash: string }
+  | { readonly kind: "fixing"; readonly error: string }
   | {
       readonly kind: "fixed";
       readonly tries: number;
-      /** Where the crash is still kept: the pull request or the saved branch made before the fix. */
-      readonly stillCrashes?:
+      /** Where it's kept without the fix: the pull request or the saved branch made before it. */
+      readonly unfixedCopy?:
         | { readonly kind: "pullRequest" }
         | { readonly kind: "branch"; readonly branch: string }
         | undefined;
@@ -92,7 +93,7 @@ export interface VariantDetails {
   readonly seconds: number | null;
   /** Where its preview is; absent while it is drafting, or when the source doesn't say. */
   readonly preview?: PreviewPhase;
-  /** Absent unless it crashed when it opened. */
+  /** Absent unless it crashed when it opened or didn't build. */
   readonly selfFix?: SelfFix;
 }
 
@@ -298,7 +299,7 @@ export interface VariantsSource {
   /** Load again: draws a variant's preview again, after the simulator failed it every time. */
   retryPreview?(variantId: string): void;
   /** Fix it: starts one run of the agent to fix a design that crashes when it opens. */
-  fixCrash?(variantId: string): Promise<ActionOutcome> | undefined;
+  fixDesign?(variantId: string): Promise<ActionOutcome> | undefined;
   /** Where a variant's code changes can be read, as a patch, when the source can say. */
   diffUrl?(variantId: string): string;
   /** Stops an ask still running, keeping the variants that are ready. */

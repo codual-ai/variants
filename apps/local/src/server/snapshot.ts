@@ -4,8 +4,8 @@ import { API, type PreviewPhase, type SavedReference, type Snapshot, type Sugges
 import { notArchivable } from "./archive.js";
 import { emptyWhy } from "./empty-why.js";
 import type { GithubStatus } from "./github.js";
-import { afterLastTry, classifyFailure } from "./preview-failure.js";
-import { selfFixOf } from "./self-fix.js";
+import { afterLastTry, failureOf, isCodesFault } from "./preview-failure.js";
+import { errorOf, selfFixOf } from "./self-fix.js";
 import type { EmptyAsk, ScreenState, VariantView, WorkspaceState } from "./store.js";
 
 /** The original screen's id in every variants tree. */
@@ -59,10 +59,10 @@ export interface SnapshotInput {
   livePreview: (variantId: string) => PreviewPhase | undefined;
   /** Whether a variant's failed preview has had every automatic try. */
   isOutOfTries: (variantId: string) => boolean;
-  /** Whether a variant's saved branch was made before its fix landed, so still has the crash. */
+  /** Whether a variant's saved branch was made before its fix landed, so doesn't have it. */
   isSavedBeforeFix: (variantId: string) => boolean;
-  /** The crash a run is fixing in a variant, while one is. */
-  fixingCrash: (variantId: string) => string | undefined;
+  /** The error a run is fixing in a variant, while one is. */
+  fixingError: (variantId: string) => string | undefined;
   undoableSave: string | null;
   suggestions: SuggestionRecord[];
   /** Why the open screen's parts can't be picked, when its layout can't be read. */
@@ -89,10 +89,10 @@ export function snapshotOf(input: SnapshotInput): Snapshot {
     variants.map((variant) => {
       const view = screenState.views[variant.id];
       const selfFix =
-        view === undefined
+        view === undefined || variant.parent === null
           ? undefined
-          : selfFixOf(view, input.fixingCrash(variant.id), stillCrashesOf(screenState, variant.id, input));
-      // A picture from before its last preview failed, or while a crash is fixed, isn't the design as it is now.
+          : selfFixOf(view, input.fixingError(variant.id), unfixedCopyOf(screenState, variant.id, input));
+      // A picture from before its last preview failed, or while it's being fixed, isn't the design as it is now.
       const isOutdated = view?.previewFailed === true || (selfFix !== undefined && selfFix.kind !== "fixed");
       const image = isOutdated ? null : (view?.image ?? null);
       const shown = {
@@ -172,8 +172,8 @@ function keptVariants(screenState: ScreenState | undefined): number {
   ).length;
 }
 
-/** Where a fixed design's crash is still kept: its pull request, or else its saved branch, when made before the fix. */
-function stillCrashesOf({ saved, pullRequests }: ScreenState, id: string, input: SnapshotInput) {
+/** Where a fixed design is kept without its fix: its pull request, or else its saved branch, when made before it. */
+function unfixedCopyOf({ saved, pullRequests }: ScreenState, id: string, input: SnapshotInput) {
   const branch = saved[id];
   if (branch === undefined || !input.isSavedBeforeFix(id)) return undefined;
   return id in pullRequests ? ({ kind: "pullRequest" } as const) : ({ kind: "branch", branch } as const);
@@ -198,13 +198,16 @@ function previewOf(
   if (variant.status.state === "drafting") return {};
   if (view?.previewFailed !== true) return { preview: { phase: "failed", reason: "" } };
   const said = view.previewReason ?? "";
-  const failure = classifyFailure(said);
-  // Only a simulator failure past its automatic tries offers Load again; a crash would only crash again, and the
-  // code's or the setup's never would draw.
+  const failure = failureOf(said, variant.parent === null);
+  // Only a simulator failure past its automatic tries offers Load again; any other would only fail again.
   if (failure.kind === "simulator" && isOutOfTries)
     return { preview: { phase: "failed", reason: afterLastTry(failure), canLoadAgain: true } };
-  if (failure.kind === "crash") return { preview: { phase: "failed", reason: failure.reason, crash: said } };
-  return { preview: { phase: "failed", reason: failure.reason } };
+  const preview = { phase: "failed", reason: failure.reason } as const;
+  // What previews need is all in the reason, and the simulator's own words mean nothing to people.
+  if (failure.kind === "simulator" || failure.kind === "setup" || said === "") return { preview };
+  const broken = { ...preview, error: errorOf(view) };
+  if (failure.kind === "app") return { preview: { ...broken, brokenIn: "app" } };
+  return { preview: isCodesFault(said) ? { ...broken, brokenIn: "design" } : broken };
 }
 
 /** A saved ask, or an empty one, as the page gets it, with only the variants still shown. */

@@ -9,7 +9,7 @@ const STATE_FILE = "workspace.json";
 const STOPPED = "Codual stopped before this variant was finished.";
 const STOPPED_BEFORE_START = "Codual stopped before this ask started.";
 
-/** The agent's runs to fix a design that crashed when it opened, and whether its crash or Fix it started them. */
+/** The agent's runs to fix a design that crashed or didn't build, and whether its crash or Fix it started them. */
 const fixRunsSchema = z.strictObject({
   startedBy: z.enum(["crash", "you"]),
   count: z.int().min(1),
@@ -35,8 +35,8 @@ const viewSchema = z.strictObject({
   /** `null` until its agent first runs to fix it, and on states saved before fixing. */
   fixRuns: fixRunsSchema.nullable().default(null),
   /**
-   * When its last preview crashed, the crash report's summary for the agent that fixes it, which the page never shows;
-   * `null` otherwise.
+   * All that was said of why its last preview failed, for the agent that fixes it; a crash report's summary, which the
+   * page never shows, when it crashed. `null` while it hasn't failed.
    */
   crashDetail: z.string().nullable().default(null),
   /**

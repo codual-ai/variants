@@ -1,4 +1,4 @@
-import { cp, mkdtemp, readFile, rm } from "node:fs/promises";
+import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -58,7 +58,26 @@ describe.skipIf(!ENABLED)("the SwiftUI renderer on the iOS simulator", () => {
         expect(broken).toMatchObject({
           error: expect.stringMatching(/^Garden\/PlantsScreen\.swift:\d+:\d+: /),
         });
-        expect(crash).toMatchObject({ error: expect.stringMatching(/^The app crashed/) });
+        expect(crash).toMatchObject({ error: expect.stringMatching(/^The app crashed: /) });
+
+        const appFile = path.join(root, "Garden/GardenApp.swift");
+        const app = await readFile(appFile, "utf8");
+        const inAppAs = async (revision: string, text: string) => {
+          await writeFile(appFile, text);
+          const changed = { ...job, app: { root, revision } };
+          const [drawn] = await collect(
+            renderer.render({ ...changed, variants: [{ id: "now", files: {} }] }),
+          );
+          return drawn;
+        };
+        const starting = app.replace("var body", 'init() { fatalError("No key") }\n    var body');
+        expect(await inAppAs("2", starting)).toMatchObject({
+          error: expect.stringMatching(/^The app crashed as it started: /),
+        });
+        expect(await inAppAs("3", `${app}\nlet broken: Nope`)).toMatchObject({
+          error: expect.stringMatching(/^Codual couldn't build the app: .*GardenApp\.swift:\d+:\d+: /),
+        });
+        expect(await inAppAs("4", app)).toMatchObject({ png: expect.any(Uint8Array) });
       } finally {
         await renderer.stop();
         await cleanIos(cacheDir);

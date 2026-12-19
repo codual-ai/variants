@@ -31,6 +31,7 @@ export {
   agentInstruction,
   type ConceptSource,
   DEFAULT_AGENT_TIMEOUT_MS,
+  MAX_ERROR_LENGTH,
   MAX_RETRIES,
   type PlanResult,
   REPLACEMENT_BUDGET_MS,

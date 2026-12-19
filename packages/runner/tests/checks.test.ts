@@ -109,7 +109,9 @@ describe("a fix's instruction", () => {
       count: 1,
     } as const;
     const told = agentInstruction(request, SKILL);
-    expect(told).toContain("the ask is what was read of the crash: where it crashed, the app's own frames");
+    expect(told).toContain(
+      "The ask is the compiler's errors, or what was read of the crash: where it crashed, the app's own frames",
+    );
     expect(told).toContain("keep everything anyone would see exactly as it is");
     expect(told).not.toMatch(/\bchange|new (?:bet|concept|design)|differ/i);
     expect(told).not.toContain("list_tree");

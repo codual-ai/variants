@@ -7,7 +7,8 @@ import { askRequestSchema, type Snapshot } from "../src/api.js";
 import { Previews } from "../src/server/previews.js";
 import { SavedReferences } from "../src/server/saved-references.js";
 import { SavesBeforeFix } from "../src/server/saves-before-fix.js";
-import { crashOf } from "../src/server/self-fix.js";
+import { emptyView } from "../src/server/screen-state.js";
+import { crashOf, errorOf, selfFixOf as fixStateOf } from "../src/server/self-fix.js";
 import { SelfFixes } from "../src/server/self-fixes.js";
 import { Store } from "../src/server/store.js";
 import { Workspace } from "../src/server/workspace.js";
@@ -93,7 +94,7 @@ describe("a design that crashes when it opens", () => {
   it("starts a fix run on the design's own code with the whole crash, and shows only its line, as soon as it first crashes", async () => {
     const { app, workspace, runs } = await acceptedWith(CRASHING_TEXT);
     const fixing = await settledWhere(workspace, (snapshot) => selfFixOf(snapshot)?.kind === "fixing");
-    expect(selfFixOf(fixing)).toEqual({ kind: "fixing", crash: CRASH });
+    expect(selfFixOf(fixing)).toEqual({ kind: "fixing", error: CRASH });
     expect(fixing.details[VARIANT]?.screens["react-native"]?.[0]?.image).toBeNull();
     await vi.waitFor(() => expect(runs).toHaveLength(2));
     const fix = runAt(runs, 1);
@@ -105,7 +106,7 @@ describe("a design that crashes when it opens", () => {
       baseCommit: branchAt(app.repo, "variants/run1/1"),
     });
     expect(fix.options.parent).toBe(VARIANT);
-    expect(fixing.details[VARIANT]?.preview).toMatchObject({ crash: CRASH });
+    expect(fixing.details[VARIANT]?.preview).toMatchObject({ error: CRASH, brokenIn: "design" });
     expect(JSON.stringify(fixing)).not.toContain("GameScreen.body.getter");
     expect(fixing.tree.variants.map(({ id }) => id)).not.toContain("run2/1");
     await workspace.close();
@@ -146,7 +147,7 @@ describe("a design that crashes when it opens", () => {
       reopened.workspace,
       (snapshot) => selfFixOf(snapshot)?.kind === "stoppedWorking",
     );
-    expect(stopped.details[VARIANT]?.preview).toMatchObject({ crash: CRASH });
+    expect(stopped.details[VARIANT]?.preview).toMatchObject({ error: CRASH, brokenIn: "design" });
     expect(reopened.runs).toHaveLength(0);
     await reopened.workspace.close();
   });
@@ -205,15 +206,15 @@ describe("a design that crashes when it opens", () => {
     runAt(runs, 1).finish();
     const stale = await settledWhere(workspace, (snapshot) => {
       const selfFix = selfFixOf(snapshot);
-      return selfFix?.kind === "fixed" && selfFix.stillCrashes !== undefined;
+      return selfFix?.kind === "fixed" && selfFix.unfixedCopy !== undefined;
     });
-    expect(selfFixOf(stale)).toEqual({ kind: "fixed", tries: 1, stillCrashes: { kind: "branch", branch } });
+    expect(selfFixOf(stale)).toEqual({ kind: "fixed", tries: 1, unfixedCopy: { kind: "branch", branch } });
     await workspace.undoUse(VARIANT);
     await workspace.use(VARIANT);
     expect(workspace.snapshot().saved[VARIANT]).toBe(branch);
     const current = await settledWhere(workspace, (snapshot) => {
       const selfFix = selfFixOf(snapshot);
-      return selfFix?.kind === "fixed" && selfFix.stillCrashes === undefined;
+      return selfFix?.kind === "fixed" && selfFix.unfixedCopy === undefined;
     });
     expect(selfFixOf(current)).toEqual({ kind: "fixed", tries: 1 });
     await workspace.close();
@@ -257,12 +258,13 @@ describe("a design that crashes when it opens", () => {
     expect(gaveUp.details[VARIANT]?.preview).toEqual({
       phase: "failed",
       reason: "This design crashed when it opened.",
-      crash: CRASH,
+      error: CRASH,
+      brokenIn: "design",
     });
     expect(branchAt(app.repo, "variants/run1/1")).toBe(original);
     expect(runs).toHaveLength(3);
 
-    await workspace.fixCrash(VARIANT);
+    await workspace.fixDesign(VARIANT);
     await vi.waitFor(() => expect(runs).toHaveLength(4));
     expect(runAt(runs, 3).request.baseCommit).toBe(original);
     await runAt(runs, 3).accept(1, stillCrashing);
@@ -294,9 +296,9 @@ describe("a design that crashes when it opens", () => {
     expect(selfFixOf(stopped)).toEqual({ kind: "stoppedWorking" });
     expect(stopped.details[VARIANT]?.screens["react-native"]?.[0]?.image).toBeNull();
     expect(reopened.runs).toHaveLength(0);
-    await reopened.workspace.fixCrash(VARIANT);
+    await reopened.workspace.fixDesign(VARIANT);
     expect(selfFixOf(reopened.workspace.snapshot())?.kind).toBe("fixing");
-    await expect(reopened.workspace.fixCrash(VARIANT)).rejects.toThrow("isn't one Fix it can repair");
+    await expect(reopened.workspace.fixDesign(VARIANT)).rejects.toThrow("isn't one Fix it can repair");
     await vi.waitFor(() => expect(reopened.runs).toHaveLength(1));
     runAt(reopened.runs, 0).finish();
     await settledWhere(reopened.workspace, (snapshot) => selfFixOf(snapshot)?.kind === "stoppedWorking");
@@ -317,5 +319,82 @@ describe("a design that crashes when it opens", () => {
     expect(selfFixOf(failed)).toBeUndefined();
     expect(runs).toHaveLength(1);
     await workspace.close();
+  });
+});
+
+describe("a design that doesn't build", () => {
+  const ERROR = "Paywall.tsx:3:5: cannot find 'PlanRow'";
+  const ERRORS = `${ERROR}\nPaywall.tsx:9:1: expected '}'`;
+
+  it("shows every error and waits for Fix it, which gives them to the agent", async () => {
+    const { workspace, runs } = await acceptedWith(CRASHING_TEXT, crashingRenderer(ERRORS));
+    const failed = await settledWhere(
+      workspace,
+      (snapshot) => snapshot.details[VARIANT]?.preview?.phase === "failed",
+    );
+    expect(failed.details[VARIANT]?.preview).toEqual({
+      phase: "failed",
+      reason: "This design's code doesn't build.",
+      error: ERRORS,
+      brokenIn: "design",
+    });
+    expect(selfFixOf(failed)).toBeUndefined();
+    expect(runs).toHaveLength(1);
+    await workspace.fixDesign(VARIANT);
+    await vi.waitFor(() => expect(runs).toHaveLength(2));
+    expect(selfFixOf(workspace.snapshot())).toEqual({ kind: "fixing", error: ERRORS });
+    expect(runAt(runs, 1).request).toMatchObject({ mode: "fix", ask: ERRORS });
+    await runAt(runs, 1).accept(1, { [SCREEN_FILE]: FIXED_TEXT });
+    runAt(runs, 1).finish();
+    const fixed = await settledWhere(workspace, (snapshot) => selfFixOf(snapshot)?.kind === "fixed");
+    expect(fixed.details[VARIANT]?.preview).toEqual({ phase: "ready" });
+    await workspace.close();
+  });
+
+  it("undoes a fix that still doesn't build, and offers Fix it again", async () => {
+    const { app, workspace, runs } = await acceptedWith(CRASHING_TEXT, crashingRenderer(ERRORS));
+    await settledWhere(workspace, (snapshot) => snapshot.details[VARIANT]?.preview?.phase === "failed");
+    const own = branchAt(app.repo, "variants/run1/1");
+    await workspace.fixDesign(VARIANT);
+    await vi.waitFor(() => expect(runs).toHaveLength(2));
+    await runAt(runs, 1).accept(1, { [SCREEN_FILE]: `${CRASHING_TEXT}// still\n` });
+    runAt(runs, 1).finish();
+    const gaveUp = await settledWhere(workspace, (snapshot) => selfFixOf(snapshot)?.kind === "gaveUp");
+    expect(gaveUp.details[VARIANT]?.preview).toMatchObject({ error: ERRORS, brokenIn: "design" });
+    expect(branchAt(app.repo, "variants/run1/1")).toBe(own);
+    await workspace.close();
+  });
+
+  it("offers no Fix it when the app itself doesn't build, and says where", async () => {
+    const said = "Codual couldn't build the app: Garden/PlantStore.swift:3:5: error: cannot find 'Nope'";
+    const { workspace } = await acceptedWith(CRASHING_TEXT, crashingRenderer(said));
+    const failed = await settledWhere(
+      workspace,
+      (snapshot) => snapshot.details[VARIANT]?.preview?.phase === "failed",
+    );
+    expect(failed.details[VARIANT]?.preview).toEqual({
+      phase: "failed",
+      reason: "Your app doesn't build.",
+      error: "Garden/PlantStore.swift:3:5: error: cannot find 'Nope'",
+      brokenIn: "app",
+    });
+    await expect(workspace.fixDesign(VARIANT)).rejects.toThrow("isn't one Fix it can repair");
+    await workspace.close();
+  });
+
+  it("shows only the line of a crash as the app started, never what was read of it", () => {
+    const started = "The app crashed as it started: SIGABRT.";
+    const view = { ...emptyView(), previewFailed: true, previewReason: started, crashDetail: CRASH_DETAIL };
+    expect(errorOf(view)).toBe(started);
+  });
+
+  it("isn't said to be fixed when the agent's run changed nothing and it draws later", () => {
+    const image = { file: "a.png", seconds: 1 };
+    const view = { ...emptyView(), image, fixRuns: { startedBy: "you" as const, count: 1 } };
+    expect(fixStateOf(view, undefined, undefined)).toBeUndefined();
+    expect(fixStateOf({ ...view, fixCommit: "abc" }, undefined, undefined)).toEqual({
+      kind: "fixed",
+      tries: 1,
+    });
   });
 });
