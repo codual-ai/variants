@@ -1,3 +1,4 @@
+import { rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { Platform } from "@codual/variants-core";
 import type { AppFacts, FileChanges, ScreenSummary } from "@codual/variants-runner";
@@ -23,14 +24,20 @@ const SCREENS: Readonly<Record<ScreenSummary["framework"], ScreenSummary>> = {
   },
 };
 
-/** The preview job for an app whose one screen is `screen`, read from a real commit. */
+/**
+ * The preview job for an app whose one screen is `screen`, read from a real commit, with `uncommitted` edits in its
+ * folder; null deletes a file.
+ */
 async function jobOf(
   screen: ScreenSummary,
   text = "// the screen\n",
   others = {},
   drafted: FileChanges = new Map(),
+  uncommitted: FileChanges = new Map(),
 ): Promise<PreviewJob> {
   const { repo, baseCommit } = await tempRepo({ [screen.file]: text, ...others });
+  for (const [rel, edited] of uncommitted)
+    await (edited === null ? rm(path.join(repo, rel)) : writeFile(path.join(repo, rel), edited));
   const facts: AppFacts = {
     ...fakeFacts(),
     filesFor: () => [{ file: screen.file, why: "declaration" }],
@@ -42,6 +49,7 @@ async function jobOf(
     screen,
     factsCommit: baseCommit,
     commit: baseCommit,
+    rootCommit: baseCommit,
     drafted,
   });
   return code.job;
@@ -108,6 +116,37 @@ describe("previews by framework", () => {
       "App/Name.swift",
       "App/Title.swift",
     ]);
+  });
+
+  it("takes what a variant didn't change from the app as it is now, and what it changed from the variant", async () => {
+    const screen = "struct HomeView: View { var session: Session; var card: Card; var badge: Badge }\n";
+    const others = {
+      "App/Session.swift": "final class Session {}\n",
+      "App/Card.swift": "struct Card {}\n",
+      "App/Badge.swift": "struct Badge {}\n",
+    };
+    const drafted: FileChanges = new Map([["App/Card.swift", "struct Card { var isNew = true }\n"]]);
+    const uncommitted: FileChanges = new Map([
+      ["App/Session.swift", "final class Session { var user = 1 }\n"],
+      ["App/Card.swift", "struct Card { var isEdited = true }\n"],
+      ["App/Badge.swift", null],
+    ]);
+    const job = await jobOf(SCREENS.swiftui, screen, others, drafted, uncommitted);
+    expect(job.files).toEqual({
+      "App/Home.swift": screen,
+      "App/Session.swift": "final class Session { var user = 1 }\n",
+      "App/Card.swift": "struct Card { var isNew = true }\n",
+      "App/Badge.swift": "struct Badge {}\n",
+    });
+  });
+
+  it("carries the files that the user's uncommitted edits make the screen need", async () => {
+    const edited = "struct HomeView: View { var session: Session }\n";
+    const session = "final class Session {}\n";
+    const uncommitted: FileChanges = new Map([["App/Home.swift", edited]]);
+    const others = { "App/Session.swift": session };
+    const job = await jobOf(SCREENS.swiftui, "struct HomeView: View {}\n", others, new Map(), uncommitted);
+    expect(job.files).toEqual({ "App/Home.swift": edited, "App/Session.swift": session });
   });
 
   it("renders a Compose screen's @Preview from its own file", async () => {

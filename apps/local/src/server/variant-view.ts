@@ -2,7 +2,7 @@ import { COMPOSE_DEFAULT_DEVICE, DEFAULT_DEVICE, swiftCodeOnly, swiftNames } fro
 import type { AppFacts, FileChanges, ScreenSummary } from "@codual/variants-runner";
 import type { CodePart } from "./placed-regions.js";
 import type { PreviewJob } from "./previews.js";
-import { changedFiles, fileAt, workingRevision } from "./repo.js";
+import { changedFiles, fileAt, workingFile, workingRevision } from "./repo.js";
 import { platformOf } from "./snapshot.js";
 import { carriedSwift } from "./swift-sources.js";
 
@@ -19,11 +19,16 @@ export interface VariantCode {
   factsCommit: string;
   /** The variant's commit, or the tree's own commit for the original. */
   commit: string;
+  /** The commit the screen's designs grow from: what a design has otherwise, it changed. */
+  rootCommit: string;
   /** Changes over `commit` not committed yet, as a variant has them before it is accepted. */
   drafted?: FileChanges;
 }
 
-/** A variant's parts with their code, and the job that renders its screen, both read from its commit. */
+/**
+ * A variant's parts with their code, read from its commit, and the job that renders its screen. A SwiftUI screen is
+ * drawn inside the app as it is now, so only what the variant changed is taken from its commit.
+ */
 export async function variantCode(code: VariantCode): Promise<{ parts: CodePart[]; job: PreviewJob }> {
   const { repo, screen, factsCommit, commit, drafted = new Map() } = code;
   const changes = new Map<string, string | null>();
@@ -37,11 +42,8 @@ export async function variantCode(code: VariantCode): Promise<{ parts: CodePart[
     if (text !== undefined) files[file] = text;
   }
   const isSwiftUI = screen.framework === "swiftui";
-  if (isSwiftUI) {
-    Object.assign(files, changedHelpers(changes, files));
-    Object.assign(files, await carriedSwift({ repo, commit, files, drafted }));
-  }
   const app = isSwiftUI ? { root: repo, revision: await workingRevision(repo) } : undefined;
+  const drawn = isSwiftUI ? await swiftFiles(code, files, changes) : files;
   return {
     parts: facts.parts(screen.id).map(({ id, label, span }) => ({
       id,
@@ -52,9 +54,41 @@ export async function variantCode(code: VariantCode): Promise<{ parts: CodePart[
       screen: screen.id,
       platform: platformOf(screen),
       ...(app !== undefined && { app }),
-      ...jobFor(screen, files),
+      ...jobFor(screen, drawn),
     },
   };
+}
+
+/** The Swift files a screen is drawn from: its own, the changed ones they use, and the app's that those need. */
+async function swiftFiles(
+  { repo, commit, rootCommit, drafted = new Map() }: VariantCode,
+  screenFiles: Readonly<Record<string, string>>,
+  changes: ReadonlyMap<string, string | null>,
+): Promise<Record<string, string>> {
+  const changed = new Set([...(await changedFiles(repo, rootCommit, commit)), ...drafted.keys()]);
+  // The user's edits come first, as they can make the screen need other files.
+  const current = await inAppNow(repo, screenFiles, changed);
+  const files = { ...current, ...changedHelpers(changes, current) };
+  return inAppNow(repo, { ...files, ...(await carriedSwift({ repo, commit, files, drafted })) }, changed);
+}
+
+/**
+ * The files as the app has them now, uncommitted edits included, except those the design `changed`. An older copy would
+ * look like the design's own change, and everything using it would be compiled again.
+ */
+async function inAppNow(
+  repo: string,
+  files: Readonly<Record<string, string>>,
+  changed: ReadonlySet<string>,
+): Promise<Record<string, string>> {
+  const now = await Promise.all(
+    Object.entries(files).map(async ([rel, text]) => {
+      const current = changed.has(rel) ? text : await workingFile(repo, rel);
+      // A file the user has deleted since stays as it was, for a screen that still needs it.
+      return [rel, current ?? text] as const;
+    }),
+  );
+  return Object.fromEntries(now);
 }
 
 /**
