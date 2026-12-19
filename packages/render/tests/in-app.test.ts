@@ -63,6 +63,16 @@ async function app() {
   return { root, build, design: { root, entry: "App/Home.swift", view: "Home", files } };
 }
 
+/** Adds or replaces files of the app, as if it had been built with them. */
+async function writeInApp(build: AppBuild, root: string, files: Readonly<Record<string, string>>) {
+  const modules = new Map(build.moduleOf);
+  for (const [rel, text] of Object.entries(files)) {
+    await writeFile(path.join(root, rel), text);
+    modules.set(path.join(root, rel), rel.startsWith("Kit/") ? "Kit" : "My");
+  }
+  build.moduleOf = modules;
+}
+
 /** The design's own sources as they were compiled, in order, without the file that makes the screen. */
 async function compiled(build: AppBuild, design: Design) {
   const library = await buildDesign(build, design, await tempDir(), signal);
@@ -108,6 +118,74 @@ describe("a design's library", () => {
     await writeFile(path.join(design.root, "Kit/Card.swift"), card);
     const files = { ...design.files, "Kit/Badge.swift": badge, "Kit/Card.swift": card };
     expect(namesIn(await compiled(build, { ...design, files }))).toContain("Kit/Card.swift");
+  });
+
+  it("leaves out the page the screen opens from, though the screen uses something else in its file", async () => {
+    await fakeCompiler();
+    const { build, design } = await app();
+    const page = `typealias Opener = () -> Void
+struct Page: View { var body: some View { Home() } }
+extension Page { var home: Home { Home() } }
+#Preview { Page() }
+`;
+    const screen = SCREEN.replace("{ var", "{ var opener: Opener?; var");
+    await writeInApp(build, design.root, { "App/Page.swift": page });
+    const files = { ...design.files, [design.entry]: screen, "App/Page.swift": page };
+    expect(namesIn(await compiled(build, { ...design, files }))).toEqual(["App/Home.swift"]);
+  });
+
+  it.each([
+    [
+      "an extension of a type that isn't the app's",
+      "Text(title).font(.card)",
+      "extension Font { static var card: Font { .system(size: Badge.size) } }",
+    ],
+    [
+      "a value whose code goes on after a brace",
+      "Text(title)",
+      'let title = ["a"].map { $0 }.joined(separator: Badge.name)',
+    ],
+    [
+      "an extension of a type another file has a private one of",
+      "Text(title).font(.card)",
+      "extension Font { static var card: Font { .system(size: Badge.size) } }",
+      "private enum Font {}",
+    ],
+    [
+      "a function after an import of one type",
+      "Text(title())",
+      "import struct Foundation.Date\nfunc title() -> String { Badge.name }",
+    ],
+    ["the second of two values", "Text(title)", 'let prefix = "a", title = Badge.name'],
+  ])("has a file used only for %s", async (_, body, helper, other = OTHER) => {
+    await fakeCompiler();
+    const { build, design } = await app();
+    await writeInApp(build, design.root, { "Kit/Helper.swift": helper, "App/Other.swift": other });
+    const files = {
+      ...design.files,
+      [design.entry]: SCREEN.replace("Card()", body),
+      "Kit/Helper.swift": helper,
+      "App/Other.swift": other,
+      "Kit/Badge.swift": BADGE.replace("EmptyView()", "Color.red"),
+    };
+    expect(namesIn(await compiled(build, { ...design, files }))).toContain("Kit/Helper.swift");
+  });
+
+  it("has what the rest of a compiled file uses, so all of it is built with the change", async () => {
+    await fakeCompiler();
+    const { build, design } = await app();
+    const card = `${CARD}struct Deck: View { var body: some View { Shelf(Badge()) } }\n`;
+    const shelf = "struct Shelf: View { init(_ badge: Badge) {}; var body: some View { EmptyView() } }\n";
+    await writeInApp(build, design.root, { "Kit/Card.swift": card, "Kit/Shelf.swift": shelf });
+    const badge = BADGE.replace("EmptyView()", "Color.red");
+    const files = {
+      ...design.files,
+      "Kit/Card.swift": card,
+      "Kit/Shelf.swift": shelf,
+      "Kit/Badge.swift": badge,
+    };
+    const names = namesIn(await compiled(build, { ...design, files }));
+    expect(names).toEqual(["App/Home.swift", "Kit/Badge.swift", "Kit/Card.swift", "Kit/Shelf.swift"]);
   });
 
   it("leaves out files that use the same names as the screen's private or inner types", async () => {
