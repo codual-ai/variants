@@ -2,6 +2,7 @@ import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { harnessTemplate } from "../harness-folder.js";
 import type { AppSource, RenderJob, VariantInput } from "../job.js";
+import type { RenderStep } from "../renderer.js";
 import { type AppBuild, appOf, projectFolders } from "./app-build.js";
 import { buildDesign, removeDesigns } from "./design-library.js";
 import { viewName } from "./screen-entry.js";
@@ -25,13 +26,19 @@ export interface InAppDesign {
 export type BuildInApp = (source: AppSource, job: RenderJob, variant: VariantInput) => Promise<InAppDesign>;
 
 /** Builds an app once for each revision of its files. A build is kept on disk too; a failure only until this stops. */
-export function inAppBuilder(folder: string, signal: AbortSignal): BuildInApp {
+export function inAppBuilder(
+  folder: string,
+  signal: AbortSignal,
+  onStep: (step: RenderStep) => void,
+): BuildInApp {
   const builds = new Map<string, Promise<AppBuild | undefined>>();
   let builtRevision: string | undefined;
   let host: Promise<string> | undefined;
 
+  const onBuild = () => onStep("building");
   const buildOf = (projectFolder: string, revision: string) => {
-    const build = builds.get(projectFolder) ?? appOf(projectFolder, { cacheDir: folder, revision, signal });
+    const build =
+      builds.get(projectFolder) ?? appOf(projectFolder, { cacheDir: folder, revision, signal, onBuild });
     builds.set(projectFolder, build);
     return build;
   };
@@ -59,7 +66,10 @@ export function inAppBuilder(folder: string, signal: AbortSignal): BuildInApp {
   };
 
   return async (source, job, variant) => {
+    onStep("preparing");
     const app = await appFor(source, job.entry);
+    // Again, as the app may have been built in between.
+    onStep("preparing");
     host ??= prepareHost(folder, signal).catch((error: unknown) => {
       // So the next preview builds it again.
       host = undefined;

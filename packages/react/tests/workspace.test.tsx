@@ -363,9 +363,9 @@ describe("VariantsWorkspace", () => {
     const android = screen.getByRole("menuitemradio", { name: /Android/ });
     expect(android).toHaveTextContent("On the way");
     await user.click(android);
-    // Not drawn yet on Android: the phone shows its placeholder, and the line under it says the same.
+    // Not drawn yet on Android: the phone shows why.
     expect(screen.queryByRole("img", { name: "Warm minimal" })).not.toBeInTheDocument();
-    for (const line of within(preview()).getAllByText("Preview in line")) expect(line).toBeVisible();
+    expect(within(preview()).getByText("Preview in line")).toBeVisible();
   });
 });
 

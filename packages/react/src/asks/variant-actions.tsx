@@ -1,3 +1,4 @@
+import { RefreshCw } from "lucide-react";
 import type { Ref } from "react";
 import { Button } from "../ui/button.js";
 import { cn } from "../ui/cn.js";
@@ -21,6 +22,24 @@ export function RedoButton({ off, onRedo }: RedoProps) {
     <Tooltip content={off ?? REDO_TIP}>
       <Button variant="outline" {...unless(off, onRedo)} className={BAR_BUTTON}>
         Redo
+      </Button>
+    </Tooltip>
+  );
+}
+
+const REBUILD_TIP = "Rebuild app. For a preview that looks out of date.";
+
+/** Rebuild app: builds the user's app again, for a change Codual can't see, and draws the previews inside it. */
+export function RebuildButton({ onRebuildApp }: { readonly onRebuildApp: () => void }) {
+  return (
+    <Tooltip content={REBUILD_TIP}>
+      <Button
+        variant="ghost"
+        aria-label="Rebuild app"
+        onClick={onRebuildApp}
+        className={cn(BAR_BUTTON, "w-8 px-0")}
+      >
+        <RefreshCw aria-hidden className="size-3.5" />
       </Button>
     </Tooltip>
   );

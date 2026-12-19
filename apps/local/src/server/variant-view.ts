@@ -2,7 +2,7 @@ import { COMPOSE_DEFAULT_DEVICE, DEFAULT_DEVICE, swiftCodeOnly, swiftNames } fro
 import type { AppFacts, FileChanges, ScreenSummary } from "@codual/variants-runner";
 import type { CodePart } from "./placed-regions.js";
 import type { PreviewJob } from "./previews.js";
-import { changedFiles, fileAt, workingFile, workingRevision } from "./repo.js";
+import { changedFiles, fileAt, workingFile } from "./repo.js";
 import { platformOf } from "./snapshot.js";
 import { carriedSwift } from "./swift-sources.js";
 
@@ -21,6 +21,8 @@ export interface VariantCode {
   commit: string;
   /** The commit the screen's designs grow from: what a design has otherwise, it changed. */
   rootCommit: string;
+  /** What the app's files are now, for a screen drawn inside the app. */
+  appRevision: string | null;
   /** Changes over `commit` not committed yet, as a variant has them before it is accepted. */
   drafted?: FileChanges;
 }
@@ -30,7 +32,7 @@ export interface VariantCode {
  * drawn inside the app as it is now, so only what the variant changed is taken from its commit.
  */
 export async function variantCode(code: VariantCode): Promise<{ parts: CodePart[]; job: PreviewJob }> {
-  const { repo, screen, factsCommit, commit, drafted = new Map() } = code;
+  const { repo, screen, factsCommit, commit, appRevision, drafted = new Map() } = code;
   const changes = new Map<string, string | null>();
   for (const rel of await changedFiles(repo, factsCommit, commit))
     changes.set(rel, (await fileAt(repo, commit, rel)) ?? null);
@@ -42,7 +44,6 @@ export async function variantCode(code: VariantCode): Promise<{ parts: CodePart[
     if (text !== undefined) files[file] = text;
   }
   const isSwiftUI = screen.framework === "swiftui";
-  const app = isSwiftUI ? { root: repo, revision: await workingRevision(repo) } : undefined;
   const drawn = isSwiftUI ? await swiftFiles(code, files, changes) : files;
   return {
     parts: facts.parts(screen.id).map(({ id, label, span }) => ({
@@ -53,7 +54,7 @@ export async function variantCode(code: VariantCode): Promise<{ parts: CodePart[
     job: {
       screen: screen.id,
       platform: platformOf(screen),
-      ...(app !== undefined && { app }),
+      ...(appRevision !== null && { app: { root: repo, revision: appRevision } }),
       ...jobFor(screen, drawn),
     },
   };

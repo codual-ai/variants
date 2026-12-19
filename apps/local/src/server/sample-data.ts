@@ -21,6 +21,13 @@ interface Need {
   failed: SampleRequest["failed"];
 }
 
+interface ImproveOptions {
+  /** Whether the screen is still open, so its sample data is worth writing. */
+  isOpen: () => boolean;
+  /** Told as the agent starts writing, before each try. */
+  onWrite: () => void;
+}
+
 /**
  * The sample data SwiftUI screens are drawn with when their own files have no preview Codual can use. The user's agent
  * writes it, for one screen at a time. It's kept in `dir`, outside the app, and only written again once it stops working.
@@ -81,14 +88,14 @@ export class SampleData {
    * Has the agent write the sample data the screen needs, once it's the screen's turn and while `isOpen` holds.
    * Resolves with whether to draw the screen again: with new data, or without the data that didn't work.
    */
-  improve(screen: ScreenSummary, isOpen: () => boolean): Promise<boolean> {
+  improve(screen: ScreenSummary, options: ImproveOptions): Promise<boolean> {
     const need = this.#needs.get(screen.id);
     if (need === undefined) return Promise.resolve(false);
     // Taken, so a second call for the same drawing has nothing to do.
     this.#needs.delete(screen.id);
     this.#improving.add(screen.id);
     const improving = this.#lastTurn
-      .then(() => this.#improve(screen, need, isOpen))
+      .then(() => this.#improve(screen, need, options))
       .catch((error: unknown) => {
         if (this.#closing.signal.aborted) return false;
         throw error;
@@ -103,7 +110,11 @@ export class SampleData {
     this.#closing.abort();
   }
 
-  async #improve(screen: ScreenSummary, { revision, failed }: Need, isOpen: () => boolean): Promise<boolean> {
+  async #improve(
+    screen: ScreenSummary,
+    { revision, failed }: Need,
+    { isOpen, onWrite }: ImproveOptions,
+  ): Promise<boolean> {
     await rm(this.#fileOf(screen.id), { force: true });
     let lastFailed = failed;
     for (let left = this.#triesLeft(screen.id, revision); left > 0; left -= 1) {
@@ -111,6 +122,7 @@ export class SampleData {
       this.#tries.set(screen.id, { revision, count: MAX_SAMPLE_TRIES - left + 1 });
       const { file, name: view } = screen;
       const request = { repo: this.repo, file, view, previewName: SAMPLE_PREVIEW, failed: lastFailed };
+      onWrite();
       const code = await this.write(request, this.#closing.signal);
       if (isUsable(code, view)) {
         await this.#save(screen.id, code);

@@ -92,8 +92,12 @@ export function snapshotOf(input: SnapshotInput): Snapshot {
         view === undefined || variant.parent === null
           ? undefined
           : selfFixOf(view, input.fixingError(variant.id), unfixedCopyOf(screenState, variant.id, input));
-      // A picture from before its last preview failed, or while it's being fixed, isn't the design as it is now.
-      const isOutdated = view?.previewFailed === true || (selfFix !== undefined && selfFix.kind !== "fixed");
+      const live = input.livePreview(variant.id);
+      // A picture kept while the design is drawn again or fixed, or after that failed, isn't the design as it is now.
+      const isOutdated =
+        live !== undefined ||
+        view?.previewFailed === true ||
+        (selfFix !== undefined && selfFix.kind !== "fixed");
       const image = isOutdated ? null : (view?.image ?? null);
       const shown = {
         id: screen.id,
@@ -111,13 +115,7 @@ export function snapshotOf(input: SnapshotInput): Snapshot {
           isFixing,
           screens: { [platform]: [shown] },
           seconds: view?.seconds ?? null,
-          ...previewOf(
-            variant,
-            image !== null,
-            view,
-            input.livePreview(variant.id),
-            input.isOutOfTries(variant.id),
-          ),
+          ...previewOf(variant, image !== null, view, live, input.isOutOfTries(variant.id)),
           ...(selfFix !== undefined && { selfFix }),
         },
       ];

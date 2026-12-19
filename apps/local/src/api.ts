@@ -43,6 +43,7 @@ export const API = {
   unqueue: "/api/queue/remove",
   retryPreview: "/api/preview/retry",
   fixDesign: "/api/preview/fix",
+  rebuildApp: "/api/app/rebuild",
   previews: "/api/previews/",
 } as const;
 
@@ -79,14 +80,31 @@ const previewScreenSchema = z.strictObject({
   layoutNote: z.string().min(1).exactOptional(),
 });
 
+const previewStepSchema = z.strictObject({
+  name: z.enum(["waiting", "starting", "building", "preparing", "opening", "writing", "drawing"]),
+  startedAt: z.number().nonnegative(),
+  /** About how long it takes; left out when it isn't known, such as for an app's first build. */
+  expectedMs: z.number().positive().optional(),
+});
+export type PreviewStep = z.infer<typeof previewStepSchema>;
+export type PreviewStepName = PreviewStep["name"];
+
 /**
  * Where a variant's preview is, live: waiting its turn, being drawn, waiting for its sample data, held up by another
  * Codual process on the simulator, drawn, or failed. Only drawn and failed are ever saved.
  */
 export const previewPhaseSchema = z.discriminatedUnion("phase", [
-  z.strictObject({ phase: z.literal("waiting"), position: z.int().min(1) }),
-  z.strictObject({ phase: z.literal("drawing"), startedAt: z.number().nonnegative() }),
-  z.strictObject({ phase: z.literal("writing") }),
+  z.strictObject({
+    phase: z.literal("waiting"),
+    position: z.int().min(1),
+    step: previewStepSchema.optional(),
+  }),
+  z.strictObject({
+    phase: z.literal("drawing"),
+    startedAt: z.number().nonnegative(),
+    step: previewStepSchema.optional(),
+  }),
+  z.strictObject({ phase: z.literal("writing"), step: previewStepSchema.optional() }),
   z.strictObject({ phase: z.literal("blocked"), reason: z.string().min(1) }),
   z.strictObject({ phase: z.literal("ready") }),
   z.strictObject({

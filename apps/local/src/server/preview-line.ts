@@ -69,6 +69,16 @@ export class PreviewLine {
     return this.#drawing?.key === key ? this.#drawing.startedAt : undefined;
   }
 
+  /** When the preview being drawn now started; undefined when none is. */
+  get drawingSince(): number | undefined {
+    return this.#drawing?.startedAt;
+  }
+
+  /** Settles once the preview being drawn now is done; undefined when none is. */
+  get drawing(): Promise<void> | undefined {
+    return this.#drawing?.done;
+  }
+
   /** Drops what is waiting and settles once the preview being drawn is done. */
   close(): Promise<void> {
     this.#isClosed = true;

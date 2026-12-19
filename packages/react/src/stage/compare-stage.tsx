@@ -6,8 +6,7 @@ import { cn } from "../ui/cn.js";
 import { StarButton, type StarProps } from "../ui/star-button.js";
 import { previewStatus } from "../variant-state.js";
 import { Phone } from "./phone.js";
-import { PreviewPlaceholder } from "./preview-placeholder.js";
-import { PreviewFailure, PreviewProgress } from "./preview-status.js";
+import { PhoneStatus, PreviewFailure } from "./preview-status.js";
 import { PHONE_ASPECT, WHOLE_SCOPE_OUTLINE } from "./stage.js";
 
 /** Both phones' height: their row's, which the names, status lines and buttons leave, or what its width allows. */
@@ -78,13 +77,17 @@ function Design({ design, platform, phoneClass }: DesignProps) {
           image={details?.screens[platform]?.[0]?.image ?? null}
           height={PHONE_HEIGHT}
           alt={name}
-          placeholder={<PreviewPlaceholder status={status} size="phone" />}
+          placeholder={<PhoneStatus status={status} />}
           className={cn("shadow-variants-phone", phoneClass)}
         />
       </div>
       <div className="max-w-full">
-        <PreviewFailure status={status} diffUrl={undefined} onLoadAgain={undefined} />
-        <PreviewProgress status={status} />
+        <PreviewFailure
+          status={status}
+          diffUrl={undefined}
+          onLoadAgain={undefined}
+          onRebuildApp={undefined}
+        />
       </div>
     </div>
   );

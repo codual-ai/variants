@@ -1,5 +1,5 @@
 import type { Platform, Variant } from "@codual/variants-core/browser";
-import type { SelfFix, VariantDetails } from "./types.js";
+import type { PreviewStep, SelfFix, VariantDetails } from "./types.js";
 
 /**
  * Where a variant's preview is on one platform, as the card and the phone both say it: still being written, waiting
@@ -9,9 +9,9 @@ import type { SelfFix, VariantDetails } from "./types.js";
  */
 export type PreviewStatus =
   | { readonly kind: "drafting" }
-  | { readonly kind: "waiting"; readonly position: number }
-  | { readonly kind: "drawing"; readonly startedAt: number }
-  | { readonly kind: "writing" }
+  | { readonly kind: "waiting"; readonly position: number; readonly step?: PreviewStep | undefined }
+  | { readonly kind: "drawing"; readonly startedAt: number; readonly step?: PreviewStep | undefined }
+  | { readonly kind: "writing"; readonly step?: PreviewStep | undefined }
   | { readonly kind: "blocked"; readonly reason: string }
   | { readonly kind: "fixing"; readonly error: string }
   | {
@@ -61,11 +61,11 @@ export function previewStatus(
   const preview = details?.preview;
   switch (preview?.phase) {
     case "waiting":
-      return { kind: "waiting", position: preview.position };
+      return { kind: "waiting", position: preview.position, step: preview.step };
     case "drawing":
-      return { kind: "drawing", startedAt: preview.startedAt };
+      return { kind: "drawing", startedAt: preview.startedAt, step: preview.step };
     case "writing":
-      return { kind: "writing" };
+      return { kind: "writing", step: preview.step };
     case "blocked":
       return { kind: "blocked", reason: preview.reason };
     case "failed":
@@ -81,6 +81,9 @@ export function previewStatus(
       return { kind: "waiting", position: 1 };
   }
 }
+
+/** Whether there's no preview because the user's own app is broken, which is said with Rebuild app beside it. */
+export const isAppBroken = (status: PreviewStatus) => status.kind === "failed" && status.brokenIn === "app";
 
 /** Whether a status means something is still happening, so a spinner shows. */
 export const isBusy = (status: PreviewStatus) =>

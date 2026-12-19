@@ -53,6 +53,8 @@ export interface AppBuildOptions {
   cacheDir: string;
   revision: string;
   signal: AbortSignal;
+  /** Told before the app is built, as it isn't when the last build still holds. */
+  onBuild: () => void;
 }
 
 /**
@@ -62,7 +64,7 @@ export interface AppBuildOptions {
  */
 export async function appOf(
   folder: string,
-  { cacheDir, revision, signal }: AppBuildOptions,
+  { cacheDir, revision, signal, onBuild }: AppBuildOptions,
 ): Promise<AppBuild | undefined> {
   const derivedData = path.join(cacheDir, "apps", `${path.basename(folder)}-${digestOf(folder)}`);
   const note = path.join(derivedData, BUILD_NOTE);
@@ -72,6 +74,7 @@ export async function appOf(
   if (saved !== undefined) return saved.app;
   // A build that fails or is stopped leaves files of its own, so the last note no longer holds.
   await rm(note, { force: true });
+  onBuild();
   const app = await buildApp(folder, derivedData, signal);
   await mkdir(derivedData, { recursive: true });
   await saveBuild(note, madeFrom, { app });

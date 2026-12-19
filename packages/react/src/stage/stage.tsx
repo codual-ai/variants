@@ -4,14 +4,13 @@ import type { Rect, VariantDetails } from "../types.js";
 import { cn } from "../ui/cn.js";
 import { previewStatus } from "../variant-state.js";
 import { Phone } from "./phone.js";
-import { PreviewPlaceholder } from "./preview-placeholder.js";
-import { PreviewProgress } from "./preview-status.js";
+import { PhoneStatus } from "./preview-status.js";
 import { Regions } from "./regions.js";
 
 /** A phone screen's height over its width. */
 export const PHONE_ASPECT = "844 / 390";
 
-/** The phone fills the height left under the bar, but for the status line's room below it; never wider than its side. */
+/** The phone fills the height left under the bar; never wider than its side. */
 const PHONE_HEIGHT = `min(100cqh, calc((100cqw - 48px) * ${PHONE_ASPECT}))`;
 
 /** Outlines the phone while the ask box's whole-screen chip is pointed at. */
@@ -31,28 +30,26 @@ export interface StageProps {
   readonly bar: ReactNode;
 }
 
-/** The previewed variant on a big phone, its name and actions above, and what its preview is doing below it. */
+/** The previewed variant on a big phone, its name and actions above. */
 export function Stage({ variant, details, platform, bar, ...selector }: StageProps) {
   const screen = details?.screens[platform]?.[0];
   const status = previewStatus(variant, details, platform);
   return (
     <section aria-label="Preview" className="variants-dots flex min-h-0 min-w-0 flex-col bg-variants-canvas">
       {bar}
-      <div className="relative min-h-0 flex-1 pb-6 [container-type:size]">
+      <div className="min-h-0 flex-1 pb-6 [container-type:size]">
         <div className="flex size-full items-center justify-center">
           <Phone
             platform={platform}
             image={screen?.image ?? null}
             height={PHONE_HEIGHT}
             alt={shownName(variant, details)}
-            placeholder={<PreviewPlaceholder status={status} size="phone" />}
+            placeholder={<PhoneStatus status={status} />}
             className={cn("shadow-variants-phone", WHOLE_SCOPE_OUTLINE)}
           >
-            {screen !== undefined && <Regions screen={screen} {...selector} />}
+            {/* Nothing to select until there's a picture. */}
+            {screen !== undefined && screen.image !== null && <Regions screen={screen} {...selector} />}
           </Phone>
-        </div>
-        <div className="absolute inset-x-6 bottom-0.5">
-          <PreviewProgress status={status} />
         </div>
       </div>
     </section>
