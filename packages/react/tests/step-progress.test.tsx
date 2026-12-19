@@ -56,6 +56,12 @@ describe("a preview on its way", () => {
     expect(bar).not.toHaveAttribute("aria-valuenow");
     expect(preview()).toHaveTextContent("The first build usually takes a few minutes");
   });
+
+  it("says its place in line while others go first", async () => {
+    await showing({ phase: "waiting", position: 2, step: { name: "waiting", startedAt: Date.now() } });
+    expect(preview()).toHaveTextContent("Finishing another preview");
+    expect(preview()).toHaveTextContent("Preview in line · 2nd");
+  });
 });
 
 describe("a screen with no picture", () => {

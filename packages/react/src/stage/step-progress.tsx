@@ -47,8 +47,14 @@ function sayTimeLeft(ms: number): string {
   return minutes === 1 ? "About a minute left" : `About ${minutes} minutes left`;
 }
 
-/** The step a preview is at, a bar that fills as it goes, and about how long is left. */
-export function StepProgress({ step }: { readonly step: PreviewStep }) {
+interface StepProgressProps {
+  readonly step: PreviewStep;
+  /** The preview's place in line, said instead of how long is left. */
+  readonly place: string | undefined;
+}
+
+/** The step a preview is at, a bar that fills as it goes, and about how long is left or its place in line. */
+export function StepProgress({ step, place }: StepProgressProps) {
   const estimate = estimateStep(step, useNow());
   const percent = estimate.kind === "estimated" ? Math.round(estimate.share * 100) : undefined;
   return (
@@ -69,7 +75,9 @@ export function StepProgress({ step }: { readonly step: PreviewStep }) {
           style={percent === undefined ? undefined : { width: `${percent}%` }}
         />
       </div>
-      <span className="text-variants-meta text-balance tabular-nums">{sayEstimate(step, estimate)}</span>
+      <span className="text-variants-meta text-balance tabular-nums">
+        {place ?? sayEstimate(step, estimate)}
+      </span>
     </>
   );
 }

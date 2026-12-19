@@ -77,6 +77,7 @@ function CopyErrorButton({ error }: { readonly error: string }) {
 export function PhoneStatus({ status }: { readonly status: PreviewStatus }) {
   const isSlow = useIsSlowPreview(status);
   const step = "step" in status ? status.step : undefined;
+  const place = status.kind === "waiting" && status.position > 1 ? statusLabel(status) : undefined;
   const isSaidAbove = status.kind === "failed" || status.kind === "fixing";
   return (
     <div className="flex size-full flex-col items-center justify-center gap-2 bg-muted px-6 text-center text-variants-body text-muted-foreground">
@@ -88,7 +89,7 @@ export function PhoneStatus({ status }: { readonly status: PreviewStatus }) {
           </span>
         </>
       ) : (
-        <StepProgress step={step} />
+        <StepProgress step={step} place={place} />
       )}
     </div>
   );

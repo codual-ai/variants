@@ -26,6 +26,7 @@ import {
   MAX_QUEUED,
   type PreviewPhase,
   type PreviewStep,
+  type PreviewStepName,
   type SavedReference,
   type StartedAsk,
   type WordedAsk,
@@ -72,6 +73,8 @@ export const START_GONE = "The design this ask starts from is gone, so it didn't
 export const PICTURES_GONE = "Codual can't find this ask's pictures any more, so it didn't run.";
 export const QUEUE_NOT_SAVED = "Codual couldn't save to disk, so the queue waits. Press Start to try again.";
 const SIMULATOR_HELD = "another Codual window is using it";
+/** The steps that draw one preview; the others get the simulator and the app ready for every preview. */
+const ONE_PREVIEWS_STEPS: ReadonlySet<PreviewStepName> = new Set(["preparing", "drawing"]);
 const STOPPED_BY_YOU = "You stopped this ask.";
 const CANT_FIX = "This design isn't one Fix it can repair now.";
 /** A fix keeps the whole design as it is. */
@@ -262,7 +265,11 @@ export class Asking {
   #drawingStep(screen: ScreenSummary, startedAt: number): PreviewStep | undefined {
     const { previews } = this.options;
     const step = previews.step(platformOf(screen));
-    if (step !== undefined || screen.framework !== "swiftui") return step;
+    if (step !== undefined) {
+      const isAnothers = step.startedAt < startedAt && ONE_PREVIEWS_STEPS.has(step.name);
+      return isAnothers ? { name: "waiting", startedAt: step.startedAt } : step;
+    }
+    if (screen.framework !== "swiftui") return undefined;
     return { name: "preparing", startedAt, expectedMs: previews.times.expected("preparing") };
   }
 

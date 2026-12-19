@@ -290,6 +290,65 @@ describe("previews that never finished", () => {
     }
   });
 
+  it.each([
+    ["drawing", "waiting"],
+    ["building", "building"],
+  ] as const)("while the renderer is %s for a background preview, says it's %s", async (step, said) => {
+    const app = await appRepo();
+    const workDir = await tempDir();
+    const { renderer } = fakeRenderer();
+    let finish = () => {};
+    const finished = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const previews = new Previews(
+      (_platform, { onStep }) => {
+        const slow: Renderer = {
+          ...renderer,
+          async *render(job) {
+            onStep(step);
+            await finished;
+            yield* renderer.render(job);
+          },
+        };
+        return slow;
+      },
+      path.join(workDir, "previews"),
+    );
+    const background = previews.render({
+      screen: "Other.tsx#Other",
+      component: "Other",
+      device: "iPhone 16",
+      platform: "react-native",
+      entry: "Other.tsx",
+      files: { "Other.tsx": "export default function Other() {}" },
+    });
+    await vi.waitFor(() => expect(previews.step("react-native")?.startedAt).toBeLessThan(Date.now()));
+    const runs = fakeRuns(app.repo);
+    const workspace = await Workspace.create({
+      repo: app.repo,
+      workDir,
+      facts: fakeFacts(),
+      factsProvider: { readApp: async () => fakeFacts() },
+      store: new Store(workDir),
+      previews,
+      references: new SavedReferences(path.join(workDir, "references")),
+      startRun: runs.startRun,
+      project: { name: "sample", agent: "Coding agent" },
+    });
+    try {
+      const drawing = await settledWhere(
+        workspace,
+        (snapshot) => phaseOf(snapshot, "original") === "drawing",
+      );
+      expect(drawing.details.original?.preview).toMatchObject({ step: { name: said } });
+    } finally {
+      finish();
+      await background;
+      await workspace.close();
+    }
+  });
+
   it("fails a preview that never settles once its time runs out, and starts the renderer afresh", async () => {
     const app = await appRepo();
     const workDir = await tempDir();
