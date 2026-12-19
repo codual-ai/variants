@@ -23,4 +23,13 @@ describe("readableScreenName", () => {
     ]);
     expect([...names.values()]).toEqual(["PDFReaderView", "ReaderView", "Settings"]);
   });
+
+  it("shows a host's names as they are, and the code name of another that would read the same", () => {
+    const names = readableScreenNames([
+      { id: "a", name: "HomeFeedView", givenName: "Reader" },
+      { id: "b", name: "ReaderView" },
+      { id: "c", name: "SettingsScreen", givenName: "SettingsView" },
+    ]);
+    expect([...names.values()]).toEqual(["Reader", "ReaderView", "SettingsView"]);
+  });
 });

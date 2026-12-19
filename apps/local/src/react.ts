@@ -7,6 +7,7 @@ export type {
   PreviewStep,
   ShownDesign,
   VariantsModel,
+  VariantsModelOptions,
   VariantsSnapshot,
   VariantsSource,
 } from "@codual/variants-react";

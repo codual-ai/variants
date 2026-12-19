@@ -1,20 +1,26 @@
 import { act, render, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { shownDesign, useVariantsModel, VariantsPanel, type VariantsSource } from "../src/index.js";
+import {
+  shownDesign,
+  useVariantsModel,
+  type VariantsModelOptions,
+  VariantsPanel,
+  type VariantsSource,
+} from "../src/index.js";
 import { acmeSnapshot, fakeSource } from "./helpers/acme.js";
 import { card } from "./helpers/render.js";
 import { roundFrom, workspaceOf } from "./helpers/rounds.js";
 
-interface HostProps {
+interface HostProps extends VariantsModelOptions {
   readonly source: VariantsSource;
   readonly isLive?: boolean;
   readonly hasSendInCorner?: boolean;
 }
 
 /** A host that draws its own phone beside the panel, with its own control in the ask box. */
-function Host({ source, isLive = false, ...panel }: HostProps) {
-  const model = useVariantsModel(source);
+function Host({ source, nameOfScreen, isLive = false, ...panel }: HostProps) {
+  const model = useVariantsModel(source, { nameOfScreen });
   const design = shownDesign(model);
   return (
     <>
@@ -147,6 +153,23 @@ describe("the panel on its own", () => {
     await user.keyboard("{Enter}");
     expect(source.open).toHaveBeenLastCalledWith("home");
     expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+  });
+
+  it("calls screens what the host calls them, found by that name or their code's", async () => {
+    const { source } = fakeSource();
+    const user = userEvent.setup();
+    const names = new Map([
+      ["paywall", "Go premium"],
+      ["home", "Today"],
+    ]);
+    render(<Host source={source} nameOfScreen={(id) => names.get(id)} />);
+    expect(hostPhone()).toHaveTextContent("Go premium");
+    await user.click(screen.getByRole("button", { name: "Screen: Go premium" }));
+    for (const query of ["today", "hom"]) {
+      await user.clear(screen.getByRole("combobox"));
+      await user.keyboard(query);
+      expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["Today"]);
+    }
   });
 
   it("names a flow as one in the ask's line", () => {
