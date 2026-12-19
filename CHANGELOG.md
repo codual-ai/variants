@@ -8,6 +8,7 @@ and versions follow [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - Some SwiftUI previews said the screen's code didn't build when it did.
+- Two copies of Codual Variants could start on one project at the same moment after a crash.
 
 ## 0.9.0 - 2026-12-19
 

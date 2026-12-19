@@ -1,7 +1,7 @@
 import { readdir, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { lockHarness, NO_WAIT, reclaimStaleLock } from "../src/host-lock.js";
+import { lockHarness, NO_WAIT, removeStaleLock } from "../src/host-lock.js";
 import { tempDir } from "./helpers/temp.js";
 
 // Within one test process, the lock's owner is always running, so a second claim waits unless told not to.
@@ -67,15 +67,28 @@ describe("lockHarness", () => {
   });
 });
 
-describe("reclaiming a stale lock", () => {
+describe("removing a stale lock", () => {
   it("never removes a fresh lock another host took after the dead owner was seen", async () => {
     const root = await tempDir();
     const lock = path.join(root, "host.lock");
     // Host B saw owner 999999999 dead, but host A reclaimed it first and now holds a fresh lock.
     await writeFile(lock, String(process.pid));
-    await reclaimStaleLock(lock, "999999999");
+    await removeStaleLock(lock, "999999999");
     expect(await readFile(lock, "utf8")).toBe(String(process.pid));
     expect((await readdir(root)).sort()).toEqual(["host.lock"]);
+  });
+
+  it("leaves the lock to the process already removing it, unless that one has ended", async () => {
+    const root = await tempDir();
+    const lock = path.join(root, "host.lock");
+    await writeFile(lock, "999999999");
+    await writeFile(`${lock}.removal`, String(process.pid));
+    expect(await removeStaleLock(lock, "999999999")).toBe(false);
+    await expect(lockHarness(root, NO_WAIT)).rejects.toThrow("still using");
+    expect((await readdir(root)).sort()).toEqual(["host.lock", "host.lock.removal"]);
+    await writeFile(`${lock}.removal`, "999999999");
+    await (await lockHarness(root))();
+    expect(await readdir(root)).toEqual([]);
   });
 
   it("lets exactly one of two hosts reclaim a dead owner's lock at the same time", async () => {

@@ -8,12 +8,12 @@ export async function waitForExit(pid: number, signal: AbortSignal): Promise<num
   return Date.now();
 }
 
+/** Whether a process with this pid is running; one this user may not signal is running too. */
 export function isRunning(pid: number): boolean {
   try {
     process.kill(pid, 0);
     return true;
   } catch (error) {
-    // Running, as another user's process.
     return error instanceof Error && "code" in error && error.code === "EPERM";
   }
 }
