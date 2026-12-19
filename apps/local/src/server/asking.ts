@@ -721,7 +721,7 @@ export class Asking {
     const screenState = state.screens[screenId];
     if (screen === undefined) return;
     const commit = screenState?.rootCommit ?? factsCommit;
-    const { job } = await variantCode({ repo, facts, screen, factsCommit, commit });
+    const { job } = await variantCode({ repo, facts, screen, factsCommit, commit, rootCommit: commit });
     await previews.render(await this.#withSample(job));
   }
 
@@ -805,7 +805,9 @@ export class Asking {
   ) {
     const { repo, facts, previews } = this.options;
     const commit = await commitOf();
-    const code = await variantCode({ repo, facts, screen, factsCommit: this.options.factsCommit, commit });
+    const { rootCommit } = this.#screenState(screen.id);
+    const { factsCommit } = this.options;
+    const code = await variantCode({ repo, facts, screen, factsCommit, commit, rootCommit });
     const job = await this.#withSample(code.job);
     if (outOfTime.aborted) return;
     // A renderer stuck past the preview's time is stopped, so the next preview starts afresh.
@@ -837,7 +839,8 @@ export class Asking {
     drafted: FileChanges,
   ): Promise<VariantPreview | undefined> {
     const { repo, facts, factsCommit, previews } = this.options;
-    const { job } = await variantCode({ repo, facts, screen, factsCommit, commit, drafted });
+    const { rootCommit } = this.#screenState(screen.id);
+    const { job } = await variantCode({ repo, facts, screen, factsCommit, commit, rootCommit, drafted });
     if (!(await previews.ready(job.platform))) return undefined;
     const preview = await previews.render(await this.#withSample(job));
     return preview.ok ? { png: await previews.picture(preview.file) } : { error: preview.error };

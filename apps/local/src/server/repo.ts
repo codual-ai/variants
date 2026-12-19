@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { realpath, stat } from "node:fs/promises";
+import { readFile, realpath, stat } from "node:fs/promises";
 import path from "node:path";
 import { git } from "@codual/variants-runner";
 
@@ -57,6 +57,10 @@ export async function changedFiles(
 export async function fileAt(repo: string, commit: string, rel: string): Promise<string | undefined> {
   return git(repo, ["cat-file", "blob", `${commit}:${rel}`]).catch(() => undefined);
 }
+
+/** A file's text in the working folder, uncommitted edits and all, or undefined when it isn't there. */
+export const workingFile = (repo: string, rel: string): Promise<string | undefined> =>
+  readFile(path.join(repo, rel), "utf8").catch(() => undefined);
 
 /**
  * What the working folder holds now, as a name that changes whenever a file in it does: its commit, and when each
