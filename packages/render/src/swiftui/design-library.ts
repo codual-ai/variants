@@ -8,6 +8,7 @@ import { withoutBridgingHeader } from "./compile-arguments.js";
 import { ENTRY_FILE, explainCompileError, hostedEntry, screenMaker } from "./screen-entry.js";
 import { namesIn } from "./swift-declarations.js";
 import { codeOnly } from "./swift-preview.js";
+import { codeUsedBy, wordsIn } from "./swift-uses.js";
 import { DIAGNOSTIC, errorMessage, printedBy, runTool, TookTooLong } from "./xcodebuild.js";
 
 const SWIFT_FILE = /\.swift$/;
@@ -30,8 +31,8 @@ export const removeDesigns = (cacheDir: string) =>
   rm(designsFolder(cacheDir), { recursive: true, force: true });
 
 /**
- * Builds the design as a library the running app loads, and gives its path. Only the screen's file, the files the
- * design changed and those that use what they declare are compiled; everything else is the app's own code.
+ * Builds the design as a library the running app loads, and gives its path. Only the files the app can't stand
+ * in for are compiled; everything else is the app's own code.
  */
 export async function buildDesign(
   app: AppBuild,
@@ -88,7 +89,11 @@ async function sourcesOf(
 const argumentsFor = (modules: ReadonlySet<string>, { compileArguments, moduleName }: AppBuild) =>
   modules.has(moduleName) ? compileArguments : withoutBridgingHeader(compileArguments);
 
-/** The design's files the app can't stand in for: the screen, what changed, and what uses what changed. */
+/**
+ * The design's files the app can't stand in for: the screen's, the changed ones, and each file they use something from
+ * that depends on those, which would go on using the app's. A file where only something else depends on them, such as
+ * the page the screen opens from, is left out: its copy would clash with the app's.
+ */
 async function ownFiles(app: AppBuild, { root, entry, files }: Design): Promise<Files> {
   const own: Files = new Map();
   const fromApp: Files = new Map();
@@ -97,18 +102,17 @@ async function ownFiles(app: AppBuild, { root, entry, files }: Design): Promise<
     const isInApp = rel !== entry && (await isInBuild(app, path.join(root, rel), text));
     (isInApp ? fromApp : own).set(rel, text);
   }
-  // A file that uses something changed is compiled too, or it would go on using the app's, and so on for its users.
-  let added = [...own.values()];
-  while (added.length > 0) {
-    const users = filesUsing(
-      added.flatMap((text) => namesIn(codeOnly(text))),
-      fromApp,
-    );
-    for (const [rel, text] of users) {
+  // Each file added is compiled whole, so what it uses counts too.
+  for (let added = own; added.size > 0; ) {
+    const ownCode = [...own.values()].map(codeOnly);
+    const ownNames = new Set(ownCode.flatMap(namesIn));
+    const used = codeUsedBy(ownCode, new Map([...fromApp].map(([rel, text]) => [rel, codeOnly(text)])));
+    const dependsOnOwn = (rel: string) => wordsIn(used.get(rel) ?? "").some((word) => ownNames.has(word));
+    added = new Map([...fromApp].filter(([rel]) => dependsOnOwn(rel)));
+    for (const [rel, text] of added) {
       own.set(rel, text);
       fromApp.delete(rel);
     }
-    added = users.map(([, text]) => text);
   }
   return own;
 }
@@ -116,12 +120,6 @@ async function ownFiles(app: AppBuild, { root, entry, files }: Design): Promise<
 /** Whether the app was built with `text` as this file. */
 const isInBuild = async (app: AppBuild, file: string, text: string) =>
   app.moduleOf.has(file) && (await isFile(file)) && (await readFile(file, "utf8")) === text;
-
-function filesUsing(names: readonly string[], files: Files): [string, string][] {
-  if (names.length === 0) return [];
-  const usesOne = new RegExp(`\\b(?:${[...new Set(names)].join("|")})\\b`);
-  return [...files].filter(([, text]) => usesOne.test(codeOnly(text)));
-}
 
 const isFile = (file: string) =>
   stat(file).then(
