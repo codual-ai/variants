@@ -24,33 +24,31 @@ export function statusLabel(status: PreviewStatus): string {
     case "fixing":
       return "Fixing";
     case "failed":
-      if (status.fix !== undefined) return FIX_LABELS[status.fix];
-      return status.crash === undefined ? "No preview" : "Crashed";
+      return status.fix === undefined ? "No preview" : FIX_LABELS[status.fix];
     case "ready":
       return "";
   }
 }
 
 const FIX_LABELS = { gaveUp: "Couldn't fix it", stoppedWorking: "Stopped working" } as const;
-const FIXING_LINE =
-  "Fixing this design… It crashed when it opened. The agent has the crash and is fixing its own code.";
+const FIXING_LINE = "Fixing this design… The agent has the error and is fixing its own code.";
 const FIX_LINES = {
-  gaveUp: "Couldn't fix this design. The agent tried, and it still crashes when it opens.",
+  gaveUp: "Couldn't fix this design. The agent tried, and it still has this error.",
   stoppedWorking:
     "This design stopped working. It crashes when it opens now. Fix it starts a new agent run to repair it.",
 } as const;
 
-/** The quiet line under the why of a design the agent fixed, saying where the crash is still kept, if anywhere. */
+/** The quiet line under the why of a design the agent fixed, saying where it's kept without the fix, if anywhere. */
 export function sayFixed(selfFix: Extract<SelfFix, { kind: "fixed" }>): string {
-  const kept = selfFix.stillCrashes;
-  if (kept === undefined) return "Fixed by the agent after it crashed.";
-  if (kept.kind === "pullRequest") return "Fixed here. Its pull request still has the crash.";
-  return `Fixed here. Its saved branch ${kept.branch} still has the crash.`;
+  const kept = selfFix.unfixedCopy;
+  if (kept === undefined) return "Fixed by the agent.";
+  if (kept.kind === "pullRequest") return "Fixed here. Its pull request doesn't have the fix yet.";
+  return `Fixed here. Its saved branch ${kept.branch} doesn't have the fix yet.`;
 }
 
 /**
  * The line above or below the phone, which says a little more than the card: why it waits, why it failed, or what
- * the agent is doing about its crash.
+ * the agent is doing about it.
  */
 export function statusLine(status: PreviewStatus, isSlow: boolean): string {
   if (status.kind === "fixing") return FIXING_LINE;

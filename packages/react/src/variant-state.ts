@@ -3,8 +3,9 @@ import type { SelfFix, VariantDetails } from "./types.js";
 
 /**
  * Where a variant's preview is on one platform, as the card and the phone both say it: still being written, waiting
- * its turn, being drawn, waiting for its sample data, held up by another Codual window, being fixed by the agent after
- * it crashed, failed, or ready. A crash the agent gave up on, or that stopped working, says which in `fix`.
+ * its turn, being drawn, waiting for its sample data, held up by another Codual window, being fixed by the agent,
+ * failed, or ready. A failed one has the tool's own words as `error`, and whose code is at fault as `brokenIn`; one
+ * the agent gave up on, or that stopped working, says which in `fix`.
  */
 export type PreviewStatus =
   | { readonly kind: "drafting" }
@@ -12,11 +13,12 @@ export type PreviewStatus =
   | { readonly kind: "drawing"; readonly startedAt: number }
   | { readonly kind: "writing" }
   | { readonly kind: "blocked"; readonly reason: string }
-  | { readonly kind: "fixing"; readonly crash: string }
+  | { readonly kind: "fixing"; readonly error: string }
   | {
       readonly kind: "failed";
       readonly reason: string;
-      readonly crash?: string | undefined;
+      readonly error?: string | undefined;
+      readonly brokenIn?: "design" | "app" | undefined;
       readonly canLoadAgain: boolean;
       readonly fix?: BrokenKind | undefined;
     }
@@ -54,7 +56,7 @@ export function previewStatus(
   platform: Platform,
 ): PreviewStatus {
   if (variant.status.state === "drafting") return { kind: "drafting" };
-  if (details?.selfFix?.kind === "fixing") return { kind: "fixing", crash: details.selfFix.crash };
+  if (details?.selfFix?.kind === "fixing") return { kind: "fixing", error: details.selfFix.error };
   if (platformState(details, platform) === "ready") return { kind: "ready" };
   const preview = details?.preview;
   switch (preview?.phase) {
@@ -70,7 +72,8 @@ export function previewStatus(
       return {
         kind: "failed",
         reason: preview.reason,
-        crash: preview.crash,
+        error: preview.error,
+        brokenIn: preview.brokenIn,
         canLoadAgain: preview.canLoadAgain === true,
         fix: brokenKind(details?.selfFix),
       };

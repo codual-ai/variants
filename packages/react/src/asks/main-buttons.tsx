@@ -92,7 +92,7 @@ export function CreatePullRequestButton(props: PressedButtonProps) {
   return <WorkButton {...props} label="Create pull request" workingLabel="Creating pull request…" />;
 }
 
-/** Fix it, for a design that crashes when it opens: one agent run to fix it. */
+/** Fix it, for a design that crashes when it opens or doesn't build: one agent run to fix it. */
 export function FixButton({ readiness, onPress }: PressedButtonProps) {
   const tip = readTip(readiness);
   return (

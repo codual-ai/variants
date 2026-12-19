@@ -3,7 +3,7 @@ import { homedir } from "node:os";
 import path from "node:path";
 import type { AppLaunch, LaunchOutcome, NetworkEntry } from "@codual/replay/crash";
 import { describe, expect, it, vi } from "vitest";
-import { AppCrash, crashError } from "../src/app-crash.js";
+import { AppCrash, crashError, crashedAtLaunch } from "../src/app-crash.js";
 import { lastPrintedLines } from "../src/app-output.js";
 import { renderEach } from "../src/render-loop.js";
 import { type CrashWatch, type RunningApp, renderedUnlessCrashed } from "../src/rendered-unless-crashed.js";
@@ -253,5 +253,20 @@ describe("what the app printed last", () => {
 
   it("is nothing when the app printed nothing", async () => {
     expect(await lastPrintedLines(path.join(await tempDir(), "missing.log"))).toEqual([]);
+  });
+});
+
+describe("an app that crashes before it's sent a design", () => {
+  it("says it crashed as it started, keeping all that was read of it", () => {
+    expect(crashedAtLaunch(new AppCrash(CRASH_LINE, "The whole report"))).toEqual(
+      new AppCrash(
+        "The app crashed as it started: EXC_BREAKPOINT in StickerDeck.card(at:) (StickerDeck.swift:42).",
+        "The whole report",
+      ),
+    );
+  });
+
+  it("leaves any other failure as it is, so a slow simulator is still tried again", () => {
+    expect(crashedAtLaunch(SLOW)).toBe(SLOW);
   });
 });

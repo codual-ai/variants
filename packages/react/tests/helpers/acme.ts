@@ -140,7 +140,7 @@ export function fakeSource(first: VariantsSnapshot = acmeSnapshot()) {
     planPullRequest: vi.fn<NonNullable<VariantsSource["planPullRequest"]>>(),
     undoUse: vi.fn<NonNullable<VariantsSource["undoUse"]>>(),
     retryPreview: vi.fn<NonNullable<VariantsSource["retryPreview"]>>(),
-    fixCrash: vi.fn<NonNullable<VariantsSource["fixCrash"]>>(),
+    fixDesign: vi.fn<NonNullable<VariantsSource["fixDesign"]>>(),
     stop: vi.fn<NonNullable<VariantsSource["stop"]>>(),
     startQueue: vi.fn<VariantsSource["startQueue"]>(),
     unqueue: vi.fn<VariantsSource["unqueue"]>(),

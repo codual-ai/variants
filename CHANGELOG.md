@@ -9,6 +9,9 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 - Opening a SwiftUI screen that needs data and has no `#Preview` has your coding agent write sample data to draw it with,
   kept outside your app.
+- A preview that fails shows the error, and **Fix it** also repairs a design that doesn't build.
+- When your app itself doesn't build, or crashes as it starts, its previews say so with the error to copy, and are drawn
+  again once you change the app.
 
 ### Changed
 

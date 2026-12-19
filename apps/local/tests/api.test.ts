@@ -241,7 +241,8 @@ describe("the local API", () => {
     expect(crashed.details["run1/1"]?.preview).toEqual({
       phase: "failed",
       reason: "This design crashed when it opened.",
-      crash,
+      error: crash,
+      brokenIn: "design",
     });
     const tries = render.mock.calls.filter(([job]) => job.files[SCREEN_FILE]?.includes("return 1;"));
     expect(tries).toHaveLength(1);
@@ -285,6 +286,8 @@ describe("the local API", () => {
     expect(givenUp.details["run1/2"]?.preview).toEqual({
       phase: "failed",
       reason: "This design's code doesn't build.",
+      error: "Paywall.tsx:1:40: Unexpected token",
+      brokenIn: "design",
     });
     const triesOf = (number: number) =>
       render.mock.calls.filter(([job]) => job.files[SCREEN_FILE]?.includes(`return ${number};`)).length;

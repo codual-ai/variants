@@ -80,9 +80,8 @@ describe("the preview under the phone", () => {
   it("says a design crashed, with the crash in the app's words, and no Load again", async () => {
     const crash = "The app crashed: EXC_BREAKPOINT in StickerDeck.card(at:) (StickerDeck.swift:42).";
     const reason = "This design crashed when it opened.";
-    const crashed = { phase: "failed", reason, crash } as const;
+    const crashed = { phase: "failed", reason, error: crash, brokenIn: "design" } as const;
     const { user } = renderWorkspace(fakeSource(withDetails({ preview: crashed })));
-    expect(card("Warm minimal")).toHaveTextContent("Crashed");
     await user.click(card("Warm minimal"));
     const phone = screen.getByRole("region", { name: "Preview" });
     expect(phone).toHaveTextContent(`No preview. ${reason}`);

@@ -12,6 +12,9 @@ import {
 // The simulator can take half a minute to write a crash report; past this the crash is said by its signal alone.
 const REPORT_WAIT_MS = 15_000;
 
+/** How every crash's line starts. */
+const CRASHED = /^The app crashed/;
+
 type Crashed = Extract<LaunchOutcome, { kind: "crashed" }>;
 
 /**
@@ -27,6 +30,12 @@ export class AppCrash extends Error {
     super(line);
   }
 }
+
+/** The crash said as the app's own, when it crashed before it was sent a design; any other error as it is. */
+export const crashedAtLaunch = (error: unknown) =>
+  error instanceof AppCrash
+    ? new AppCrash(error.message.replace(CRASHED, "The app crashed as it started"), error.detail)
+    : error;
 
 /** How a crash is read: whether the app crashed, and what it wrote to the system log before it ended. */
 interface CrashReads {

@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { afterLastTry, classifyFailure, TOOK_TOO_LONG } from "../src/server/preview-failure.js";
+import {
+  afterLastTry,
+  classifyFailure,
+  failureOf,
+  isCodesFault,
+  TOOK_TOO_LONG,
+} from "../src/server/preview-failure.js";
 
 // What the renderers and the previews really say, word for word.
 const SAID = {
@@ -20,6 +26,7 @@ const SAID = {
     'The screen didn\'t render: no "rendered" signal within 30 s.',
   ],
   code: [
+    "SyntaxError: screens/Paywall.tsx: Unexpected token (12:3)",
     "Paywall.swift:12:5: cannot find 'PlanRow' in scope",
     "Paywall.kt:3:9 Unresolved reference: PlanRow",
     "Calling the composable: No value passed for parameter 'plans'",
@@ -32,6 +39,11 @@ const SAID = {
     "The app crashed: EXC_BREAKPOINT in StickerDeck.card(at:) (StickerDeck.swift:42).",
     "The app crashed: SIGABRT.",
   ],
+  app: [
+    "Codual couldn't build the app: Garden/PlantStore.swift:3:5: error: cannot find 'Nope' in scope",
+    "The app crashed as it started: SIGABRT.",
+    "The app crashed as it started: EXC_BREAKPOINT in PlantStore.load() (PlantStore.swift:12).",
+  ],
   setup: [
     'No installed iOS simulator runtime supports "iPhone 16". Install one in Xcode\'s settings.',
     "iOS rendering needs macOS with Xcode's simulators.",
@@ -39,7 +51,6 @@ const SAID = {
     "Codual couldn't build PaywallView without arguments; add a #Preview to its file so Codual knows how to show it.",
     "Codual couldn't use PaywallView's #Preview; it needs a store.",
     "Codual can't read this screen's code yet.",
-    "Codual couldn't build the app: Garden/PlantStore.swift:3:5: error: cannot find 'Nope' in scope",
     "Codual couldn't find the app: no Xcode project above the screen's file makes one.",
   ],
 } as const;
@@ -55,6 +66,22 @@ describe("why a preview failed", () => {
 
   it.each(SAID.crash)("says the design crashed for %j", (error) => {
     expect(classifyFailure(error)).toEqual({ kind: "crash", reason: "This design crashed when it opened." });
+  });
+
+  it.each(SAID.app)("puts the app first for %j", (error) => {
+    expect(classifyFailure(error).kind).toBe("app");
+    expect(isCodesFault(error)).toBe(false);
+  });
+
+  it("says your current screen's own crash or build error is in your app, and leaves any other as it is", () => {
+    expect(failureOf(SAID.crash[0], true)).toEqual({
+      kind: "app",
+      reason: "This screen crashed when it opened.",
+    });
+    expect(failureOf(SAID.code[0], true).reason).toBe("This screen's code doesn't build.");
+    expect(failureOf(SAID.crash[0], false)).toEqual(classifyFailure(SAID.crash[0]));
+    expect(failureOf(SAID.setup[0], true)).toEqual(classifyFailure(SAID.setup[0]));
+    expect(failureOf(SAID.simulator[0], true).kind).toBe("simulator");
   });
 
   it.each(SAID.setup)("says what previews need for %j", (error) => {

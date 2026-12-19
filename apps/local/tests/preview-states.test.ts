@@ -109,6 +109,41 @@ describe("previews that never finished", () => {
     expect(await variantJobs()).toBe(1);
   });
 
+  it("draws the open screen again by itself once an app that didn't build is changed", async () => {
+    const { app, workDir } = await savedWithoutPicture();
+    const facts = fakeFacts();
+    const screens = () => facts.screens().map((each) => ({ ...each, framework: "swiftui" as const }));
+    const { renderer } = fakeRenderer();
+    let isBuilding = false;
+    const buildingApp: Renderer = {
+      ...renderer,
+      async *render(job) {
+        if (isBuilding) return yield* renderer.render(job);
+        const error = "Codual couldn't build the app: App.swift:3:5: error: cannot find 'Nope' in scope";
+        for (const { id } of job.variants) yield { variantId: id, error };
+      },
+    };
+    const workspace = await Workspace.create({
+      repo: app.repo,
+      workDir,
+      facts: { ...facts, screens },
+      factsProvider: { readApp: async () => facts },
+      store: new Store(workDir),
+      previews: new Previews(() => buildingApp, path.join(workDir, "previews")),
+      references: new SavedReferences(path.join(workDir, "references")),
+      startRun: fakeRuns(app.repo, "again").startRun,
+      project: { name: "sample", agent: "Coding agent" },
+    });
+    const failed = await settledWhere(workspace, (snapshot) => phaseOf(snapshot) === "failed");
+    expect(failed.details[VARIANT]?.preview).toMatchObject({ brokenIn: "app" });
+    isBuilding = true;
+    await writeFile(path.join(app.repo, "App.swift"), "Fixed\n");
+    const drawn = (id: string) => (snapshot: Snapshot) => phaseOf(snapshot, id) === "ready";
+    await settledWhere(workspace, drawn(VARIANT));
+    await settledWhere(workspace, drawn("original"));
+    await workspace.close();
+  }, 15_000);
+
   it("says a redraw failed, rather than show the picture from before the app changed, and tries it once", async () => {
     const { app, workDir } = await savedWithoutPicture();
     const facts = fakeFacts();

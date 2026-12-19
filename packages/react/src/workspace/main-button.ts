@@ -90,21 +90,21 @@ export function buildMainButton(model: WorkspaceModel, id: string, preview: Prev
 
 const FIXING: Readiness = { kind: "blocked", why: "The agent is fixing this design." };
 
-/** Fix it, beside the main button, for a design that crashes when it opens; undefined for any other. */
+/** Fix it, beside the main button, for a design that crashes when it opens or doesn't build; undefined for any other. */
 export function buildFixButton(
   model: WorkspaceModel,
   id: string,
   preview: PreviewStatus,
 ): PressedButtonProps | undefined {
   const { source, designActions } = model;
-  const fixCrash = source.fixCrash?.bind(source);
-  if (fixCrash === undefined) return undefined;
+  const fixDesign = source.fixDesign?.bind(source);
+  if (fixDesign === undefined) return undefined;
   if (preview.kind === "fixing") return { readiness: FIXING };
-  if (preview.kind !== "failed" || preview.crash === undefined) return undefined;
+  if (preview.kind !== "failed" || preview.brokenIn !== "design") return undefined;
   if (designActions.progressOf(id).kind === "working") return { readiness: { kind: "working" } };
   return {
     readiness: { kind: "ready" },
-    onPress: () => void designActions.run("fix", id, () => fixCrash(id)),
+    onPress: () => void designActions.run("fix", id, () => fixDesign(id)),
   };
 }
 

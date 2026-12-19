@@ -42,7 +42,7 @@ export const API = {
   startQueue: "/api/queue/start",
   unqueue: "/api/queue/remove",
   retryPreview: "/api/preview/retry",
-  fixCrash: "/api/preview/fix",
+  fixDesign: "/api/preview/fix",
   previews: "/api/previews/",
 } as const;
 
@@ -92,19 +92,22 @@ export const previewPhaseSchema = z.discriminatedUnion("phase", [
   z.strictObject({
     phase: z.literal("failed"),
     reason: z.string(),
-    crash: z.string().optional(),
+    /** The compiler's or the app's own words, when there are some to show. */
+    error: z.string().optional(),
+    /** Whose code is at fault: the design's, which Fix it repairs, or the user's own app's. */
+    brokenIn: z.enum(["design", "app"]).optional(),
     canLoadAgain: z.literal(true).optional(),
   }),
 ]);
 
-/** Where the agent is with a design that crashed when it opened: fixing, fixed, given up, or stopped working. */
+/** Where the agent is with a design that crashed when it opened or didn't build: fixing, fixed, given up, or stopped working. */
 const selfFixSchema = z.discriminatedUnion("kind", [
-  z.strictObject({ kind: z.literal("fixing"), crash: z.string().min(1) }),
+  z.strictObject({ kind: z.literal("fixing"), error: z.string().min(1) }),
   z.strictObject({
     kind: z.literal("fixed"),
     tries: z.int().min(1),
-    /** Where the crash is still kept: the pull request or the saved branch made from the design before the fix. */
-    stillCrashes: z
+    /** Where the design is kept without the fix: the pull request or the saved branch made from it before. */
+    unfixedCopy: z
       .discriminatedUnion("kind", [
         z.strictObject({ kind: z.literal("pullRequest") }),
         z.strictObject({ kind: z.literal("branch"), branch: z.string().min(1) }),
@@ -123,7 +126,7 @@ const variantDetailsSchema = z.strictObject({
   seconds: z.number().nonnegative().nullable(),
   /** Where its preview is; absent while it is drafting, or when nothing is drawing it. */
   preview: previewPhaseSchema.exactOptional(),
-  /** Absent unless it crashed when it opened. */
+  /** Absent unless it crashed when it opened or didn't build. */
   selfFix: selfFixSchema.exactOptional(),
 });
 

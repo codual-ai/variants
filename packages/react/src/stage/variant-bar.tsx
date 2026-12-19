@@ -28,7 +28,7 @@ interface VariantSubject {
   /** Its name; absent until the agent has named it. */
   readonly name: string | undefined;
   readonly why: string;
-  /** Says the agent fixed it after it crashed; absent otherwise. */
+  /** Says the agent fixed it; absent otherwise. */
   readonly fixedNote: string | undefined;
   /** It, to rename; `null` while its name can't be changed. */
   readonly renaming: Renaming | null;
@@ -44,7 +44,7 @@ interface VariantSubject {
   readonly redo: RedoProps;
   /** Draws its preview again, once the simulator failed it every time; absent otherwise. */
   readonly onLoadAgain: (() => void) | undefined;
-  /** Fix it, the main button for a design that crashes when it opens; absent otherwise. */
+  /** Fix it, the main button for a design that crashes when it opens or doesn't build; absent otherwise. */
   readonly fix: PressedButtonProps | undefined;
   /** Where it landed in its round, for screen readers: "Warm glow table, 2 of 3". */
   readonly place: string;

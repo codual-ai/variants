@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import path from "node:path";
+import { redacted } from "@codual/replay/crash";
 import {
   leavesRoom,
   NO_ROOM,
@@ -9,14 +10,15 @@ import {
   type Tree,
   type Variant,
 } from "@codual/variants-core";
-import type {
-  AppFacts,
-  FactsProvider,
-  FileChanges,
-  RunEvent,
-  RunRequest,
-  ScreenSummary,
-  VariantPreview,
+import {
+  type AppFacts,
+  type FactsProvider,
+  type FileChanges,
+  MAX_ERROR_LENGTH,
+  type RunEvent,
+  type RunRequest,
+  type ScreenSummary,
+  type VariantPreview,
 } from "@codual/variants-runner";
 import {
   type AskRequestBody,
@@ -27,13 +29,14 @@ import {
   type StartedAsk,
   type WordedAsk,
 } from "../api.js";
+import { AppChanges } from "./app-changes.js";
 import { FROM_ARCHIVED, isArchivedDesign } from "./archive.js";
 import type { AskRun, StartRun } from "./ask-run.js";
 import { AutoRetries } from "./auto-retries.js";
 import { messageOf } from "./message-of.js";
 import { placedRegions } from "./placed-regions.js";
 import { OUT_OF_TIME, withinBudget } from "./preview-budget.js";
-import { classifyFailure, needsSample, TOOK_TOO_LONG } from "./preview-failure.js";
+import { classifyFailure, failureOf, needsSample, TOOK_TOO_LONG } from "./preview-failure.js";
 import { type LinePlace, PreviewLine } from "./preview-line.js";
 import { drawOrder, PreviewQueue } from "./preview-queue.js";
 import type { FailedPreview, PreviewTries, SimulatorBeforeTry } from "./preview-retries.js";
@@ -155,6 +158,7 @@ export class Asking {
   /** The retry lined up now, and how to take it back out of line while it waits. */
   #retrying: { screen: string; leave: () => void } | undefined;
   readonly #selfFixes: SelfFixes;
+  readonly #appChanges: AppChanges;
   readonly #samples: SampleData | undefined;
 
   constructor(private readonly options: AskingOptions) {
@@ -177,13 +181,17 @@ export class Asking {
         path.join(options.workDir, "samples"),
         options.writeSample,
       );
+    this.#appChanges = new AppChanges({
+      revision: () => workingRevision(options.repo),
+      onChange: () => this.#redrawInChangedApp(),
+    });
     this.#selfFixes = new SelfFixes({
       repo: options.repo,
       branchOf: async ({ screen, variantId }) => ({
         branch: usable(this.treeOf(screen.id), variantId).branch,
         commit: await this.#commitOf(screen.id, variantId)(),
       }),
-      startRun: ({ screen, variantId }, crash, commit) => this.#startFix(screen, variantId, crash, commit),
+      startRun: ({ screen, variantId }, error, commit) => this.#startFix(screen, variantId, error, commit),
       redraw: ({ screen, variantId }) => this.#showVariant(screen, variantId),
       changed: options.changed,
       fail: options.fail,
@@ -462,6 +470,7 @@ export class Asking {
   async close() {
     this.stopStarting();
     this.#autoRetries.close();
+    this.#appChanges.stop();
     this.#stopWatching();
     this.#samples?.close();
     await this.#line.close();
@@ -546,6 +555,7 @@ export class Asking {
    * project's other screens behind it. What waited for the screen before is dropped, so none of it goes first.
    */
   showCurrent(screen: ScreenSummary) {
+    this.#appChanges.stop();
     this.#ahead.lineUp([]);
     void this.#drawCurrent(screen).then(() => {
       if (this.options.state.screen === screen.id) this.#ahead.lineUp(drawOrder(this.options.facts, screen));
@@ -580,6 +590,24 @@ export class Asking {
       .reverse();
     for (const variant of outdated) this.#showVariant(screen, variant.id);
     this.#autoRetries.retryNext();
+  }
+
+  /** Draws the open screen again once the app's files change, when its preview failed because of the app itself. */
+  #waitForApp(screen: ScreenSummary, variantId: string, view: VariantView) {
+    const { previewFailed, previewReason, appRevision } = view;
+    if (this.#isClosing || !previewFailed || appRevision === null) return;
+    if (this.options.state.screen !== screen.id) return;
+    const failure = failureOf(previewReason ?? "", variantId === ROOT_ID);
+    if (failure.kind === "app") this.#appChanges.waitFrom(appRevision);
+  }
+
+  /** The app's files changed: draws the open screen's designs again, inside the app as it is now. */
+  #redrawInChangedApp() {
+    const { facts, state, fail } = this.options;
+    const screen = facts.screens().find((each) => each.id === state.screen);
+    if (screen === undefined) return;
+    this.showCurrent(screen);
+    void this.redrawOutdated(screen).catch(fail);
   }
 
   /** What the app's files are now, for a screen drawn inside the app: SwiftUI's. */
@@ -619,25 +647,25 @@ export class Asking {
     void this.#show(screen, variantId, this.#commitOf(screen.id, variantId));
   }
 
-  /** The crash a run is fixing in the design, while one is. */
-  fixingCrash(screenId: string, variantId: string): string | undefined {
-    return this.#selfFixes.crashOf(this.#keyOf(screenId, variantId));
+  /** The error a run is fixing in the design, while one is. */
+  fixingError(screenId: string, variantId: string): string | undefined {
+    return this.#selfFixes.errorOf(this.#keyOf(screenId, variantId));
   }
 
-  /** Fix it: starts one run of the agent to fix a design that crashes when it opens. */
-  fixCrash(screen: ScreenSummary, variantId: string) {
+  /** Fix it: starts one run of the agent to fix a design that crashes when it opens or doesn't build. */
+  fixDesign(screen: ScreenSummary, variantId: string) {
     usable(this.treeOf(screen.id), variantId);
     const view = this.#screenState(screen.id).views[variantId];
     const key = this.#keyOf(screen.id, variantId);
-    if (view === undefined || !canFixIt(view, this.#selfFixes.crashOf(key) !== undefined))
+    if (view === undefined || !canFixIt(view, this.#selfFixes.errorOf(key) !== undefined))
       throw new Error(CANT_FIX);
     this.#selfFixes.start({ key, screen, variantId, view }, "you");
   }
 
-  /** Starts the agent on a fix of the design's crash, from the design's own commit. */
-  #startFix(screen: ScreenSummary, variantId: string, crash: string, commit: string): Promise<AskRun> {
+  /** Starts the agent on a fix of the design's error, from the design's own commit. */
+  #startFix(screen: ScreenSummary, variantId: string, error: string, commit: string): Promise<AskRun> {
     const selection = { kind: "screen", screen: screen.id } as const;
-    const fix = { text: crash, mode: "fix", from: variantId, selection, keep: FIX_KEEP, count: 1 } as const;
+    const fix = { text: error, mode: "fix", from: variantId, selection, keep: FIX_KEEP, count: 1 } as const;
     return this.#run(screen, commit, fix, []);
   }
 
@@ -761,6 +789,7 @@ export class Asking {
     }, this.options.previewTries?.budgetMs).catch((error: unknown) => failPreview(view, messageOf(error)));
     if (drawn === OUT_OF_TIME) failPreview(view, TOOK_TOO_LONG);
     view.appRevision = appRevision;
+    this.#waitForApp(screen, variantId, view);
     // Before the line moves on, so no snapshot shows a crash that is about to be fixed as stopped working.
     if (view.previewFailed && variantId !== ROOT_ID)
       this.#selfFixes.afterCrash({ key: this.#keyOf(screen.id, variantId), screen, variantId, view });
@@ -788,8 +817,7 @@ export class Asking {
     if (variantId === ROOT_ID) this.#samples?.noteDrawing(job, preview);
     view.regions = placedRegions(code.parts, preview.ok ? preview.elements : [], variantId);
     if (!preview.ok) {
-      failPreview(view, preview.error);
-      view.crashDetail = preview.crashDetail ?? null;
+      failPreview(view, preview.error, preview.crashDetail);
       return;
     }
     // The same picture again keeps the time it first took to draw.
@@ -853,10 +881,11 @@ function takeSent(screenState: ScreenState, { quickAsk, keepOnce, keep }: SentAs
 
 const secondsSince = (started: number) => Math.round((Date.now() - started) / MS_PER_SECOND);
 
-/** A failed preview, with the first line of why, cut short to fit under the phone. */
-function failPreview(view: VariantView, error: string) {
+/** A failed preview, with the first line of why, cut short to fit under the phone, and all that was said of it. */
+function failPreview(view: VariantView, error: string, detail = error.trim()) {
   const [line = ""] = error.trim().split("\n");
   view.previewFailed = true;
+  view.crashDetail = redacted(detail).slice(0, MAX_ERROR_LENGTH);
   view.previewReason =
     line.length > MAX_REASON_LENGTH ? `${line.slice(0, MAX_REASON_LENGTH - 1).trimEnd()}…` : line;
 }
