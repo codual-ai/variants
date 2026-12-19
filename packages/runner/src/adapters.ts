@@ -9,7 +9,7 @@ export interface AgentJob {
   instruction: string;
   /** The folder holding the run's worktrees, where the agent works. */
   runDir: string;
-  /** Each variant's worktree, by absolute path: the only folders the agent may read or write. */
+  /** Each variant's worktree, by absolute path: the folders the agent drafts in. */
   worktrees: readonly string[];
   server: ToolServer;
 }
@@ -75,7 +75,10 @@ const CLAUDE_TOOLS = [...CLAUDE_FILE_TOOLS, "ToolSearch"] as const;
 const CLAUDE_DENIED_TOOLS = ["Bash", "WebFetch", "WebSearch", "NotebookEdit"] as const;
 const CLAUDE_WEB_TOOLS = ["WebSearch", "WebFetch"] as const;
 const CLAUDE_READ_TOOLS = ["Read", "Grep", "Glob"] as const;
-const CODEX_SEARCH_OFF = ["shell_tool", "unified_exec", "apps", "browser_use", "computer_use"] as const;
+// Codex's tools that work outside its sandbox: the user's connected apps and plugins, their browser and their screen.
+const CODEX_OUTSIDE_TOOLS = ["apps", "plugins", "browser_use", "computer_use"] as const;
+const CODEX_SHELL_TOOLS = ["shell_tool", "unified_exec"] as const;
+const CODEX_PROFILE = "codual";
 
 const mcpServers = (server: ToolServer, transport: Record<string, string>) =>
   JSON.stringify({
@@ -185,9 +188,49 @@ export const claudeCode: AgentAdapter = {
   }),
 };
 
+interface CodexLimits {
+  /** What its commands may do in the folder it runs in, and in `folder`. */
+  access: "read" | "write";
+  /** Another folder it may reach. */
+  folder?: string;
+  /** Codex features to turn off, beyond those that work outside its sandbox. */
+  disabled?: readonly string[];
+}
+
 /**
- * Codex's non-interactive mode, sandboxed to writing inside the run folder. It keeps a shell inside that sandbox;
- * the check on submit, not the sandbox, decides what a variant may change.
+ * What every Codex run starts with: its commands reach only the folder it runs in, the one given and the system's own
+ * tools, with no network. The user's Codex settings and command rules are left out, since they can loosen this and add
+ * MCP servers, which run outside the sandbox.
+ */
+function codexArgs({ access, folder, disabled = [] }: CodexLimits): string[] {
+  const roots = folder === undefined ? "" : `${JSON.stringify(folder)}=true`;
+  const profile = `permissions.${CODEX_PROFILE}`;
+  return [
+    "exec",
+    "--skip-git-repo-check",
+    "--ephemeral",
+    "--ignore-user-config",
+    "--ignore-rules",
+    // A Codex too old to know these limits stops here instead of running without them.
+    "--strict-config",
+    ...[...CODEX_OUTSIDE_TOOLS, ...disabled].flatMap((feature) => ["--disable", feature]),
+    "-c",
+    'approval_policy="never"',
+    "-c",
+    `default_permissions="${CODEX_PROFILE}"`,
+    // A root's path is taken literally; written as a filesystem rule, one with `[` or `*` in it would be a pattern.
+    "-c",
+    `${profile}.workspace_roots={${roots}}`,
+    "-c",
+    `${profile}.filesystem={":minimal"="read",":slash_tmp"="deny",":workspace_roots"={"."="${access}"}}`,
+    "-c",
+    `${profile}.network.enabled=false`,
+  ];
+}
+
+/**
+ * Codex's non-interactive mode, sandboxed to reading and writing inside the run folder. It keeps a shell inside that
+ * sandbox; the check on submit, not the sandbox, decides what a variant may change.
  */
 export const codex: AgentAdapter = {
   name: "codex",
@@ -203,60 +246,35 @@ export const codex: AgentAdapter = {
   command: ({ instruction, runDir, server }) => ({
     file: "codex",
     args: [
-      "exec",
-      "--cd",
-      runDir,
-      "--sandbox",
-      "workspace-write",
-      "--skip-git-repo-check",
-      "--ephemeral",
+      ...codexArgs({ access: "write", folder: runDir }),
       "--json",
-      // The user's config may add writable folders, such as the repo itself; only the run folder stays writable.
-      "-c",
-      "sandbox_workspace_write.writable_roots=[]",
       "-c",
       `mcp_servers.${SERVER_NAME}.url=${JSON.stringify(server.url)}`,
       "-c",
       `mcp_servers.${SERVER_NAME}.bearer_token_env_var=${JSON.stringify(TOKEN_VARIABLE)}`,
+      // Nobody is there to approve a tool call, so Codual's own tools are approved here.
+      "-c",
+      `mcp_servers.${SERVER_NAME}.default_tools_approval_mode="approve"`,
       instruction,
     ],
     env: { [TOKEN_VARIABLE]: server.token },
     files: [],
   }),
-  // Only live web search: no shell, apps, browser or the user's MCP servers, in a read-only sandbox should a
-  // Codex version keep a shell. It prints only its answer.
+  // Only live web search, with no shell. It prints only its answer.
   search: (instruction) => ({
     file: "codex",
     args: [
-      "exec",
-      "--sandbox",
-      "read-only",
-      "--skip-git-repo-check",
-      "--ephemeral",
-      ...CODEX_SEARCH_OFF.flatMap((feature) => ["--disable", feature]),
-      "-c",
-      "mcp_servers={}",
+      ...codexArgs({ access: "read", disabled: CODEX_SHELL_TOOLS }),
       "-c",
       'web_search="live"',
       instruction,
     ],
     env: {},
   }),
-  // It reads files through its shell, which the sandbox keeps from writing and from the network.
-  read: (instruction) => ({
+  // It reads files through its shell.
+  read: (instruction, root) => ({
     file: "codex",
-    args: [
-      "exec",
-      "--sandbox",
-      "read-only",
-      "--skip-git-repo-check",
-      "--ephemeral",
-      "-c",
-      "mcp_servers={}",
-      "-c",
-      'web_search="disabled"',
-      instruction,
-    ],
+    args: [...codexArgs({ access: "read", folder: root }), "-c", 'web_search="disabled"', instruction],
     env: {},
   }),
 };

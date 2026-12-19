@@ -34,13 +34,18 @@ describe("the search job's tools", () => {
     expect(args).not.toContain("--mcp-config");
   });
 
-  it("gives Codex live web search with no shell, apps or MCP servers, and a read-only sandbox", () => {
+  it("gives Codex live web search with no shell, apps or plugins", () => {
     const { args } = codex.search!(instruction);
-    expect(args[args.indexOf("--sandbox") + 1]).toBe("read-only");
     const disabled = args.flatMap((arg, at) => (args[at - 1] === "--disable" ? [arg] : []));
-    expect(disabled).toEqual(["shell_tool", "unified_exec", "apps", "browser_use", "computer_use"]);
-    expect(args).toEqual(expect.arrayContaining(["mcp_servers={}", 'web_search="live"']));
-    expect(args.join(" ")).not.toContain("workspace-write");
+    expect(disabled).toEqual([
+      "apps",
+      "plugins",
+      "browser_use",
+      "computer_use",
+      "shell_tool",
+      "unified_exec",
+    ]);
+    expect(args).toContain('web_search="live"');
   });
 
   it("tells the agent to borrow style, never copy, always with the source, and quotes the query as data", () => {

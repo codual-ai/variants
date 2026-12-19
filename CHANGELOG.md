@@ -19,6 +19,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
   no preview get one and nothing in it is a placeholder.
 - A SwiftUI variant's preview is drawn again when you open its screen after changing your app.
 - The ask box no longer names the screen twice.
+- Codex reads only the app's folder or its own working folder, as Claude Code does, and no longer uses your Codex
+  settings, such as the model you chose there.
 
 ## 0.7.3 - 2026-12-18
 

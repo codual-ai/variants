@@ -133,16 +133,39 @@ describe("agent sandboxes", () => {
     expect(settings.permissions.deny).toContain("Bash");
   });
 
-  it("keeps Codex from writing to folders the user's config adds", () => {
-    const command = codex.command({
-      instruction: agentInstruction(EXPLORE, SKILL),
+  const codexRuns = [
+    {
+      run: "drafting",
+      command: codex.command({ instruction: "Draft", runDir: "/runs/1", worktrees: [], server: SERVER }),
+      folder: '"/runs/1"=true',
+      access: "write",
+    },
+    { run: "reading", command: codex.read!("Read", "/[my] app"), folder: '"/[my] app"=true', access: "read" },
+    { run: "searching", command: codex.search!("Search"), folder: "", access: "read" },
+  ];
+
+  it.each(codexRuns)("lets Codex reach only its own folders when $run", ({ command, folder, access }) => {
+    const { args } = command;
+    expect(args).toContain(`permissions.codual.workspace_roots={${folder}}`);
+    expect(args).toContain(
+      `permissions.codual.filesystem={":minimal"="read",":slash_tmp"="deny",":workspace_roots"={"."="${access}"}}`,
+    );
+    expect(args).toContain('default_permissions="codual"');
+    expect(args).toContain("permissions.codual.network.enabled=false");
+    // The user's settings and rules can loosen the limits, and the older `--sandbox` reads the whole disk.
+    expect(args).toEqual(expect.arrayContaining(["--ignore-user-config", "--ignore-rules"]));
+    expect(args).not.toContain("--sandbox");
+  });
+
+  it("lets Codex call Codual's tools without asking, since nobody is there to approve them", () => {
+    const { args } = codex.command({
+      instruction: "Draft",
       runDir: "/runs/1",
       worktrees: [],
       server: SERVER,
     });
-    const config = command.args.flatMap((arg, index) => (command.args[index - 1] === "-c" ? [arg] : []));
-    expect(config).toContain("sandbox_workspace_write.writable_roots=[]");
-    expect(command.args).toEqual(expect.arrayContaining(["--sandbox", "workspace-write"]));
+    expect(args).toContain('mcp_servers.variants-run.default_tools_approval_mode="approve"');
+    expect(args).toContain('approval_policy="never"');
   });
 
   it("refuses an unsandboxed agent unless the caller opts in", async () => {

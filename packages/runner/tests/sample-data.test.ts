@@ -35,10 +35,9 @@ describe("the sample data job's tools", () => {
     expect(args).toContain("--strict-mcp-config");
   });
 
-  it("keeps Codex in its read-only sandbox, off the web and the user's MCP servers", () => {
+  it("keeps Codex off the web", () => {
     const { args } = codex.read!("Write it.", "/apps/shop");
-    expect(args[args.indexOf("--sandbox") + 1]).toBe("read-only");
-    expect(args).toEqual(expect.arrayContaining(["mcp_servers={}", 'web_search="disabled"']));
+    expect(args).toContain('web_search="disabled"');
   });
 });
 
