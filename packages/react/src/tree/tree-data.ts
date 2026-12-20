@@ -24,6 +24,8 @@ export interface TreeData {
   readonly root: Variant;
   /** Whether the rounds start with your current screen, its row and its card; a host's live phone may show it instead. */
   readonly showsCurrentScreen: boolean;
+  /** Whether what the design on the phone changed shows under its cards, and as a reply in the thread. */
+  readonly showsNote: boolean;
   /** The round that made the variant on the phone; `null` while it shows your current screen. */
   readonly phoneRound: string | null;
   /** The variant on the phone, and its design's versions; `null` when it has none. */
@@ -41,6 +43,8 @@ export interface TreeData {
   readonly pullRequests: Readonly<Record<string, PullRequest>>;
   /** Archive; `null` when the source can't archive. */
   readonly archive: Archive | null;
+  /** Whether Compare is on, so picking a card or a round leaves the phone as it is. */
+  readonly isComparing: boolean;
   /** The design compared with the one on the phone; `null` when none is. */
   readonly compared: string | null;
   /** Puts a variant on the phone, or beside it while comparing. */

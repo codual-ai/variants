@@ -82,7 +82,13 @@ Design direction fixed, or in a refine or a redo, keep the direction of `startsF
    add symlinks. For a part selection, leave the rest of the screen exactly as it is. Don't run git; Codual
    commits what it accepts. Build the hierarchy faithfully: the first element must really come first and be
    the largest.
-7. **Submit.** Call `submit_variant` with the variant's number once its files are written. Codual checks it:
+7. **Submit.** Call `submit_variant` with the variant's number and a `note` once its files are written. The note is
+   all the user reads about the design: one short, plain sentence that says what they can see changed from
+   `startsFrom`, then why, such as "The explanation now comes first, in larger text, so people know what syncing does
+   before they turn it on." Name only the change that matters most. If something also changed that the ask didn't
+   name, such as a color or where a part sits, add a few words on it: "The list also moved down a little." Aim for
+   100 characters, and never go over 150 in all. Use everyday words: no sizes, color names from the code, file names
+   or design terms. Write it from the finished design, not the plan, and again on every submit. Codual checks it:
    when exploring, each must differ from the variant it started from, and from the ones accepted before it, in at
    least 2 choices; so must a redo from the design it redoes; a refine only has to change something.
    The first time it passes, it comes back with a preview picture of the variant (or why one couldn't be drawn)

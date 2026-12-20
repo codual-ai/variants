@@ -18,6 +18,17 @@ async function previewedRun(preview: NonNullable<RunOptions["preview"]>) {
 }
 
 describe("the agent's look at its variant", () => {
+  it("says what the finished variant changed, as last submitted, from the moment it is accepted", async () => {
+    const { run } = await previewedRun(async () => ({ png: PNG }));
+    const why = () => run.tree.variants.find(({ id }) => id.endsWith("/1"))?.summary;
+    const heard: (string | undefined)[] = [];
+    run.subscribe((event) => event.type === "accepted" && heard.push(why()));
+    await run.submit(1, "The plans sit side by side.");
+    expect(why()).toBe(LAYOUT_PLAN.directions[0]?.bet);
+    await run.submit(1, "The plans sit side by side, so they're easy to compare.");
+    expect(heard).toEqual(["The plans sit side by side, so they're easy to compare."]);
+  });
+
   it("shows the first submit that passes its preview and checklist, then accepts the next without one", async () => {
     const preview = vi.fn(async () => ({ png: PNG }));
     const { run, events } = await previewedRun(preview);

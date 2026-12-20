@@ -23,6 +23,11 @@ export interface VariantsPanelProps {
    * row; off by default.
    */
   readonly hasSendInCorner?: boolean;
+  /**
+   * Whether what the design on the phone changed, and why, shows under its cards, and as the agent's reply in the
+   * thread, for a host that doesn't say it beside the phone; off by default.
+   */
+  readonly showsNote?: boolean;
   readonly className?: string;
 }
 
@@ -38,6 +43,7 @@ export function VariantsPanel({
   canPickCount = true,
   showsCurrentScreen = true,
   hasSendInCorner = false,
+  showsNote = false,
   className,
 }: VariantsPanelProps) {
   if (model.view === null) return null;
@@ -54,6 +60,7 @@ export function VariantsPanel({
       canPickCount={canPickCount}
       showsCurrentScreen={showsCurrentScreen}
       hasSendInCorner={hasSendInCorner}
+      showsNote={showsNote}
       className={className}
     />
   );

@@ -42,10 +42,12 @@ interface RoundsViewProps
     | "stars"
     | "saved"
     | "pullRequests"
+    | "isComparing"
     | "compared"
     | "onPreview"
     | "onLoadAgain"
     | "showsCurrentScreen"
+    | "showsNote"
   > {
   readonly tree: Tree;
   /** The rounds listed, with failed variants already left out. */
@@ -61,8 +63,6 @@ interface RoundsViewProps
   readonly panelView: PanelView;
   readonly onPanelViewChange: (panelView: PanelView) => void;
   readonly thread: ThreadState;
-  /** Whether Compare is on, so selecting a round only shows its cards. */
-  readonly isComparing: boolean;
 }
 
 /** The panel's two views, in order, as its switch names them. */
@@ -89,13 +89,12 @@ export function RoundsView({
   panelView,
   onPanelViewChange,
   thread,
-  isComparing,
   archived,
   notArchivable,
   onArchive,
   ...shared
 }: RoundsViewProps) {
-  const { details, platform, previewing, onPreview } = shared;
+  const { details, platform, previewing, isComparing, onPreview } = shared;
   const [root] = tree.variants;
   const outline = buildOutline(asks);
   const phoneRound = outline.roundOf.get(previewing) ?? null;
@@ -167,6 +166,7 @@ export function RoundsView({
             section={<RoundSection data={data} view={view} />}
             // The archived rounds have the tree's place, so they show whatever the cards have taken.
             isExpanded={view.isExpanded && !showsArchived}
+            hasNote={data.showsNote}
           />
         )}
       </Tabs.Content>

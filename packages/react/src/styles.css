@@ -128,6 +128,50 @@
   background-size: 18px 18px;
 }
 
+/* A thin, faint scrollbar, for a small area among others. */
+@utility variants-faint-bar {
+  --variants-bar: color-mix(in srgb, var(--variants-subtle) 40%, transparent);
+  &::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+  }
+  &::-webkit-scrollbar-thumb {
+    border-radius: 2px;
+    background: var(--variants-bar);
+  }
+  @supports not selector(::-webkit-scrollbar) {
+    scrollbar-width: thin;
+    scrollbar-color: var(--variants-bar) transparent;
+  }
+}
+
+/* A row that scrolls sideways, its bar in line with what's in the panel. */
+@utility variants-scroll-x {
+  overflow: scroll hidden;
+  &::-webkit-scrollbar-track {
+    margin-inline: 16px;
+  }
+}
+
+/*
+ * A row of cards over a note, as tall as its size container has room for, each as wide as a phone that tall. Where three
+ * nearly fit side by side, they're a little smaller, so all three show.
+ */
+@utility variants-tall-row {
+  /* The note, and the row's own padding and scrollbar. */
+  --variants-below: 92px;
+  /* 46px is a card's name and padding over and under its phone, and 26px its padding beside it. */
+  --variants-card-width: calc((100cqh - var(--variants-below) - 46px) * 390 / 844 + 26px);
+  min-height: calc(100cqh - var(--variants-below));
+  grid-auto-columns: max(124px, min(var(--variants-card-width), 100cqw - 16px));
+  @container panel (min-width: 416px) {
+    --variants-below: 72px;
+  }
+  @container (min-aspect-ratio: 11 / 10) {
+    grid-auto-columns: max(124px, min(var(--variants-card-width), (100cqw - 24px) / 3));
+  }
+}
+
 /* A list that scrolls down, with a thin scrollbar that stays visible where the system hides them. */
 @utility variants-scroll {
   overflow: hidden auto;

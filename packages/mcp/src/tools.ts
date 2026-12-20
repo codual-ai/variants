@@ -1,5 +1,5 @@
 import { imageTypeOfBase64 } from "@codual/variants-core";
-import { planSchema, type Run, replySchema, variantNumberSchema } from "@codual/variants-runner";
+import { noteSchema, planSchema, type Run, replySchema, variantNumberSchema } from "@codual/variants-runner";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
@@ -86,18 +86,19 @@ export function registerTools(server: McpServer, run: Run) {
     "submit_variant",
     {
       description:
-        "Call after writing a variant's files in its folder. Codual checks only that folder: allowed screen files, " +
+        "Call after writing a variant's files in its folder, with a note the user reads beside the design: what " +
+        "changed on the screen and why, as it is now. Codual checks only that folder: allowed screen files, " +
         "what is Fixed, the selection, and that it isn't a near copy. The first time it passes, it returns a preview " +
         "picture (or why one couldn't be drawn) and a checklist: fix what's wrong, then submit again; while it " +
         "is still rendering, it says so: submit again in a moment. Returns " +
         "accepted (with a note on anything it couldn't check), or the reasons and how many retries are left. A " +
         "variant rejected for good may come with a replacement: a new variant to plan, write and submit in its place.",
-      inputSchema: z.strictObject({ variant: variantNumberSchema }),
+      inputSchema: z.strictObject({ variant: variantNumberSchema, note: noteSchema }),
     },
-    async ({ variant }) => {
+    async ({ variant, note }) => {
       let png: Uint8Array | undefined;
       const result = await answer(async () => {
-        const submitted = await run.submit(variant);
+        const submitted = await run.submit(variant, note);
         if (!("png" in submitted)) return submitted;
         const { png: picture, ...rest } = submitted;
         png = picture;

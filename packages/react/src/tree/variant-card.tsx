@@ -19,7 +19,7 @@ interface VariantCardProps {
   readonly place: string;
   /** Whether Tab reaches its group's cards on it. */
   readonly isTabStop: boolean;
-  readonly size: keyof typeof SIZES;
+  readonly size: CardSize;
 }
 
 /** How a card's preview status is said after its name, for screen readers: ", preview on the way". */
@@ -55,12 +55,26 @@ function describe(name: string, details: VariantDetails | undefined, saved: Save
   return saved === undefined ? about : `${endSentence(about)} ${saySaved(saved)}.`;
 }
 
+const MEDIUM = { picture: "200px", placeholder: "phone" } as const;
+const FILLED = { picture: "calc((100cqw - 12px) * 844 / 390)", placeholder: "phone" } as const;
+
 /** The card's picture: short under the rounds, to leave them the height, or as wide as its card. */
 const SIZES = {
   small: { picture: "88px", placeholder: "card" },
-  medium: { picture: "200px", placeholder: "phone" },
-  large: { picture: "calc((100cqw - 12px) * 844 / 390)", placeholder: "phone" },
+  medium: MEDIUM,
+  row: MEDIUM,
+  tallRow: FILLED,
+  large: FILLED,
 } as const;
+
+export type CardSize = keyof typeof SIZES;
+
+/**
+ * Whether the cards glide to the one picked, so the browser mustn't jump there first. Compare leaves the phone's card
+ * where it is, so then the browser shows the one picked.
+ */
+export const glides = (size: CardSize, { isComparing }: TreeData) =>
+  !isComparing && (size === "row" || size === "tallRow");
 
 /**
  * One variant: its first screen (or its preview status in words) and its name. Clicking it puts it on the
@@ -96,13 +110,17 @@ export function VariantCard(props: VariantCardProps) {
           tabIndex={isTabStop ? 0 : -1}
           data-variant={variant.id}
           onClick={(event) => {
-            // Safari doesn't focus a clicked button, and the focused card is the one kept in view.
-            event.currentTarget.focus();
+            // Safari doesn't focus a clicked button, and the focused card is the one kept in view. A row glides to it.
+            event.currentTarget.focus({ preventScroll: glides(size, data) });
             if (!isDrafting) onPreview(variant.id);
           }}
-          className={cn("block w-full cursor-pointer rounded-lg text-left", FOCUS_RING)}
+          className={cn(
+            "flex w-full cursor-pointer flex-col rounded-lg text-left",
+            size === "tallRow" && "grow",
+            FOCUS_RING,
+          )}
         >
-          <span className="@container relative grid place-items-center rounded-md bg-muted py-1">
+          <span className="@container relative grid w-full grow place-items-center rounded-md bg-muted py-1">
             <Phone
               platform={platform}
               image={details?.screens[platform]?.[0]?.image ?? null}
@@ -112,7 +130,7 @@ export function VariantCard(props: VariantCardProps) {
             />
             {saved !== undefined && <SavedMark kind={saved.kind} />}
           </span>
-          <span className="mt-1.5 block truncate text-variants-meta font-medium">{label}</span>
+          <span className="mt-1.5 block w-full truncate text-variants-meta font-medium">{label}</span>
         </button>
       </Tooltip>
       {canLoadAgain && (

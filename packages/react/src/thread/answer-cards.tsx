@@ -7,6 +7,7 @@ import { nameOf, type TreeData, variantsIn } from "../tree/tree-data.js";
 import { VariantCard } from "../tree/variant-card.js";
 import { Button } from "../ui/button.js";
 import { cn } from "../ui/cn.js";
+import { canMove } from "../ui/motion.js";
 import { Tooltip } from "../ui/tooltip.js";
 import type { Turn } from "./use-thread.js";
 
@@ -21,9 +22,6 @@ const SIZE = "medium";
 /** How long a card takes to slide in or out, and how long each waits after the one before it. */
 const SLIDE_MS = 260;
 const STAGGER_MS = 50;
-
-/** Whether cards may slide: not where the user asks for less motion, nor where nothing can say. */
-const canSlide = () => window.matchMedia?.("(prefers-reduced-motion: no-preference)").matches === true;
 
 /**
  * An ask's variants as cards, as many to a row as in the Tree, one Tab stop, which ← → step along. A round someone
@@ -42,7 +40,7 @@ export function AnswerCards({ data, turn: { ask, wentOn }, isOpen, onOpenChange 
   useEffect(() => () => clearTimeout(leaveTimer.current), []);
   const changeOpen = (next: boolean) => {
     clearTimeout(leaveTimer.current);
-    const slidesOut = !next && canSlide();
+    const slidesOut = !next && canMove();
     setLeaving(new Set(slidesOut ? others.map(({ id }) => id) : []));
     if (slidesOut)
       leaveTimer.current = setTimeout(() => setLeaving(new Set()), SLIDE_MS + STAGGER_MS * others.length);

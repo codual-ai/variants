@@ -16,6 +16,8 @@ export interface DraftState {
   state: "drafting" | "accepted" | "rejected" | "failed";
   /** The direction the agent planned for it, once it has. */
   direction?: Direction;
+  /** What it changed and why, as its last submit said; its why once accepted. */
+  note?: string | undefined;
   facts?: ScreenFacts;
   /** Set once its preview went back to the agent: its one look. */
   reviewed?: boolean;

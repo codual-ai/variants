@@ -40,9 +40,11 @@ A host styles the parts of the panel that make it a chat with its own CSS, by na
 | `ask-box`, `ask-text`                   | The ask box, and where its words are typed                   |
 | `send`, `queue`                         | The button that sends an ask; `queue` while another ask runs |
 | `thread`, `ask-bubble`                  | The thread, and each ask in it but the archived ones         |
+| `reply-bubble`                          | What a design changed, over its cards, with `showsNote`      |
 | `starters`, `starters-title`, `starter` | The first asks to pick from, their heading, and each one     |
 
-`VariantsPanel`'s `hasSendInCorner` puts send in the ask box's bottom corner.
+`VariantsPanel`'s `hasSendInCorner` puts send in the ask box's bottom corner. Its `showsNote` says what the design on the
+phone changed, and why, under its cards and in the thread, for a host that doesn't say it beside the phone.
 
 ## Data
 

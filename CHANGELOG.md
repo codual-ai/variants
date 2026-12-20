@@ -3,6 +3,18 @@
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+
+- `@codual/variants/react`: `showsNote` on `VariantsPanel` says what the design on the phone changed, and why, under its
+  cards, and as the agent's reply in the thread.
+
+### Changed
+
+- The line about a design is written once it's finished, so it says what really changed, also what you didn't ask for.
+- In a narrow panel, the versions button is an icon and a number, so the round's title has room.
+
 ## 0.10.0 - 2026-12-20
 
 ### Added

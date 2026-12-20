@@ -12,10 +12,15 @@ export const VARIANT_NUMBERS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] as const;
 const MAX_LABEL_LENGTH = 60;
 const MAX_CHOICE_LENGTH = 200;
 const MAX_BET_LENGTH = 200;
+/** Three to five lines under a design's cards, by how wide the panel is. */
+const MAX_NOTE_LENGTH = 150;
 const MAX_CONCEPT_LENGTH = 60;
 const MAX_CHOICES = 12;
 
 const WHITESPACE = /\s+/g;
+
+/** What a finished variant changed and why, for the user: the why from then on, in place of its bet. */
+export const noteSchema = z.string().trim().min(1).max(MAX_NOTE_LENGTH);
 
 export const choiceSchema = z.strictObject({
   aspect: z.enum(DESIGN_ASPECTS),
@@ -28,7 +33,7 @@ export const directionSchema = z.strictObject({
   label: z.string().trim().min(1).max(MAX_LABEL_LENGTH),
   /** A short name for the direction's idea, such as "Remove the risk". */
   concept: z.string().trim().min(1).max(MAX_CONCEPT_LENGTH),
-  /** The why: one plain sentence for the user on what this variant tries. */
+  /** The why: one plain sentence for the user on what this variant tries, until its note takes over. */
   bet: z.string().trim().min(1).max(MAX_BET_LENGTH),
   hierarchy: hierarchySchema,
   choices: z.array(choiceSchema).min(1).max(MAX_CHOICES),
