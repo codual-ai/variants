@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { stackOrder } from "../src/stage/stack-order.js";
 import type { Region } from "../src/types.js";
-import { acmeSnapshot, fakeSource, firstAsk } from "./helpers/acme.js";
+import { fakeSource, firstAsk, withRegion } from "./helpers/acme.js";
 import { scopeChip } from "./helpers/ask-chips.js";
 import { renderWorkspace } from "./helpers/render.js";
 
@@ -15,16 +15,7 @@ const area: Region = {
 
 /** The acme workspace with an unnamed area inside Plans, on the original's preview. */
 function renderWithArea() {
-  const snapshot = acmeSnapshot();
-  const original = snapshot.details.original!;
-  const ios = original.screens.ios![0]!;
-  const withArea = { ...ios, regions: [...ios.regions, area] };
-  return renderWorkspace(
-    fakeSource({
-      ...snapshot,
-      details: { ...snapshot.details, original: { ...original, screens: { ios: [withArea] } } },
-    }),
-  );
+  return renderWorkspace(fakeSource(withRegion(area)));
 }
 
 const preview = () => screen.getByRole("region", { name: "Preview" });
@@ -62,6 +53,16 @@ describe("selecting on the screen", () => {
     expect(scopeChip()).toHaveTextContent(/^Changes: Selected area$/);
   });
 
+  it("lets go of what was selected when the Selector is turned on again", async () => {
+    const { user } = renderWithArea();
+    await user.click(screen.getByRole("button", { name: /^Selector/ }));
+    await user.click(within(preview()).getByRole("button", { name: "Select Plans" }));
+    expect(scopeChip()).toHaveTextContent("Plans");
+    await user.click(screen.getByRole("button", { name: /^Selector/ }));
+    await user.click(screen.getByRole("button", { name: /^Selector/ }));
+    expect(scopeChip()).toHaveTextContent("Whole screen");
+  });
+
   it("asks about an area as the whole screen, saying which area may change", async () => {
     const { source, user } = renderWithArea();
     await user.click(screen.getByRole("button", { name: /^Selector/ }));
@@ -76,16 +77,8 @@ describe("selecting on the screen", () => {
   });
 
   it("says when a click on the phone hits no section, while some are only in the list", async () => {
-    const snapshot = acmeSnapshot();
-    const original = snapshot.details.original!;
-    const ios = original.screens.ios![0]!;
-    const listed = { id: "header", label: "Header", rect: null, inCode: true };
-    const regions = [...ios.regions, listed];
     const { user } = renderWorkspace(
-      fakeSource({
-        ...snapshot,
-        details: { ...snapshot.details, original: { ...original, screens: { ios: [{ ...ios, regions }] } } },
-      }),
+      fakeSource(withRegion({ id: "header", label: "Header", rect: null, inCode: true })),
     );
     await user.click(screen.getByRole("button", { name: /^Selector/ }));
     const phone = preview().querySelector<HTMLElement>(".cursor-crosshair");

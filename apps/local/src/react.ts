@@ -11,7 +11,14 @@ export type {
   VariantsSnapshot,
   VariantsSource,
 } from "@codual/variants-react";
-export { shownDesign, stepLabel, useVariantsModel, VariantsPanel } from "@codual/variants-react";
+export {
+  DesignSelector,
+  SelectorSections,
+  shownDesign,
+  stepLabel,
+  useVariantsModel,
+  VariantsPanel,
+} from "@codual/variants-react";
 /** Checks a snapshot that came from the workspace, for a host that receives them itself. */
 export { snapshotSchema } from "./api.js";
 export {

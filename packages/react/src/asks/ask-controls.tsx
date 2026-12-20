@@ -52,11 +52,7 @@ export function AskControls({
   return (
     <div className="@container/ask flex items-center gap-1 px-2 pt-1 pb-2" onFocusCapture={onControlFocus}>
       {accessory}
-      <AskModeToggle
-        askMode={mode.askMode}
-        canRefine={mode.canRefine}
-        onAskModeChange={mode.onAskModeChange}
-      />
+      <AskModeToggle askMode={mode.askMode} onAskModeChange={mode.onAskModeChange} />
       <AddReference
         isFull={isFull}
         onAdd={onAddReference}
@@ -94,11 +90,9 @@ export function AskControls({
 
 function AskModeToggle({
   askMode,
-  canRefine,
   onAskModeChange,
 }: {
   readonly askMode: AskMode;
-  readonly canRefine: boolean;
   readonly onAskModeChange: (askMode: AskMode) => void;
 }) {
   return (
@@ -113,12 +107,7 @@ function AskModeToggle({
       className={SEGMENTS}
     >
       {ASK_MODES.map((option) => (
-        <ToggleGroup.Item
-          key={option.value}
-          value={option.value}
-          disabled={option.value === "refine" && !canRefine}
-          className={cn(SEGMENT, SEGMENT_IN_ASK, "disabled:cursor-default disabled:opacity-45")}
-        >
+        <ToggleGroup.Item key={option.value} value={option.value} className={cn(SEGMENT, SEGMENT_IN_ASK)}>
           {option.label}
         </ToggleGroup.Item>
       ))}

@@ -10,6 +10,15 @@ export type DesignAspect = (typeof DESIGN_ASPECTS)[number];
 /** Stay on brand, with new concepts: colors and type, text and the user journey are fixed, and the layout is free. */
 export const DEFAULT_FIXED: Keep = { concept: false, layout: false, look: true, text: true, journey: true };
 
+/** Nothing fixed, for an ask that says itself what to change. */
+export const NOTHING_FIXED: Keep = {
+  concept: false,
+  layout: false,
+  look: false,
+  text: false,
+  journey: false,
+};
+
 /** Layout, Colors & type and Text: fixing all three leaves an ask nothing to show, so one stays free. */
 const ROOM_ASPECTS = ["layout", "look", "text"] as const satisfies readonly DesignAspect[];
 

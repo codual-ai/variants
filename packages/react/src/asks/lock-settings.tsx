@@ -40,7 +40,7 @@ export function LockSettings({ fixed, isForThisAsk, preset, scope, onFixedChange
       className="max-h-(--radix-popover-content-available-height) w-80 overflow-y-auto p-2"
     >
       <h3 className="px-3 pt-2 text-variants-body font-semibold">
-        {isForThisAsk ? "Locked for this ask" : "Locked on every ask"}
+        {isForThisAsk ? "Locked for this ask" : "Locked on every Explore"}
       </h3>
       <p className="px-3 pb-2 text-variants-meta text-muted-foreground">Variants keep these the same.</p>
       {preset !== null && (

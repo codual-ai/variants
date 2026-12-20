@@ -17,7 +17,7 @@ interface ComposerProps {
   readonly from: AskFrom;
   readonly sending: AskSending;
   readonly scope: ScopeChipProps;
-  readonly lock: LockChipProps;
+  readonly lock: LockChipProps | null;
   readonly find: AskFind;
   /** The round loaded into the box to edit and send again; `null` otherwise. */
   readonly editing: EditingControl | null;

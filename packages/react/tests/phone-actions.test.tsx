@@ -169,7 +169,7 @@ describe("dragging out an area", () => {
   it("maps a frame of the screen to the screenshot cropped to cover it", () => {
     // A 400×800 screenshot covering a 200×300 screen: scaled by ½ to 200×400, its top and bottom 50px cut off.
     const frame = { x: 0, y: 0, width: 1, height: 1 / 3 };
-    const mapped = coverToPicture(frame, { width: 200, height: 300 }, { width: 400, height: 800 });
+    const mapped = coverToPicture(frame, { width: 200, height: 300 }, 400 / 800);
     expect(mapped.x).toBe(0);
     expect(mapped.y).toBeCloseTo(0.125);
     expect(mapped.width).toBe(1);

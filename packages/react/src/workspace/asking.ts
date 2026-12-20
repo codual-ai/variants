@@ -1,4 +1,4 @@
-import type { Aspect, Reference, Selection } from "@codual/variants-core/browser";
+import { type Aspect, NOTHING_FIXED, type Reference, type Selection } from "@codual/variants-core/browser";
 import { partName, scopeLabel } from "../ask-summary.js";
 import { selectedAreaOf } from "../asks/area-ask.js";
 import { isRunning, queueFull } from "../shown-asks.js";
@@ -15,16 +15,16 @@ export function askingOf(model: WorkspaceModel, view: ShownView) {
   const { whole, regions, selection, fromName } = view;
   const { editing } = model;
   const from = view.from.id;
-  const isFromVariant = view.from.parent !== null;
-  // An edited round, or an ask put back, locks its own things for its ask alone; others lock what every ask does.
-  const ownFixed = editing?.fixed ?? model.restoredDraft.fixed;
+  const askMode = askBox.chosenMode;
+  const isRefine = askMode === "refine";
+  // A Refine makes the one change it asks for, whatever that is, so it locks nothing. An edited round, or an ask put
+  // back, locks its own things for its ask alone; others lock what every ask does.
+  const ownFixed = isRefine ? NOTHING_FIXED : (editing?.fixed ?? model.restoredDraft.fixed);
   const fixed = ownFixed ?? snapshot.fixed;
   const fixOwn = (aspect: Aspect, isFixed: boolean) => {
     if (editing === null) return model.restoredDraft.fix(aspect, isFixed);
     model.setEditing((current) => current && { ...current, fixed: { ...current.fixed, [aspect]: isFixed } });
   };
-  // Refine changes one variant, so there is nothing to refine on your current screen.
-  const askMode = isFromVariant ? askBox.chosenMode : "explore";
   const ask = askFrom({ source, from, count, screen: view.screen, whole });
   const send = (text: string, references: readonly Reference[], preset: Suggestion | null) => {
     const options = boxAsk(
@@ -58,14 +58,13 @@ export function askingOf(model: WorkspaceModel, view: ShownView) {
       references: askBox.references,
       mode: {
         askMode,
-        canRefine: isFromVariant,
         onAskModeChange: askBox.changeMode,
         count,
         onCountChange: askBox.setCount,
       },
       from: {
         name: fromName,
-        isCurrentScreen: !isFromVariant,
+        isCurrentScreen: view.from.parent === null,
         placeholder: placeholderFor(askMode, selection, regions),
         screen: null,
       },
@@ -87,16 +86,18 @@ export function askingOf(model: WorkspaceModel, view: ShownView) {
           model.focusComposer();
         },
       },
-      lock: {
-        locked: draft.preset?.fixed ?? fixed,
-        settings: {
-          fixed,
-          isForThisAsk: ownFixed !== null,
-          preset: draft.preset,
-          scope: selection.kind,
-          onFixedChange: ownFixed === null ? source.fix.bind(source) : fixOwn,
-        },
-      },
+      lock: isRefine
+        ? null
+        : {
+            locked: draft.preset?.fixed ?? fixed,
+            settings: {
+              fixed,
+              isForThisAsk: ownFixed !== null,
+              preset: draft.preset,
+              scope: selection.kind,
+              onFixedChange: ownFixed === null ? source.fix.bind(source) : fixOwn,
+            },
+          },
       find: {
         onOpen:
           source.find === undefined

@@ -37,6 +37,7 @@ export type {
 } from "./types.js";
 export { useVariantsSnapshot } from "./use-variants.js";
 export type { PreviewStatus } from "./variant-state.js";
+export { DesignSelector, SelectorSections } from "./workspace/design-selector.js";
 export { type ShownDesign, shownDesign } from "./workspace/shown-design.js";
 export {
   useWorkspaceModel as useVariantsModel,

@@ -18,7 +18,10 @@ export function useWorkspaceShortcuts(
   const onKeyDown = shortcutsHandler({
     root: () => root.current,
     onSelector: () =>
-      !isFinding && !compare.isOn && view?.isFromShown === true && selector.setSelecting((on) => !on),
+      !isFinding &&
+      !compare.isOn &&
+      view?.isFromShown === true &&
+      selector.setSelecting(!selector.isSelecting),
     onEscape: () => {
       if (compare.isOn && !isFinding) compare.leave();
       else if (selector.isSelecting) selector.setSelecting(false);

@@ -142,7 +142,14 @@ describe("the chat tools", () => {
       mode: "refine",
     });
     expect(refined.isError).toBe(false);
-    expect(runs[1]?.request).toMatchObject({ mode: "refine", count: 1 });
+    expect(runs[1]?.request).toMatchObject({
+      mode: "refine",
+      count: 1,
+      keep: { concept: false, layout: false, look: false, text: false, journey: false },
+    });
+    // The refine was free for itself alone: what every explore locks stays.
+    const shown = await (await snapshots()).until(() => true);
+    expect(shown.fixed).toEqual(runs[0]?.request.keep);
   });
 
   it("send references from the project's own image files and links, and refuse any other file", async () => {

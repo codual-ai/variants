@@ -36,11 +36,12 @@ export const isDrag = (start: Point, end: Point) =>
 
 /**
  * A frame of the box a picture fills with `object-fit: cover` as a frame of the picture itself: the picture is scaled
- * to cover the box and centered, so its overflowing edges are cut off. Clamped to the picture.
+ * to cover the box and centered, so its overflowing edges are cut off. `aspect` is its width over its height. Clamped
+ * to the picture.
  */
-export function coverToPicture(frame: Rect, box: Size, picture: Size): Rect {
-  const scale = Math.max(box.width / picture.width, box.height / picture.height);
-  const shown = { width: picture.width * scale, height: picture.height * scale };
+export function coverToPicture(frame: Rect, box: Size, aspect: number): Rect {
+  const height = Math.max(box.height, box.width / aspect);
+  const shown = { width: height * aspect, height };
   const left = (box.width - shown.width) / 2;
   const top = (box.height - shown.height) / 2;
   const x = clamp((frame.x * box.width - left) / shown.width, 1);

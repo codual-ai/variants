@@ -1,6 +1,7 @@
 import { type PointerEvent, type ReactNode, useEffect, useState } from "react";
 import type { Point, Rect } from "../types.js";
 import { coverToPicture, dragFrame, isDrag } from "./marquee.js";
+import { usePictureAspect } from "./picture-frame.js";
 
 interface Drag {
   readonly start: Point;
@@ -20,13 +21,17 @@ const pointIn = (event: PointerEvent<HTMLElement>): Point => {
  * that barely moves stays a click on the part under it; Escape cancels a drag.
  */
 export function AreaDrawer({
+  src,
   onDraw,
   children,
 }: {
+  /** The screenshot under it. */
+  readonly src: string;
   readonly onDraw: (frame: Rect) => void;
   readonly children: ReactNode;
 }) {
   const [drag, setDrag] = useState<Drag | null>(null);
+  const aspect = usePictureAspect(src);
   const isDragging = drag !== null;
   useEffect(() => {
     if (!isDragging) return;
@@ -59,15 +64,8 @@ export function AreaDrawer({
         if (drag?.isDrawing) {
           const box = event.currentTarget.getBoundingClientRect();
           const frame = dragFrame(drag.start, pointIn(event), box);
-          // The screenshot beside this layer fills the screen cropped to cover it; the frame is of the screenshot.
-          const picture = event.currentTarget.parentElement?.querySelector("img");
-          const isLoaded = picture != null && picture.naturalWidth > 0 && picture.naturalHeight > 0;
-          if (frame !== null)
-            onDraw(
-              isLoaded
-                ? coverToPicture(frame, box, { width: picture.naturalWidth, height: picture.naturalHeight })
-                : frame,
-            );
+          // The screenshot under this layer fills the screen cropped to cover it; the frame is of the screenshot.
+          if (frame !== null) onDraw(aspect === undefined ? frame : coverToPicture(frame, box, aspect));
         }
         setDrag(null);
       }}

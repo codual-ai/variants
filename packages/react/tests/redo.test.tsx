@@ -3,7 +3,7 @@ import { act, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { Ask, VariantsSnapshot } from "../src/types.js";
 import { fakeSource, variant } from "./helpers/acme.js";
-import { lockChip, scopeChip } from "./helpers/ask-chips.js";
+import { scopeChip } from "./helpers/ask-chips.js";
 import { preview, renderWorkspace, versionsButton } from "./helpers/render.js";
 import { roundFrom, row, workspaceOf } from "./helpers/rounds.js";
 
@@ -34,7 +34,7 @@ describe("Redo", () => {
     await user.type(screen.getByRole("textbox", { name: "Link" }), "https://example.com/mine{Enter}");
     await user.click(screen.getByRole("button", { name: /^Selector/ }));
     await user.click(within(preview()).getByRole("button", { name: "Select Plans" }));
-    const before = [scopeChip().textContent, lockChip().textContent];
+    const before = scopeChip().textContent;
     vi.mocked(source.pick).mockClear();
     await user.hover(redo());
     expect(await screen.findByRole("tooltip")).toHaveTextContent(
@@ -45,7 +45,7 @@ describe("Redo", () => {
     expect(askBox()).toHaveValue("My own words");
     expect(screen.getByRole("radio", { name: "Refine" })).toBeChecked();
     expect(within(screen.getByRole("list", { name: "References" })).getAllByRole("listitem")).toHaveLength(1);
-    expect([scopeChip().textContent, lockChip().textContent]).toEqual(before);
+    expect(scopeChip().textContent).toBe(before);
     expect(source.fix).not.toHaveBeenCalled();
     expect(source.pick).not.toHaveBeenCalled();
     expect(screen.getByRole("img", { name: "Look a1" })).toBeVisible();

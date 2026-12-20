@@ -11,6 +11,7 @@ export {
   keepViolations,
   leavesRoom,
   NO_ROOM,
+  NOTHING_FIXED,
 } from "./keep.js";
 export { MAX_QUEUED, QUEUE_FULL } from "./queue-limit.js";
 export {

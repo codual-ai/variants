@@ -64,9 +64,19 @@ export async function describeArea<T extends AreaAskable>(
   };
 }
 
-/** The ask's text with the area it may change, in words an agent can find on the screenshot. */
+/** What an ask about an area adds for the agent, as `areaAskText` writes it. */
+const AREA_NOTE =
+  /\n\nChange only what's in this area of the screen: \d+% from the left and \d+% from the top, \d+% wide and \d+% tall\.(?: The last reference picture shows it\.)? Leave everything else as it is\./g;
+
+/** An ask's words as they were typed, without what an area adds for the agent. */
+export const withoutAreaNote = (text: string) => text.replace(AREA_NOTE, "");
+
+/**
+ * The ask's text with the area it may change, in words an agent can find on the screenshot, in place of the area an
+ * edited ask was about.
+ */
 function areaAskText(text: string, rect: Rect, hasPicture: boolean): string {
   const where = `${percent(rect.x)} from the left and ${percent(rect.y)} from the top, ${percent(rect.width)} wide and ${percent(rect.height)} tall`;
   const picture = hasPicture ? " The last reference picture shows it." : "";
-  return `${text}\n\nChange only what's in this area of the screen: ${where}.${picture} Leave everything else as it is.`;
+  return `${withoutAreaNote(text)}\n\nChange only what's in this area of the screen: ${where}.${picture} Leave everything else as it is.`;
 }

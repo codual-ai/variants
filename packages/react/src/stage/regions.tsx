@@ -11,6 +11,8 @@ import { stackOrder } from "./stack-order.js";
 
 interface RegionsProps {
   readonly screen: PreviewScreen;
+  /** The screen's screenshot. */
+  readonly src: string;
   readonly isSelecting: boolean;
   readonly selection: Selection | null;
   readonly onSelect: (selection: Selection | null) => void;
@@ -20,7 +22,6 @@ interface RegionsProps {
 
 export interface ChoiceProps {
   readonly regions: readonly Region[];
-  readonly selectedId: string | undefined;
   readonly onChoose: (region: Region) => void;
 }
 
@@ -63,13 +64,12 @@ export function nameOf(region: Region, regions: readonly Region[]): string {
  * selects it, and dragging selects the area drawn; parts only the code locates are listed beside the Selector button
  * instead. After, the selected part or area stays outlined.
  */
-export function Regions({ screen, isSelecting, selection, onSelect, onDraw }: RegionsProps) {
-  const selectedId =
-    selection?.kind === "part" && selection.screen === screen.id ? selection.part : undefined;
+export function Regions({ screen, src, isSelecting, selection, onSelect, onDraw }: RegionsProps) {
   // Placed parts are fractions of the screenshot, so they sit on it as it shows, cropped to cover the screen.
-  const onPicture = (placed: ReactNode) =>
-    screen.image === null ? placed : <PictureFrame src={screen.image.src}>{placed}</PictureFrame>;
+  const onPicture = (placed: ReactNode) => <PictureFrame src={src}>{placed}</PictureFrame>;
   if (!isSelecting) {
+    const selectedId =
+      selection?.kind === "part" && selection.screen === screen.id ? selection.part : undefined;
     const selected = screen.regions.find((each) => each.id === selectedId);
     if (selected === undefined) return null;
     const outline = <SelectedRegion region={selected} onClear={() => onSelect(null)} />;
@@ -77,9 +77,7 @@ export function Regions({ screen, isSelecting, selection, onSelect, onDraw }: Re
   }
   const choice: ChoiceProps = {
     regions: screen.regions,
-    selectedId,
-    onChoose: (region) =>
-      onSelect(region.id === selectedId ? null : { kind: "part", screen: screen.id, part: region.id }),
+    onChoose: (region) => onSelect({ kind: "part", screen: screen.id, part: region.id }),
   };
   const parts =
     screen.regions.length === 0 && screen.layoutNote !== undefined ? (
@@ -93,7 +91,11 @@ export function Regions({ screen, isSelecting, selection, onSelect, onDraw }: Re
         onPicture={onPicture}
       />
     );
-  return screen.image === null ? parts : <AreaDrawer onDraw={onDraw}>{parts}</AreaDrawer>;
+  return (
+    <AreaDrawer src={src} onDraw={onDraw}>
+      {parts}
+    </AreaDrawer>
+  );
 }
 
 /**
@@ -102,7 +104,6 @@ export function Regions({ screen, isSelecting, selection, onSelect, onDraw }: Re
  */
 function PlacedRegions({
   regions,
-  selectedId,
   onChoose,
   hasList,
   onPicture,
@@ -124,12 +125,8 @@ function PlacedRegions({
             key={region.id}
             type="button"
             aria-label={`Select ${nameOf(region, regions)}`}
-            aria-pressed={region.id === selectedId}
             onClick={() => onChoose(region)}
-            className={cn(
-              "absolute cursor-pointer rounded-md outline-none ring-variants-selection hover:ring-2 focus-visible:ring-2",
-              region.id === selectedId && SELECTED_OUTLINE,
-            )}
+            className="absolute cursor-pointer rounded-md outline-none ring-variants-selection hover:ring-2 focus-visible:ring-2"
             style={rectStyle(region.rect)}
           />
         )),
@@ -145,7 +142,7 @@ function PlacedRegions({
 }
 
 /** The parts only the code locates, listed in the Selector's popover. */
-export function ListedRegions({ regions, selectedId, onChoose }: ChoiceProps) {
+export function ListedRegions({ regions, onChoose }: ChoiceProps) {
   const listed = regions.filter((region) => !isPlaced(region));
   if (listed.length === 0) return null;
   return (
@@ -155,10 +152,9 @@ export function ListedRegions({ regions, selectedId, onChoose }: ChoiceProps) {
           <button
             type="button"
             aria-label={`Select ${nameOf(region, regions)}`}
-            aria-pressed={region.id === selectedId}
             onClick={() => onChoose(region)}
             className={cn(
-              "flex h-8 w-full cursor-pointer items-center rounded-md px-2 text-left text-variants-meta font-medium hover:bg-accent aria-pressed:bg-variants-selection/10",
+              "flex h-8 w-full cursor-pointer items-center rounded-md px-2 text-left text-variants-meta font-medium hover:bg-accent",
               FOCUS_RING,
             )}
           >

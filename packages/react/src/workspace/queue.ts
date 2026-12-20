@@ -1,4 +1,4 @@
-import { roundLabel } from "../ask-rounds.js";
+import { askText, roundLabel } from "../ask-rounds.js";
 import type { QueueActions } from "../asks/queue-buttons.js";
 import type { AskBox } from "../asks/use-ask-box.js";
 import type { ShownAsk } from "../shown-asks.js";
@@ -76,7 +76,7 @@ function tookLate(model: WorkspaceModel, view: ShownView, ask: ShownAsk) {
   model.pending.note(
     "unqueue",
     ask.id,
-    `Codual took ${roundLabel(ask)} out of the queue after all. It asked: “${ask.text}”`,
+    `Codual took ${roundLabel(ask)} out of the queue after all. It asked: “${askText(ask)}”`,
   );
 }
 
