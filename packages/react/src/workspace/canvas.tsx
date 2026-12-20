@@ -1,10 +1,10 @@
-import type { Selection, Variant } from "@codual/variants-core/browser";
+import type { Variant } from "@codual/variants-core/browser";
 import { useEffect } from "react";
 import { type ComparedDesign, CompareStage } from "../stage/compare-stage.js";
 import { Stage, shownName } from "../stage/stage.js";
 import { VariantBar } from "../stage/variant-bar.js";
-import type { Rect } from "../types.js";
 import { barSubjectOf, starOf } from "./bar-subject.js";
+import { DesignSelector } from "./design-selector.js";
 import type { ShownView } from "./shown-view.js";
 import type { WorkspaceModel } from "./use-workspace-model.js";
 
@@ -35,8 +35,7 @@ export function Canvas({ model, view }: CanvasProps) {
 
 /** The variant on the big phone, where the Selector picks a part or drags out an area. */
 function PhoneCanvas({ model, view }: CanvasProps) {
-  const { selector, compare } = model;
-  const { from } = view;
+  const { compare } = model;
   const isChoosing = compare.state.kind === "choosing";
   return (
     <Stage
@@ -55,16 +54,7 @@ function PhoneCanvas({ model, view }: CanvasProps) {
       variant={view.shown}
       details={view.shownDetails}
       platform={view.platform}
-      isSelecting={selector.isSelecting}
-      selection={view.isFromShown ? view.part : null}
-      onSelect={(next: Selection | null) => {
-        selector.choose(from.id, next);
-        model.focusComposer();
-      }}
-      onDraw={(frame: Rect) => {
-        selector.draw(from.id, view.screenId, frame);
-        model.focusComposer();
-      }}
+      selector={<DesignSelector model={model} />}
     />
   );
 }

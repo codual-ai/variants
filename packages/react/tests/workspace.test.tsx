@@ -21,13 +21,14 @@ describe("VariantsWorkspace", () => {
     const { source, user } = renderWorkspace();
     const form = screen.getByRole("form", { name: "Ask for variants" });
     expect(form).toHaveTextContent("Explore from your current screen");
-    expect(screen.getByRole("radio", { name: "Refine" })).toBeDisabled();
     await user.click(card("Dark premium"));
     const box = screen.getByRole("textbox", { name: "Your ask" });
     expect(form).toHaveTextContent("Explore from Dark premium·3 variants");
     expect(screen.getByRole("button", { name: "Variants per ask: 3" })).toHaveTextContent("3 variants");
 
+    expect(lockChip()).toBeVisible();
     await user.click(screen.getByRole("radio", { name: "Refine" }));
+    expect(form).not.toHaveTextContent("locked");
     expect(form).toHaveTextContent("Refine Dark premium");
     expect(box).toHaveAttribute("placeholder", "What should change?");
     expect(screen.queryByRole("button", { name: /^Variants per ask/ })).not.toBeInTheDocument();
@@ -36,7 +37,13 @@ describe("VariantsWorkspace", () => {
     await user.type(box, "Bigger price");
     await user.click(screen.getByRole("button", { name: "Ask" }));
     expect(source.ask).toHaveBeenCalledWith(
-      expect.objectContaining({ text: "Bigger price", mode: "refine", from: "dark" }),
+      expect.objectContaining({
+        text: "Bigger price",
+        mode: "refine",
+        from: "dark",
+        keep: { concept: false, layout: false, look: false, text: false, journey: false },
+        keepOnce: true,
+      }),
     );
     expect(source.ask.mock.calls[0]?.[0]).not.toHaveProperty("count");
   });
@@ -94,14 +101,8 @@ describe("VariantsWorkspace", () => {
     );
   });
 
-  it("deselects a part from its label on the phone, by clicking it again, or with the scope chip's ×", async () => {
+  it("deselects a part from its label on the phone or with the scope chip's ×", async () => {
     const { user } = renderWorkspace();
-    await user.click(screen.getByRole("button", { name: /^Selector/ }));
-    await user.click(screen.getByRole("button", { name: "Select Plans" }));
-    await user.click(screen.getByRole("button", { name: /^Selector/ }));
-    await user.click(screen.getByRole("button", { name: "Select Plans" }));
-    expect(scopeChip()).toHaveTextContent(/^Changes: Whole screen$/);
-
     await user.click(screen.getByRole("button", { name: /^Selector/ }));
     await user.click(screen.getByRole("button", { name: "Select Plans" }));
     await user.click(screen.getByRole("button", { name: "Back to the whole screen" }));

@@ -6,8 +6,6 @@ import type { AskMode } from "../types.js";
 /** Explore or Refine, and how many variants an Explore ask makes. */
 export interface AskModeControl {
   readonly askMode: AskMode;
-  /** Whether the ask grows from a variant, which can be refined; your current screen only explores. */
-  readonly canRefine: boolean;
   readonly onAskModeChange: (askMode: AskMode) => void;
   readonly count: number;
   /** Changes the count; absent where the host picks it, so the ask line doesn't offer it. */

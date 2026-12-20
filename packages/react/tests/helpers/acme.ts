@@ -3,6 +3,7 @@ import { vi } from "vitest";
 import type {
   Ask,
   PreviewScreen,
+  Region,
   Suggestion,
   VariantDetails,
   VariantsSnapshot,
@@ -178,4 +179,13 @@ export function firstAsk({ ask }: ReturnType<typeof fakeSource>["source"]): Word
   const request = ask.mock.calls[0]?.[0];
   if (request === undefined || request.mode === "redo") throw new Error("No worded ask was sent.");
   return request;
+}
+
+/** The acme workspace with one more region on the original's preview. */
+export function withRegion(region: Region): VariantsSnapshot {
+  const snapshot = acmeSnapshot();
+  const original = snapshot.details.original!;
+  const ios = original.screens.ios![0]!;
+  const screens = { ios: [{ ...ios, regions: [...ios.regions, region] }] };
+  return { ...snapshot, details: { ...snapshot.details, original: { ...original, screens } } };
 }

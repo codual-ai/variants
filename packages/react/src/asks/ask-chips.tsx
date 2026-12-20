@@ -6,7 +6,8 @@ interface AskChipsProps {
   /** Why asking isn't possible right now, above the chips; `null` when it is. */
   readonly unavailable: string | null;
   readonly scope: ScopeChipProps;
-  readonly lock: LockChipProps;
+  /** `null` for a Refine, which locks nothing. */
+  readonly lock: LockChipProps | null;
   /** Called when a chip takes focus, so the Selector steps aside. */
   readonly onControlFocus: () => void;
   /** Whether a line sets them off from what's above, as the box's last row. */
@@ -24,7 +25,7 @@ export function AskChips({ unavailable, scope, lock, onControlFocus, isOwnRow }:
         <p className="basis-full px-1 text-variants-meta text-muted-foreground">{unavailable}</p>
       )}
       <ScopeChip {...scope} />
-      <LockChip {...lock} />
+      {lock !== null && <LockChip {...lock} />}
     </div>
   );
 }

@@ -9,6 +9,7 @@ import {
   MAX_REFERENCE_BYTES,
   MAX_REFERENCES,
   MIN_EXPLORE,
+  NOTHING_FIXED,
   type Reference,
   referenceSchema,
   resolveInside,
@@ -68,8 +69,8 @@ const askInputSchema = z
       .array(z.enum(ASPECTS))
       .optional()
       .describe(
-        "The aspects that must stay as they are, when the user says so; otherwise the workspace's Fixed applies. " +
-          "Leave one of layout, look and text free.",
+        "The aspects that must stay as they are, when the user says so; otherwise an explore keeps the " +
+          "workspace's Fixed, and a refine fixes nothing. Leave one of layout, look and text free.",
       ),
     references: z
       .array(z.string().min(1))
@@ -242,17 +243,22 @@ async function openScreen(workspace: WorkspaceConnection, screen: string): Promi
   return workspace.next((next) => next.screen === screen);
 }
 
-/** The ask the page would send, with the screen's Fixed unless the input says otherwise. */
+/** The ask the page would send. */
 function requestFor(input: AskInput, opened: Snapshot, from: string): WordedAsk {
-  const keep = input.fixed === undefined ? opened.fixed : keepOf(input.fixed);
   const selection =
     input.part === undefined
       ? { kind: "screen" as const, screen: input.screen }
       : { kind: "part" as const, screen: input.screen, part: input.part };
-  const base = { text: input.text, quickAsk: null, from, selection, keep };
+  const base = { text: input.text, quickAsk: null, from, selection, ...locksOf(input, opened) };
   return input.mode === "refine"
     ? { ...base, mode: "refine" }
     : { ...base, mode: "explore", count: input.count ?? DEFAULT_COUNT };
+}
+
+/** What the input fixes; else nothing for a refine, for that ask alone, and the screen's Fixed for an explore. */
+function locksOf({ fixed, mode }: AskInput, opened: Snapshot): Pick<WordedAsk, "keep" | "keepOnce"> {
+  if (fixed !== undefined) return { keep: keepOf(fixed) };
+  return mode === "refine" ? { keep: NOTHING_FIXED, keepOnce: true } : { keep: opened.fixed };
 }
 
 async function referencesOf({ references }: AskInput, root: string) {

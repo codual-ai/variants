@@ -104,7 +104,7 @@ export interface VariantDetails {
   readonly selfFix?: SelfFix;
 }
 
-/** Explore asks for several different variants; Refine makes one change to the variant being viewed. */
+/** Explore asks for several different variants; Refine makes one change to the design being viewed. */
 export type AskMode = "explore" | "refine";
 
 /** One round of variants: what was asked, from which variant, with what kept, and what came back. */

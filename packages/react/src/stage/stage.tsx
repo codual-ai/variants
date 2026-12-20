@@ -1,11 +1,10 @@
-import type { Platform, Selection, Variant } from "@codual/variants-core/browser";
+import type { Platform, Variant } from "@codual/variants-core/browser";
 import type { ReactNode } from "react";
-import type { Rect, VariantDetails } from "../types.js";
+import type { VariantDetails } from "../types.js";
 import { cn } from "../ui/cn.js";
 import { previewStatus } from "../variant-state.js";
 import { Phone } from "./phone.js";
 import { PhoneStatus } from "./preview-status.js";
-import { Regions } from "./regions.js";
 
 /** A phone screen's height over its width. */
 export const PHONE_ASPECT = "844 / 390";
@@ -21,17 +20,14 @@ export interface StageProps {
   readonly variant: Variant;
   readonly details: VariantDetails | undefined;
   readonly platform: Platform;
-  readonly isSelecting: boolean;
-  readonly selection: Selection | null;
-  readonly onSelect: (selection: Selection | null) => void;
-  /** Selects an area dragged out on the screen with the Selector. */
-  readonly onDraw: (frame: Rect) => void;
+  /** The Selector, over the picture. */
+  readonly selector: ReactNode;
   /** What's above the phone. */
   readonly bar: ReactNode;
 }
 
 /** The previewed variant on a big phone, its name and actions above. */
-export function Stage({ variant, details, platform, bar, ...selector }: StageProps) {
+export function Stage({ variant, details, platform, selector, bar }: StageProps) {
   const screen = details?.screens[platform]?.[0];
   const status = previewStatus(variant, details, platform);
   return (
@@ -47,8 +43,7 @@ export function Stage({ variant, details, platform, bar, ...selector }: StagePro
             placeholder={<PhoneStatus status={status} />}
             className={cn("shadow-variants-phone", WHOLE_SCOPE_OUTLINE)}
           >
-            {/* Nothing to select until there's a picture. */}
-            {screen !== undefined && screen.image !== null && <Regions screen={screen} {...selector} />}
+            {selector}
           </Phone>
         </div>
       </div>

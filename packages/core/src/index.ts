@@ -30,6 +30,7 @@ export {
   MIN_EXPLORE,
   type NewVariant,
   NO_ROOM,
+  NOTHING_FIXED,
   nameDesignBranch,
   nearestKept,
   type Platform,

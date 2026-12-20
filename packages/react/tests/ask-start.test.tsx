@@ -29,6 +29,11 @@ function deeper(): VariantsSnapshot {
   };
 }
 
+const selectPlans = async (user: UserEvent) => {
+  await user.click(screen.getByRole("button", { name: /^Selector/ }));
+  await user.click(screen.getByRole("button", { name: "Select Plans" }));
+};
+
 describe("an ask", () => {
   it("starts from what's on the phone, however it got there", async () => {
     const { source, user } = renderWorkspace();
@@ -44,14 +49,19 @@ describe("an ask", () => {
     expect(source.ask).toHaveBeenCalledWith(expect.objectContaining({ from: "minimal", mode: "refine" }));
   });
 
-  it("explores from your current screen while that is on the phone, after a Refine too", async () => {
+  it("refines your current screen as it does a variant, for one change to a part of it", async () => {
     const { source, user } = renderWorkspace();
-    await user.click(card("Dark premium"));
+    await selectPlans(user);
     await user.click(screen.getByRole("radio", { name: "Refine" }));
-    await user.click(screen.getByRole("treeitem", { name: "Your current screen" }));
-    expect(askForm()).toHaveTextContent("Explore from your current screen");
+    expect(askForm()).toHaveTextContent("Refine your current screen");
     await user.type(askBox(), "Bolder{Enter}");
-    expect(source.ask).toHaveBeenCalledWith(expect.objectContaining({ from: "original", mode: "explore" }));
+    expect(source.ask).toHaveBeenCalledWith(
+      expect.objectContaining({
+        from: "original",
+        mode: "refine",
+        selection: { kind: "part", screen: "paywall", part: "plans" },
+      }),
+    );
   });
 
   it("keeps the draft and starts from the one named as it's sent, when the phone changes while typing", async () => {
@@ -180,11 +190,6 @@ describe("the phone", () => {
 });
 
 describe("a part", () => {
-  const selectPlans = async (user: UserEvent) => {
-    await user.click(screen.getByRole("button", { name: /^Selector/ }));
-    await user.click(screen.getByRole("button", { name: "Select Plans" }));
-  };
-
   it("goes with its screen, though both screens show their current one", async () => {
     const { publish, user } = renderWorkspace();
     await selectPlans(user);
@@ -235,7 +240,6 @@ describe("a part", () => {
     await user.click(card("Dark premium"));
     await user.click(within(section("Round 1")).getByRole("button", { name: "Edit" }));
     await selectPlans(user);
-    await user.click(screen.getByRole("button", { name: /^Selector/ }));
     await user.click(card("Warm minimal"));
     expect(screen.getByRole("button", { name: /^Selector/ })).toBeDisabled();
     expect(scopeChip()).toHaveTextContent(/^Changes: Plans$/);

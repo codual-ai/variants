@@ -18,7 +18,7 @@ export function PictureFrame({ src, children }: { readonly src: string; readonly
 }
 
 /** The picture's width over its height, once it has loaded. */
-function usePictureAspect(src: string): number | undefined {
+export function usePictureAspect(src: string): number | undefined {
   const [loaded, setLoaded] = useState<{ readonly src: string; readonly aspect: number }>();
   useEffect(() => {
     const picture = new Image();

@@ -2,6 +2,7 @@ import { PlatformMenu } from "../stage/platform-menu.js";
 import { ModeToggle, SelectorButton } from "../top-bar/ask-tools.js";
 import { ScreenPicker } from "../top-bar/screen-picker.js";
 import { type Theme, TopBar } from "../top-bar/top-bar.js";
+import { sectionsOf } from "./design-selector.js";
 import { IS_FLOW_ASKING_READY, type ShownView } from "./shown-view.js";
 import type { WorkspaceModel } from "./use-workspace-model.js";
 
@@ -21,14 +22,6 @@ interface WorkspaceTopBarProps {
 export function WorkspaceTopBar({ model, view, theme, onThemeChange, picker }: WorkspaceTopBarProps) {
   const { snapshot, selector } = model;
   const { project } = snapshot;
-  const { part } = view;
-  const selectPart = (regionId: string) => {
-    selector.choose(
-      view.from.id,
-      part?.part === regionId ? null : { kind: "part", screen: view.screenId, part: regionId },
-    );
-    model.focusComposer();
-  };
   return (
     <TopBar
       project={project}
@@ -60,11 +53,7 @@ export function WorkspaceTopBar({ model, view, theme, onThemeChange, picker }: W
         onSelectingChange={selector.setSelecting}
         disabled={model.isFinding || !view.isFromShown}
         off={model.compare.isOn ? FINISH_COMPARING : null}
-        sections={{
-          regions: view.regions,
-          selectedId: part?.part,
-          onChoose: (region) => selectPart(region.id),
-        }}
+        sections={sectionsOf(model, view)}
       />
     </TopBar>
   );

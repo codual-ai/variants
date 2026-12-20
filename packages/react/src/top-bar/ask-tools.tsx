@@ -1,5 +1,6 @@
 import { MousePointer2, Route, Smartphone } from "lucide-react";
 import { ToggleGroup } from "radix-ui";
+import type { ReactNode } from "react";
 import { unless } from "../asks/round-actions.js";
 import { type ChoiceProps, ListedRegions } from "../stage/regions.js";
 import type { Mode } from "../types.js";
@@ -62,17 +63,35 @@ export function SelectorButton({
   off,
   sections,
 }: SelectorButtonProps) {
+  return (
+    <SectionsPopover isSelecting={isSelecting} onSelectingChange={onSelectingChange} sections={sections}>
+      <SelectorToggle
+        isSelecting={isSelecting}
+        onSelectingChange={onSelectingChange}
+        off={off}
+        {...(disabled !== undefined && { disabled })}
+      />
+    </SectionsPopover>
+  );
+}
+
+interface SectionsPopoverProps
+  extends Pick<SelectorButtonProps, "isSelecting" | "onSelectingChange" | "sections"> {
+  /** The button it opens from. */
+  readonly children: ReactNode;
+}
+
+/** The sections only the code locates, beside the Selector's button while selecting; closing it ends selecting. */
+export function SectionsPopover({
+  isSelecting,
+  onSelectingChange,
+  sections,
+  children,
+}: SectionsPopoverProps) {
   const hasList = sections.regions.some((region) => region.rect === null);
   return (
     <Popover open={isSelecting && hasList} onOpenChange={(isOpen) => !isOpen && onSelectingChange(false)}>
-      <PopoverAnchor asChild>
-        <SelectorToggle
-          isSelecting={isSelecting}
-          onSelectingChange={onSelectingChange}
-          off={off}
-          {...(disabled !== undefined && { disabled })}
-        />
-      </PopoverAnchor>
+      <PopoverAnchor asChild>{children}</PopoverAnchor>
       <PopoverContent
         align="start"
         className="w-60"

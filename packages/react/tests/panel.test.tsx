@@ -2,13 +2,16 @@ import { act, render, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import {
+  DesignSelector,
+  SelectorSections,
   shownDesign,
   useVariantsModel,
   type VariantsModelOptions,
   VariantsPanel,
   type VariantsSource,
 } from "../src/index.js";
-import { acmeSnapshot, fakeSource } from "./helpers/acme.js";
+import { acmeSnapshot, fakeSource, withRegion } from "./helpers/acme.js";
+import { scopeChip } from "./helpers/ask-chips.js";
 import { card } from "./helpers/render.js";
 import { roundFrom, workspaceOf } from "./helpers/rounds.js";
 
@@ -37,7 +40,13 @@ function Host({ source, nameOfScreen, isLive = false, ...panel }: HostProps) {
           {design.isCurrentScreen && <p>Your code</p>}
           {design.isStarred && <p>Starred</p>}
           <p>Preview {design.status.kind}</p>
+          <SelectorSections model={model}>
+            <button type="button" onClick={() => model.selector.setSelecting(!model.selector.isSelecting)}>
+              Select a section
+            </button>
+          </SelectorSections>
           {design.image !== null && <img src={design.image.src} alt={design.name} />}
+          <DesignSelector model={model} />
         </section>
       )}
     </>
@@ -57,6 +66,22 @@ describe("the panel on its own", () => {
     expect(lastButton()).toHaveAccessibleName(/locked/i);
     rerender(<Host source={source} hasSendInCorner />);
     expect(lastButton()).toHaveAccessibleName("Ask");
+  });
+
+  it("asks about a section picked on the host's phone, or from the list when it isn't on the picture", async () => {
+    const user = userEvent.setup();
+    const footer = { id: "footer", label: "Footer", rect: null, inCode: true };
+    render(<Host source={fakeSource(withRegion(footer)).source} />);
+    const select = () => user.click(screen.getByRole("button", { name: "Select a section" }));
+    await select();
+    await user.click(within(hostPhone()).getByRole("button", { name: "Select Plans" }));
+    expect(scopeChip()).toHaveTextContent("Plans");
+    await select();
+    await user.click(
+      within(screen.getByRole("list", { name: "Sections" })).getByRole("button", { name: "Select Footer" }),
+    );
+    expect(scopeChip()).toHaveTextContent("Footer");
+    expect(screen.getByRole("textbox", { name: "Your ask" })).toHaveFocus();
   });
 
   it("names its chat parts for a host's CSS", async () => {

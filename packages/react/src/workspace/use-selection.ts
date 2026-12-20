@@ -15,16 +15,20 @@ export interface SelectedPart {
 
 /** The Selector and what it selected: whether it's on, and the part picked or area last dragged out. */
 export function useSelection() {
-  const [isSelecting, setSelecting] = useState(false);
+  const [isSelecting, setIsSelecting] = useState(false);
   const [part, setPart] = useState<SelectedPart | null>(null);
   /** Picks a part, or none, and leaves the Selector. */
   const restore = (next: SelectedPart | null) => {
     setPart(next);
-    setSelecting(false);
+    setIsSelecting(false);
   };
   return {
     isSelecting,
-    setSelecting,
+    /** Turns the Selector on or off. Turning it on lets go of what was selected, to start afresh. */
+    setSelecting: (isOn: boolean) => {
+      setIsSelecting(isOn);
+      if (isOn) setPart(null);
+    },
     part,
     restore,
     /** Picks a part of `variant`; anything else picks none. */

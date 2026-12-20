@@ -3,6 +3,22 @@
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+
+- `@codual/variants/react`: a host that draws its own phone can have the Selector on it, with `DesignSelector` over the
+  picture and `SelectorSections` around its button.
+
+### Changed
+
+- Turning the Selector on again clears what was selected before.
+- Refine works on your current screen too, and locks nothing: it makes the one change you ask for.
+
+### Fixed
+
+- A round asked about an area shows only the words you typed.
+
 ## 0.9.1 - 2026-12-19
 
 ### Fixed
