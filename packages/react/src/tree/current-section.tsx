@@ -1,13 +1,17 @@
 import type { ReactNode } from "react";
 import { StarterAsks } from "../asks/starter-asks.js";
-import { CardGroup, type CardSize } from "./card-group.js";
+import { CardGroup } from "./card-group.js";
 import { TitleRow } from "./round-title.js";
 import type { TreeData } from "./tree-data.js";
+import type { CardSize } from "./variant-card.js";
 
 // With the list's own bottom padding, as much room under the cards as above the title.
 export const SECTION = "flex min-h-0 flex-col px-4 pt-2 pb-1 text-variants-body";
 /** As wide as the panel, with padding of its own, so no card's border or focus ring is cut. */
 export const SECTION_LIST = "variants-scroll -mx-4 mt-1 flex min-h-0 flex-col gap-2 px-4 pt-1 pb-1";
+
+/** The same for one row of cards, which scrolls sideways. */
+export const SECTION_ROW = "variants-scroll-x variants-faint-bar -mx-4 mt-2 shrink-0 px-4 pt-1 pb-1";
 
 const LABEL = "Your current screen";
 

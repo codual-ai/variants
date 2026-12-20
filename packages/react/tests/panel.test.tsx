@@ -19,6 +19,7 @@ interface HostProps extends VariantsModelOptions {
   readonly source: VariantsSource;
   readonly isLive?: boolean;
   readonly hasSendInCorner?: boolean;
+  readonly showsNote?: boolean;
 }
 
 /** A host that draws its own phone beside the panel, with its own control in the ask box. */
@@ -82,6 +83,39 @@ describe("the panel on its own", () => {
     );
     expect(scopeChip()).toHaveTextContent("Footer");
     expect(screen.getByRole("textbox", { name: "Your ask" })).toHaveFocus();
+  });
+
+  it("says what the design on the phone changed under its cards, and over them in the thread, only for a host that asks for it", async () => {
+    const snapshot = acmeSnapshot();
+    const note = snapshot.details.dark!.summary;
+    const { source } = fakeSource(snapshot);
+    const user = userEvent.setup();
+    const { rerender } = render(<Host source={source} showsNote />);
+    expect(screen.queryByText(note)).not.toBeInTheDocument();
+    await user.click(card("Dark premium"));
+    expect(screen.getByText(note)).toBeVisible();
+    await user.click(card("Warm minimal"));
+    expect(screen.queryByText(note)).not.toBeInTheDocument();
+    expect(screen.getByText(snapshot.details.minimal!.summary)).toBeVisible();
+    await user.click(screen.getByRole("tab", { name: "Thread" }));
+    const reply = screen.getByText(snapshot.details.minimal!.summary);
+    expect(reply).toHaveTextContent(/^Reply: /);
+    const cards = screen.getByRole("list", { name: "Round 1 variants" });
+    expect(reply.compareDocumentPosition(cards)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    rerender(<Host source={source} />);
+    expect(screen.queryByText(snapshot.details.minimal!.summary)).not.toBeInTheDocument();
+  });
+
+  it("says nothing about a design whose card Starred hides", async () => {
+    const snapshot = { ...acmeSnapshot(), starred: ["minimal"] };
+    const user = userEvent.setup();
+    render(<Host source={fakeSource(snapshot).source} showsNote />);
+    await user.click(card("Dark premium"));
+    const note = snapshot.details.dark!.summary;
+    expect(screen.getByText(note)).toBeVisible();
+    await user.click(screen.getByRole("button", { name: /^Starred/ }));
+    expect(card("Warm minimal")).toBeVisible();
+    expect(screen.queryByText(note)).not.toBeInTheDocument();
   });
 
   it("names its chat parts for a host's CSS", async () => {

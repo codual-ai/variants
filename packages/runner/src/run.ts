@@ -176,11 +176,15 @@ export class Run {
   /**
    * Checks the variant's worktree; one submit is checked at a time, so each is compared with those before it. The
    * first time it passes, its preview goes back to the agent instead, drawn outside that queue. A preview not ready
-   * in time asks the agent to submit again; with none at all, it is checked again and accepted.
+   * in time asks the agent to submit again; with none at all, it is checked again and accepted. Once accepted, its
+   * `note` is its why; without one, its bet stays.
    */
-  submit(number: VariantNumber): Promise<SubmitResult> {
+  submit(number: VariantNumber, note?: string): Promise<SubmitResult> {
     // A variant's submits take turns, so one waiting on its preview can't overlap the next.
-    const result = (this.#submitting.get(number) ?? Promise.resolve()).then(() => this.#submit(number));
+    const result = (this.#submitting.get(number) ?? Promise.resolve()).then(() => {
+      this.#draft(number).note = note;
+      return this.#submit(number);
+    });
     this.#submitting.set(
       number,
       result.catch(() => undefined),
@@ -304,6 +308,7 @@ export class Run {
     await commitChanges(draft.worktree, passed.files, `Codual variant ${draft.number}: ${passed.label}`);
     draft.state = "accepted";
     draft.facts = passed.facts;
+    if (draft.note !== undefined) this.#update(draft, { summary: draft.note });
     this.#setStatus(draft, { state: "accepted" });
     this.#emit({ type: "accepted", variant: draft.number });
     const unread = this.base.layoutUnavailable ?? passed.facts.layoutUnavailable;

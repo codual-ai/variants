@@ -6,6 +6,7 @@ import { askTitle, roundStatus, type TreeData } from "../tree/tree-data.js";
 import { cn } from "../ui/cn.js";
 import { AnswerCards } from "./answer-cards.js";
 import { AskBubble } from "./ask-bubble.js";
+import { ReplyBubble } from "./reply-bubble.js";
 import type { ThreadState, Turn } from "./use-thread.js";
 
 interface AskThreadProps {
@@ -80,6 +81,7 @@ function TurnItem({ data, turn, thread, onShowRound }: TurnItemProps) {
         queue={ask.isQueued ? data.queueActions(ask) : null}
         onShowRound={onShowRound}
       />
+      {data.showsNote && <ReplyBubble data={data} turn={turn} />}
       <AnswerCards
         data={data}
         turn={turn}

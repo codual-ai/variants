@@ -36,6 +36,8 @@ interface LeftPanelProps {
   readonly showsCurrentScreen: boolean;
   /** Whether send is in the ask box's corner, with the chips above its row: only where the host asks for it. */
   readonly hasSendInCorner: boolean;
+  /** Whether the design's note shows, in the Tree and the thread: only where nothing says it beside the phone. */
+  readonly showsNote: boolean;
   readonly className?: string | undefined;
 }
 
@@ -52,6 +54,7 @@ export function LeftPanel({
   canPickCount,
   showsCurrentScreen,
   hasSendInCorner,
+  showsNote,
   className,
 }: LeftPanelProps) {
   const [isPickerOpen, setPickerOpen] = useState(false);
@@ -116,6 +119,7 @@ export function LeftPanel({
         onPreview={compare.isOn ? compare.choose : model.preview}
         onLoadAgain={source.retryPreview?.bind(source)}
         showsCurrentScreen={showsCurrentScreen}
+        showsNote={showsNote}
       />
       <div data-variants-part="ask-area" className="shrink-0 px-4 pt-2 pb-3">
         {running !== undefined && (

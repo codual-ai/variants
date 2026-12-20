@@ -24,7 +24,7 @@ export {
 } from "./facts.js";
 export { git, gitOverNetwork, gitWithIndex, pickEnv } from "./git.js";
 export { patternLibrary } from "./patterns.js";
-export { MAX_VARIANTS, type Plan, planSchema } from "./plan.js";
+export { MAX_VARIANTS, noteSchema, type Plan, planSchema } from "./plan.js";
 export { Run } from "./run.js";
 export { pruneRuns, runsFolderFor } from "./run-folders.js";
 export {

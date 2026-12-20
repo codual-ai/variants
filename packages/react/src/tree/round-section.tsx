@@ -1,17 +1,22 @@
 import type { Variant } from "@codual/variants-core/browser";
-import { ChevronLeft, Maximize2, Minimize2 } from "lucide-react";
+import { ChevronLeft, Layers, Maximize2, Minimize2 } from "lucide-react";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { roundLabel } from "../ask-rounds.js";
 import { AskEndLine } from "../asks/ask-end-line.js";
 import type { ShownAsk } from "../shown-asks.js";
 import { Button } from "../ui/button.js";
+import { cn } from "../ui/cn.js";
+import { HIDDEN_WHEN_NARROW, SHOWN_WHEN_NARROW } from "../ui/narrow.js";
 import { Tooltip } from "../ui/tooltip.js";
 import { hasPicture } from "../variant-state.js";
-import { CardGroup, type CardSize, revealPhoneCard } from "./card-group.js";
-import { CurrentSection, SECTION, SECTION_LIST } from "./current-section.js";
+import { CardGroup } from "./card-group.js";
+import { CurrentSection, SECTION, SECTION_LIST, SECTION_ROW } from "./current-section.js";
+import { DesignNote } from "./design-note.js";
+import { centerPhoneCard, glideToPhoneCard, revealPhoneCard } from "./phone-card.js";
 import { RoundTitle, TitleRow } from "./round-title.js";
 import { nameOf, type TreeData, variantsIn } from "./tree-data.js";
 import type { OutlineView } from "./use-outline-view.js";
+import type { CardSize } from "./variant-card.js";
 
 interface RoundSectionProps {
   readonly data: TreeData;
@@ -55,8 +60,12 @@ interface AskedSectionProps extends RoundSectionProps {
  */
 function AskedSection({ data, view, ask, versionsOpen, onVersionsOpen }: AskedSectionProps) {
   const list = useRef<HTMLDivElement>(null);
+  // Over a note the cards are one row, so the section is as tall for every round.
+  const isRow = data.showsNote;
+  const cardSize = isRow ? rowSizeOf(view) : sizeOf(view);
   const versions = shownVersions(data, view);
   const isOpen = versions !== null && versionsOpen?.original === versions.original;
+  const shown = isOpen ? versions.cards : ask.variants.filter(view.showsCard);
   // Swapping the cards replaces the button pressed, so the keyboard goes to the one that swaps them back.
   const swapButton = useRef<HTMLButtonElement>(null);
   const hasSwapped = useRef(false);
@@ -69,15 +78,27 @@ function AskedSection({ data, view, ask, versionsOpen, onVersionsOpen }: AskedSe
     hasSwapped.current = true;
     onVersionsOpen(next);
   };
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the phone, the round and the layout say when, not what
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the phone, the round, the card's place and the layout say when, not what
   useEffect(() => {
-    if (list.current !== null && !revealPhoneCard(list.current)) list.current.scrollTop = 0;
-  }, [data.previewing, view.selected, view.isExpanded, isOpen]);
+    if (list.current === null) return;
+    const reveal = isRow ? glideToPhoneCard : revealPhoneCard;
+    if (reveal(list.current)) return;
+    list.current.scrollTop = 0;
+    list.current.scrollLeft = 0;
+  }, [data.previewing, view.selected, view.isExpanded, shown.indexOf(data.previewing), isOpen]);
+  // A row keeps the phone's card in the middle as the panel is resized, at once, as a glide would trail the drag.
+  useEffect(() => {
+    const row = list.current;
+    if (!isRow || row === null) return;
+    const observer = new ResizeObserver(() => centerPhoneCard(row));
+    observer.observe(row);
+    return () => observer.disconnect();
+  }, [isRow]);
   const expand = <ExpandButton data={data} view={view} variants={isOpen ? versions.cards : ask.variants} />;
   // The versions take the room the round's cards had, so the area doesn't change size; more scroll.
-  const keptHeight = isOpen && !view.isExpanded ? versionsOpen.height : null;
+  const keptHeight = isOpen && !view.isExpanded && !isRow ? versionsOpen.height : null;
   return (
-    <section aria-label={roundLabel(ask)} className={SECTION}>
+    <section aria-label={roundLabel(ask)} className={cn(SECTION, isRow && view.isExpanded && "flex-1")}>
       {isOpen ? (
         <TitleRow end={expand}>
           <BackToRound
@@ -94,19 +115,17 @@ function AskedSection({ data, view, ask, versionsOpen, onVersionsOpen }: AskedSe
             ask={ask}
             start={
               versions !== null && (
-                <Button
+                <VersionsButton
                   ref={swapButton}
-                  variant="outline"
-                  size="xs"
-                  onClick={() =>
+                  count={versions.count}
+                  of={nameOf(data, versions.original)}
+                  onOpen={() =>
                     swap({
                       original: versions.original,
                       height: view.isExpanded ? null : (list.current?.offsetHeight ?? null),
                     })
                   }
-                >
-                  {versions.count}
-                </Button>
+                />
               )
             }
             end={expand}
@@ -117,25 +136,51 @@ function AskedSection({ data, view, ask, versionsOpen, onVersionsOpen }: AskedSe
           )}
         </>
       )}
-      <div
-        ref={list}
-        className={SECTION_LIST}
-        style={keptHeight === null ? undefined : { height: keptHeight }}
-      >
-        {isOpen ? (
+      {/* Expanded, the cards are sized by the room here, and the note stays right under them. */}
+      <div className={isRow && view.isExpanded ? "min-h-0 flex-1 [container-type:size]" : "contents"}>
+        <div
+          ref={list}
+          className={isRow ? SECTION_ROW : SECTION_LIST}
+          style={keptHeight === null ? undefined : { height: keptHeight }}
+        >
           <CardGroup
+            key={isOpen ? "versions" : "round"}
             data={data}
-            label={versions.heading}
-            group={versions.heading}
-            cards={variantsIn(data, versions.cards)}
-            labelOf={versions.labelOf}
-            size={sizeOf(view)}
+            label={isOpen ? versions.heading : "Round variants"}
+            group={isOpen ? versions.heading : roundLabel(ask)}
+            cards={variantsIn(data, shown)}
+            labelOf={isOpen ? versions.labelOf : undefined}
+            size={cardSize}
           />
-        ) : (
-          <RoundCards data={data} view={view} ask={ask} />
-        )}
+        </div>
+        {data.showsNote && <DesignNote data={data} cards={shown} />}
       </div>
     </section>
+  );
+}
+
+interface VersionsButtonProps {
+  readonly ref: RefObject<HTMLButtonElement | null>;
+  readonly count: number;
+  /** The design's name. */
+  readonly of: string;
+  readonly onOpen: () => void;
+}
+
+/** "4 versions", which swaps the round's cards for them; in a narrow panel an icon and the number, so the title fits. */
+function VersionsButton({ ref, count, of, onOpen }: VersionsButtonProps) {
+  const word = count === 1 ? "version" : "versions";
+  const label = `${count} ${word}`;
+  return (
+    <Tooltip content={`${label} of ${of}`}>
+      <Button ref={ref} variant="outline" size="xs" aria-label={label} onClick={onOpen}>
+        <Layers aria-hidden className={SHOWN_WHEN_NARROW} />
+        <span>
+          {count}
+          <span className={HIDDEN_WHEN_NARROW}> {word}</span>
+        </span>
+      </Button>
+    </Tooltip>
   );
 }
 
@@ -176,12 +221,11 @@ function shownVersions(data: TreeData, view: OutlineView) {
   const refined = versions.refined.filter(view.showsCard);
   if (refined.length === 0) return null;
   const cards = view.showsCard(versions.original) ? [versions.original, ...refined] : refined;
-  const count = refined.length;
   const numberOf = new Map(versions.refined.map((id, index) => [id, index + 1]));
   return {
     original: versions.original,
     cards,
-    count: count === 1 ? "1 version" : `${count} versions`,
+    count: refined.length,
     heading: `Versions of ${nameOf(data, versions.original)}`,
     // Numbered in the order asked, whatever Starred shows: "Original", "v1 · Calm grid", "v2 · Bold header".
     labelOf: ({ id }: Variant) =>
@@ -190,19 +234,7 @@ function shownVersions(data: TreeData, view: OutlineView) {
 }
 
 const sizeOf = ({ isExpanded }: OutlineView): CardSize => (isExpanded ? "large" : "medium");
-
-/** A round's cards. */
-function RoundCards({ data, view, ask }: RoundSectionProps & { readonly ask: ShownAsk }) {
-  return (
-    <CardGroup
-      data={data}
-      label="Round variants"
-      group={roundLabel(ask)}
-      cards={variantsIn(data, ask.variants.filter(view.showsCard))}
-      size={sizeOf(view)}
-    />
-  );
-}
+const rowSizeOf = ({ isExpanded }: OutlineView): CardSize => (isExpanded ? "tallRow" : "row");
 
 /** Gives the section the rounds' room too, or brings them back; offered once a variant has a picture. */
 function ExpandButton({

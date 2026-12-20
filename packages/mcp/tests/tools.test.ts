@@ -18,6 +18,9 @@ import { SCREEN_FILE, screenSource } from "../../runner/tests/helpers/screen.js"
 import { type ServedRun, serveRun } from "../src/index.js";
 import { fakeAgent } from "./helpers/agent.js";
 
+const NOTE = "The plans now sit side by side, so people can compare them at a glance.";
+const submit = (variant: number) => ({ tool: "submit_variant", arguments: { variant, note: NOTE } });
+
 const TEST_VERSION = "9.8.7-test";
 const served: ServedRun[] = [];
 afterEach(async () => {
@@ -83,7 +86,8 @@ describe("Codual's MCP tools", () => {
   it("refuses paths and unknown fields, so an agent can only name its variant by number", async () => {
     const { tools } = await servedRun();
     const client = await connect(tools.server);
-    for (const args of [{ variant: 1, path: "../../elsewhere" }, { variant: 12 }, { variant: "1" }]) {
+    for (const wrong of [{ variant: 1, path: "../../elsewhere" }, { variant: 12 }, { variant: "1" }]) {
+      const args = { note: NOTE, ...wrong };
       const result = await client.callTool({ name: "submit_variant", arguments: args });
       expect(result.isError).toBe(true);
       expect(textOf(result)).toMatch(/validation/i);
@@ -141,16 +145,18 @@ describe("Codual's MCP tools", () => {
     run.plan(LAYOUT_PLAN);
     await writeVariant(run, 1, { [SCREEN_FILE]: screenSource(LAYOUTS[1]) });
     const client = await connect(tools.server);
-    const submit = () => client.callTool({ name: "submit_variant", arguments: { variant: 1 } });
-    const first = await submit();
+    const submitFirst = () =>
+      client.callTool({ name: "submit_variant", arguments: { variant: 1, note: NOTE } });
+    const first = await submitFirst();
     expect(JSON.parse(textOf(first))).toMatchObject({
       accepted: false,
       review: { checklist: expect.any(Array) },
     });
     expect(first.content).toContainEqual({ type: "image", data: "iVBORw==", mimeType: "image/png" });
-    const second = await submit();
+    const second = await submitFirst();
     expect(JSON.parse(textOf(second))).toEqual({ accepted: true });
     expect(second.content).toHaveLength(1);
+    expect(run.tree.variants.find(({ id }) => id.endsWith("/1"))?.summary).toBe(NOTE);
     await client.close();
   });
 });
@@ -165,13 +171,13 @@ describe("a fake agent answering an ask end to end", () => {
       { tool: "get_context" },
       { tool: "plan_variants", arguments: LAYOUT_PLAN },
       screen(1),
-      { tool: "submit_variant", arguments: { variant: 1 } },
+      submit(1),
       screen(2, LAYOUTS[1]),
-      { tool: "submit_variant", arguments: { variant: 2 } },
+      submit(2),
       screen(2),
-      { tool: "submit_variant", arguments: { variant: 2 } },
+      submit(2),
       { write: { variant: 3, files: { ".github/workflows/ci.yml": "on: push" } } },
-      { tool: "submit_variant", arguments: { variant: 3 } },
+      submit(3),
       { tool: "list_tree" },
     ]);
     expect(await run.startAgent(agent, tools.server, { skill: SKILL }).done).toEqual({
@@ -211,7 +217,6 @@ describe("a fake agent replacing a variant rejected for good", () => {
     const screen = (variant: 1 | 2 | 4, layout: (typeof LAYOUTS)[1]) => ({
       write: { variant, files: { [SCREEN_FILE]: screenSource(layout) } },
     });
-    const submit = (variant: number) => ({ tool: "submit_variant", arguments: { variant } });
     const replacement = direction("Grid", "Side by side", [
       { aspect: "layout", name: "plans", value: "grid" },
       { aspect: "layout", name: "header", value: "stack" },
