@@ -153,10 +153,12 @@ function AskedSection({ data, view, ask, versionsOpen, onVersionsOpen }: AskedSe
             cards={variantsIn(data, shown)}
             labelOf={isOpen ? versions.labelOf : undefined}
             size={cardSize}
-            original={original && { variant: original, onPreview: () => view.previewOriginal(original.id) }}
+            original={original && { variant: original, onPreview: view.previewOriginal }}
           />
         </div>
-        {data.showsNote && <DesignNote data={data} cards={shown} />}
+        {data.showsNote && (
+          <DesignNote data={data} cards={original === undefined ? shown : [original.id, ...shown]} />
+        )}
       </div>
     </section>
   );

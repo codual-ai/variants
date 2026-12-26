@@ -14,8 +14,9 @@ interface VariantCardProps {
   readonly variant: Variant;
   /** What it's called in its group: its name, or "Original". */
   readonly label: string;
-  /** Where it sits, for screen readers: "Round 2", "1 of 3"; an original has no place among the variants. */
+  /** Where it sits, for screen readers: "Round 2", "1 of 3". */
   readonly group: string;
+  /** None for an original, which isn't one of the variants. */
   readonly place?: string | undefined;
   /** Whether Tab reaches its group's cards on it. */
   readonly isTabStop: boolean;

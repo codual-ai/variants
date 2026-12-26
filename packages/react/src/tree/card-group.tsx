@@ -47,7 +47,7 @@ export const ORIGINAL = "Original";
 interface Original {
   readonly variant: Variant;
   /** Puts it on the phone, keeping its round selected. */
-  readonly onPreview: () => void;
+  readonly onPreview: (variantId: string) => void;
 }
 
 interface CardGroupProps {
@@ -67,7 +67,7 @@ interface CardGroupProps {
 export function CardGroup({ data, label, group, cards, labelOf, size, original }: CardGroupProps) {
   const { previewing } = data;
   const preview = (variantId: string) =>
-    variantId === original?.variant.id ? original.onPreview() : data.onPreview(variantId);
+    (variantId === original?.variant.id ? original.onPreview : data.onPreview)(variantId);
   const listed = original === undefined ? cards : [original.variant, ...cards];
   const tabStop = listed.some(({ id }) => id === previewing) ? previewing : listed[0]?.id;
   const card = (variant: Variant, cardLabel: string, place?: string) => (
