@@ -3,6 +3,13 @@
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+
+- Every round's cards start with an "Original" card, the design the round was asked from, to compare its variants with.
+  Picking it puts it on the phone and keeps the round selected.
+
 ## 0.11.0 - 2026-12-20
 
 ### Added
