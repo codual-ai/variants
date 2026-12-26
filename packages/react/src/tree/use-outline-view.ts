@@ -19,12 +19,10 @@ interface Reveal {
   readonly takesFocus: boolean;
 }
 
-/**
- * A round selected that the phone doesn't show, and the original picked from its cards, which the phone shows while it
- * stays selected; `null` when none was.
- */
+/** A round kept selected while the phone shows something else. */
 interface Held {
   readonly round: string;
+  /** The original picked from its cards, which keeps it selected while the phone shows it; `null` if none was. */
   readonly original: string | null;
 }
 
@@ -36,7 +34,10 @@ interface RowGroup {
   readonly older: ReadonlySet<string>;
 }
 
-/** Starred: while it's on, only the rounds with a starred design show, and only their starred cards. */
+/**
+ * Starred: while it's on, only the rounds with a starred design show, and only their starred cards, after each round's
+ * original.
+ */
 export interface StarredView {
   /** How many designs on this screen are starred. */
   readonly count: number;
@@ -127,10 +128,10 @@ const firstShownRound = ({ rounds, older }: RowGroup) =>
 
 /**
  * What the tree shows: the selected round, which rounds are open, Path only and Starred. The selected round is the
- * phone's, except one picked before it has anything to show, or one whose original was put on the phone from its cards,
- * until the phone changes again, or one picked while comparing, until Compare ends: the phone never changes by itself.
- * With Starred on, the first starred round stands in for one without a starred design. A new round only scrolls into
- * view.
+ * phone's, with three exceptions, as the phone never changes by itself. One picked before it has anything to show stays
+ * until the phone changes. One whose original was put on the phone from its cards stays while the phone shows it. One
+ * picked while comparing stays until Compare ends. With Starred on, the first starred round stands in for one without a
+ * starred design. A new round only scrolls into view.
  */
 export function useOutlineView(input: OutlineViewInput): OutlineView {
   const {
@@ -168,8 +169,10 @@ export function useOutlineView(input: OutlineViewInput): OutlineView {
     setOpened((current) => new Set([...current, ...rowsAbove(outline, round)]));
     setReveal({ round, takesFocus: false });
   };
-  const followed =
-    held !== null && (held.round === CURRENT_ROW || isKept(outline, held.round)) ? held.round : following;
+  const isHeldGone = held !== null && held.round !== CURRENT_ROW && !isKept(outline, held.round);
+  // An archived round doesn't come back selected when it is restored.
+  if (isHeldGone) setHeld(null);
+  const followed = held === null || isHeldGone ? following : held.round;
   const onPath = new Set(lineage(outline, followed));
   const starredIds = [...(starred ?? [])].filter((id) => outline.roundOf.has(id));
   const roundsWithStar = new Set(starredIds.map((id) => outline.roundOf.get(id)));
@@ -195,11 +198,12 @@ export function useOutlineView(input: OutlineViewInput): OutlineView {
   if (seen.previewing !== previewing || seen.newest !== newest || seen.isComparing !== isComparing) {
     // With the newest gone, as an ask that made nothing is, the one before it isn't new.
     const isNew = seen.newest === null || outline.rounds.has(seen.newest);
-    const isHeldOriginal = held?.original === previewing && seen.isComparing === isComparing;
-    const shown = isHeldOriginal ? held.round : following;
+    // Compare starting or ending leaves the phone as it is, so its original keeps the round too.
+    const phoneShowsHeldOriginal = held?.original === previewing;
+    const shown = phoneShowsHeldOriginal ? held.round : following;
     const next = isNew && seen.newest !== newest && newest !== null ? newest : shown;
     setSeen({ previewing, newest, isComparing });
-    if (!isHeldOriginal && (seen.previewing !== previewing || seen.isComparing !== isComparing))
+    if (!phoneShowsHeldOriginal && (seen.previewing !== previewing || seen.isComparing !== isComparing))
       setHeld(null);
     if (reveal.round !== next) goTo(next);
   }

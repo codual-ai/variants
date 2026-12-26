@@ -118,6 +118,17 @@ describe("the panel on its own", () => {
     expect(screen.queryByText(note)).not.toBeInTheDocument();
   });
 
+  it("says the note of a round's original under its cards while the original is on the phone", async () => {
+    const snapshot = workspaceOf([roundFrom("a", "original"), roundFrom("b", "a1")], "b1");
+    const a1 = { ...snapshot.details.a1!, summary: "Warmer header, calmer plans" };
+    const user = userEvent.setup();
+    render(
+      <Host source={fakeSource({ ...snapshot, details: { ...snapshot.details, a1 } }).source} showsNote />,
+    );
+    await user.click(screen.getByRole("button", { name: /^Round 1\.1, Original/ }));
+    expect(screen.getByText(a1.summary)).toBeVisible();
+  });
+
   it("names its chat parts for a host's CSS", async () => {
     const parts = () =>
       new Set(

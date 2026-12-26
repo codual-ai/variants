@@ -24,7 +24,7 @@ export interface TreeData {
   readonly root: Variant;
   /**
    * The screen a round grew from, which its cards start with as "Original": the design it was asked from, or the
-   * nearest kept one up its path once that is archived, as the phone shows.
+   * nearest kept one up its path once that is archived, by the same rule as the phone.
    */
   readonly originalOf: (ask: ShownAsk) => Variant;
   /** Whether the rounds start with your current screen, its row and its card; a host's live phone may show it instead. */

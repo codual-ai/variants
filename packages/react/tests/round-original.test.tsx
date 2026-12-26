@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { fakeSource } from "./helpers/acme.js";
 import { card, preview, renderWorkspace } from "./helpers/render.js";
@@ -48,10 +48,38 @@ describe("a round's original", () => {
   });
 
   it("is the nearest kept design up the path once the one the round grew from is archived", async () => {
+    const rounds = [...ROUNDS, roundFrom("c", "b1")];
+    const { user } = renderWorkspace(fakeSource({ ...workspaceOf(rounds, "c1"), archived: ["b"] }));
+    await user.click(original("Round 1.1.1"));
+    expect(onPhone()).toHaveTextContent("Look a1");
+    expect(row("1.1.1")).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("is your current screen once every design up the path is archived", async () => {
     const { user } = renderWorkspace(fakeSource({ ...workspaceOf(ROUNDS, "b1"), archived: ["a"] }));
     await user.click(original("Round 1.1"));
     expect(onPhone()).toHaveTextContent("Your current screen");
     expect(row("1.1")).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("keeps the round selected as Compare starts, to compare its variants with the original", async () => {
+    const { user } = renderWorkspace(fakeSource(workspaceOf(ROUNDS, "b1")));
+    await user.click(original("Round 1.1"));
+    await user.click(within(preview()).getByRole("button", { name: "Compare" }));
+    expect(row("1.1")).toHaveAttribute("aria-selected", "true");
+    await user.click(card("Look b1"));
+    expect(card("Look b1")).toHaveAccessibleName(/, compared/);
+    const compare = screen.getByRole("region", { name: "Compare" });
+    expect(compare).toHaveTextContent("Look a1");
+    expect(compare).toHaveTextContent("Look b1");
+  });
+
+  it("lets go of the round once it is archived, so restoring it doesn't select it again", async () => {
+    const { publish, user } = renderWorkspace(fakeSource(workspaceOf(ROUNDS, "b1")));
+    await user.click(original("Round 1.1"));
+    act(() => publish({ ...workspaceOf(ROUNDS, "a1"), archived: ["b"] }));
+    act(() => publish(workspaceOf(ROUNDS, "a1")));
+    expect(row("1")).toHaveAttribute("aria-selected", "true");
   });
 
   it("still shows while Starred shows only some of the round's cards", async () => {
