@@ -1,4 +1,4 @@
-import type { Tree } from "@codual/variants-core/browser";
+import { nearestKept, type Tree } from "@codual/variants-core/browser";
 import { LoaderCircle } from "lucide-react";
 import { Tabs } from "radix-ui";
 import { type RefObject, useRef } from "react";
@@ -124,6 +124,7 @@ export function RoundsView({
   const options = useRef<HTMLButtonElement>(null);
   const showsArchived = archive?.mode === "archived";
   if (root === undefined) return null;
+  const archivedIds = new Set(archived.flatMap(({ variants }) => variants));
   const data: TreeData = {
     ...shared,
     archive,
@@ -131,8 +132,9 @@ export function RoundsView({
     byId,
     repeatedTitles: repeatedTitles(asks),
     root,
+    originalOf: ({ from }) => byId.get(nearestKept(tree, from, archivedIds)) ?? root,
     phoneRound,
-    versions: versionsOf(previewing, root.id, asks, new Set(archived.flatMap(({ variants }) => variants))),
+    versions: versionsOf(previewing, root.id, asks, archivedIds),
   };
   return (
     <Tabs.Root

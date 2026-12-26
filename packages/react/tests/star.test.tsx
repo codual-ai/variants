@@ -66,7 +66,11 @@ describe("Starred", () => {
     expect(items()).toEqual([row("1"), row("1.1"), row("1.1.1")]);
     expect(row("1.1")).toHaveAttribute("aria-disabled", "true");
     expect(row("1")).toHaveAttribute("aria-selected", "true");
-    expect(within(section("Round 1")).getAllByRole("button", { name: /^Round 1, / })).toHaveLength(1);
+    const cards = within(section("Round 1")).getAllByRole("button", { name: /^Round 1, / });
+    expect(cards.map((each) => each.getAttribute("aria-label"))).toEqual([
+      "Round 1, Original",
+      "Round 1, Look a2, 1 of 1",
+    ]);
     await user.click(within(row("1.1")).getByText("1.1"));
     expect(source.pick).not.toHaveBeenCalled();
     expectPhone("Look c1");

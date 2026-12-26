@@ -40,6 +40,16 @@ export function stepCards(
   if (!isOff) onPreview(next.dataset.variant);
 }
 
+/** What the first card of a round, or of a design's versions, is called. */
+export const ORIGINAL = "Original";
+
+/** What a round's cards start with: the screen it grew from, which isn't one of its variants. */
+interface Original {
+  readonly variant: Variant;
+  /** Puts it on the phone, keeping its round selected. */
+  readonly onPreview: () => void;
+}
+
 interface CardGroupProps {
   readonly data: TreeData;
   /** What the list is, and what its cards say they're in: "Round variants", "Round 2". */
@@ -49,31 +59,41 @@ interface CardGroupProps {
   /** What each card is called; its name unless said. */
   readonly labelOf?: ((variant: Variant) => string) | undefined;
   readonly size: CardSize;
+  /** Shown first, called "Original", and not counted in the cards' places. */
+  readonly original?: Original | undefined;
 }
 
 /** Variants as cards, one Tab stop, which ← → step along. */
-export function CardGroup({ data, label, group, cards, labelOf, size }: CardGroupProps) {
-  const { previewing, onPreview } = data;
-  const tabStop = cards.some(({ id }) => id === previewing) ? previewing : cards[0]?.id;
+export function CardGroup({ data, label, group, cards, labelOf, size, original }: CardGroupProps) {
+  const { previewing } = data;
+  const preview = (variantId: string) =>
+    variantId === original?.variant.id ? original.onPreview() : data.onPreview(variantId);
+  const listed = original === undefined ? cards : [original.variant, ...cards];
+  const tabStop = listed.some(({ id }) => id === previewing) ? previewing : listed[0]?.id;
+  const card = (variant: Variant, cardLabel: string, place?: string) => (
+    <li key={variant.id}>
+      <VariantCard
+        data={data}
+        variant={variant}
+        label={cardLabel}
+        group={group}
+        isTabStop={tabStop === variant.id}
+        size={size}
+        onPreview={preview}
+        place={place}
+      />
+    </li>
+  );
   return (
     <ul
       aria-label={label}
-      onKeyDown={(event) => stepCards(event, onPreview, glides(size, data))}
+      onKeyDown={(event) => stepCards(event, preview, glides(size, data))}
       className={cn("grid", CARD_COLUMNS[size])}
     >
-      {cards.map((variant, index) => (
-        <li key={variant.id}>
-          <VariantCard
-            data={data}
-            variant={variant}
-            label={labelOf?.(variant) ?? nameOf(data, variant.id)}
-            place={`${index + 1} of ${cards.length}`}
-            group={group}
-            isTabStop={tabStop === variant.id}
-            size={size}
-          />
-        </li>
-      ))}
+      {original !== undefined && card(original.variant, ORIGINAL)}
+      {cards.map((variant, index) =>
+        card(variant, labelOf?.(variant) ?? nameOf(data, variant.id), `${index + 1} of ${cards.length}`),
+      )}
     </ul>
   );
 }

@@ -9,7 +9,7 @@ import { cn } from "../ui/cn.js";
 import { HIDDEN_WHEN_NARROW, SHOWN_WHEN_NARROW } from "../ui/narrow.js";
 import { Tooltip } from "../ui/tooltip.js";
 import { hasPicture } from "../variant-state.js";
-import { CardGroup } from "./card-group.js";
+import { CardGroup, ORIGINAL } from "./card-group.js";
 import { CurrentSection, SECTION, SECTION_LIST, SECTION_ROW } from "./current-section.js";
 import { DesignNote } from "./design-note.js";
 import { centerPhoneCard, glideToPhoneCard, revealPhoneCard } from "./phone-card.js";
@@ -66,6 +66,8 @@ function AskedSection({ data, view, ask, versionsOpen, onVersionsOpen }: AskedSe
   const versions = shownVersions(data, view);
   const isOpen = versions !== null && versionsOpen?.original === versions.original;
   const shown = isOpen ? versions.cards : ask.variants.filter(view.showsCard);
+  // The versions start with their own original.
+  const original = isOpen ? undefined : data.originalOf(ask);
   // Swapping the cards replaces the button pressed, so the keyboard goes to the one that swaps them back.
   const swapButton = useRef<HTMLButtonElement>(null);
   const hasSwapped = useRef(false);
@@ -151,6 +153,7 @@ function AskedSection({ data, view, ask, versionsOpen, onVersionsOpen }: AskedSe
             cards={variantsIn(data, shown)}
             labelOf={isOpen ? versions.labelOf : undefined}
             size={cardSize}
+            original={original && { variant: original, onPreview: () => view.previewOriginal(original.id) }}
           />
         </div>
         {data.showsNote && <DesignNote data={data} cards={shown} />}
@@ -229,7 +232,7 @@ function shownVersions(data: TreeData, view: OutlineView) {
     heading: `Versions of ${nameOf(data, versions.original)}`,
     // Numbered in the order asked, whatever Starred shows: "Original", "v1 · Calm grid", "v2 · Bold header".
     labelOf: ({ id }: Variant) =>
-      id === versions.original ? "Original" : `v${numberOf.get(id)} · ${nameOf(data, id)}`,
+      id === versions.original ? ORIGINAL : `v${numberOf.get(id)} · ${nameOf(data, id)}`,
   };
 }
 
