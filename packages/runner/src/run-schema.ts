@@ -6,6 +6,7 @@ import {
   MIN_EXPLORE,
   platformSchema,
   referencesSchema,
+  screenNameSchema,
   selectionSchema,
   type Tree,
 } from "@codual/variants-core";
@@ -60,11 +61,20 @@ export function agentInstruction(
   return `${start}\n\n${guide}`;
 }
 
-/** When to reply instead of designing: only when the ask holds nothing to design from. */
+/**
+ * When to reply instead of designing: when the ask holds nothing to design from, or when it is about another screen,
+ * so the user always knows which screen the variants are of.
+ */
 const REPLY_INSTRUCTION = [
   "If the ask holds nothing to design from, such as a greeting, random letters or a question that wants no change,",
   "and has no references, don't read the code or plan: call reply_to_ask, then stop. A short or loose ask, such as",
   '"surprise me", "make it better" or one word like "darker", is a real ask: design for it. When in doubt, design.',
+  "If the ask clearly names or describes a different screen than the selected one (get_context's screenName, or",
+  "its files when that is null), don't design it on the selected screen: call reply_to_ask naming both screens,",
+  'then stop, such as "You asked for Home, but the selected screen is Settings. Pick Home in the screen list (if it',
+  "isn't there, it can't be previewed yet), or should I use Settings?\" Use plain words, never framework names. An",
+  "ask about a part of the selected screen, or one that borrows another screen's look, is about the selected screen:",
+  "design for it.",
 ].join(" ");
 
 /** All a fix's agent is told: the ask is a crash or the compiler's errors, and the design stays exactly as it is. */
@@ -91,6 +101,8 @@ export const runRequestSchema = z
     workDir: z.string().min(1).optional(),
     platform: platformSchema,
     selection: selectionSchema,
+    /** What the user calls the selected screen, as their screen list shows it; the agent compares the ask with it. */
+    screenName: screenNameSchema.optional(),
     ask: z.string().trim().min(1).max(MAX_ERROR_LENGTH),
     keep: keepSchema,
     /**

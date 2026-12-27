@@ -42,8 +42,8 @@ Design direction fixed, or in a refine or a redo, keep the direction of `startsF
 
 ## Workflow
 
-1. **Read the context.** Call `get_context`. It gives the ask, the selection (a screen, a part or a flow), the
-   files a variant may change (`files`) and those it may only read (`related`: imports, state and theme), what
+1. **Read the context.** Call `get_context`. It gives the ask, the selection (a screen, a part or a flow) and
+   `screenName`, what the user calls it, the files a variant may change (`files`) and those it may only read (`related`: imports, state and theme), what
    is Fixed (`keep`), `mode`, `count`, each variant's folder, `startsFrom` (the variant this run starts from, with
    its `concept`, `bet` and hierarchy when it has them), `earlierConcepts`, the app's `tokens` (with its
    components and scales), and `examples`: common patterns for this kind of screen. A pattern is a starting point

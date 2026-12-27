@@ -14,15 +14,17 @@ interface ContextInput {
 }
 
 /**
- * What the agent needs to draft: the ask, the selection and its files, the app's tokens, Keep, each variant's folder,
- * the concept of the variant it starts from, and any reference examples for the screen.
+ * What the agent needs to draft: the ask, the selection, its name and its files, the app's tokens, Keep, each
+ * variant's folder, the concept of the variant it starts from, and any reference examples for the screen.
  */
 export function runContext({ request, app, tree, drafts, parent, examples }: ContextInput) {
-  const { ask, selection, keep, platform, mode, count } = request;
+  const { ask, selection, screenName = null, keep, platform, mode, count } = request;
   const files = screenCode(app, selection);
   return {
     ask,
     selection,
+    // What the user calls the selected screen, to tell whether the ask is about it; null when the page didn't say.
+    screenName,
     keep,
     platform,
     mode,

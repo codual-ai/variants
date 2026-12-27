@@ -73,6 +73,18 @@ describe("the Codual Variants skill", () => {
     expect(agentInstruction({ ...EXPLORE, mode: "redo", count: 1 }, SKILL)).not.toContain("reply_to_ask");
   });
 
+  it("has the agent reply, naming both screens, to an ask about another screen than the selected one", () => {
+    const explore = agentInstruction(EXPLORE, SKILL);
+    expect(explore).toContain(
+      "If the ask clearly names or describes a different screen than the selected one",
+    );
+    expect(explore).toContain("call reply_to_ask naming both screens, then stop");
+    expect(explore).toContain("screenName");
+    expect(agentInstruction({ ...EXPLORE, mode: "refine", count: 1 }, SKILL)).toContain(
+      "naming both screens",
+    );
+  });
+
   it("asks for different concepts, or one concept in new designs with Concept fixed", () => {
     expect(agentInstruction(EXPLORE, SKILL)).toContain("3 directions, each a different concept");
     expect(agentInstruction({ ...EXPLORE, keep: { ...NEW_LAYOUTS, concept: true } }, SKILL)).toContain(
