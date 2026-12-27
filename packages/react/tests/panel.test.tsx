@@ -242,6 +242,14 @@ describe("the panel on its own", () => {
     }
   });
 
+  it("sends an ask with what the host calls the screen, for the agent to check the ask against", async () => {
+    const { source } = fakeSource();
+    const user = userEvent.setup();
+    render(<Host source={source} nameOfScreen={(id) => (id === "paywall" ? "Go premium" : undefined)} />);
+    await user.type(screen.getByRole("textbox", { name: "Your ask" }), "Warmer colors{Enter}");
+    expect(source.ask).toHaveBeenCalledWith(expect.objectContaining({ screenName: "Go premium" }));
+  });
+
   it("names a flow as one in the ask's line", () => {
     const { source } = fakeSource({ ...acmeSnapshot(), screen: "onboarding" });
     render(<Host source={source} />);

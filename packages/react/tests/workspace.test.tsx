@@ -79,6 +79,7 @@ describe("VariantsWorkspace", () => {
       quickAsk: null,
       from: "original",
       selection: { kind: "screen", screen: "paywall" },
+      screenName: "Paywall",
       keep: { concept: false, layout: true, look: false, text: true, journey: true },
     });
   });

@@ -1,4 +1,4 @@
-import type { Keep, Reference, Selection } from "@codual/variants-core/browser";
+import { type Keep, MAX_SCREEN_NAME, type Reference, type Selection } from "@codual/variants-core/browser";
 import { describeArea, selectedAreaOf } from "../asks/area-ask.js";
 import type { ActionOutcome, AskMode, PreviewScreen, Suggestion, VariantsSource } from "../types.js";
 
@@ -22,18 +22,27 @@ interface Asker {
   readonly screen: PreviewScreen | undefined;
   /** What the ask is about when a selected area can't be named: the whole screen or flow. */
   readonly whole: Selection;
+  /** What the page calls the screen. */
+  readonly screenName: string;
+}
+
+/** The screen's name as the page shows it, sent with an ask so its agent can tell whether the ask is about it. */
+export function namedScreen(screenName: string): { screenName?: string } {
+  const name = screenName.trim().slice(0, MAX_SCREEN_NAME);
+  return name === "" ? {} : { screenName: name };
 }
 
 /**
  * Sends an ask. One about an area the code doesn't name is sent once the area is described in words.
  */
-export function askFrom({ source, from, count, screen, whole }: Asker) {
+export function askFrom({ source, from, count, screen, whole, screenName }: Asker) {
   const send = (options: AskOptions): Promise<ActionOutcome> | undefined => {
     const request = {
       text: options.text,
       quickAsk: null,
       from,
       selection: options.selection,
+      ...namedScreen(screenName),
       keep: options.fixed,
       ...(options.keepOnce && { keepOnce: options.keepOnce }),
       ...(options.references !== undefined &&

@@ -25,7 +25,7 @@ export function askingOf(model: WorkspaceModel, view: ShownView) {
     if (editing === null) return model.restoredDraft.fix(aspect, isFixed);
     model.setEditing((current) => current && { ...current, fixed: { ...current.fixed, [aspect]: isFixed } });
   };
-  const ask = askFrom({ source, from, count, screen: view.screen, whole });
+  const ask = askFrom({ source, from, count, screen: view.screen, whole, screenName: view.screenName });
   const send = (text: string, references: readonly Reference[], preset: Suggestion | null) => {
     const options = boxAsk(
       { text, references, preset },
