@@ -84,6 +84,7 @@ describe("the queue", () => {
     await workspace.stop("run1");
     await second;
     expect(runs.map(({ request }) => request.screenName)).toEqual(["Plans", undefined]);
+    expect(workspace.snapshot().asks[0]).not.toHaveProperty("screenName");
   });
 
   it("starts each ask in turn as the one before ends, however it ended, keeping its id and place", async () => {

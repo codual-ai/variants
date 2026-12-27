@@ -210,7 +210,7 @@ function previewOf(
 
 /** A saved ask, or an empty one, as the page gets it, with only the variants still shown. */
 const shownAsk = (
-  { references, unstarted: _unstarted, reply: _reply, ...ask }: EmptyAsk,
+  { references, screenName: _screenName, unstarted: _unstarted, reply: _reply, ...ask }: EmptyAsk,
   kept: ReadonlySet<string>,
 ) => ({
   ...ask,

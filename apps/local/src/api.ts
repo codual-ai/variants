@@ -183,8 +183,6 @@ const askFields = {
   quickAsk: quickAskSchema.nullable(),
   from: z.string().min(1),
   selection: selectionSchema,
-  /** What the page called the screen as it was sent, for its agent; redos, chat asks and older asks don't have it. */
-  screenName: screenNameSchema.exactOptional(),
   keep: keepSchema,
   variants: z.array(z.string().min(1)),
   /** How many variants were asked for; 1 for a refine, and for explores saved when they could make 1. Asks saved
@@ -203,6 +201,8 @@ const askFields = {
 /** An ask as it's saved; asks saved before references were kept don't have them. */
 export const savedAskSchema = z.strictObject({
   ...askFields,
+  /** What the page called the screen as it was sent, for its agent; redos, chat asks and older asks don't have it. */
+  screenName: screenNameSchema.exactOptional(),
   references: z.array(savedReferenceSchema).max(MAX_REFERENCES).exactOptional(),
 });
 
