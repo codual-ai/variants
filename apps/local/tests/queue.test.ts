@@ -76,6 +76,16 @@ afterEach(() => {
 });
 
 describe("the queue", () => {
+  it("hands a run what the page called the screen, and nothing when it didn't say", async () => {
+    const { workspace, runs } = await openWorkspace(await appRepo(), await tempDir());
+    await workspace.ask(asking("A", { screenName: "Plans" }));
+    await workspace.ask(asking("B"));
+    const second = runStarted(workspace, "run2");
+    await workspace.stop("run1");
+    await second;
+    expect(runs.map(({ request }) => request.screenName)).toEqual(["Plans", undefined]);
+  });
+
   it("starts each ask in turn as the one before ends, however it ended, keeping its id and place", async () => {
     const { workspace, runs } = await openWorkspace(await appRepo(), await tempDir());
     await workspace.ask(asking("A"));
@@ -111,6 +121,7 @@ describe("the queue", () => {
       quickAsk: null,
       from: "run1/1",
       selection: PART,
+      screenName: "Paywall",
       keep: KEEP_LOOK,
       keepOnce: true,
       mode: "refine",
@@ -129,6 +140,7 @@ describe("the queue", () => {
       baseCommit: gitIn(app.repo, "rev-parse", "variants/run1/1"),
       ask: "Calmer",
       selection: PART,
+      screenName: "Paywall",
       keep: KEEP_LOOK,
       mode: "refine",
       count: 1,

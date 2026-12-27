@@ -10,6 +10,7 @@ import {
   MIN_EXPLORE,
   platformSchema,
   referencesSchema,
+  screenNameSchema,
   selectionSchema,
   treeSchema,
   webUrlSchema,
@@ -182,6 +183,8 @@ const askFields = {
   quickAsk: quickAskSchema.nullable(),
   from: z.string().min(1),
   selection: selectionSchema,
+  /** What the page called the screen as it was sent, for its agent; redos, chat asks and older asks don't have it. */
+  screenName: screenNameSchema.exactOptional(),
   keep: keepSchema,
   variants: z.array(z.string().min(1)),
   /** How many variants were asked for; 1 for a refine, and for explores saved when they could make 1. Asks saved
@@ -292,6 +295,8 @@ const askBase = {
   quickAsk: chipAskSchema.nullable(),
   from: z.string().min(1),
   selection: selectionSchema,
+  /** What the page calls the screen, as its screen list shows it. */
+  screenName: screenNameSchema.exactOptional(),
   keep: keepSchema,
   /** `keep` is for this ask alone, leaving what's locked as it was. */
   keepOnce: z.literal(true).exactOptional(),
