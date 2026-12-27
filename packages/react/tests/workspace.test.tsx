@@ -20,7 +20,7 @@ describe("VariantsWorkspace", () => {
   it("explores by default, and Refine asks for one change to the variant on the phone, without a count", async () => {
     const { source, user } = renderWorkspace();
     const form = screen.getByRole("form", { name: "Ask for variants" });
-    expect(form).toHaveTextContent("Explore from your current screen");
+    expect(form).toHaveTextContent("Explore from Paywall");
     await user.click(card("Dark premium"));
     const box = screen.getByRole("textbox", { name: "Your ask" });
     expect(form).toHaveTextContent("Explore from Dark premium·3 variants");

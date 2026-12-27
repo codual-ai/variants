@@ -14,7 +14,7 @@ export interface AskModeControl {
 
 /** What the next ask grows from, and the box's hint. */
 export interface AskFrom {
-  /** A variant's name, or "your current screen". */
+  /** A variant's name, or the screen's, as the screen list shows it, when asks grow from your current screen. */
   readonly name: string;
   readonly isCurrentScreen: boolean;
   readonly placeholder: string;

@@ -37,7 +37,7 @@ const selectPlans = async (user: UserEvent) => {
 describe("an ask", () => {
   it("starts from what's on the phone, however it got there", async () => {
     const { source, user } = renderWorkspace();
-    expect(askForm()).toHaveTextContent("Explore from your current screen");
+    expect(askForm()).toHaveTextContent("Explore from Paywall");
     await user.click(card("Dark premium"));
     expect(askForm()).toHaveTextContent("Explore from Dark premium");
     expect(source.pick).toHaveBeenLastCalledWith("paywall", "dark");
@@ -53,7 +53,7 @@ describe("an ask", () => {
     const { source, user } = renderWorkspace();
     await selectPlans(user);
     await user.click(screen.getByRole("radio", { name: "Refine" }));
-    expect(askForm()).toHaveTextContent("Refine your current screen");
+    expect(askForm()).toHaveTextContent("Refine Paywall");
     await user.type(askBox(), "Bolder{Enter}");
     expect(source.ask).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -165,7 +165,7 @@ describe("the phone", () => {
         tree: { ...snapshot.tree, variants: snapshot.tree.variants.filter(({ id }) => id !== "dark") },
       }),
     );
-    expect(askForm()).toHaveTextContent("Explore from your current screen");
+    expect(askForm()).toHaveTextContent("Explore from Paywall");
     expect(askBox()).toHaveValue("Calmer");
   });
 
@@ -184,7 +184,7 @@ describe("the phone", () => {
     await user.type(askBox(), "{Enter}");
     expect(source.ask).toHaveBeenCalledWith(expect.objectContaining({ from: "minimal" }));
     act(() => publish(snapshot));
-    expect(askForm()).toHaveTextContent("Explore from your current screen");
+    expect(askForm()).toHaveTextContent("Explore from Paywall");
     expect(scopeChip()).toHaveTextContent(/^Changes: Whole screen$/);
   });
 });
@@ -245,9 +245,9 @@ describe("a part", () => {
     expect(scopeChip()).toHaveTextContent(/^Changes: Plans$/);
     expect(screen.queryByRole("button", { name: "Deselect Plans" })).not.toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Editing a round" })).toHaveTextContent(
-      "Editing Round 1 · from your current screen",
+      "Editing Round 1 · from Paywall",
     );
-    expect(askForm()).toHaveTextContent("Explore from your current screen");
+    expect(askForm()).toHaveTextContent("Explore from Paywall");
     await user.type(askBox(), "{Enter}");
     expect(source.ask).toHaveBeenCalledWith(
       expect.objectContaining({

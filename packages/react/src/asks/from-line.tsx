@@ -25,9 +25,9 @@ export interface FromLineProps {
 }
 
 /**
- * What the next ask grows from: "Explore from Warm glow table · 3 variants", or "Refine Warm glow table"; with the
- * screen first where the ask box picks it: "Paywall ▾ · Explore from Warm glow table", or just "Paywall ▾" from your
- * current screen, which that already names.
+ * What the next ask grows from: "Explore from Warm glow table · 3 variants", "Refine Warm glow table", or "Explore from
+ * Paywall" from your current screen, as the screen list names it; with the screen first where the ask box picks it:
+ * "Paywall ▾ · Explore from Warm glow table", or just "Paywall ▾" from your current screen, which that already names.
  */
 export function FromLine({ askMode, from, count, onCountChange }: FromLineProps) {
   const { screen } = from;
