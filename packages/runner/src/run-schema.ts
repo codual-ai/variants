@@ -72,9 +72,9 @@ const REPLY_INSTRUCTION = [
   "If the ask clearly names or describes a different screen than the selected one (get_context's screenName, or",
   "its files when that is null), don't design it on the selected screen: call reply_to_ask naming both screens,",
   'then stop, such as "You asked for Home, but the selected screen is Settings. Pick Home in the screen list (if it',
-  "isn't there, it can't be previewed yet), or should I use Settings?\" Use plain words, never framework names. An",
-  "ask about a part of the selected screen, or one that borrows another screen's look, is about the selected screen:",
-  "design for it.",
+  "isn't there, it can't be previewed yet), or say what to change on Settings.\" Use plain words, never framework",
+  "names. An ask about a part of the selected screen, or one that borrows another screen's look, is about the",
+  "selected screen: design for it.",
 ].join(" ");
 
 /** All a fix's agent is told: the ask is a crash or the compiler's errors, and the design stays exactly as it is. */

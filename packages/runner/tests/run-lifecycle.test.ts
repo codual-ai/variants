@@ -61,11 +61,11 @@ describe("replying to an ask", () => {
 
   it("is taken with references, for an ask about another screen", async () => {
     const { run } = await startRun({
+      ask: "Show me variants of the home screen like this one",
       screenName: "Plans",
       references: [{ kind: "link", url: "https://example.com" }],
     });
-    const otherScreen =
-      "You asked for Home, but the selected screen is Plans. Use Plans, or pick another screen?";
+    const otherScreen = "You asked for Home, but the selected screen is Plans. Pick Home in the screen list.";
     run.replyToAsk(otherScreen);
     expect(run.reply).toBe(otherScreen);
   });
