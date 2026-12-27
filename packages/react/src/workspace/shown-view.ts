@@ -69,6 +69,8 @@ export function shownView({ snapshot, phone, editedFrom, chosenPlatform, selecto
     unavailable: unavailable(from, open?.kind === "flow" && screens.length === 0),
     /** The open screen's name, as the screen list shows it. */
     screenName,
+    /** What asks tell the agent the screen is called; none from a flow, whose asks are about one of its screens. */
+    askedScreenName: open?.kind === "flow" ? undefined : screenName,
   };
 }
 

@@ -22,14 +22,17 @@ interface Asker {
   readonly screen: PreviewScreen | undefined;
   /** What the ask is about when a selected area can't be named: the whole screen or flow. */
   readonly whole: Selection;
-  /** What the page calls the screen. */
-  readonly screenName: string;
+  /** What the page calls the screen; undefined when asks don't say. */
+  readonly screenName: string | undefined;
 }
 
-/** The screen's name as the page shows it, sent with an ask so its agent can tell whether the ask is about it. */
-export function namedScreen(screenName: string): { screenName?: string } {
-  const name = screenName.trim().slice(0, MAX_SCREEN_NAME);
-  return name === "" ? {} : { screenName: name };
+/**
+ * The screen's name as the page shows it, sent with an ask so its agent can tell whether the ask is about it; one
+ * empty or too long to send is left out.
+ */
+export function namedScreen(screenName: string | undefined): { screenName?: string } {
+  const name = screenName?.trim() ?? "";
+  return name === "" || name.length > MAX_SCREEN_NAME ? {} : { screenName: name };
 }
 
 /**

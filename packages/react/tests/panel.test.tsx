@@ -250,6 +250,15 @@ describe("the panel on its own", () => {
     expect(source.ask).toHaveBeenCalledWith(expect.objectContaining({ screenName: "Go premium" }));
   });
 
+  it("sends no screen name from a flow, whose asks are about one of its screens", async () => {
+    const { source } = fakeSource({ ...acmeSnapshot(), screen: "onboarding" });
+    const user = userEvent.setup();
+    render(<Host source={source} />);
+    await user.type(screen.getByRole("textbox", { name: "Your ask" }), "Warmer colors{Enter}");
+    expect(source.ask).toHaveBeenCalledOnce();
+    expect(source.ask.mock.calls[0]?.[0]).not.toHaveProperty("screenName");
+  });
+
   it("names a flow as one in the ask's line", () => {
     const { source } = fakeSource({ ...acmeSnapshot(), screen: "onboarding" });
     render(<Host source={source} />);

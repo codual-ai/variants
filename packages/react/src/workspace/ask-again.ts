@@ -44,7 +44,7 @@ const countNotes = (ask: Ask): readonly string[] =>
  * Sends the repeat with the round's kept references, or refuses when its images can't be loaded; `screenName` is what
  * the page calls the screen now.
  */
-export async function sendRepeat(source: VariantsSource, ask: Ask, screenName: string) {
+export async function sendRepeat(source: VariantsSource, ask: Ask, screenName: string | undefined) {
   const repeat = repeatOf(ask);
   // A redo takes its references from the ask that made its variant, and is refused when a picture is gone.
   if (repeat.mode === "redo") return source.ask(repeat);
@@ -68,7 +68,7 @@ export function roundActionsOf(model: WorkspaceModel, view: ShownView) {
     off,
     notes: countNotes(ask),
     onAskAgain: () => {
-      if (off === null) pending.run("ask", ask.from, () => sendRepeat(source, ask, view.screenName));
+      if (off === null) pending.run("ask", ask.from, () => sendRepeat(source, ask, view.askedScreenName));
     },
     onEdit:
       ask.quickAsk === "redo"

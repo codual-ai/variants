@@ -21,7 +21,7 @@ export function emptyAskLineOf(model: WorkspaceModel, view: ShownView): EmptyAsk
     off,
     // Exactly the ask that made nothing, from where it started, whatever is in the box now.
     onAskAgain: () => {
-      if (off === null) pending.run("ask", ask.from, () => sendRepeat(source, ask, view.screenName));
+      if (off === null) pending.run("ask", ask.from, () => sendRepeat(source, ask, view.askedScreenName));
       model.focusComposer();
     },
     onDismiss: () => {
