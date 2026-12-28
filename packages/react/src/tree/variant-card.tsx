@@ -16,10 +16,13 @@ interface VariantCardProps {
   readonly label: string;
   /** Where it sits, for screen readers: "Round 2", "1 of 3". */
   readonly group: string;
-  readonly place: string;
+  /** None for an original, which isn't one of the variants. */
+  readonly place?: string | undefined;
   /** Whether Tab reaches its group's cards on it. */
   readonly isTabStop: boolean;
   readonly size: CardSize;
+  /** Puts it on the phone, or beside it while comparing. */
+  readonly onPreview: (variantId: string) => void;
 }
 
 /** How a card's preview status is said after its name, for screen readers: ", preview on the way". */
@@ -81,8 +84,8 @@ export const glides = (size: CardSize, { isComparing }: TreeData) =>
  * phone, or beside it while comparing.
  */
 export function VariantCard(props: VariantCardProps) {
-  const { data, variant, label, group, place, isTabStop, size } = props;
-  const { platform, previewing, compared, onPreview, onLoadAgain } = data;
+  const { data, variant, label, group, place, isTabStop, size, onPreview } = props;
+  const { platform, previewing, compared, onLoadAgain } = data;
   const details = data.details[variant.id];
   const status = previewStatus(variant, details, platform);
   const name = nameOf(data, variant.id);
@@ -104,7 +107,7 @@ export function VariantCard(props: VariantCardProps) {
       <Tooltip content={describe(name, details, saved)}>
         <button
           type="button"
-          aria-label={`${group}, ${label}, ${place}${isCompared ? ", compared" : ""}${spokenSaved}${spokenStatus(status)}`}
+          aria-label={`${[group, label, place].filter(Boolean).join(", ")}${isCompared ? ", compared" : ""}${spokenSaved}${spokenStatus(status)}`}
           aria-pressed={isOnPhone}
           aria-disabled={isDrafting || undefined}
           tabIndex={isTabStop ? 0 : -1}

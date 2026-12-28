@@ -79,6 +79,7 @@ export function AnswerCards({ data, turn: { ask, wentOn }, isOpen, onOpenChange 
               group={group}
               isTabStop={tabStop === variant.id}
               size={SIZE}
+              onPreview={data.onPreview}
             />
           </li>
         ))}

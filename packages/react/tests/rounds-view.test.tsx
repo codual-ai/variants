@@ -364,17 +364,18 @@ describe("a refined design's versions", () => {
   });
 });
 
-/** Puts the second of three cards, 200px tall in a 300px list, in or out of its view as it scrolls. */
+/**
+ * Puts the second of three variant cards, 200px tall in a 300px list, in or out of its view as it scrolls. The round's
+ * original sits just above its first variant.
+ */
 function shortSection() {
   return vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
     this: HTMLElement,
   ) {
     const scrolled = cardList().scrollTop;
-    const index = this.matches('[aria-label="Round variants"] > li')
-      ? [...(this.parentElement?.children ?? [])].indexOf(this)
-      : -1;
-    const top = index < 0 ? 0 : index * 200 - scrolled;
-    return new DOMRect(0, top, 100, index < 0 ? 300 : 200);
+    const isCard = this.matches('[aria-label="Round variants"] > li');
+    const index = [...(this.parentElement?.children ?? [])].indexOf(this) - 1;
+    return isCard ? new DOMRect(0, index * 200 - scrolled, 100, 200) : new DOMRect(0, 0, 100, 300);
   });
 }
 
