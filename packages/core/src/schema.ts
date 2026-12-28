@@ -27,6 +27,12 @@ export const hierarchySchema = z.strictObject({
 /** How long a name the person gives a variant may be. */
 export const MAX_VARIANT_NAME = 60;
 
+/** How long a screen's name, as the page shows it, may be; a longer one isn't sent. */
+const MAX_SCREEN_NAME = 120;
+
+/** A screen's name as the page shows it, such as "Plans" or "Account settings". */
+export const screenNameSchema = z.string().trim().min(1).max(MAX_SCREEN_NAME);
+
 export const variantSchema = z.strictObject({
   id: z.string().min(1),
   parent: z.string().min(1).nullable(),

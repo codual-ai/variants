@@ -73,7 +73,7 @@ export function LeftPanel({
     root,
   });
   const isReady = (id: string) => tree.variants.some((variant) => variant.id === id && canPreview(variant));
-  const emptyAsk = emptyAskLineOf(model);
+  const emptyAsk = emptyAskLineOf(model, view);
   const error =
     model.designActions.progressOf(shown.id).kind === "failed"
       ? null

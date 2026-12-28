@@ -10,6 +10,7 @@ import {
   MIN_EXPLORE,
   platformSchema,
   referencesSchema,
+  screenNameSchema,
   selectionSchema,
   treeSchema,
   webUrlSchema,
@@ -200,6 +201,8 @@ const askFields = {
 /** An ask as it's saved; asks saved before references were kept don't have them. */
 export const savedAskSchema = z.strictObject({
   ...askFields,
+  /** What the page called the screen, for its agent; flow, chat, redo and older asks don't have it. */
+  screenName: screenNameSchema.exactOptional(),
   references: z.array(savedReferenceSchema).max(MAX_REFERENCES).exactOptional(),
 });
 
@@ -292,6 +295,8 @@ const askBase = {
   quickAsk: chipAskSchema.nullable(),
   from: z.string().min(1),
   selection: selectionSchema,
+  /** What the page calls the screen, as its screen list shows it. */
+  screenName: screenNameSchema.exactOptional(),
   keep: keepSchema,
   /** `keep` is for this ask alone, leaving what's locked as it was. */
   keepOnce: z.literal(true).exactOptional(),

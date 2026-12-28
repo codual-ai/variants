@@ -25,6 +25,16 @@ describe("labels", () => {
 describe("replying to an ask", () => {
   const REPLY = "What would you like to change on Paywall?";
 
+  it("hands the agent what the user calls the selected screen, to tell whether the ask is about it", async () => {
+    const { run } = await startRun({ screenName: "Plans" });
+    expect(run.context()).toMatchObject({
+      selection: { kind: "screen", screen: "home" },
+      screenName: "Plans",
+    });
+    const { run: unnamed } = await startRun();
+    expect(unnamed.context().screenName).toBeNull();
+  });
+
   it("stops the agent, with the reply and no variants", async () => {
     const { run } = await startRun();
     const script = "require('node:fs').writeFileSync('started', ''); setInterval(() => {}, 1000)";
@@ -39,16 +49,23 @@ describe("replying to an ask", () => {
     expect(run.variants.map(({ status }) => status.state)).toEqual(["failed", "failed", "failed"]);
   });
 
-  it("is refused once variants are planned, for a redo, and with references", async () => {
+  it("is refused once variants are planned, and for a redo", async () => {
     const { run } = await startRun();
     run.plan(LAYOUT_PLAN);
     expect(() => run.replyToAsk(REPLY)).toThrow("already planned");
     const keep = { concept: true, layout: false, look: false, text: true, journey: true };
     const { run: redo } = await startRun({ mode: "redo", count: 1, keep });
     expect(() => redo.replyToAsk(REPLY)).toThrow("always designed");
-    const { run: shown } = await startRun({ references: [{ kind: "link", url: "https://example.com" }] });
-    expect(() => shown.replyToAsk(REPLY)).toThrow("has references");
-    expect([run.reply, redo.reply, shown.reply]).toEqual([undefined, undefined, undefined]);
+    expect([run.reply, redo.reply]).toEqual([undefined, undefined]);
+  });
+
+  it("is taken with references, since an ask about another screen may have some", async () => {
+    const { run } = await startRun({ references: [{ kind: "link", url: "https://example.com" }] });
+    const otherScreen =
+      "You asked for Home, but the selected screen is Plans. Pick Home in the screen list (if it isn't there, it " +
+      "can't be previewed yet), or say what to change on Plans.";
+    run.replyToAsk(otherScreen);
+    expect(run.reply).toBe(otherScreen);
   });
 });
 

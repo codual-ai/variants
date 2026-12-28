@@ -48,13 +48,15 @@ export function shownView({ snapshot, phone, editedFrom, chosenPlatform, selecto
       : { kind: "screen", screen: screenId };
   const part = selector.partOn(from.id, screen);
   const open = project.screens.find((each) => each.id === snapshot.screen);
+  const screenName =
+    readableScreenNames(project.screens).get(snapshot.screen) ?? readableScreenName(snapshot.screen);
   return {
     shown,
     from,
     /** Whether asks grow from the variant on the phone, so the Selector works on it. */
     isFromShown,
-    /** What asks grow from, in words: a variant's name, or "your current screen". */
-    fromName: nameOfStart(snapshot, from.id),
+    /** What asks grow from, in words: a variant's name, or the screen's when that is your current screen. */
+    fromName: from.parent === null ? screenName : (details[from.id]?.name ?? from.id),
     platform,
     shownDetails: isFromShown ? fromDetails : details[shown.id],
     screen,
@@ -65,9 +67,10 @@ export function shownView({ snapshot, phone, editedFrom, chosenPlatform, selecto
     whole,
     // A flow's id is not a screen, so with nothing drawn for a flow there is nothing to ask about yet.
     unavailable: unavailable(from, open?.kind === "flow" && screens.length === 0),
-    screenName:
-      readableScreenNames(snapshot.project.screens).get(snapshot.screen) ??
-      readableScreenName(snapshot.screen),
+    /** The open screen's name, as the screen list shows it. */
+    screenName,
+    /** What asks tell the agent the screen is called; none from a flow, whose asks are about one of its screens. */
+    askedScreenName: open?.kind === "flow" ? undefined : screenName,
   };
 }
 

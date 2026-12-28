@@ -416,7 +416,10 @@ export class Asking {
   #run(
     screen: ScreenSummary,
     baseCommit: string,
-    ask: Pick<SavedAsk, "text" | "from" | "selection" | "keep"> & { mode: RunRequest["mode"]; count: number },
+    ask: Pick<SavedAsk, "text" | "from" | "selection" | "screenName" | "keep"> & {
+      mode: RunRequest["mode"];
+      count: number;
+    },
     references: readonly Reference[],
   ): Promise<AskRun> {
     const { repo, workDir, factsProvider } = this.options;
@@ -427,6 +430,7 @@ export class Asking {
       workDir,
       platform,
       selection: ask.selection,
+      ...(ask.screenName !== undefined && { screenName: ask.screenName }),
       ask: ask.text,
       keep: ask.keep,
       mode: ask.mode,
@@ -940,6 +944,7 @@ function savedAsk(id: string, sent: SentAsk, references: SavedReference[]): Save
     quickAsk,
     from,
     selection,
+    ...("screenName" in sent && { screenName: sent.screenName }),
     keep,
     variants: [],
     count,

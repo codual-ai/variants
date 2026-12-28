@@ -242,6 +242,35 @@ describe("the panel on its own", () => {
     }
   });
 
+  it("sends an ask with what the host calls the screen, for the agent to check the ask against", async () => {
+    const { source } = fakeSource();
+    const user = userEvent.setup();
+    render(<Host source={source} nameOfScreen={(id) => (id === "paywall" ? "Go premium" : undefined)} />);
+    await user.type(screen.getByRole("textbox", { name: "Your ask" }), "Warmer colors{Enter}");
+    expect(source.ask).toHaveBeenCalledWith(expect.objectContaining({ screenName: "Go premium" }));
+  });
+
+  it.each([
+    ["blank", "  "],
+    ["too long to send", "Go premium ".repeat(12)],
+  ])("sends no screen name when the host's is %s", async (_why, name) => {
+    const { source } = fakeSource();
+    const user = userEvent.setup();
+    render(<Host source={source} nameOfScreen={(id) => (id === "paywall" ? name : undefined)} />);
+    await user.type(screen.getByRole("textbox", { name: "Your ask" }), "Warmer colors{Enter}");
+    expect(source.ask).toHaveBeenCalledOnce();
+    expect(source.ask.mock.calls[0]?.[0]).not.toHaveProperty("screenName");
+  });
+
+  it("sends no screen name from a flow, whose asks are about one of its screens", async () => {
+    const { source } = fakeSource({ ...acmeSnapshot(), screen: "onboarding" });
+    const user = userEvent.setup();
+    render(<Host source={source} />);
+    await user.type(screen.getByRole("textbox", { name: "Your ask" }), "Warmer colors{Enter}");
+    expect(source.ask).toHaveBeenCalledOnce();
+    expect(source.ask.mock.calls[0]?.[0]).not.toHaveProperty("screenName");
+  });
+
   it("names a flow as one in the ask's line", () => {
     const { source } = fakeSource({ ...acmeSnapshot(), screen: "onboarding" });
     render(<Host source={source} />);

@@ -6,6 +6,7 @@ import type { AskBox } from "../asks/use-ask-box.js";
 import { queueFull, type ShownAsk } from "../shown-asks.js";
 import type { ActionOutcome, Ask, AskMode, AskRequest, VariantsSource } from "../types.js";
 import type { BeforeEdit, Editing } from "./editing.js";
+import { namedScreen } from "./send-ask.js";
 import type { ShownView } from "./shown-view.js";
 import type { WorkspaceModel } from "./use-workspace-model.js";
 
@@ -39,13 +40,17 @@ const countOf = (ask: Ask) => ask.count ?? ask.variants.length;
 const countNotes = (ask: Ask): readonly string[] =>
   ask.mode === "explore" && countOf(ask) < MIN_EXPLORE ? [AT_LEAST] : [];
 
-/** Sends the repeat with the round's kept references, or refuses when its images can't be loaded. */
-export async function sendRepeat(source: VariantsSource, ask: Ask) {
-  const request = repeatOf(ask);
+/**
+ * Sends the repeat with the round's kept references, or refuses when its images can't be loaded; `screenName` is what
+ * the page calls the screen now.
+ */
+export async function sendRepeat(source: VariantsSource, ask: Ask, screenName: string | undefined) {
+  const repeat = repeatOf(ask);
   // A redo takes its references from the ask that made its variant, and is refused when a picture is gone.
-  if (request.mode === "redo") return source.ask(request);
+  if (repeat.mode === "redo") return source.ask(repeat);
   const { references, missing } = await loadReferences(ask.references ?? []);
   if (missing > 0) return { ok: false, reason: IMAGES_GONE } satisfies ActionOutcome;
+  const request = { ...repeat, ...namedScreen(screenName) };
   return source.ask(references.length === 0 ? request : { ...request, references });
 }
 
@@ -63,7 +68,7 @@ export function roundActionsOf(model: WorkspaceModel, view: ShownView) {
     off,
     notes: countNotes(ask),
     onAskAgain: () => {
-      if (off === null) pending.run("ask", ask.from, () => sendRepeat(source, ask));
+      if (off === null) pending.run("ask", ask.from, () => sendRepeat(source, ask, view.askedScreenName));
     },
     onEdit:
       ask.quickAsk === "redo"

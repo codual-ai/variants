@@ -121,12 +121,14 @@ export class Run {
     return runContext({ request, app, tree: this.#tree, drafts, parent, examples });
   }
 
-  /** Ends a run whose ask holds nothing to design from, with the agent's reply; only a worded ask, before its plan. */
+  /**
+   * Ends a run whose ask holds nothing to design from, or is about another screen, with the agent's reply; only a
+   * worded ask, before its plan.
+   */
   replyToAsk(reply: string) {
     this.#refuseOnceReplied();
-    const { mode, references = [] } = this.request;
+    const { mode } = this.request;
     if (mode === "redo" || mode === "fix") throw new Error(`A ${mode} is always designed; plan it instead.`);
-    if (references.length > 0) throw new Error("The ask has references to design from; plan the variants.");
     if (this.drafts.some((draft) => draft.direction !== undefined))
       throw new Error("The variants are already planned, so write and submit them.");
     this.#reply = reply;

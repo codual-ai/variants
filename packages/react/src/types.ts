@@ -226,6 +226,8 @@ interface AskRequestBase {
   /** The variant the new variants grow from. */
   readonly from: string;
   readonly selection: Selection;
+  /** What the page calls the screen, so the agent can tell whether the ask is about it. */
+  readonly screenName?: string;
   readonly keep: Keep;
   /** Whether `keep` is for this ask alone, leaving what's locked as it was, as for a starter ask or an Ask again. */
   readonly keepOnce?: true;

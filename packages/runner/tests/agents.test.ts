@@ -73,6 +73,24 @@ describe("the Codual Variants skill", () => {
     expect(agentInstruction({ ...EXPLORE, mode: "redo", count: 1 }, SKILL)).not.toContain("reply_to_ask");
   });
 
+  it("has the agent reply, naming both screens, to an ask about another screen than the selected one", () => {
+    const reply =
+      "Pick Home in the screen list (if it isn't there, it can't be previewed yet), or say what to change on Settings.";
+    for (const mode of ["explore", "refine"] as const) {
+      const instruction = agentInstruction({ ...EXPLORE, mode, count: mode === "refine" ? 1 : 3 }, SKILL);
+      expect(instruction).toContain("clearly asks to change a different screen than the selected one");
+      expect(instruction).toContain("(get_context's screenName, or its files when that is null)");
+      expect(instruction).toContain(`You asked for Home, but the selected screen is Settings. ${reply}`);
+    }
+  });
+
+  it("has the agent design an ask that only mentions another screen", () => {
+    expect(agentInstruction(EXPLORE, SKILL)).toContain(
+      "one that borrows from another screen, or one that adds a way to reach another screen, such as a button to " +
+        "Settings, is about the selected screen: design for it.",
+    );
+  });
+
   it("asks for different concepts, or one concept in new designs with Concept fixed", () => {
     expect(agentInstruction(EXPLORE, SKILL)).toContain("3 directions, each a different concept");
     expect(agentInstruction({ ...EXPLORE, keep: { ...NEW_LAYOUTS, concept: true } }, SKILL)).toContain(

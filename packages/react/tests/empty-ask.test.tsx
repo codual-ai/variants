@@ -27,6 +27,7 @@ const CALMER_AGAIN = {
   quickAsk: null,
   from: "a1",
   selection: LOST.selection,
+  screenName: "Paywall",
   keep: KEEP_DIRECTION,
   keepOnce: true,
   mode: "explore",
@@ -85,13 +86,16 @@ describe("an ask that makes nothing", () => {
     expect(lockChip()).toHaveAccessibleName("3 locked: Design direction, Text, User journey");
   });
 
-  it("shows the agent's reply in both views, with no Ask again, until it's dismissed", async () => {
-    const reply = "What would you like to change on Paywall?";
+  it("shows the agent's reply in both views as a reply, with no Ask again, until it's dismissed", async () => {
+    const reply =
+      "You asked for Home, but the selected screen is Paywall. Pick Home in the screen list (if it isn't there, it " +
+      "can't be previewed yet), or say what to change on Paywall.";
     const { source, user } = renderWorkspace(
       fakeSource({ ...emptied(), emptyAsk: { ask: LOST, why: reply, isReply: true } }),
     );
     const shown = () => screen.getByRole("region", { name: "Reply" });
     expect(shown()).toHaveTextContent(reply);
+    expect(line()).toBeNull();
     await user.click(screen.getByRole("tab", { name: "Thread" }));
     expect(shown()).toHaveTextContent(reply);
     expect(within(shown()).queryByRole("button", { name: "Ask again" })).toBeNull();

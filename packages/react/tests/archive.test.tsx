@@ -60,7 +60,7 @@ describe("Archive", () => {
     await pickTreeOption(user, "menuitem", "Archive…");
     await user.click(screen.getByRole("checkbox", { name: "Select all" }));
     await user.click(button("Archive 3"));
-    expect(askForm()).toHaveTextContent("Explore from your current screen");
+    expect(askForm()).toHaveTextContent("Explore from Paywall");
     expect(within(askForm()).getByRole("textbox")).toHaveValue("Warmer");
   });
 
@@ -179,7 +179,7 @@ describe("Archive", () => {
     expect(versionsButton()).toBeNull();
     await user.click(within(row("1.1")).getByText("1.1"));
     await user.click(button(/^Edit/));
-    expect(askForm()).toHaveTextContent("your current screen");
+    expect(askForm()).toHaveTextContent("Refine Paywall");
     expect(askForm()).not.toHaveTextContent("Look a1");
   });
 

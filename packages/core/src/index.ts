@@ -42,6 +42,7 @@ export {
   referenceSchema,
   referencesSchema,
   type Selection,
+  screenNameSchema,
   selectionSchema,
   slugify,
   type Tree,

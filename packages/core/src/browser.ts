@@ -33,6 +33,7 @@ export {
   type Platform,
   platformSchema,
   type Selection,
+  screenNameSchema,
   selectionSchema,
   type Tree,
   treeSchema,
