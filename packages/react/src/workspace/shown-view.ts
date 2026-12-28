@@ -56,7 +56,7 @@ export function shownView({ snapshot, phone, editedFrom, chosenPlatform, selecto
     /** Whether asks grow from the variant on the phone, so the Selector works on it. */
     isFromShown,
     /** What asks grow from, in words: a variant's name, or the screen's when that is your current screen. */
-    fromName: from.parent === null ? screenName : nameOfStart(snapshot, from.id),
+    fromName: from.parent === null ? screenName : (details[from.id]?.name ?? from.id),
     platform,
     shownDetails: isFromShown ? fromDetails : details[shown.id],
     screen,
