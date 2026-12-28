@@ -1,4 +1,4 @@
-import { type Keep, MAX_SCREEN_NAME, type Reference, type Selection } from "@codual/variants-core/browser";
+import { type Keep, type Reference, type Selection, screenNameSchema } from "@codual/variants-core/browser";
 import { describeArea, selectedAreaOf } from "../asks/area-ask.js";
 import type { ActionOutcome, AskMode, PreviewScreen, Suggestion, VariantsSource } from "../types.js";
 
@@ -31,8 +31,8 @@ interface Asker {
  * empty or too long to send is left out.
  */
 export function namedScreen(screenName: string | undefined): { screenName?: string } {
-  const name = screenName?.trim() ?? "";
-  return name === "" || name.length > MAX_SCREEN_NAME ? {} : { screenName: name };
+  const parsed = screenNameSchema.safeParse(screenName);
+  return parsed.success ? { screenName: parsed.data } : {};
 }
 
 /**

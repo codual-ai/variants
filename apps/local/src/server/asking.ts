@@ -944,7 +944,7 @@ function savedAsk(id: string, sent: SentAsk, references: SavedReference[]): Save
     quickAsk,
     from,
     selection,
-    ...("screenName" in sent && sent.screenName !== undefined && { screenName: sent.screenName }),
+    ...("screenName" in sent && { screenName: sent.screenName }),
     keep,
     variants: [],
     count,

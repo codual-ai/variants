@@ -201,7 +201,7 @@ const askFields = {
 /** An ask as it's saved; asks saved before references were kept don't have them. */
 export const savedAskSchema = z.strictObject({
   ...askFields,
-  /** What the page called the screen as it was sent, for its agent; redos, chat asks and older asks don't have it. */
+  /** What the page called the screen, for its agent; flow, chat, redo and older asks don't have it. */
   screenName: screenNameSchema.exactOptional(),
   references: z.array(savedReferenceSchema).max(MAX_REFERENCES).exactOptional(),
 });

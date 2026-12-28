@@ -80,11 +80,15 @@ describe("the queue", () => {
     const { workspace, runs } = await openWorkspace(await appRepo(), await tempDir());
     await workspace.ask(asking("A", { screenName: "Plans" }));
     await workspace.ask(asking("B"));
+    expect(workspace.snapshot().asks[0]).toMatchObject({ text: "A" });
+    expect(workspace.snapshot().asks[0]).not.toHaveProperty("screenName");
     const second = runStarted(workspace, "run2");
     await workspace.stop("run1");
     await second;
     expect(runs.map(({ request }) => request.screenName)).toEqual(["Plans", undefined]);
-    expect(workspace.snapshot().asks[0]).not.toHaveProperty("screenName");
+    const { emptyAsk } = workspace.snapshot();
+    expect(emptyAsk?.ask).toMatchObject({ text: "A" });
+    expect(emptyAsk?.ask).not.toHaveProperty("screenName");
   });
 
   it("starts each ask in turn as the one before ends, however it ended, keeping its id and place", async () => {

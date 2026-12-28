@@ -13,7 +13,7 @@ and versions follow [Semantic Versioning](https://semver.org/).
 ### Changed
 
 - An ask clearly about another screen than the open one gets your agent's reply naming both, instead of variants of
-  the wrong screen. Every ask now tells the agent the screen's name, as the screen list shows it.
+  the wrong screen. An ask from a screen now tells the agent its name, as the screen list shows it.
 - The ask box names your current screen: "Explore from Paywall", not "Explore from your current screen".
 
 ## 0.11.0 - 2026-12-20

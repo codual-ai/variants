@@ -29,7 +29,6 @@ export {
   hierarchySchema,
   type Keep,
   keepSchema,
-  MAX_SCREEN_NAME,
   MAX_VARIANT_NAME,
   type Platform,
   platformSchema,

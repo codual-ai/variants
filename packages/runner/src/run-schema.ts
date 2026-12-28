@@ -69,12 +69,12 @@ const REPLY_INSTRUCTION = [
   "If the ask holds nothing to design from, such as a greeting, random letters or a question that wants no change,",
   "and has no references, don't read the code or plan: call reply_to_ask, then stop. A short or loose ask, such as",
   '"surprise me", "make it better" or one word like "darker", is a real ask: design for it. When in doubt, design.',
-  "If the ask clearly names or describes a different screen than the selected one (get_context's screenName, or",
-  "its files when that is null), don't design it on the selected screen: call reply_to_ask naming both screens,",
-  'then stop, such as "You asked for Home, but the selected screen is Settings. Pick Home in the screen list (if it',
-  "isn't there, it can't be previewed yet), or say what to change on Settings.\" Use plain words, never framework",
-  "names. An ask about a part of the selected screen, or one that borrows another screen's look, is about the",
-  "selected screen: design for it.",
+  "If the ask clearly asks to change a different screen than the selected one (get_context's screenName, or its",
+  "files when that is null), don't design it on the selected screen: call reply_to_ask with this reply, naming both",
+  'screens in plain words, never framework names, then stop: "You asked for Home, but the selected screen is',
+  "Settings. Pick Home in the screen list (if it isn't there, it can't be previewed yet), or say what to change on",
+  'Settings." An ask about a part of the selected screen, one that borrows from another screen, or one that adds a way',
+  "to reach another screen, such as a button to Settings, is about the selected screen: design for it.",
 ].join(" ");
 
 /** All a fix's agent is told: the ask is a crash or the compiler's errors, and the design stays exactly as it is. */

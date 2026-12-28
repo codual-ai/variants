@@ -88,7 +88,8 @@ describe("an ask that makes nothing", () => {
 
   it("shows the agent's reply in both views as a reply, with no Ask again, until it's dismissed", async () => {
     const reply =
-      "You asked for Home, but the selected screen is Paywall. Pick Home in the screen list, or say what to change on Paywall.";
+      "You asked for Home, but the selected screen is Paywall. Pick Home in the screen list (if it isn't there, it " +
+      "can't be previewed yet), or say what to change on Paywall.";
     const { source, user } = renderWorkspace(
       fakeSource({ ...emptied(), emptyAsk: { ask: LOST, why: reply, isReply: true } }),
     );

@@ -59,13 +59,11 @@ describe("replying to an ask", () => {
     expect([run.reply, redo.reply]).toEqual([undefined, undefined]);
   });
 
-  it("is taken with references, for an ask about another screen", async () => {
-    const { run } = await startRun({
-      ask: "Show me variants of the home screen like this one",
-      screenName: "Plans",
-      references: [{ kind: "link", url: "https://example.com" }],
-    });
-    const otherScreen = "You asked for Home, but the selected screen is Plans. Pick Home in the screen list.";
+  it("is taken with references, since an ask about another screen may have some", async () => {
+    const { run } = await startRun({ references: [{ kind: "link", url: "https://example.com" }] });
+    const otherScreen =
+      "You asked for Home, but the selected screen is Plans. Pick Home in the screen list (if it isn't there, it " +
+      "can't be previewed yet), or say what to change on Plans.";
     run.replyToAsk(otherScreen);
     expect(run.reply).toBe(otherScreen);
   });

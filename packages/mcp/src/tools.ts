@@ -53,8 +53,8 @@ export function registerTools(server: McpServer, run: Run) {
     "reply_to_ask",
     {
       description:
-        "Only when the ask holds nothing to design from, such as a greeting or random letters, or clearly asks for a " +
-        "different screen than the selected one (screenName): replies to the user instead of designing, and ends " +
+        "Only when the ask holds nothing to design from, such as a greeting or random letters, or clearly asks to " +
+        "change a different screen than the selected one (screenName): replies to the user instead of designing, and ends " +
         "the run with no variants. One or two short, friendly sentences in plain words that say what you need, " +
         'naming the screen, such as "What would you like to change on Paywall?", or naming both screens when the ' +
         "ask is about another. " +
