@@ -3,7 +3,7 @@ import type { QueueActions } from "../asks/queue-buttons.js";
 import type { AskBox } from "../asks/use-ask-box.js";
 import type { ShownAsk } from "../shown-asks.js";
 import type { ActionOutcome } from "../types.js";
-import { editRound, restoreBox } from "./ask-again.js";
+import { dropQueueLabel, editRound, restoreBox } from "./ask-again.js";
 import type { Editing } from "./editing.js";
 import type { ShownView } from "./shown-view.js";
 import type { WorkspaceModel } from "./use-workspace-model.js";
@@ -72,7 +72,7 @@ function endRefusedEdit(model: WorkspaceModel, edit: Editing) {
   if (editing?.loading !== edit.loading) return;
   const { text } = askBox.draft;
   if (text === edit.ask.text || text.trim() === "") return restoreBox(model, edit);
-  model.setEditing((current) => current && { ...current, queueLabel: "dropped" });
+  dropQueueLabel(model);
 }
 
 function tookLate(model: WorkspaceModel, view: ShownView, ask: ShownAsk) {
@@ -80,7 +80,6 @@ function tookLate(model: WorkspaceModel, view: ShownView, ask: ShownAsk) {
   if (!isBoxInUse(editing, askBox)) return void editRound(model, view, ask, "shown");
   model.pending.note(
     "unqueue",
-    ask.id,
     `Codual took ${roundLabel(ask)} out of the queue after all. It asked: “${askText(ask)}”`,
   );
 }

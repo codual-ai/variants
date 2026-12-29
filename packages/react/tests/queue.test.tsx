@@ -44,6 +44,7 @@ const button = (round: string, name: string) =>
 const section = (round: string) => screen.getByRole("region", { name: `Round ${round}` });
 const TOOLTIP_SETTLE_MS = 300;
 const askForm = () => screen.getByRole("form", { name: "Ask for variants" });
+const runningStrip = () => screen.getByRole("region", { name: "Running ask" });
 
 afterEach(() => vi.useRealTimers());
 
@@ -129,7 +130,7 @@ describe("Remove", () => {
     const { source, user } = renderWorkspace(fakeSource(withQueue(TWO_PLAIN)));
     source.unqueue.mockReturnValue(new Promise(() => {}));
     await user.click(button("1.1", "Remove"));
-    const strip = screen.getByRole("region", { name: "Running ask" });
+    const strip = runningStrip();
     await user.click(within(strip).getByRole("button", { name: "Stop" }));
     expect(source.stop).toHaveBeenCalledExactlyOnceWith("a");
     expect(within(strip).getByRole("button", { name: "Stopping…" })).toHaveAttribute("aria-busy", "true");
@@ -143,7 +144,7 @@ describe("Remove", () => {
     const stop = answerLater();
     source.stop.mockReturnValue(stop.answered);
     await user.click(button("1.1", "Remove"));
-    const strip = screen.getByRole("region", { name: "Running ask" });
+    const strip = runningStrip();
     await user.click(within(strip).getByRole("button", { name: "Stop" }));
     act(() => publish({ ...withQueue(TWO_PLAIN), error: "Something went wrong." }));
     expect(within(strip).getByRole("button", { name: "Stopping…" })).toBeVisible();
@@ -160,9 +161,7 @@ describe("Remove", () => {
     source.unqueue.mockResolvedValue({ ok: false, reason: STARTING });
     await user.click(button("1.1", "Remove"));
     await within(askForm()).findByRole("alert");
-    await user.click(
-      within(screen.getByRole("region", { name: "Running ask" })).getByRole("button", { name: "Stop" }),
-    );
+    await user.click(within(runningStrip()).getByRole("button", { name: "Stop" }));
     act(() => publish({ ...withQueue([WARMER]), error: NOT_RUNNING }));
     expect(within(askForm()).getByRole("alert")).toHaveTextContent(NOT_RUNNING);
   });

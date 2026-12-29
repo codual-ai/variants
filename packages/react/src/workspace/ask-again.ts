@@ -157,8 +157,13 @@ const withMissing = (ask: Ask, missing: number) => (editing: Editing | null) =>
 /** Ends an edit: an ask taken out of the queue stays in the box, without its label; a round's puts the box back. */
 export function cancelEdit(model: WorkspaceModel, editing: Editing) {
   if (editing.queueLabel === null) return restoreBox(model, editing);
-  model.setEditing((current) => current && { ...current, queueLabel: "dropped" });
+  dropQueueLabel(model);
   model.focusComposer();
+}
+
+/** Leaves an ask taken out of the queue, or meant to be, in the box without its "Editing" label. */
+export function dropQueueLabel(model: WorkspaceModel) {
+  model.setEditing((current) => current && { ...current, queueLabel: "dropped" });
 }
 
 /** Puts the ask box and the workspace back as they were before Edit. */

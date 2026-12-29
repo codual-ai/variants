@@ -23,21 +23,17 @@ interface Pending {
   readonly othersError?: string;
 }
 
-interface Failure {
-  readonly kind: PendingKind;
-  readonly target: string;
-  readonly reason: string;
-}
-
 interface Tracked {
   readonly pending: Pending | null;
   /** A Stop, tracked apart so it's never blocked by another click: it's how the user ends a round. */
   readonly stopping: Pending | null;
   /** Why the last ask or change to the queue failed, kept until the next one. */
-  readonly failure: Failure | null;
+  readonly failure: string | null;
   /** The last ask sent from this page, once it showed. */
   readonly sentAsk: string | null;
 }
+
+const NOTHING_TRACKED: Tracked = { pending: null, stopping: null, failure: null, sentAsk: null };
 
 type Slot = "pending" | "stopping";
 const SLOTS: readonly Slot[] = ["pending", "stopping"];
@@ -56,7 +52,7 @@ export interface PendingAction {
    */
   readonly run: (kind: PendingKind, target: string, action: () => SentAction) => boolean;
   /** Says why an action that already ended didn't go as it seemed, as if it had failed so. */
-  readonly note: (kind: PendingKind, target: string, reason: string) => void;
+  readonly note: (kind: PendingKind, reason: string) => void;
   /** Why the last ask or change to the queue failed, when no snapshot says so; `null` otherwise. */
   readonly askFailure: string | null;
   /** The last ask sent from this page, once it showed; `null` before one. */
@@ -76,12 +72,7 @@ const PENDING_TIMEOUT_MS = 60_000;
  */
 export function usePendingAction(snapshot: VariantsSnapshot): PendingAction {
   // One state, so an action and its failure always change together.
-  const [tracked, setTracked] = useState<Tracked>({
-    pending: null,
-    stopping: null,
-    failure: null,
-    sentAsk: null,
-  });
+  const [tracked, setTracked] = useState(NOTHING_TRACKED);
   const settled = settle(tracked, snapshot);
   if (settled !== tracked) setTracked(settled);
   const { pending, stopping, failure, sentAsk } = settled;
@@ -111,12 +102,9 @@ export function usePendingAction(snapshot: VariantsSnapshot): PendingAction {
       });
       return true;
     },
-    note: (kind, target, reason) =>
-      setTracked((current) => ({
-        ...current,
-        failure: failureAfter(current.failure, { kind, target, reason }),
-      })),
-    askFailure: failure !== null && failure.reason !== snapshot.error ? failure.reason : null,
+    note: (kind, reason) =>
+      setTracked((current) => ({ ...current, failure: failureAfter(current.failure, kind, reason) })),
+    askFailure: failure === snapshot.error ? null : failure,
     sentAsk,
   };
 }
@@ -172,19 +160,19 @@ const endedAs =
 function endedIn(tracked: Tracked, slot: Slot, reason: string): Tracked {
   const action = tracked[slot];
   if (action === null) return tracked;
-  const { kind, target } = action;
   const other = slot === "pending" ? "stopping" : "pending";
   const waiting = tracked[other];
   return {
     ...tracked,
     [slot]: null,
     [other]: waiting && { ...waiting, othersError: reason },
-    failure: failureAfter(tracked.failure, { kind, target, reason }),
+    failure: failureAfter(tracked.failure, action.kind, reason),
   };
 }
 
-/** The failure kept after `next`: only one that shows above the ask box takes the place of the last. */
-const failureAfter = (last: Failure | null, next: Failure) => (showsAboveAskBox(next.kind) ? next : last);
+/** The failure kept after one of `kind`: only one that shows above the ask box takes the place of the last. */
+const failureAfter = (last: string | null, kind: PendingKind, reason: string) =>
+  showsAboveAskBox(kind) ? reason : last;
 
 /**
  * The ask an action started, now that it shows: the one the source said, or else the newest from its variant, one
