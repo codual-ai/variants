@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ActionOutcome, Ask } from "../src/types.js";
 import { EDIT_ANSWER_MS, STILL_QUEUED } from "../src/workspace/queue.js";
 import { fakeSource, firstAsk } from "./helpers/acme.js";
+import { answerLater } from "./helpers/answer-later.js";
 import { lockChip, scopeChip } from "./helpers/ask-chips.js";
 import { renderWorkspace } from "./helpers/render.js";
 import { roundFrom, row, workspaceOf } from "./helpers/rounds.js";
@@ -12,6 +13,7 @@ const PLANS: Selection = { kind: "part", screen: "paywall", part: "plans" };
 const KEEP_CONCEPT = { concept: true, layout: false, look: false, text: false, journey: false };
 const LINK = { kind: "link", url: "https://example.com/pricing" } as const;
 const STARTING = "That ask is starting, so it can't be taken out.";
+const NOT_RUNNING = "That ask isn't running any more.";
 const BOX_IN_USE = "Send or clear what’s in the ask box first, so neither is lost.";
 
 const RUNNING = roundFrom("a", "original", { seconds: null, references: [] });
@@ -134,22 +136,35 @@ describe("Remove", () => {
     expect(button("1.2", "Remove")).toHaveAttribute("aria-disabled", "true");
   });
 
-  it("lets neither it nor Stop take an error that can't say whose it is, nor Stop's refusal hide its own", async () => {
+  it("lets neither it nor Stop take the other's error as its own, nor Stop's refusal hide its", async () => {
     const { source, publish, user } = renderWorkspace(fakeSource(withQueue(TWO_PLAIN)));
-    let refuseRemove = (_outcome: ActionOutcome) => {};
-    source.unqueue.mockReturnValue(new Promise((resolve) => (refuseRemove = resolve)));
-    let refuseStop = (_outcome: ActionOutcome) => {};
-    source.stop.mockReturnValue(new Promise((resolve) => (refuseStop = resolve)));
+    const remove = answerLater();
+    source.unqueue.mockReturnValue(remove.answered);
+    const stop = answerLater();
+    source.stop.mockReturnValue(stop.answered);
     await user.click(button("1.1", "Remove"));
     const strip = screen.getByRole("region", { name: "Running ask" });
     await user.click(within(strip).getByRole("button", { name: "Stop" }));
     act(() => publish({ ...withQueue(TWO_PLAIN), error: "Something went wrong." }));
-    expect(button("1.2", "Remove")).toHaveAttribute("aria-disabled", "true");
     expect(within(strip).getByRole("button", { name: "Stopping…" })).toBeVisible();
-    act(() => publish(withQueue(TWO_PLAIN)));
-    await act(async () => refuseRemove({ ok: false, reason: STARTING }));
-    await act(async () => refuseStop({ ok: false, reason: "That ask isn't running any more." }));
+    await act(async () => stop.answer({ ok: false, reason: NOT_RUNNING }));
+    act(() => publish({ ...withQueue(TWO_PLAIN), error: NOT_RUNNING }));
+    expect(button("1.2", "Remove")).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("button", { name: "Queue" })).toBeDisabled();
+    await act(async () => remove.answer({ ok: false, reason: STARTING }));
     expect(within(askForm()).getByRole("alert")).toHaveTextContent(STARTING);
+  });
+
+  it("shows why Stop failed after an earlier refusal", async () => {
+    const { source, publish, user } = renderWorkspace(fakeSource(withQueue([WARMER])));
+    source.unqueue.mockResolvedValue({ ok: false, reason: STARTING });
+    await user.click(button("1.1", "Remove"));
+    await within(askForm()).findByRole("alert");
+    await user.click(
+      within(screen.getByRole("region", { name: "Running ask" })).getByRole("button", { name: "Stop" }),
+    );
+    act(() => publish({ ...withQueue([WARMER]), error: NOT_RUNNING }));
+    expect(within(askForm()).getByRole("alert")).toHaveTextContent(NOT_RUNNING);
   });
 
   it("shows why Codual refused", async () => {
@@ -198,8 +213,8 @@ describe("Edit", () => {
 
   it("keeps what was typed when Codual refuses, without the Editing label, and says why", async () => {
     const { source, user } = renderWorkspace(fakeSource(withQueue([WARMER])));
-    let answer = (_outcome: ActionOutcome) => {};
-    source.unqueue.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const { answered, answer } = answerLater();
+    source.unqueue.mockReturnValue(answered);
     await user.click(button("1.1", "Edit"));
     await user.type(askBox(), " please");
     await act(async () => answer({ ok: false, reason: STARTING }));
@@ -208,6 +223,17 @@ describe("Edit", () => {
     expect(screen.queryByText(/^Editing/)).not.toBeInTheDocument();
     expect(lockChip()).toHaveTextContent("1 locked");
     expect(row("1.1")).toHaveTextContent("Warmer");
+  });
+
+  it("puts the box back as it was when Codual refuses after its words were cleared", async () => {
+    const { source, user } = renderWorkspace(fakeSource(withQueue([WARMER])));
+    const { answered, answer } = answerLater();
+    source.unqueue.mockReturnValue(answered);
+    await user.click(button("1.1", "Edit"));
+    await user.clear(askBox());
+    await act(async () => answer({ ok: false, reason: STARTING }));
+    expect(scopeChip()).not.toHaveTextContent("Plans");
+    expect(lockChip()).not.toHaveTextContent("1 locked");
   });
 
   it("Cancel leaves the ask in the box, words, references and locks, as it's out of the queue", async () => {
@@ -234,8 +260,8 @@ describe("Edit", () => {
 
   it("keeps what was typed after Cancel when the refusal comes late", async () => {
     const { source, user } = renderWorkspace(fakeSource(withQueue([WARMER])));
-    let answer = (_outcome: ActionOutcome) => {};
-    source.unqueue.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const { answered, answer } = answerLater();
+    source.unqueue.mockReturnValue(answered);
     await user.click(button("1.1", "Edit"));
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     await user.type(askBox(), " please");
@@ -277,8 +303,8 @@ describe("Edit", () => {
 
   it("clears the words after Cancel when Codual says the ask started, so it can't be sent twice", async () => {
     const { source, user } = renderWorkspace(fakeSource(withQueue([WARMER])));
-    let answer = (_outcome: ActionOutcome) => {};
-    source.unqueue.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const { answered, answer } = answerLater();
+    source.unqueue.mockReturnValue(answered);
     await user.click(button("1.1", "Edit"));
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     await act(async () => answer({ ok: false, reason: STARTING }));

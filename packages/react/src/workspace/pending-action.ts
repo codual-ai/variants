@@ -19,6 +19,8 @@ interface Pending {
   readonly token: symbol;
   /** The ask it started, once the source says, so only that ask showing ends it. */
   readonly askId?: string;
+  /** Why the other action waiting beside it failed, once that one's own answer said, so that error isn't its own. */
+  readonly othersError?: string;
 }
 
 interface Failure {
@@ -96,12 +98,7 @@ export function usePendingAction(snapshot: VariantsSnapshot): PendingAction {
       const slot = slotOf(kind);
       if (slot === "stopping" ? stopping !== null : isWaiting) return false;
       const sent: Pending = { kind, target, since: snapshot, token: Symbol(kind) };
-      // A Stop leaves the last refusal showing, as it's about something else.
-      setTracked((current) => ({
-        ...current,
-        [slot]: sent,
-        failure: slot === "stopping" ? current.failure : null,
-      }));
+      setTracked((current) => ({ ...current, [slot]: sent, failure: null }));
       void Promise.resolve(action()).then((said) => {
         if (said === undefined) return;
         if (!said.ok) return setTracked(endedAs(sent.token, said.reason));
@@ -155,7 +152,7 @@ function settledIn(
   if (isDone(action, snapshot))
     return { ...tracked, [slot]: null, sentAsk: startedAsk(action, snapshot) ?? tracked.sentAsk };
   const { error } = snapshot;
-  if (error === action.since.error) return tracked;
+  if (error === action.since.error || error === action.othersError) return tracked;
   if (error === null || !canFail) return { ...tracked, [slot]: { ...action, since: snapshot } };
   return endedIn(tracked, slot, error);
 }
@@ -168,12 +165,22 @@ const endedAs =
     return slot === undefined ? tracked : endedIn(tracked, slot, reason);
   };
 
-/** Ends the action in `slot` as failed, saying why above the ask box when its failures show there. */
+/**
+ * Ends the action in `slot` as failed, saying why above the ask box when its failures show there; the other one
+ * waiting won't take the same error as its own when it shows.
+ */
 function endedIn(tracked: Tracked, slot: Slot, reason: string): Tracked {
   const action = tracked[slot];
   if (action === null) return tracked;
   const { kind, target } = action;
-  return { ...tracked, [slot]: null, failure: failureAfter(tracked.failure, { kind, target, reason }) };
+  const other = slot === "pending" ? "stopping" : "pending";
+  const waiting = tracked[other];
+  return {
+    ...tracked,
+    [slot]: null,
+    [other]: waiting && { ...waiting, othersError: reason },
+    failure: failureAfter(tracked.failure, { kind, target, reason }),
+  };
 }
 
 /** The failure kept after `next`: only one that shows above the ask box takes the place of the last. */

@@ -46,8 +46,8 @@ export function queueActionsOf(model: WorkspaceModel, view: ShownView) {
 
 /**
  * Takes an ask out of the queue into the ask box. One Codual didn't take out, as it started meanwhile or no answer
- * came, puts the box back as it was, or keeps its words without the "Editing" label if they were changed since; one
- * taken out after all, too late, comes back into an empty box, or its words are said.
+ * came, puts the box back as it was, or keeps its words without the "Editing" label if other words were typed
+ * since; one taken out after all, too late, comes back into an empty box, or its words are said.
  */
 function editQueued(model: WorkspaceModel, view: ShownView, ask: ShownAsk) {
   model.pending.run("unqueue", ask.id, () => {
@@ -64,13 +64,14 @@ function editQueued(model: WorkspaceModel, view: ShownView, ask: ShownAsk) {
 }
 
 /**
- * After Codual didn't take the ask out: the box goes back as it was while it holds the ask's words as they came out;
- * words typed since stay, only without the "Editing" label, as the ask is still in the queue.
+ * After Codual didn't take the ask out: the box goes back as it was while it holds the ask's words as they came out,
+ * or none; words typed since stay, only without the "Editing" label, as the ask is still in the queue.
  */
 function endRefusedEdit(model: WorkspaceModel, edit: Editing) {
   const { editing, askBox } = model.current();
   if (editing?.loading !== edit.loading) return;
-  if (askBox.draft.text === edit.ask.text) return restoreBox(model, edit);
+  const { text } = askBox.draft;
+  if (text === edit.ask.text || text.trim() === "") return restoreBox(model, edit);
   model.setEditing((current) => current && { ...current, queueLabel: "dropped" });
 }
 
