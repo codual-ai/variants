@@ -3,7 +3,10 @@ import type { ActionOutcome, Ask, VariantsSnapshot } from "../types.js";
 
 export const NO_ANSWER = "Codual didn't answer. Try again.";
 
-export type PendingKind = "ask" | "stop" | "unqueue" | "start";
+/** An ask sent from the ask box, or with one click (Ask again, Redo), then Stop and the queue's Remove, Edit and Start. */
+export type PendingKind = "ask" | "oneClickAsk" | "stop" | "unqueue" | "start";
+
+const isAsk = (kind: PendingKind) => kind === "ask" || kind === "oneClickAsk";
 
 /** An action sent from the page, until a snapshot after it shows how it went. */
 interface Pending {
@@ -53,7 +56,7 @@ export interface PendingAction {
 }
 
 /** Whether an action's failure shows above the ask box. */
-const showsAboveAskBox = (kind: PendingKind) => kind === "ask" || kind === "unqueue" || kind === "start";
+const showsAboveAskBox = (kind: PendingKind) => isAsk(kind) || kind === "unqueue" || kind === "start";
 
 /** How long an action may wait to show before it counts as failed, so the page never stays busy. */
 const PENDING_TIMEOUT_MS = 60_000;
@@ -148,7 +151,7 @@ function outcomeOf(
  * that made nothing last, as it may never have shown as running.
  */
 function startedAsk({ kind, target, since, askId }: Pending, snapshot: VariantsSnapshot): string | undefined {
-  if (kind !== "ask") return undefined;
+  if (!isAsk(kind)) return undefined;
   return askId ?? newAsks(since, snapshot).findLast((ask) => ask.from === target)?.id;
 }
 
@@ -167,6 +170,7 @@ const isInQueue = ({ queue }: VariantsSnapshot, askId: string) => queue.asks.som
 function isDone({ kind, target, since, askId }: Pending, snapshot: VariantsSnapshot): boolean {
   switch (kind) {
     case "ask":
+    case "oneClickAsk":
       return askId === undefined
         ? newAsks(since, snapshot).length > 0
         : allAsks(snapshot).some(({ id }) => id === askId);

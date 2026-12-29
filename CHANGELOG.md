@@ -7,8 +7,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- While Codual takes your last click, the ask box no longer says "One moment"; it stays locked for that moment, and the
-  send button spins while an ask is on its way.
+- While Codual takes your last click, the ask box no longer says "One moment": it stays locked for that moment, and the
+  send button spins while its ask is on its way.
 
 ## 0.12.0 - 2026-12-29
 

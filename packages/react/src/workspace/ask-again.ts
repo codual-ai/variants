@@ -60,10 +60,11 @@ export function roundActionsOf(model: WorkspaceModel, view: ShownView) {
   const off = queueFull(model.asks);
   return (ask: ShownAsk): RoundActions => ({
     off,
-    isBusy: pending.isWaiting,
+    isWaiting: pending.isWaiting,
     notes: countNotes(ask),
     onAskAgain: () => {
-      if (off === null) pending.run("ask", ask.from, () => sendRepeat(source, ask, view.askedScreenName));
+      if (off === null)
+        pending.run("oneClickAsk", ask.from, () => sendRepeat(source, ask, view.askedScreenName));
     },
     onEdit:
       ask.quickAsk === "redo"

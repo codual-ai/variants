@@ -26,8 +26,8 @@ const WORD = "h-6 px-1.5 font-normal text-muted-foreground";
  */
 export function AskBubble({ ask, title, actions, queue, onShowRound }: AskBubbleProps) {
   const { references = [] } = ask;
-  const { off, notes, onAskAgain, onEdit } = actions;
-  const isOff = actions.isBusy || off !== null;
+  const { off, isWaiting, notes, onAskAgain, onEdit } = actions;
+  const isOff = isWaiting || off !== null;
   return (
     <div className="flex flex-col items-end gap-1">
       <div

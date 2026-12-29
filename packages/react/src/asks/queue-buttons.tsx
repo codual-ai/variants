@@ -9,7 +9,7 @@ export interface QueueActions {
   /** "In the queue", and what it waits for. */
   readonly words: string;
   /** Whether Codual is taking the last action, so they're all off for a moment, saying nothing. */
-  readonly isBusy: boolean;
+  readonly isWaiting: boolean;
   /** Why Edit alone is off; `null` when it's on. */
   readonly editOff: string | null;
   /** `null` unless the queue waits for Start, with this ask first. */
@@ -28,14 +28,14 @@ interface QueueButtonsProps {
 
 /** Start, while the queue waits for it, Edit and Remove; Edit, when it's off, says why on hover or focus. */
 export function QueueButtons({ ask, actions, tabIndex }: QueueButtonsProps) {
-  const { isBusy, editOff, onStart, onEdit, onRemove } = actions;
+  const { isWaiting, editOff, onStart, onEdit, onRemove } = actions;
   const action = (label: string, why: string | null, onClick: () => void) => (
     <Tooltip content={why}>
       <Button
         variant={label === "Start" ? "outline" : "ghost"}
         size="xs"
         aria-label={`${label} ${roundLabel(ask)}`}
-        {...unless(isBusy || why !== null, onClick)}
+        {...unless(isWaiting || why !== null, onClick)}
         tabIndex={tabIndex}
         className="px-1.5 font-normal"
       >

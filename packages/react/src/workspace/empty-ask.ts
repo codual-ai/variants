@@ -20,10 +20,11 @@ export function emptyAskLineOf(model: WorkspaceModel, view: ShownView): EmptyAsk
         ? `Redoes ${start} again.`
         : `Sends ${quoted(askText(ask), ask.quickAsk === null)} again, from ${start}.`,
     off,
-    isBusy: pending.isWaiting,
+    isWaiting: pending.isWaiting,
     // Exactly the ask that made nothing, from where it started, whatever is in the box now.
     onAskAgain: () => {
-      if (off === null) pending.run("ask", ask.from, () => sendRepeat(source, ask, view.askedScreenName));
+      if (off === null)
+        pending.run("oneClickAsk", ask.from, () => sendRepeat(source, ask, view.askedScreenName));
       model.focusComposer();
     },
     onDismiss: () => {

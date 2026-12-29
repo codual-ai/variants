@@ -40,6 +40,7 @@ const askBox = () => screen.getByRole("textbox", { name: "Your ask" });
 const button = (round: string, name: string) =>
   within(row(round)).getByRole("button", { name: `${name} Round ${round}`, hidden: true });
 const section = (round: string) => screen.getByRole("region", { name: `Round ${round}` });
+const TOOLTIP_SETTLE_MS = 300;
 const askForm = () => screen.getByRole("form", { name: "Ask for variants" });
 
 afterEach(() => vi.useRealTimers());
@@ -98,20 +99,28 @@ describe("Remove", () => {
     expect(screen.queryByText("1 in the queue")).not.toBeInTheDocument();
   });
 
-  it("turns the other queued asks' buttons off quietly while it's taken, and the send button isn't busy", async () => {
+  it("locks the box and the other queued asks' buttons quietly while it's taken, keeping what's typed", async () => {
     const { source, publish, user } = renderWorkspace(fakeSource(withQueue(TWO_PLAIN)));
     source.unqueue.mockResolvedValue({ ok: true });
     await user.click(button("1.1", "Remove"));
     for (const name of ["Edit", "Remove"]) {
       expect(button("1.2", name)).toHaveAttribute("aria-disabled", "true");
       await user.hover(button("1.2", name));
+      // Past the tooltip's opening delay, so one that would show has.
+      await new Promise((resolve) => setTimeout(resolve, TOOLTIP_SETTLE_MS));
       expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+      await user.unhover(button("1.2", name));
     }
-    await user.click(button("1.2", "Remove"));
-    expect(source.unqueue).toHaveBeenCalledExactlyOnceWith("q1");
-    expect(screen.getByRole("button", { name: "Queue" })).not.toHaveAttribute("aria-busy");
+    await user.type(askBox(), "Mine{Enter}");
+    expect(askBox()).toHaveValue("Mine");
+    expect(source.ask).not.toHaveBeenCalled();
+    const queue = screen.getByRole("button", { name: "Queue" });
+    expect(queue).toBeDisabled();
+    expect(queue).not.toHaveAttribute("aria-busy");
+    expect(askForm()).not.toHaveTextContent("One moment");
     act(() => publish(withQueue(TWO_PLAIN.slice(1))));
     expect(button("1.1", "Remove")).not.toHaveAttribute("aria-disabled");
+    expect(queue).toBeEnabled();
   });
 
   it("shows why Codual refused", async () => {
@@ -301,9 +310,10 @@ describe("never paying twice", () => {
     );
     expect(askBox()).toHaveValue("Bolder");
     source.ask.mockResolvedValue({ ok: true, askId: "q" });
-    await user.click(
-      within(screen.getByRole("region", { name: "Last ask" })).getByRole("button", { name: "Ask again" }),
-    );
+    const askAgain = () =>
+      within(screen.getByRole("region", { name: "Last ask" })).getByRole("button", { name: "Ask again" });
+    await user.click(askAgain());
+    expect(askAgain()).toHaveAttribute("aria-disabled", "true");
     act(() => publish(withQueue([queued("q", { text: "Bolder" })])));
     await vi.waitFor(() => expect(askBox()).toHaveValue(""));
     expect(source.ask).toHaveBeenCalledTimes(1);

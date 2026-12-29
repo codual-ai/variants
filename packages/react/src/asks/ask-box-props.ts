@@ -26,11 +26,12 @@ export interface AskFrom {
 export interface AskSending {
   /** Whether an ask runs or waits on this screen, so one sent now joins the queue. */
   readonly isQueuing: boolean;
-  /** Codual is taking the last action, so nothing sends until it has; what's typed stays in the box. */
-  readonly isBusy: boolean;
-  /** That action is an ask, so the send button shows it's on its way. */
-  readonly isSending: boolean;
-  /** Why asking isn't possible right now, shown above the chips; `null` when it is. */
+  /**
+   * What Codual is still taking, so nothing sends until it has, and what's typed stays in the box: an ask sent from
+   * the box, as its send button shows, another click, or nothing.
+   */
+  readonly waiting: "its ask" | "another click" | "nothing";
+  /** Why asking isn't possible now, shown above the chips; `null` for no reason to show, even while `waiting`. */
   readonly unavailable: string | null;
   /** Asks with the box's text and the references added to it; a starter ask's locks are in the draft. */
   readonly onAsk: (text: string, references: readonly Reference[]) => void;

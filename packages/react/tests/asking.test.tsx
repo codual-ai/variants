@@ -82,6 +82,7 @@ describe("one ask at a time", () => {
     await user.click(within(strip).getByRole("button", { name: "Stop" }));
     expect(source.stop).toHaveBeenCalledWith("r1");
     expect(within(strip).getByRole("button", { name: "Stopping…" })).toHaveAttribute("aria-disabled", "true");
+    expect(within(strip).getByRole("button", { name: "Stopping…" })).toHaveAttribute("aria-busy", "true");
     await user.click(within(strip).getByRole("button", { name: "Stopping…" }));
     expect(askBox()).toHaveValue("Bolder");
     expect(source.stop).toHaveBeenCalledTimes(1);

@@ -12,17 +12,17 @@ export interface RedoProps {
   /** Why it's off: the queue is full, or the variant is still drafting; `null` when it's on. */
   readonly off: string | null;
   /** Whether Codual is taking the last action, so it's off for a moment, saying nothing. */
-  readonly isBusy: boolean;
+  readonly isWaiting: boolean;
   readonly onRedo: () => void;
 }
 
 const REDO_TIP = "Makes another take on this design. This one stays.";
 
-/** Redo: one click asks for another take on the variant on the phone; its tooltip says so, or why it's off. */
-export function RedoButton({ off, isBusy, onRedo }: RedoProps) {
+/** Redo: one click asks for another take on the variant on the phone; its tooltip says so, or the reason it's off. */
+export function RedoButton({ off, isWaiting, onRedo }: RedoProps) {
   return (
     <Tooltip content={off ?? REDO_TIP}>
-      <Button variant="outline" {...unless(isBusy || off !== null, onRedo)} className={BAR_BUTTON}>
+      <Button variant="outline" {...unless(isWaiting || off !== null, onRedo)} className={BAR_BUTTON}>
         Redo
       </Button>
     </Tooltip>

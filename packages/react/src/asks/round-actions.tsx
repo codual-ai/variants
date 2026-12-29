@@ -10,7 +10,7 @@ export interface RoundActions {
   /** Why Ask again and Edit are off: the queue is full; `null` when they're on. */
   readonly off: string | null;
   /** Whether Codual is taking the last action, so they're off for a moment, saying nothing. */
-  readonly isBusy: boolean;
+  readonly isWaiting: boolean;
   /** What Ask again and Edit can't repeat exactly: a count Explore no longer makes. */
   readonly notes: readonly string[];
   readonly onAskAgain: () => void;
@@ -18,9 +18,9 @@ export interface RoundActions {
   readonly onEdit: (() => void) | null;
 }
 
-/** Ask again and Edit, beside a round's title; off, they say why on hover or focus. */
-export function RoundActionButtons({ off, isBusy, notes, onAskAgain, onEdit }: RoundActions) {
-  const isOff = isBusy || off !== null;
+/** Ask again and Edit, beside a round's title; off for a reason, they say it on hover or focus. */
+export function RoundActionButtons({ off, isWaiting, notes, onAskAgain, onEdit }: RoundActions) {
+  const isOff = isWaiting || off !== null;
   return (
     <>
       <Tooltip content={off ?? [ASK_AGAIN_TIP, ...notes].join(" ")}>
@@ -29,30 +29,20 @@ export function RoundActionButtons({ off, isBusy, notes, onAskAgain, onEdit }: R
           <span className={HIDDEN_WHEN_NARROW}>Ask again</span>
         </Button>
       </Tooltip>
-      {onEdit !== null && <EditButton off={off} isOff={isOff} onEdit={onEdit} />}
+      {onEdit !== null && (
+        <Tooltip content={off ?? "Edit"}>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Edit"
+            {...unless(isOff, onEdit)}
+            className="size-7 [&_svg]:size-3.5"
+          >
+            <Pencil aria-hidden />
+          </Button>
+        </Tooltip>
+      )}
     </>
-  );
-}
-
-interface EditButtonProps {
-  readonly off: string | null;
-  readonly isOff: boolean;
-  readonly onEdit: () => void;
-}
-
-function EditButton({ off, isOff, onEdit }: EditButtonProps) {
-  return (
-    <Tooltip content={off ?? "Edit"}>
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        aria-label="Edit"
-        {...unless(isOff, onEdit)}
-        className="size-7 [&_svg]:size-3.5"
-      >
-        <Pencil aria-hidden />
-      </Button>
-    </Tooltip>
   );
 }
 

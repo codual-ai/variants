@@ -51,8 +51,9 @@ export function barSubjectOf(model: WorkspaceModel, view: ShownView): BarSubject
     diffUrl: source.diffUrl?.(shown.id),
     redo: {
       off: canPreview(shown) ? queueFull(asks) : STILL_DRAFTING,
-      isBusy: pending.isWaiting,
-      onRedo: () => void pending.run("ask", shown.id, () => source.ask({ mode: "redo", from: shown.id })),
+      isWaiting: pending.isWaiting,
+      onRedo: () =>
+        void pending.run("oneClickAsk", shown.id, () => source.ask({ mode: "redo", from: shown.id })),
     },
     onLoadAgain,
     onRebuildApp,

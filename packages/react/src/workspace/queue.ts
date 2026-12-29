@@ -31,7 +31,7 @@ export function queueActionsOf(model: WorkspaceModel, view: ShownView) {
     const isHeldHere = snapshot.queue.isHeld && ask.id === next?.id;
     return {
       words: isHeldHere ? HELD : WAITING,
-      isBusy: pending.isWaiting,
+      isWaiting: pending.isWaiting,
       editOff,
       onStart: isHeldHere ? () => void pending.run("start", ask.id, () => source.startQueue(ask.id)) : null,
       // A redo has no words of its own to edit.
