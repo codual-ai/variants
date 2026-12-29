@@ -31,7 +31,7 @@ interface Tracked {
   readonly pending: Pending | null;
   /** A Stop, tracked apart so it's never blocked by another click: it's how the user ends a round. */
   readonly stopping: Pending | null;
-  /** Why the last action failed, kept until the next one. */
+  /** Why the last ask or change to the queue failed, kept until the next one. */
   readonly failure: Failure | null;
   /** The last ask sent from this page, once it showed. */
   readonly sentAsk: string | null;
@@ -80,7 +80,7 @@ export function usePendingAction(snapshot: VariantsSnapshot): PendingAction {
     failure: null,
     sentAsk: null,
   });
-  const settled = SLOTS.reduce((each, slot) => settledIn(each, slot, snapshot), tracked);
+  const settled = settle(tracked, snapshot);
   if (settled !== tracked) setTracked(settled);
   const { pending, stopping, failure, sentAsk } = settled;
   useTimeLimit(pending?.token, setTracked);
@@ -96,7 +96,12 @@ export function usePendingAction(snapshot: VariantsSnapshot): PendingAction {
       const slot = slotOf(kind);
       if (slot === "stopping" ? stopping !== null : isWaiting) return false;
       const sent: Pending = { kind, target, since: snapshot, token: Symbol(kind) };
-      setTracked((current) => ({ ...current, [slot]: sent, failure: null }));
+      // A Stop leaves the last refusal showing, as it's about something else.
+      setTracked((current) => ({
+        ...current,
+        [slot]: sent,
+        failure: slot === "stopping" ? current.failure : null,
+      }));
       void Promise.resolve(action()).then((said) => {
         if (said === undefined) return;
         if (!said.ok) return setTracked(endedAs(sent.token, said.reason));
@@ -110,11 +115,11 @@ export function usePendingAction(snapshot: VariantsSnapshot): PendingAction {
       return true;
     },
     note: (kind, target, reason) =>
-      setTracked((current) => ({ ...current, failure: { kind, target, reason } })),
-    askFailure:
-      failure !== null && showsAboveAskBox(failure.kind) && failure.reason !== snapshot.error
-        ? failure.reason
-        : null,
+      setTracked((current) => ({
+        ...current,
+        failure: failureAfter(current.failure, { kind, target, reason }),
+      })),
+    askFailure: failure !== null && failure.reason !== snapshot.error ? failure.reason : null,
     sentAsk,
   };
 }
@@ -128,25 +133,31 @@ function useTimeLimit(token: symbol | undefined, setTracked: Dispatch<SetStateAc
   }, [token, setTracked]);
 }
 
+/** The actions waiting as the snapshot leaves them: each done, failed or still waiting. */
+function settle(tracked: Tracked, snapshot: VariantsSnapshot): Tracked {
+  // With two waiting, an error can't say whose it is, so each waits for its own answer, to show, or its time limit.
+  const canFail = tracked.pending === null || tracked.stopping === null;
+  return SLOTS.reduce((current, slot) => settledIn(current, slot, snapshot, { canFail }), tracked);
+}
+
 /**
- * The action in `slot` as the snapshot leaves it: ended, done or failed, or still waiting. Once the error showing
- * when it was sent is cleared, the same words again are this action's own failure.
+ * The action in `slot` as a newer snapshot leaves it. Only an error newer than the one shown when it was sent is its
+ * failure; once that one is cleared, or passed by as another's, the same words again are its own.
  */
-function settledIn(tracked: Tracked, slot: Slot, snapshot: VariantsSnapshot): Tracked {
+function settledIn(
+  tracked: Tracked,
+  slot: Slot,
+  snapshot: VariantsSnapshot,
+  { canFail }: { readonly canFail: boolean },
+): Tracked {
   const action = tracked[slot];
-  if (action === null) return tracked;
-  const outcome = outcomeOf(action, snapshot);
-  if (outcome === "waiting") {
-    const isErrorCleared = action.since.error !== null && snapshot.error === null;
-    return isErrorCleared ? { ...tracked, [slot]: { ...action, since: snapshot } } : tracked;
-  }
-  if (outcome === "done")
+  if (action === null || snapshot === action.since) return tracked;
+  if (isDone(action, snapshot))
     return { ...tracked, [slot]: null, sentAsk: startedAsk(action, snapshot) ?? tracked.sentAsk };
-  return {
-    ...tracked,
-    [slot]: null,
-    failure: { kind: action.kind, target: action.target, reason: outcome.failed },
-  };
+  const { error } = snapshot;
+  if (error === action.since.error) return tracked;
+  if (error === null || !canFail) return { ...tracked, [slot]: { ...action, since: snapshot } };
+  return endedIn(tracked, slot, error);
 }
 
 /** Ends the action sent as `token` as failed, unless it already ended and another took its place. */
@@ -154,25 +165,19 @@ const endedAs =
   (token: symbol, reason: string) =>
   (tracked: Tracked): Tracked => {
     const slot = SLOTS.find((each) => tracked[each]?.token === token);
-    const action = slot === undefined ? null : tracked[slot];
-    if (slot === undefined || action === null) return tracked;
-    return { ...tracked, [slot]: null, failure: { kind: action.kind, target: action.target, reason } };
+    return slot === undefined ? tracked : endedIn(tracked, slot, reason);
   };
 
-/**
- * How a pending action went, once a newer snapshot says: done, failed with why, or still waiting. Only an error
- * newer than the one shown when it was sent is its failure.
- */
-function outcomeOf(
-  pending: Pending,
-  snapshot: VariantsSnapshot,
-): "waiting" | "done" | { readonly failed: string } {
-  if (snapshot === pending.since) return "waiting";
-  if (isDone(pending, snapshot)) return "done";
-  const { error } = snapshot;
-  if (error === null || error === pending.since.error) return "waiting";
-  return { failed: error };
+/** Ends the action in `slot` as failed, saying why above the ask box when its failures show there. */
+function endedIn(tracked: Tracked, slot: Slot, reason: string): Tracked {
+  const action = tracked[slot];
+  if (action === null) return tracked;
+  const { kind, target } = action;
+  return { ...tracked, [slot]: null, failure: failureAfter(tracked.failure, { kind, target, reason }) };
 }
+
+/** The failure kept after `next`: only one that shows above the ask box takes the place of the last. */
+const failureAfter = (last: Failure | null, next: Failure) => (showsAboveAskBox(next.kind) ? next : last);
 
 /**
  * The ask an action started, now that it shows: the one the source said, or else the newest from its variant, one

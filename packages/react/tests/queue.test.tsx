@@ -134,6 +134,24 @@ describe("Remove", () => {
     expect(button("1.2", "Remove")).toHaveAttribute("aria-disabled", "true");
   });
 
+  it("lets neither it nor Stop take an error that can't say whose it is, nor Stop's refusal hide its own", async () => {
+    const { source, publish, user } = renderWorkspace(fakeSource(withQueue(TWO_PLAIN)));
+    let refuseRemove = (_outcome: ActionOutcome) => {};
+    source.unqueue.mockReturnValue(new Promise((resolve) => (refuseRemove = resolve)));
+    let refuseStop = (_outcome: ActionOutcome) => {};
+    source.stop.mockReturnValue(new Promise((resolve) => (refuseStop = resolve)));
+    await user.click(button("1.1", "Remove"));
+    const strip = screen.getByRole("region", { name: "Running ask" });
+    await user.click(within(strip).getByRole("button", { name: "Stop" }));
+    act(() => publish({ ...withQueue(TWO_PLAIN), error: "Something went wrong." }));
+    expect(button("1.2", "Remove")).toHaveAttribute("aria-disabled", "true");
+    expect(within(strip).getByRole("button", { name: "Stopping…" })).toBeVisible();
+    act(() => publish(withQueue(TWO_PLAIN)));
+    await act(async () => refuseRemove({ ok: false, reason: STARTING }));
+    await act(async () => refuseStop({ ok: false, reason: "That ask isn't running any more." }));
+    expect(within(askForm()).getByRole("alert")).toHaveTextContent(STARTING);
+  });
+
   it("shows why Codual refused", async () => {
     const { source, user } = renderWorkspace(fakeSource(withQueue([WARMER])));
     source.unqueue.mockResolvedValue({ ok: false, reason: STARTING });
