@@ -178,6 +178,20 @@ describe("Edit", () => {
     expect(screen.queryByText(/^Editing/)).not.toBeInTheDocument();
   });
 
+  it("keeps what was typed when Codual refuses, without the Editing label, and says why", async () => {
+    const { source, user } = renderWorkspace(fakeSource(withQueue([WARMER])));
+    let answer = (_outcome: ActionOutcome) => {};
+    source.unqueue.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    await user.click(button("1.1", "Edit"));
+    await user.type(askBox(), " please");
+    await act(async () => answer({ ok: false, reason: STARTING }));
+    expect(askBox()).toHaveValue("Warmer please");
+    expect(within(askForm()).getByRole("alert")).toHaveTextContent(STARTING);
+    expect(screen.queryByText(/^Editing/)).not.toBeInTheDocument();
+    expect(lockChip()).toHaveTextContent("1 locked");
+    expect(row("1.1")).toHaveTextContent("Warmer");
+  });
+
   it("Cancel leaves the ask in the box, words, references and locks, as it's out of the queue", async () => {
     const { source, publish, user } = renderWorkspace(fakeSource(withQueue([WARMER])));
     source.unqueue.mockResolvedValue({ ok: true });
