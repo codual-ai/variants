@@ -3,6 +3,18 @@
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Changed
+
+- While Codual takes your last click, the ask box no longer says "One moment": it stays locked for that moment, and the
+  send button spins while its ask is on its way.
+
+### Fixed
+
+- Stop works while Codual is still taking another click, such as removing an ask from the queue.
+- When Codual can't take a queued ask out for Edit, what you typed in the ask box stays.
+
 ## 0.12.0 - 2026-12-29
 
 ### Added

@@ -121,7 +121,7 @@ function SelectorToggle({
         disabled={disabled}
         aria-pressed={isSelecting}
         aria-keyshortcuts="S"
-        {...unless(off, () => onSelectingChange(!isSelecting))}
+        {...unless(off !== null, () => onSelectingChange(!isSelecting))}
         className="aria-pressed:border-foreground aria-pressed:bg-accent"
       >
         <MousePointer2 aria-hidden />

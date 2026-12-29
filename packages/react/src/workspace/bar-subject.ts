@@ -1,9 +1,9 @@
 import type { Variant } from "@codual/variants-core/browser";
+import { queueFull } from "../shown-asks.js";
 import { sayFixed } from "../stage/preview-placeholder.js";
 import type { BarSubject } from "../stage/variant-bar.js";
 import type { StarProps } from "../ui/star-button.js";
 import { canPreview, previewStatus } from "../variant-state.js";
-import { waitsFor } from "./ask-again.js";
 import { buildFixButton, buildMainButton } from "./main-button.js";
 import { type ShownView, STILL_DRAFTING } from "./shown-view.js";
 import { roundmatesOf } from "./siblings.js";
@@ -50,8 +50,10 @@ export function barSubjectOf(model: WorkspaceModel, view: ShownView): BarSubject
     failure: progress.kind === "failed" && main.kind !== "view" ? progress.reason : undefined,
     diffUrl: source.diffUrl?.(shown.id),
     redo: {
-      off: canPreview(shown) ? waitsFor(model) : STILL_DRAFTING,
-      onRedo: () => void pending.run("ask", shown.id, () => source.ask({ mode: "redo", from: shown.id })),
+      off: canPreview(shown) ? queueFull(asks) : STILL_DRAFTING,
+      isWaiting: pending.isWaiting,
+      onRedo: () =>
+        void pending.run("oneClickAsk", shown.id, () => source.ask({ mode: "redo", from: shown.id })),
     },
     onLoadAgain,
     onRebuildApp,

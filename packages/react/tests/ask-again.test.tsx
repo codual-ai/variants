@@ -1,6 +1,7 @@
 import { QUEUE_FULL, type Selection } from "@codual/variants-core/browser";
 import { act, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ASK_AGAIN_TIP } from "../src/asks/round-actions.js";
 import type { Ask, VariantsSnapshot } from "../src/types.js";
 import { acmeSnapshot, fakeSource, variant } from "./helpers/acme.js";
 import { lockChip, scopeChip } from "./helpers/ask-chips.js";
@@ -429,6 +430,9 @@ describe("Ask again and Edit wait their turn", () => {
     await user.click(action("Round 1.1", "Ask again"));
     expect(action("Round 1.1", "Ask again")).toHaveAttribute("aria-disabled", "true");
     expect(action("Round 1.1", "Ask again")).toHaveFocus();
+    await user.unhover(action("Round 1.1", "Ask again"));
+    await user.hover(action("Round 1.1", "Ask again"));
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(ASK_AGAIN_TIP);
     await user.click(action("Round 1.1", "Ask again"));
     await vi.waitFor(() => expect(source.ask).toHaveBeenCalledTimes(1));
   });

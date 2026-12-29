@@ -1,5 +1,5 @@
 import type { Reference } from "@codual/variants-core/browser";
-import { ArrowUp, Sparkles } from "lucide-react";
+import { ArrowUp, LoaderCircle, Sparkles } from "lucide-react";
 import { ToggleGroup } from "radix-ui";
 import type { ReactNode } from "react";
 import type { AskMode } from "../types.js";
@@ -30,6 +30,8 @@ interface AskControlsProps {
   readonly find: AskFind;
   /** Whether what's sent joins the queue, as the send button says. */
   readonly isQueuing: boolean;
+  /** Whether an ask is on its way, so the send button spins in place of its arrow. */
+  readonly isSending: boolean;
   readonly canSend: boolean;
   /** Called when one of the controls takes focus, so the Selector steps aside. */
   readonly onControlFocus: () => void;
@@ -45,6 +47,7 @@ export function AskControls({
   onFiles,
   find,
   isQueuing,
+  isSending,
   canSend,
   onControlFocus,
   accessory,
@@ -79,10 +82,15 @@ export function AskControls({
         size={isQueuing ? "sm" : "icon-sm"}
         aria-label={isQueuing ? "Queue" : "Ask"}
         disabled={!canSend}
+        aria-busy={isSending || undefined}
         className={cn("ml-auto rounded-full", isQueuing && "@max-[300px]/ask:w-8 @max-[300px]/ask:px-0")}
       >
         {isQueuing && <span className="hidden @min-[300px]/ask:inline">Queue</span>}
-        <ArrowUp aria-hidden />
+        {isSending ? (
+          <LoaderCircle aria-hidden className="motion-safe:animate-spin" />
+        ) : (
+          <ArrowUp aria-hidden />
+        )}
       </Button>
     </div>
   );

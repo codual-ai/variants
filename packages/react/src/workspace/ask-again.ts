@@ -54,21 +54,17 @@ export async function sendRepeat(source: VariantsSource, ask: Ask, screenName: s
   return source.ask(references.length === 0 ? request : { ...request, references });
 }
 
-export const ONE_MOMENT = "One moment: Codual is taking the last action.";
-
-/** Why nothing can be sent with one click now: an action is on its way, or the queue is full; `null` when it can. */
-export const waitsFor = ({ asks, pending }: WorkspaceModel): string | null =>
-  pending.isWaiting ? ONE_MOMENT : queueFull(asks);
-
 /** Each round's Ask again, sent as a new round beside it, and Edit, which loads it into the ask box; a redo has none. */
 export function roundActionsOf(model: WorkspaceModel, view: ShownView) {
   const { source, pending } = model;
-  const off = waitsFor(model);
+  const off = queueFull(model.asks);
   return (ask: ShownAsk): RoundActions => ({
     off,
+    isWaiting: pending.isWaiting,
     notes: countNotes(ask),
     onAskAgain: () => {
-      if (off === null) pending.run("ask", ask.from, () => sendRepeat(source, ask, view.askedScreenName));
+      if (off === null)
+        pending.run("oneClickAsk", ask.from, () => sendRepeat(source, ask, view.askedScreenName));
     },
     onEdit:
       ask.quickAsk === "redo"
@@ -161,8 +157,13 @@ const withMissing = (ask: Ask, missing: number) => (editing: Editing | null) =>
 /** Ends an edit: an ask taken out of the queue stays in the box, without its label; a round's puts the box back. */
 export function cancelEdit(model: WorkspaceModel, editing: Editing) {
   if (editing.queueLabel === null) return restoreBox(model, editing);
-  model.setEditing((current) => current && { ...current, queueLabel: "dropped" });
+  dropQueueLabel(model);
   model.focusComposer();
+}
+
+/** Leaves an ask taken out of the queue, or meant to be, in the box without its "Editing" label. */
+export function dropQueueLabel(model: WorkspaceModel) {
+  model.setEditing((current) => current && { ...current, queueLabel: "dropped" });
 }
 
 /** Puts the ask box and the workspace back as they were before Edit. */

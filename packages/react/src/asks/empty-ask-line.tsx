@@ -11,14 +11,24 @@ export interface EmptyAskLineProps {
   readonly why: string;
   /** What Ask again does. */
   readonly tip: string;
-  /** Why Ask again is off; `null` when it's on. */
+  /** Why Ask again is off: the queue is full; `null` when it's on. */
   readonly off: string | null;
+  /** Whether Codual is taking the last action, so Ask again is off for a moment, saying nothing. */
+  readonly isWaiting: boolean;
   readonly onAskAgain: () => void;
   readonly onDismiss: () => void;
 }
 
 /** Above the ask box: why the last ask made nothing, with Ask again and ×; or the agent's reply to it, with ×. */
-export function EmptyAskLine({ isReply, why, tip, off, onAskAgain, onDismiss }: EmptyAskLineProps) {
+export function EmptyAskLine({
+  isReply,
+  why,
+  tip,
+  off,
+  isWaiting,
+  onAskAgain,
+  onDismiss,
+}: EmptyAskLineProps) {
   return (
     <section
       aria-label={isReply ? "Reply" : "Last ask"}
@@ -28,7 +38,12 @@ export function EmptyAskLine({ isReply, why, tip, off, onAskAgain, onDismiss }: 
       <p className={cn("min-w-0 flex-1 wrap-anywhere", !isReply && "text-muted-foreground")}>{why}</p>
       {!isReply && (
         <Tooltip content={off ?? tip}>
-          <Button variant="outline" size="xs" {...unless(off, onAskAgain)} className="font-normal">
+          <Button
+            variant="outline"
+            size="xs"
+            {...unless(isWaiting || off !== null, onAskAgain)}
+            className="font-normal"
+          >
             <RotateCw aria-hidden />
             Ask again
           </Button>

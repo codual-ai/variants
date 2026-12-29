@@ -38,7 +38,7 @@ export function Composer(props: ComposerProps) {
   const input = useReferenceInput(references);
   const typed = draft.text.trim();
   const canSend =
-    sending.unavailable === null && !sending.isSending && typed !== "" && references.reading === 0;
+    sending.unavailable === null && sending.waiting === "nothing" && typed !== "" && references.reading === 0;
   const send = (event?: FormEvent) => {
     event?.preventDefault();
     if (!canSend) return;
@@ -70,6 +70,7 @@ export function Composer(props: ComposerProps) {
       onFiles={input.addFiles}
       find={props.find}
       isQueuing={sending.isQueuing}
+      isSending={sending.waiting === "its ask"}
       canSend={canSend}
       onControlFocus={props.onControlFocus}
       accessory={props.accessory}

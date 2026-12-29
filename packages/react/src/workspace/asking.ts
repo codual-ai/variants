@@ -1,9 +1,11 @@
 import { type Aspect, NOTHING_FIXED, type Reference, type Selection } from "@codual/variants-core/browser";
 import { partName, scopeLabel } from "../ask-summary.js";
 import { selectedAreaOf } from "../asks/area-ask.js";
+import type { AskSending } from "../asks/ask-box-props.js";
 import { isRunning, queueFull } from "../shown-asks.js";
 import type { AskMode, Region, Suggestion } from "../types.js";
-import { cancelEdit, editingNotes, ONE_MOMENT } from "./ask-again.js";
+import { cancelEdit, editingNotes } from "./ask-again.js";
+import type { PendingAction } from "./pending-action.js";
 import { askFrom, boxAsk } from "./send-ask.js";
 import type { ShownView } from "./shown-view.js";
 import type { WorkspaceModel } from "./use-workspace-model.js";
@@ -70,9 +72,8 @@ export function askingOf(model: WorkspaceModel, view: ShownView) {
       },
       sending: {
         isQueuing: asks.some((each) => each.seconds === null),
-        isSending: pending.isWaiting,
-        // What's typed while the last action is taken stays in the box, saying why it waits.
-        unavailable: view.unavailable ?? queueFull(asks) ?? (pending.isWaiting ? ONE_MOMENT : null),
+        waiting: boxWaitsFor(pending),
+        unavailable: view.unavailable ?? queueFull(asks),
         onAsk: (text: string, references: readonly Reference[]) => send(text, references, draft.preset),
       },
       scope: {
@@ -120,6 +121,12 @@ export function askingOf(model: WorkspaceModel, view: ShownView) {
       onControlFocus: () => selector.setSelecting(false),
     },
   };
+}
+
+/** What the ask box waits for Codual to take: an ask it sent, another click, or nothing. */
+function boxWaitsFor(pending: PendingAction): AskSending["waiting"] {
+  if (pending.isWaitingFor("ask")) return "its ask";
+  return pending.isWaiting ? "another click" : "nothing";
 }
 
 /** The box's hint: what to say about the section selected, or about the whole screen. */

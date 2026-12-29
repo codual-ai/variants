@@ -45,6 +45,7 @@ export function RunningStrip({ ask, round, ready, stop }: RunningStripProps) {
           variant="outline"
           size="xs"
           aria-disabled={stop.isStopping || undefined}
+          aria-busy={stop.isStopping || undefined}
           onClick={() => !stop.isStopping && stop.onStop()}
           className="ml-auto shrink-0"
         >

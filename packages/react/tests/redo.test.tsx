@@ -10,6 +10,7 @@ import { roundFrom, row, workspaceOf } from "./helpers/rounds.js";
 const FIRST = roundFrom("a", "original", { count: 2, variants: ["a1", "a2"], references: [] });
 const redoRound = (id: string, patch: Partial<Ask> = {}) =>
   roundFrom(id, "a1", { mode: "refine", quickAsk: "redo", references: [], ...patch });
+const REDO_TIP = "Makes another take on this design. This one stays.";
 const redo = () => within(preview()).getByRole("button", { name: "Redo" });
 const section = (round: string) => screen.getByRole("region", { name: round });
 const askBox = () => screen.getByRole("textbox", { name: "Your ask" });
@@ -75,6 +76,18 @@ describe("Redo", () => {
     await user.click(redo());
     expect(redo()).toHaveAttribute("aria-disabled", "true");
     expect(source.ask).not.toHaveBeenCalled();
+  });
+
+  it("is off quietly while Codual takes it, keeping its tip, and the send button doesn't spin for it", async () => {
+    const { source, user } = renderWorkspace(onPhone());
+    await user.click(redo());
+    expect(redo()).toHaveAttribute("aria-disabled", "true");
+    await user.unhover(redo());
+    await user.hover(redo());
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(REDO_TIP);
+    await user.click(redo());
+    expect(source.ask).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "Ask" })).not.toHaveAttribute("aria-busy");
   });
 
   it("runs as any ask, with its Stop, and lands as a version of the design", async () => {

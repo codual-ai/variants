@@ -26,7 +26,8 @@ const WORD = "h-6 px-1.5 font-normal text-muted-foreground";
  */
 export function AskBubble({ ask, title, actions, queue, onShowRound }: AskBubbleProps) {
   const { references = [] } = ask;
-  const { off, notes, onAskAgain, onEdit } = actions;
+  const { off, isWaiting, notes, onAskAgain, onEdit } = actions;
+  const isOff = isWaiting || off !== null;
   return (
     <div className="flex flex-col items-end gap-1">
       <div
@@ -66,13 +67,13 @@ export function AskBubble({ ask, title, actions, queue, onShowRound }: AskBubble
         ) : (
           <>
             <Tooltip content={off ?? [ASK_AGAIN_TIP, ...notes].join(" ")}>
-              <Button variant="ghost" size="xs" {...unless(off, onAskAgain)} className={WORD}>
+              <Button variant="ghost" size="xs" {...unless(isOff, onAskAgain)} className={WORD}>
                 Ask again
               </Button>
             </Tooltip>
             {onEdit !== null && (
               <Tooltip content={off}>
-                <Button variant="ghost" size="xs" {...unless(off, onEdit)} className={WORD}>
+                <Button variant="ghost" size="xs" {...unless(isOff, onEdit)} className={WORD}>
                   Edit
                 </Button>
               </Tooltip>

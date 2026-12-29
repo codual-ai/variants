@@ -118,7 +118,7 @@ function FoldPill({ count, isOpen, off, group, onOpenChange }: FoldPillProps) {
         size="xs"
         aria-expanded={isOpen}
         aria-label={`${label}, ${group}`}
-        {...unless(isOpen ? off : null, () => onOpenChange(!isOpen))}
+        {...unless(isOpen && off !== null, () => onOpenChange(!isOpen))}
         className="shrink-0 rounded-full px-2.5 font-normal"
       >
         {isOpen && <ChevronLeft aria-hidden />}

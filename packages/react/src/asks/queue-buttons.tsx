@@ -8,8 +8,8 @@ import { unless } from "./round-actions.js";
 export interface QueueActions {
   /** "In the queue", and what it waits for. */
   readonly words: string;
-  /** Why they're all off; `null` when they're on. */
-  readonly off: string | null;
+  /** Whether Codual is taking the last action, so they're all off for a moment, saying nothing. */
+  readonly isWaiting: boolean;
   /** Why Edit alone is off; `null` when it's on. */
   readonly editOff: string | null;
   /** `null` unless the queue waits for Start, with this ask first. */
@@ -26,16 +26,16 @@ interface QueueButtonsProps {
   readonly tabIndex?: -1;
 }
 
-/** Start, while the queue waits for it, Edit and Remove; off, they say why on hover or focus. */
+/** Start, while the queue waits for it, Edit and Remove; Edit, when it's off, says why on hover or focus. */
 export function QueueButtons({ ask, actions, tabIndex }: QueueButtonsProps) {
-  const { off, editOff, onStart, onEdit, onRemove } = actions;
+  const { isWaiting, editOff, onStart, onEdit, onRemove } = actions;
   const action = (label: string, why: string | null, onClick: () => void) => (
     <Tooltip content={why}>
       <Button
         variant={label === "Start" ? "outline" : "ghost"}
         size="xs"
         aria-label={`${label} ${roundLabel(ask)}`}
-        {...unless(why, onClick)}
+        {...unless(isWaiting || why !== null, onClick)}
         tabIndex={tabIndex}
         className="px-1.5 font-normal"
       >
@@ -45,9 +45,9 @@ export function QueueButtons({ ask, actions, tabIndex }: QueueButtonsProps) {
   );
   return (
     <span aria-hidden={tabIndex === -1 || undefined} className="flex shrink-0 items-center">
-      {onStart !== null && action("Start", off, onStart)}
-      {onEdit !== null && action("Edit", off ?? editOff, onEdit)}
-      {action("Remove", off, onRemove)}
+      {onStart !== null && action("Start", null, onStart)}
+      {onEdit !== null && action("Edit", editOff, onEdit)}
+      {action("Remove", null, onRemove)}
     </span>
   );
 }
