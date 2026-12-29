@@ -3,7 +3,7 @@ import { partName, scopeLabel } from "../ask-summary.js";
 import { selectedAreaOf } from "../asks/area-ask.js";
 import { isRunning, queueFull } from "../shown-asks.js";
 import type { AskMode, Region, Suggestion } from "../types.js";
-import { cancelEdit, editingNotes, ONE_MOMENT } from "./ask-again.js";
+import { cancelEdit, editingNotes } from "./ask-again.js";
 import { askFrom, boxAsk } from "./send-ask.js";
 import type { ShownView } from "./shown-view.js";
 import type { WorkspaceModel } from "./use-workspace-model.js";
@@ -70,9 +70,9 @@ export function askingOf(model: WorkspaceModel, view: ShownView) {
       },
       sending: {
         isQueuing: asks.some((each) => each.seconds === null),
-        isSending: pending.isWaiting,
-        // What's typed while the last action is taken stays in the box, saying why it waits.
-        unavailable: view.unavailable ?? queueFull(asks) ?? (pending.isWaiting ? ONE_MOMENT : null),
+        isBusy: pending.isWaiting,
+        isSending: pending.isWaitingFor("ask"),
+        unavailable: view.unavailable ?? queueFull(asks),
         onAsk: (text: string, references: readonly Reference[]) => send(text, references, draft.preset),
       },
       scope: {

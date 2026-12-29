@@ -3,7 +3,7 @@ import type { QueueActions } from "../asks/queue-buttons.js";
 import type { AskBox } from "../asks/use-ask-box.js";
 import type { ShownAsk } from "../shown-asks.js";
 import type { ActionOutcome } from "../types.js";
-import { editRound, ONE_MOMENT, restoreBox } from "./ask-again.js";
+import { editRound, restoreBox } from "./ask-again.js";
 import type { Editing } from "./editing.js";
 import type { ShownView } from "./shown-view.js";
 import type { WorkspaceModel } from "./use-workspace-model.js";
@@ -31,7 +31,7 @@ export function queueActionsOf(model: WorkspaceModel, view: ShownView) {
     const isHeldHere = snapshot.queue.isHeld && ask.id === next?.id;
     return {
       words: isHeldHere ? HELD : WAITING,
-      off: pending.isWaiting ? ONE_MOMENT : null,
+      isBusy: pending.isWaiting,
       editOff,
       onStart: isHeldHere ? () => void pending.run("start", ask.id, () => source.startQueue(ask.id)) : null,
       // A redo has no words of its own to edit.

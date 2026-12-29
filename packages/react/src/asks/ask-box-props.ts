@@ -26,7 +26,9 @@ export interface AskFrom {
 export interface AskSending {
   /** Whether an ask runs or waits on this screen, so one sent now joins the queue. */
   readonly isQueuing: boolean;
-  /** An ask was just sent and hasn't shown yet, so nothing sends again. */
+  /** Codual is taking the last action, so nothing sends until it has; what's typed stays in the box. */
+  readonly isBusy: boolean;
+  /** That action is an ask, so the send button shows it's on its way. */
   readonly isSending: boolean;
   /** Why asking isn't possible right now, shown above the chips; `null` when it is. */
   readonly unavailable: string | null;

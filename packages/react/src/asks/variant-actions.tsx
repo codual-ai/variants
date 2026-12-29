@@ -9,18 +9,20 @@ import { unless } from "./round-actions.js";
 export const BAR_BUTTON = "h-8 rounded-md px-3 text-variants-meta";
 
 export interface RedoProps {
-  /** Why it's off: an action is on its way, the queue is full, or the variant is still drafting; `null` when it's on. */
+  /** Why it's off: the queue is full, or the variant is still drafting; `null` when it's on. */
   readonly off: string | null;
+  /** Whether Codual is taking the last action, so it's off for a moment, saying nothing. */
+  readonly isBusy: boolean;
   readonly onRedo: () => void;
 }
 
 const REDO_TIP = "Makes another take on this design. This one stays.";
 
 /** Redo: one click asks for another take on the variant on the phone; its tooltip says so, or why it's off. */
-export function RedoButton({ off, onRedo }: RedoProps) {
+export function RedoButton({ off, isBusy, onRedo }: RedoProps) {
   return (
     <Tooltip content={off ?? REDO_TIP}>
-      <Button variant="outline" {...unless(off, onRedo)} className={BAR_BUTTON}>
+      <Button variant="outline" {...unless(isBusy || off !== null, onRedo)} className={BAR_BUTTON}>
         Redo
       </Button>
     </Tooltip>
@@ -65,7 +67,7 @@ export function CompareButton({ isChoosing, off, onToggle, ref }: CompareButtonP
         ref={ref}
         variant="outline"
         aria-pressed={isChoosing}
-        {...unless(off, onToggle)}
+        {...unless(off !== null, onToggle)}
         className={cn(BAR_BUTTON, "aria-pressed:border-foreground aria-pressed:bg-accent")}
       >
         {isChoosing ? "Click another design" : "Compare"}

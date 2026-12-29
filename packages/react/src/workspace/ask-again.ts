@@ -54,18 +54,13 @@ export async function sendRepeat(source: VariantsSource, ask: Ask, screenName: s
   return source.ask(references.length === 0 ? request : { ...request, references });
 }
 
-export const ONE_MOMENT = "One moment: Codual is taking the last action.";
-
-/** Why nothing can be sent with one click now: an action is on its way, or the queue is full; `null` when it can. */
-export const waitsFor = ({ asks, pending }: WorkspaceModel): string | null =>
-  pending.isWaiting ? ONE_MOMENT : queueFull(asks);
-
 /** Each round's Ask again, sent as a new round beside it, and Edit, which loads it into the ask box; a redo has none. */
 export function roundActionsOf(model: WorkspaceModel, view: ShownView) {
   const { source, pending } = model;
-  const off = waitsFor(model);
+  const off = queueFull(model.asks);
   return (ask: ShownAsk): RoundActions => ({
     off,
+    isBusy: pending.isWaiting,
     notes: countNotes(ask),
     onAskAgain: () => {
       if (off === null) pending.run("ask", ask.from, () => sendRepeat(source, ask, view.askedScreenName));

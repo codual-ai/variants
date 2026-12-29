@@ -50,6 +50,25 @@ describe("the ask box", () => {
     await user.type(askBox(), "Again{Enter}");
     expect(source.ask).toHaveBeenCalledTimes(1);
   });
+
+  it("locks the box quietly while the ask is taken, its send button busy, then frees it", async () => {
+    const { source, publish, user } = renderWorkspace();
+    await user.type(askBox(), "Bolder{Enter}");
+    const send = screen.getByRole("button", { name: "Ask" });
+    expect(send).toHaveAttribute("aria-busy", "true");
+    await user.type(askBox(), "Again{Enter}");
+    await user.click(send);
+    expect(send).toBeDisabled();
+    expect(askBox()).toHaveValue("Again");
+    expect(screen.getByRole("form", { name: "Ask for variants" })).not.toHaveTextContent("One moment");
+    expect(source.ask).toHaveBeenCalledTimes(1);
+    const base = acmeSnapshot();
+    const started = { ...base.asks[0]!, id: "r2", text: "Bolder", seconds: null, startedAt: Date.now() };
+    act(() => publish({ ...base, asks: [...base.asks, started] }));
+    const queue = screen.getByRole("button", { name: "Queue" });
+    expect(queue).not.toHaveAttribute("aria-busy");
+    expect(queue).toBeEnabled();
+  });
 });
 
 describe("one ask at a time", () => {

@@ -2,7 +2,6 @@ import { QUEUE_FULL, type Selection } from "@codual/variants-core/browser";
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ActionOutcome, Ask } from "../src/types.js";
-import { ONE_MOMENT } from "../src/workspace/ask-again.js";
 import { EDIT_ANSWER_MS, STILL_QUEUED } from "../src/workspace/queue.js";
 import { fakeSource, firstAsk } from "./helpers/acme.js";
 import { lockChip, scopeChip } from "./helpers/ask-chips.js";
@@ -97,6 +96,22 @@ describe("Remove", () => {
     expect(row("1.1")).toBeVisible();
     act(() => publish(withQueue([])));
     expect(screen.queryByText("1 in the queue")).not.toBeInTheDocument();
+  });
+
+  it("turns the other queued asks' buttons off quietly while it's taken, and the send button isn't busy", async () => {
+    const { source, publish, user } = renderWorkspace(fakeSource(withQueue(TWO_PLAIN)));
+    source.unqueue.mockResolvedValue({ ok: true });
+    await user.click(button("1.1", "Remove"));
+    for (const name of ["Edit", "Remove"]) {
+      expect(button("1.2", name)).toHaveAttribute("aria-disabled", "true");
+      await user.hover(button("1.2", name));
+      expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+    }
+    await user.click(button("1.2", "Remove"));
+    expect(source.unqueue).toHaveBeenCalledExactlyOnceWith("q1");
+    expect(screen.getByRole("button", { name: "Queue" })).not.toHaveAttribute("aria-busy");
+    act(() => publish(withQueue(TWO_PLAIN.slice(1))));
+    expect(button("1.1", "Remove")).not.toHaveAttribute("aria-disabled");
   });
 
   it("shows why Codual refused", async () => {
@@ -294,7 +309,7 @@ describe("never paying twice", () => {
     expect(source.ask).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps what's sent while the last ask is still starting in the box, saying why, then queues it", async () => {
+  it("keeps what's sent while the last ask is still starting in the box, quietly, then queues it", async () => {
     const done = { ...RUNNING, seconds: 30 };
     const calmer = queued("q2", { text: "Calm" });
     const { source, publish, user } = renderWorkspace(fakeSource(workspaceOf([done], "a1")));
@@ -305,7 +320,8 @@ describe("never paying twice", () => {
     await user.type(askBox(), "Calm{Enter}");
     expect(source.ask).toHaveBeenCalledTimes(1);
     expect(askBox()).toHaveValue("Calm");
-    expect(askForm()).toHaveTextContent(ONE_MOMENT);
+    expect(askForm()).not.toHaveTextContent("One moment");
+    expect(screen.getByRole("button", { name: "Ask" })).toHaveAttribute("aria-busy", "true");
     const started = roundFrom("b", "a1", { text: "Big", seconds: null, references: [] });
     act(() => publish(workspaceOf([done, started], "a1")));
     await user.type(askBox(), "{Enter}");
