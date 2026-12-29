@@ -3,7 +3,7 @@ import type { ActionOutcome, Ask, VariantsSnapshot } from "../types.js";
 
 export const NO_ANSWER = "Codual didn't answer. Try again.";
 
-/** An ask sent from the ask box, or with one click (Ask again, Redo), then Stop and the queue's Remove, Edit and Start. */
+/** An ask from the ask box, or with one click (Ask again, Redo), then Stop and the queue's Remove, Edit and Start. */
 export type PendingKind = "ask" | "oneClickAsk" | "stop" | "unqueue" | "start";
 
 const isAsk = (kind: PendingKind) => kind === "ask" || kind === "oneClickAsk";
