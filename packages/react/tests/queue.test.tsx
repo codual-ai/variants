@@ -123,6 +123,17 @@ describe("Remove", () => {
     expect(queue).toBeEnabled();
   });
 
+  it("leaves Stop working while it's taken, and locks it quietly while Stop is taken", async () => {
+    const { source, user } = renderWorkspace(fakeSource(withQueue(TWO_PLAIN)));
+    source.unqueue.mockReturnValue(new Promise(() => {}));
+    await user.click(button("1.1", "Remove"));
+    const strip = screen.getByRole("region", { name: "Running ask" });
+    await user.click(within(strip).getByRole("button", { name: "Stop" }));
+    expect(source.stop).toHaveBeenCalledExactlyOnceWith("a");
+    expect(within(strip).getByRole("button", { name: "Stopping…" })).toHaveAttribute("aria-busy", "true");
+    expect(button("1.2", "Remove")).toHaveAttribute("aria-disabled", "true");
+  });
+
   it("shows why Codual refused", async () => {
     const { source, user } = renderWorkspace(fakeSource(withQueue([WARMER])));
     source.unqueue.mockResolvedValue({ ok: false, reason: STARTING });

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { type Dispatch, type SetStateAction, useEffect, useState } from "react";
 import type { ActionOutcome, Ask, VariantsSnapshot } from "../types.js";
 
 export const NO_ANSWER = "Codual didn't answer. Try again.";
@@ -29,22 +29,28 @@ interface Failure {
 
 interface Tracked {
   readonly pending: Pending | null;
+  /** A Stop, tracked apart so it's never blocked by another click: it's how the user ends a round. */
+  readonly stopping: Pending | null;
   /** Why the last action failed, kept until the next one. */
   readonly failure: Failure | null;
   /** The last ask sent from this page, once it showed. */
   readonly sentAsk: string | null;
 }
 
+type Slot = "pending" | "stopping";
+const SLOTS: readonly Slot[] = ["pending", "stopping"];
+const slotOf = (kind: PendingKind): Slot => (kind === "stop" ? "stopping" : "pending");
+
 /** What an action returns: how it went once the source can say, or nothing when it says only in snapshots. */
 type SentAction = Promise<ActionOutcome | undefined> | undefined;
 
 export interface PendingAction {
-  /** Whether an action is waiting to show, so no second one starts. */
+  /** Whether an action is waiting to show, so no second one starts; only Stop may still start, once. */
   readonly isWaiting: boolean;
   readonly isWaitingFor: (kind: PendingKind, target?: string) => boolean;
   /**
    * Sends an action and tracks it until a snapshot shows it, the source says it was refused, or it waited too long;
-   * false, and nothing sent, while another is waiting.
+   * false, and nothing sent, while another is waiting, or for Stop, while another Stop is.
    */
   readonly run: (kind: PendingKind, target: string, action: () => SentAction) => boolean;
   /** Says why an action that already ended didn't go as it seemed, as if it had failed so. */
@@ -62,58 +68,49 @@ const showsAboveAskBox = (kind: PendingKind) => isAsk(kind) || kind === "unqueue
 const PENDING_TIMEOUT_MS = 60_000;
 
 /**
- * The one action sent from the page and not yet seen in a snapshot: an ask, Stop, Remove or Edit of a queued ask, or
- * Start. A failed one keeps its reason until the next action. A design's Save as branch or Create pull request is
- * tracked apart, in `useDesignActions`.
+ * The one action sent from the page and not yet seen in a snapshot: an ask, Remove or Edit of a queued ask, or Start;
+ * and a Stop, which may join one. A failed one keeps its reason until the next action. A design's Save as branch or
+ * Create pull request is tracked apart, in `useDesignActions`.
  */
 export function usePendingAction(snapshot: VariantsSnapshot): PendingAction {
   // One state, so an action and its failure always change together.
-  const [{ pending, failure, sentAsk }, setTracked] = useState<Tracked>({
+  const [tracked, setTracked] = useState<Tracked>({
     pending: null,
+    stopping: null,
     failure: null,
     sentAsk: null,
   });
-  const outcome = pending === null ? "waiting" : outcomeOf(pending, snapshot);
-  // Once the error showing when it was sent is cleared, the same words again are this action's own failure.
-  const isErrorCleared = pending !== null && pending.since.error !== null && snapshot.error === null;
-  if (pending !== null && outcome === "waiting" && isErrorCleared)
-    setTracked({ pending: { ...pending, since: snapshot }, failure, sentAsk });
-  if (pending !== null && outcome !== "waiting") {
-    const failed =
-      outcome === "done" ? null : { kind: pending.kind, target: pending.target, reason: outcome.failed };
-    const started = outcome === "done" ? startedAsk(pending, snapshot) : undefined;
-    setTracked({ pending: null, failure: failed, sentAsk: started ?? sentAsk });
-  }
-  const token = pending?.token;
-  useEffect(() => {
-    if (token === undefined) return;
-    // Its time is up: it ends as failed, unless it showed first.
-    const timer = setTimeout(() => setTracked(endedAs(token, NO_ANSWER)), PENDING_TIMEOUT_MS);
-    return () => clearTimeout(timer);
-  }, [token]);
+  const settled = SLOTS.reduce((each, slot) => settledIn(each, slot, snapshot), tracked);
+  if (settled !== tracked) setTracked(settled);
+  const { pending, stopping, failure, sentAsk } = settled;
+  useTimeLimit(pending?.token, setTracked);
+  useTimeLimit(stopping?.token, setTracked);
+  const isWaiting = pending !== null || stopping !== null;
   return {
-    isWaiting: pending !== null,
-    isWaitingFor: (kind, target) =>
-      pending?.kind === kind && (target === undefined || pending.target === target),
+    isWaiting,
+    isWaitingFor: (kind, target) => {
+      const action = settled[slotOf(kind)];
+      return action?.kind === kind && (target === undefined || action.target === target);
+    },
     run: (kind, target, action) => {
-      if (pending !== null) return false;
+      const slot = slotOf(kind);
+      if (slot === "stopping" ? stopping !== null : isWaiting) return false;
       const sent: Pending = { kind, target, since: snapshot, token: Symbol(kind) };
-      setTracked({ pending: sent, failure: null, sentAsk });
+      setTracked((current) => ({ ...current, [slot]: sent, failure: null }));
       void Promise.resolve(action()).then((said) => {
         if (said === undefined) return;
         if (!said.ok) return setTracked(endedAs(sent.token, said.reason));
         const { askId } = said;
         if (askId === undefined) return;
-        setTracked((tracked) =>
-          tracked.pending?.token === sent.token
-            ? { ...tracked, pending: { ...tracked.pending, askId } }
-            : tracked,
-        );
+        setTracked((current) => {
+          const waiting = current[slot];
+          return waiting?.token === sent.token ? { ...current, [slot]: { ...waiting, askId } } : current;
+        });
       });
       return true;
     },
     note: (kind, target, reason) =>
-      setTracked((tracked) => ({ ...tracked, failure: { kind, target, reason } })),
+      setTracked((current) => ({ ...current, failure: { kind, target, reason } })),
     askFailure:
       failure !== null && showsAboveAskBox(failure.kind) && failure.reason !== snapshot.error
         ? failure.reason
@@ -122,13 +119,44 @@ export function usePendingAction(snapshot: VariantsSnapshot): PendingAction {
   };
 }
 
+/** Ends the action sent as `token` as failed once its time is up, unless it showed first. */
+function useTimeLimit(token: symbol | undefined, setTracked: Dispatch<SetStateAction<Tracked>>) {
+  useEffect(() => {
+    if (token === undefined) return;
+    const timer = setTimeout(() => setTracked(endedAs(token, NO_ANSWER)), PENDING_TIMEOUT_MS);
+    return () => clearTimeout(timer);
+  }, [token, setTracked]);
+}
+
+/**
+ * The action in `slot` as the snapshot leaves it: ended, done or failed, or still waiting. Once the error showing
+ * when it was sent is cleared, the same words again are this action's own failure.
+ */
+function settledIn(tracked: Tracked, slot: Slot, snapshot: VariantsSnapshot): Tracked {
+  const action = tracked[slot];
+  if (action === null) return tracked;
+  const outcome = outcomeOf(action, snapshot);
+  if (outcome === "waiting") {
+    const isErrorCleared = action.since.error !== null && snapshot.error === null;
+    return isErrorCleared ? { ...tracked, [slot]: { ...action, since: snapshot } } : tracked;
+  }
+  if (outcome === "done")
+    return { ...tracked, [slot]: null, sentAsk: startedAsk(action, snapshot) ?? tracked.sentAsk };
+  return {
+    ...tracked,
+    [slot]: null,
+    failure: { kind: action.kind, target: action.target, reason: outcome.failed },
+  };
+}
+
 /** Ends the action sent as `token` as failed, unless it already ended and another took its place. */
 const endedAs =
   (token: symbol, reason: string) =>
   (tracked: Tracked): Tracked => {
-    const current = tracked.pending;
-    if (current?.token !== token) return tracked;
-    return { ...tracked, pending: null, failure: { kind: current.kind, target: current.target, reason } };
+    const slot = SLOTS.find((each) => tracked[each]?.token === token);
+    const action = slot === undefined ? null : tracked[slot];
+    if (slot === undefined || action === null) return tracked;
+    return { ...tracked, [slot]: null, failure: { kind: action.kind, target: action.target, reason } };
   };
 
 /**
